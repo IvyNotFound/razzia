@@ -138,6 +138,31 @@ test("offre terminée ou abonnement : pas de fausse échéance", async () => {
   expect(text()).not.toMatch(/[Ee]ncore terminé/);
 });
 
+test("« Je l'ai ajouté » : seulement là où razzia ne voit pas le jeu", async () => {
+  const shown = () => all("button").filter((b) => b.textContent!.includes("Je l’ai ajouté")).length;
+  await open("action_required");
+  expect(shown()).toBe(1); // Steam ; ni Epic ni GOG, connectés en automatique
+  stop();
+  await open("active");
+  expect(shown()).toBe(0);
+  stop();
+  await open("active", { account: { gog: "disconnected" } });
+  expect(shown()).toBe(1);
+  stop();
+  const api = await open("active", { mode: { gog: "notify" } });
+  const saved = all("nav a")[1]!.textContent;
+  await press("Je l’ai ajouté");
+  expect(api.calls).toEqual(["mark_owned gog:memento-quest"]);
+  expect(text()).toContain("Tout est à jour");
+  expect(text()).toContain("Memento Quest");
+  expect(all("nav a")[1]!.textContent).toBe(saved);
+  stop();
+  await open("active", { mode: { gog: "notify" }, fail: "busy" });
+  await press("Je l’ai ajouté");
+  expect(text()).toContain("Réessayez dans un instant");
+  expect(shown()).toBe(1);
+});
+
 test("notification seule : l'utilisateur ajoute le jeu lui-même", async () => {
   await open("active", { mode: { gog: "notify" } });
   expect(text()).toContain("Un jeu à récupérer vous-même");

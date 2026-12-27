@@ -4,10 +4,10 @@ import type { AppSnapshot, OfferView, StoreId } from "../contract/contract";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
 import { statePose } from "../lib/mascot";
-import { expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORES, taskText, titleOf } from "../lib/text";
+import { canDeclare, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { moment, past, remaining } from "../lib/time";
 import Mascot from "../parts/Mascot.vue";
-import { app, login, openOffer } from "../store";
+import { app, login, markOwned, openOffer } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
@@ -108,6 +108,7 @@ function act(offer: OfferView): void {
           <template v-if="waiting(first)">Fenêtre ouverte</template>
           <template v-else>{{ taskText(first, snapshot).button }}<Icon name="open" /></template>
         </button>
+        <button v-if="canDeclare(first, snapshot)" class="plain" type="button" @click="markOwned(first.id)">Je l’ai ajouté</button>
         <p v-if="!hasDeadline(first)" class="dim">Le jeu reste sur votre compte.</p>
         <p v-else-if="first.ends_at && ended(first)" class="dim">Offre terminée {{ past(first.ends_at, app.now) }}</p>
         <p v-else-if="first.ends_at" class="dim">
@@ -125,6 +126,9 @@ function act(offer: OfferView): void {
           <div class="text">
             <h3 class="item-title">{{ titleOf(offer) }}</h3>
             <p class="dim small">{{ taskText(offer, snapshot).what }}</p>
+            <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
+              Je l’ai ajouté<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
+            </button>
           </div>
           <span v-if="hasDeadline(offer)" class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button class="quiet" type="button" :aria-disabled="waiting(offer)" @click="act(offer)">
@@ -144,6 +148,9 @@ function act(offer: OfferView): void {
             <h3 class="item-title">{{ titleOf(offer) }}</h3>
             <p class="small prose">{{ failureText(offer.failure, offer.store).what }}.</p>
             <p class="dim small prose">{{ failureText(offer.failure, offer.store).todo }}</p>
+            <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
+              Je l’ai ajouté<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
+            </button>
           </div>
           <span class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button
@@ -217,7 +224,8 @@ function act(offer: OfferView): void {
 .name { overflow-wrap: anywhere; }
 .focus h2 { margin: 0.35rem 0 0.7rem; }
 .todo { max-width: 44ch; font-size: 1.07rem; text-wrap: pretty; }
-.go { margin: 1.4rem 0 1rem; }
+.go { margin: 1.4rem 0.5rem 1rem 0; }
+.own { margin: 0.1rem 0 0 -0.4rem; padding: 0.15rem 0.4rem; text-decoration: underline; text-underline-offset: 0.2em; }
 
 .rows li { display: flex; align-items: center; gap: 1rem; padding: 0.42rem 0; }
 .thumb { width: 2.9rem; border-radius: 6px; }

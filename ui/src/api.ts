@@ -11,6 +11,7 @@ export interface Api {
   login(store: StoreId): Promise<void>;
   logout(store: StoreId): Promise<void>;
   openOffer(offer: OfferId): Promise<void>;
+  markOwned(offer: OfferId): Promise<void>;
   saveSettings(settings: Settings): Promise<void>;
   onSnapshot(listener: (snapshot: AppSnapshot) => void): Promise<unknown>;
   /** L'heure courante, figée sur les données fictives. */
@@ -25,6 +26,7 @@ export const tauriApi: Api = {
   login: (store) => invoke("login", { store }),
   logout: (store) => invoke("logout", { store }),
   openOffer: (offer) => invoke("open_offer", { offer }),
+  markOwned: (offer) => invoke("mark_owned", { offer }),
   saveSettings: (settings) => invoke("save_settings", { settings }),
   onSnapshot: (listener) => listen<AppSnapshot>("snapshot", (event) => listener(event.payload)),
   now: () => Date.now(),
@@ -36,6 +38,7 @@ const API_ERRORS: Record<ApiError, true> = {
   unknown_offer: true,
   invalid_settings: true,
   closed_by_user: true,
+  login_refused: true,
   store_changed: true,
   storage: true,
   internal: true,

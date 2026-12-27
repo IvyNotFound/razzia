@@ -147,7 +147,7 @@ export function apiErrorText(error: ApiError): Message {
     case "busy":
       return {
         what: "Une opération est déjà en cours",
-        todo: "Attendez qu’elle se termine ou fermez la fenêtre de boutique ouverte, puis recommencez.",
+        todo: "Réessayez dans un instant. Si une fenêtre de boutique est ouverte, fermez-la d’abord.",
       };
     case "unknown_offer":
       return { what: "Cette offre n’existe plus", todo: "Lancez un contrôle pour mettre la liste à jour." };
@@ -160,6 +160,11 @@ export function apiErrorText(error: ApiError): Message {
       return {
         what: "La fenêtre a été fermée avant la fin",
         todo: "L’opération n’est pas terminée. Recommencez quand vous voulez.",
+      };
+    case "login_refused":
+      return {
+        what: "La connexion a été refusée dans cette fenêtre",
+        todo: "Cela arrive avec le bouton Google. Connectez-vous plutôt avec l’e-mail et le mot de passe de la boutique.",
       };
     case "store_changed":
       return {
@@ -252,6 +257,14 @@ export const needsLogin = (offer: OfferView, snapshot: AppSnapshot): boolean =>
 
 export const needsUser = (offer: OfferView, snapshot: AppSnapshot): boolean =>
   offer.action !== null || isManual(offer, snapshot) || lacksAccount(offer, snapshot);
+
+/** Là où razzia ne peut pas voir le jeu arriver, l'utilisateur peut le déclarer. */
+export function canDeclare(offer: OfferView, snapshot: AppSnapshot): boolean {
+  if (offer.kind === "mystery" || offer.action === "marketing_opt_out") return false;
+  if (!["detected", "confirmed", "action_required", "failed"].includes(offer.state)) return false;
+  const account = snapshot.accounts.find((a) => a.store === offer.store)?.state;
+  return modeOf(snapshot.settings, offer.store) === "notify" || account !== "connected";
+}
 
 export function taskText(offer: OfferView, snapshot: AppSnapshot): Message & { button: string } {
   if (offer.action && !isManual(offer, snapshot)) return actionText(offer.action, offer.store, modeOf(snapshot.settings, offer.store));

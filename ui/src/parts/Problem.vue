@@ -14,7 +14,7 @@ const text = computed(() => {
   if (app.problem === "unseen")
     return {
       what: "razzia ne voit pas votre bibliothèque Steam",
-      todo: "Si vous avez ajouté le jeu, vous n’avez plus rien à faire.",
+      todo: "Si vous avez ajouté le jeu, dites-le-lui avec « Je l’ai ajouté ».",
     };
   return app.problem && apiErrorText(app.problem);
 });
