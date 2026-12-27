@@ -101,7 +101,7 @@ async fn login_ends_when_the_window_is_closed_refused_or_too_long() {
     let b = bench();
     b.world.lock().unwrap().google_refused = true;
     let out = b.shop.login(&AccountId::default()).await;
-    assert!(matches!(out, Err(StoreError::Internal(m)) if m.starts_with("Google")));
+    assert_eq!(out, Err(StoreError::LoginRefused));
     b.assert_closed();
 
     let b = bench();
@@ -193,4 +193,31 @@ async fn background_calls_stay_hidden(connector: impl Connector, host: &str) {
 async fn only_login_and_open_for_user_show_a_window() {
     background_calls_stay_hidden(Gog, "www.gog.com").await;
     background_calls_stay_hidden(Epic, "store.epicgames.com").await;
+}
+
+#[test]
+fn requests_are_blocked_by_default_when_unreadable() {
+    let site = &gog::SITE;
+    for ok in [
+        "https://www.gog.com/userData.json",
+        "https://newassets.hcaptcha.com/x",
+        "https://autre.test/cart/x",
+        "blob:https://www.gog.com/1",
+        "data:text/plain,x",
+    ] {
+        assert!(site.allows_request(ok), "{ok}");
+    }
+    for ko in [
+        "",
+        "pas une adresse",
+        "https://",
+        "http://www.gog.com/",
+        "file:///C:/x",
+        "ftp://www.gog.com/",
+        "https://www.gog.com/cart/add",
+        "https://cart.gog.com/",
+        "https://www.gog.com/en/Checkout?x=1",
+    ] {
+        assert!(!site.allows_request(ko), "{ko}");
+    }
 }

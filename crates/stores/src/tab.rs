@@ -33,31 +33,55 @@ pub(crate) struct Site {
 }
 
 impl Site {
-    pub fn allows(&self, url: &Url) -> bool {
-        let Some(host) = url.host_str() else {
-            return false;
-        };
-        let inside = |domain: &&str| {
+    fn owns(&self, url: &Url) -> bool {
+        let host = url.host_str().unwrap_or_default();
+        self.allowed.iter().any(|domain| {
             host == *domain
                 || host
-                    .strip_suffix(*domain)
+                    .strip_suffix(domain)
                     .is_some_and(|rest| rest.ends_with('.'))
-        };
-        let mut parts = host
+        })
+    }
+
+    /// Panier ou paiement, d'après l'hôte et le chemin.
+    fn is_blocked(&self, url: &Url) -> bool {
+        url.host_str()
+            .unwrap_or_default()
             .split('.')
-            .chain(url.path_segments().into_iter().flatten());
+            .chain(url.path_segments().into_iter().flatten())
+            .any(|part| self.blocked.iter().any(|b| part.eq_ignore_ascii_case(b)))
+    }
+
+    /// Requête émise par une page, iframes comprises. Les autres sites restent joignables, une
+    /// boutique en a besoin ; le panier, le paiement et toute adresse en clair, non.
+    pub fn allows_request(&self, raw: &str) -> bool {
+        match Url::parse(raw) {
+            Ok(url) => match url.scheme() {
+                "https" => !(self.owns(&url) && self.is_blocked(&url)),
+                "data" | "blob" | "about" => true,
+                _ => false,
+            },
+            Err(_) => false,
+        }
+    }
+
+    /// Adresse que la fenêtre elle-même peut afficher.
+    pub fn allows(&self, url: &Url) -> bool {
         url.scheme() == "https"
             && url.port().is_none()
             && url.username().is_empty()
             && url.password().is_none()
-            && self.allowed.iter().any(inside)
-            && !parts.any(|part| self.blocked.iter().any(|b| part.eq_ignore_ascii_case(b)))
+            && self.owns(url)
+            && !self.is_blocked(url)
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum View {
     Hidden,
+    /// Fenêtres filles permises, sans rien afficher à l'écran.
+    #[cfg(test)]
+    HiddenPopups,
     /// L'utilisateur agit lui-même. Seul mode où une page peut ouvrir une autre fenêtre.
     Visible,
 }

@@ -2491,6 +2491,8 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

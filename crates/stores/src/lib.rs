@@ -3,9 +3,11 @@
 //! - [`shop`] : le trait `Store`, commun aux boutiques. Seul endroit qui ouvre et ferme une page.
 //! - [`tab`] : lecture d'une page, états communs (réseau, captcha, session) et clic final.
 //! - [`webview`] : la vraie fenêtre WebView2.
+//! - [`filter`] : blocage des requêtes vers le panier et le paiement.
 //! - un module par boutique : ses adresses, ses sélecteurs et leur interprétation.
 
 mod epic;
+mod filter;
 mod gog;
 mod shop;
 mod steam;

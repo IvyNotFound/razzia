@@ -105,9 +105,7 @@ impl<C: Connector> Shop<C> {
         loop {
             sleep(LOGIN_POLL).await;
             if tab.google_refused() {
-                return Err(StoreError::Internal(
-                    "Google refuse la connexion dans cette fenêtre, utiliser l'e-mail et le mot de passe de la boutique",
-                ));
+                return Err(StoreError::LoginRefused);
             }
             if self.connector.session(tab).await == Ok(SessionStatus::Connected) {
                 sleep(COOKIE_FLUSH).await;

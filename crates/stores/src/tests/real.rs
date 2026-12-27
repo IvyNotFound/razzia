@@ -7,7 +7,7 @@
 use crate::{
     epic, gog,
     tab::{Browser, Site, Tab, View},
-    webview::Webviews,
+    webview::{ALIVE, Webviews},
 };
 use razzia_contracts::{
     offer::{AccountId, StoreId},
@@ -104,12 +104,23 @@ impl Lab {
     }
 
     async fn tab(&self, url: Url) -> Tab {
-        let page = self.browser.open(&SITE, &self.account, url, View::Hidden);
+        self.tab_in(View::Hidden, url).await
+    }
+
+    async fn tab_in(&self, view: View, url: Url) -> Tab {
+        let page = self.browser.open(&SITE, &self.account, url, view);
         Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(5))
     }
 
     fn profile(&self) -> PathBuf {
         self.root.join("epic").join("default")
+    }
+
+    /// Contextes de fenêtre encore retenus, par le filtre par exemple.
+    fn alive(&self) -> usize {
+        let all = ALIVE.lock().unwrap();
+        let mine = all.iter().filter(|(dir, _)| *dir == self.profile());
+        mine.filter(|(_, w)| w.strong_count() > 0).count()
     }
 
     async fn done(self) {
@@ -579,5 +590,108 @@ async fn erasing_a_profile_forgets_the_session() {
     let kept = value(&tab, "return localStorage.session ?? 'rien';").await;
     assert_eq!(kept, json!("rien"));
     tab.close().await;
+    lab.done().await;
+}
+
+/// Une navigation annulée partait quand même vers le serveur, cookies compris.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_request_never_reaches_the_server() {
+    let lab = Lab::new("requetes");
+    let (port, hits) = stranger();
+    let base = format!("http://127.0.0.1:{port}/refus");
+    // Le serveur répond et note bien ce qu'il reçoit.
+    let probe = std::net::TcpStream::connect(("127.0.0.1", port));
+    probe
+        .unwrap()
+        .write_all(b"GET /refus-temoin HTTP/1.1\r\n\r\n")
+        .unwrap();
+    wait(300).await;
+    let mine = || {
+        let hits = hits.lock().unwrap();
+        hits.iter()
+            .filter(|h| h.contains("/refus"))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(mine(), ["GET /refus-temoin HTTP/1.1"]);
+
+    let tab = lab.tab(publish("/requetes", "<p>x</p>")).await;
+    for js in [
+        format!("location.href = '{base}-navigation'"),
+        format!(
+            "const f = document.createElement('form'); f.method = 'post'; f.action = '{base}-formulaire'; document.body.append(f); f.submit()"
+        ),
+        format!(
+            "const i = document.createElement('iframe'); i.src = '{base}-cadre'; document.body.append(i)"
+        ),
+        format!(
+            "const i = document.createElement('iframe'); i.srcdoc = `<iframe src='{base}-imbrique'></iframe><img src='{base}-image'>`; document.body.append(i)"
+        ),
+        format!("fetch('{base}-fetch', {{ mode: 'no-cors' }}).catch(() => 0)"),
+        format!(
+            "new Worker(URL.createObjectURL(new Blob([`fetch('{base}-worker', {{ mode: 'no-cors' }})`])))"
+        ),
+        format!("window.open('{base}-fenetre')"),
+    ] {
+        value(&tab, &format!("{js}; return 1;")).await;
+        wait(400).await;
+    }
+    wait(1000).await;
+    assert_eq!(mine(), ["GET /refus-temoin HTTP/1.1"]);
+    assert_eq!(
+        value(&tab, "return location.pathname;").await,
+        json!("/requetes")
+    );
+    tab.close().await;
+    lab.done().await;
+}
+
+const STATUS: &str = "
+    const at = async u => (await fetch(u)).status;
+    const frame = await new Promise(done => {
+        const i = document.createElement('iframe');
+        i.onload = () => done(i.contentDocument?.body?.innerText ?? '');
+        i.src = '/cart/cadre'; document.body.append(i);
+    });
+    return { free: await at('/libre'), cart: await at('/cart/x'), upper: await at('/en/CheckOut'), frame };";
+
+/// Sur l'hôte de la boutique, seuls le panier et le paiement sont coupés, dans les fenêtres
+/// filles aussi. Rien ne survit à la fermeture, gestionnaire compris.
+#[tokio::test(flavor = "multi_thread")]
+async fn cart_requests_are_cut_in_every_window_then_everything_is_released() {
+    let lab = Lab::new("panier");
+    for path in ["/libre", "/cart/x", "/cart/cadre", "/en/CheckOut"] {
+        publish(path, "servi");
+    }
+    let page = publish("/panier-a", "<p>a</p>");
+    publish("/panier-b", "<p>b</p>");
+    let expected = json!({ "free": 200, "cart": 403, "upper": 403, "frame": "" });
+    let tab = lab.tab_in(View::HiddenPopups, page).await;
+    let seen: Value = tab.fetch("essai", Value::Null, STATUS).await.unwrap();
+    assert_eq!(seen, expected);
+
+    // Refusée tant qu'un autre test crée une fenêtre.
+    let open = "window.child ??= window.open('/panier-b'); return !!window.child;";
+    for _ in 0..80 {
+        if value(&tab, open).await == json!(true) {
+            break;
+        }
+        wait(300).await;
+    }
+    wait(1500).await;
+    assert_eq!(windows("/panier-"), [false, false], "fenêtre fille cachée");
+    let js = STATUS
+        .replace("fetch(", "child.fetch(")
+        .replace("document.", "child.document.");
+    let seen: Value = tab.fetch("essai", Value::Null, &js).await.unwrap();
+    assert_eq!(seen, expected, "fenêtre fille");
+    let nested = value(&tab, "return child.open('/libre') === null;").await;
+    assert_eq!(nested, json!(true));
+
+    assert!(lab.alive() > 0);
+    tab.close().await;
+    wait(1000).await;
+    assert!(windows("/panier-").is_empty());
+    assert_eq!(lab.alive(), 0);
     lab.done().await;
 }
