@@ -1,6 +1,11 @@
 # Installe, lance, puis désinstalle pour de vrai, et vérifie qu'il ne reste rien.
 # Pour une machine jetable (CI). Ailleurs, il faut l'accord de la personne : -Accord.
-param([Parameter(Mandatory)][string]$Installateur, [switch]$Accord)
+param(
+  [Parameter(Mandatory)][string]$Installateur,
+  # Base et sessions créées par le vrai moteur : `budgets.ps1 -Garder <dossier>`.
+  [Parameter(Mandatory)][string]$Donnees,
+  [switch]$Accord
+)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS -and -not $Accord) { throw "Ce script installe razzia sur cette machine. Relancer avec -Accord." }
 
@@ -34,13 +39,18 @@ function Start-Razzia {
   Assert 'la commande de démarrage vise le programme installé' ((Get-Run) -eq "`"$app\razzia.exe`" --hidden")
   # Seconde exécution : crée le cache de l'interface, que la désinstallation doit retirer.
   Start-Process "$app\razzia.exe"
+  Wait-For 'moteur en marche' { Select-String "$data\journaux\razzia.log" -Pattern 'état phase=' -Encoding utf8 -Quiet }
   Wait-For 'fenêtre ouverte' { Select-String "$data\journaux\razzia.log" -Pattern 'fenêtre prête' -Encoding utf8 -Quiet }
 }
 # Un autre processus garde un fichier de session ouvert, comme une fenêtre de boutique qui se ferme.
 function Lock-Session([int]$Secondes) {
-  $null = New-Item "$data\sessions\epic" -ItemType Directory -Force
-  Set-Content "$data\sessions\epic\Cookies" 'essai'
-  $code = "`$f = [IO.File]::Open('$data\sessions\epic\Cookies', 'Open', 'ReadWrite', 'None'); New-Item '$env:TEMP\razzia-verrou' -Force; Start-Sleep $Secondes; `$f.Close()"
+  $fichier = (Get-ChildItem "$data\sessions" -Recurse -File -Filter Cookies -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+  if (-not $fichier) {
+    $fichier = "$data\sessions\epic\Cookies"
+    $null = New-Item (Split-Path $fichier) -ItemType Directory -Force
+    Set-Content $fichier 'essai'
+  }
+  $code = "`$f = [IO.File]::Open('$fichier', 'Open', 'ReadWrite', 'None'); New-Item '$env:TEMP\razzia-verrou' -Force; Start-Sleep $Secondes; `$f.Close()"
   Remove-Item "$env:TEMP\razzia-verrou" -ErrorAction SilentlyContinue
   $p = Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))) -PassThru -WindowStyle Hidden
   Wait-For "fichier de session verrouillé pour $Secondes s" { Test-Path "$env:TEMP\razzia-verrou" } | Out-Host
@@ -72,19 +82,34 @@ Install-Razzia
 Assert 'raccourci du menu Démarrer' ([bool](Get-Raccourcis))
 Assert 'inscrit dans les applications installées' (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\razzia')
 Assert "rien dans le démarrage avant le premier lancement" ($null -eq (Get-Run))
+
+# Données du vrai moteur, tutoriel terminé, boutiques coupées : chaque lancement déclencherait sinon un
+# contrôle, et la CI n'a pas à solliciter les boutiques plus d'une fois.
+$null = New-Item $data -ItemType Directory -Force
+Copy-Item "$Donnees\*" $data -Recurse
+$reglages = @'
+const { DatabaseSync } = require("node:sqlite");
+const value = JSON.stringify({ autostart: true, check_interval_minutes: 360, notify_acquired: true, notify_action: true,
+  modes: { epic: "off", gog: "off", steam: "off" }, onboarding_done: true });
+new DatabaseSync(process.argv[1]).prepare("INSERT OR REPLACE INTO setting (key, value) VALUES ('settings', ?)").run(value);
+'@
+node -e $reglages "$data\razzia.db"
+if ($LASTEXITCODE) { throw 'réglages non écrits' }
+$sessions = @(Get-ChildItem "$data\sessions" -Recurse -File -ErrorAction SilentlyContinue)
+Write-Output "sessions créées par le moteur : $($sessions.Count) fichiers, $(@($sessions | Where-Object Name -EQ 'Cookies').Count) fichiers de cookies"
+if (-not $sessions) { # aucune offre du jour n'a demandé de page de boutique
+  $null = New-Item "$data\sessions\epic" -ItemType Directory -Force
+  Set-Content "$data\sessions\epic\essai" 'essai'
+}
 Start-Razzia
 # Désactivé dans le Gestionnaire des tâches : la valeur doit partir aussi.
 if (-not (Test-Path $approved)) { $null = New-Item $approved -Force }
 Set-ItemProperty $approved razzia ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary
-# Faux fichiers à la place de la base et des sessions.
-$null = New-Item "$data\sessions\epic" -ItemType Directory -Force
-Set-Content "$data\razzia.db" 'essai'
-Set-Content "$data\sessions\epic\essai" 'essai'
-
 Write-Output '--- désinstallation en gardant les données'
 Uninstall-Razzia ''
-$gardes = (Get-ChildItem $data -Name | Sort-Object) -join ', '
-Assert "seules la base et les sessions restent ($gardes)" ($gardes -eq 'razzia.db, sessions')
+$gardes = Get-ChildItem $data -Name | Sort-Object
+Assert "seules la base et les sessions restent ($($gardes -join ', '))" (($gardes -contains 'razzia.db') -and -not ($gardes -notmatch '^(razzia\.db(-wal|-shm)?|sessions)$'))
+Assert 'sessions intactes' ((Get-ChildItem "$data\sessions" -Recurse -File).Count -gt 0)
 
 Write-Output '--- effacement, avec un fichier de session verrouillé cinq secondes'
 Install-Razzia

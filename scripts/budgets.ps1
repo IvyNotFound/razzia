@@ -7,7 +7,9 @@ param(
   # Machine de CI, lente et partagée : les durées d'ouverture sont affichées sans être jugées.
   [switch]$SansDurees,
   # Ouvre des fenêtres : hors CI, seulement si la personne devant l'écran est d'accord.
-  [switch]$Accord
+  [switch]$Accord,
+  # Copie ici la base et les sessions créées par le contrôle, pour l'essai de l'installateur.
+  [string]$Garder
 )
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS -and -not $Accord) { throw "Ce script ouvre des fenêtres à l'écran. Demander d'abord, puis relancer avec -Accord." }
@@ -56,6 +58,18 @@ function Add-Mesure([string]$Nom, $Valeur, $Cible, [string]$Unite) {
   if (-not $ok) { $echecs.Add("$Nom : $Valeur $Unite, cible $Cible") }
   $lignes.Add([pscustomobject]@{ Mesure = $Nom; Valeur = "$Valeur $Unite"; Cible = $(if ($null -eq $Cible) { '-' } else { "<= $Cible $Unite" }); Tenu = $ok })
 }
+function Get-Phases {
+  @(Select-String -Path $log -Pattern '^(\S+) .*état phase=(\w+)' -Encoding utf8 -ErrorAction SilentlyContinue |
+    ForEach-Object { [pscustomobject]@{ A = [datetime]$_.Matches[0].Groups[1].Value; Phase = $_.Matches[0].Groups[2].Value } })
+}
+# Mémoire privée de l'application et de ses WebView2, sans compter deux fois les pages partagées.
+function Get-Arbre {
+  $all = Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" -Property ProcessId, ParentProcessId
+  $ids = @($app.Id)
+  for ($i = 0; $i -lt $ids.Count; $i++) { $ids += @($all | Where-Object ParentProcessId -EQ $ids[$i] | ForEach-Object ProcessId) }
+  $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess, WorkingSetPrivate | Where-Object { $ids -contains $_.IDProcess }
+  [pscustomobject]@{ WebView2 = $ids.Count - 1; Mo = [math]::Round(($perf | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB) }
+}
 function Add-Memoire([string]$Moment, $Cible) {
   $app.Refresh()
   $prive = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess = $($app.Id)").WorkingSetPrivate
@@ -90,6 +104,24 @@ try {
   Add-Mesure 'Arrêt de WebView2 après fermeture' $fin $null 's'
   Add-Mesure 'Fenêtres visibles après fermeture' (Get-Visible).Count 0 ''
 
+  # Le premier contrôle part 30 s après le démarrage et ouvre des pages de boutique cachées. C'est le
+  # seul de l'exécution. Le repos commence quand il est fini, et tient alors les cibles sans excuse.
+  $null = Wait-For 'début du premier contrôle' 90 { (Get-Phases).Phase -contains 'Checking' }
+  $pic = 0; $picMo = 0; $limite = [Diagnostics.Stopwatch]::StartNew()
+  do {
+    $arbre = Get-Arbre
+    $pic = [math]::Max($pic, $arbre.WebView2); $picMo = [math]::Max($picMo, $arbre.Mo)
+    if ($limite.Elapsed.TotalMinutes -gt 7) { throw 'le premier contrôle ne se termine pas' }
+    Start-Sleep -Milliseconds 300
+  } until ((Get-Phases)[-1].Phase -eq 'Idle')
+  $phases = Get-Phases
+  $debut = ($phases | Where-Object Phase -EQ 'Checking')[0].A
+  Add-Mesure 'Durée du contrôle' ([math]::Round(($phases[-1].A - $debut).TotalSeconds, 1)) $null 's'
+  Add-Mesure 'Pic pendant le contrôle, WebView2' $pic $null ''
+  Add-Mesure 'Pic pendant le contrôle, mémoire privée totale' $picMo $null 'Mo'
+  # Un processus qui resterait est un défaut du moteur, pas de la mesure : elle échoue alors ici.
+  Add-Mesure 'Arrêt de WebView2 après le contrôle' (Wait-For 'fin de WebView2 après le contrôle' 30 { (Get-WebView2) -eq 0 }) $null 's'
+
   Start-Sleep -Seconds 8
   $app.Refresh(); $cpu = $app.TotalProcessorTime.TotalMilliseconds
   Start-Sleep -Seconds $SecondesCpu
@@ -98,12 +130,20 @@ try {
   Add-Mesure 'Processus WebView2 au repos' (Get-WebView2) 0 ''
   Add-Memoire 'au repos, fenêtre fermée' 30
 
+  $controles = @(Get-Phases | Where-Object Phase -EQ 'Checking').Count
+  Add-Mesure 'Contrôles pendant la mesure' $controles 1 ''
+
   # Fin de session Windows simulée : mêmes messages, envoyés à cette seule application.
   $fenetres = [Rz.Win]::Of($app.Id)
   foreach ($h in $fenetres) { [Rz.Win]::Send($h, 0x11, 0) } # WM_QUERYENDSESSION
   foreach ($h in $fenetres) { [Rz.Win]::Send($h, 0x16, 1) } # WM_ENDSESSION
   $null = Wait-For 'arrêt en fin de session' 8 { $app.HasExited }
   if (-not (Select-String -Path $log -Pattern 'arrêt clean=true' -Encoding utf8 -Quiet)) { $echecs.Add('core non prévenu en fin de session') }
+
+  if ($Garder) {
+    $null = New-Item $Garder -ItemType Directory -Force
+    Copy-Item "$data/razzia.db*", "$data/sessions" $Garder -Recurse -ErrorAction SilentlyContinue
+  }
 
   $setup = Get-ChildItem "$(Split-Path $Exe)/bundle/nsis/*-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($setup) { Add-Mesure 'Installateur' ([math]::Round($setup.Length / 1MB, 2)) 15 'Mo' }
@@ -112,7 +152,7 @@ try {
 finally {
   if (-not $app.HasExited) { Stop-Process -Id $app.Id }
   Remove-Item Env:RAZZIA_DATA_DIR
-  if ($echecs.Count -and (Test-Path $log)) { Get-Content $log -Encoding utf8 | Select-Object -Last 20 }
+  if ((Test-Path $log)) { Get-Content $log -Encoding utf8 | Select-Object -Last 20 }
   Start-Sleep -Milliseconds 500
   Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 }

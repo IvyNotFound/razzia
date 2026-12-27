@@ -629,7 +629,7 @@ impl Engine {
         let guard = Guard {
             db: &self.db,
             clock: &*self.clock,
-            dry_run: self.dry_run,
+            policy: self.policy,
             attempt,
             offer: &offer.offer,
             allowed: &allowed,
