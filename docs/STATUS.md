@@ -26,13 +26,14 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 - Environnement vérifié : Rust 1.100, MSVC Build Tools 2022, WebView2 159, Node 26, Tauri 2.13.1.
 - Endpoints testés sans compte : voir [sources.md](sources.md).
 - Prototype WebView2 écrit dans `prototype/` (jetable), compilé en release.
+- Premier ajout réel GOG : commande à 0, jeu possédé, marketing retiré automatiquement. Leçons dans [sources.md](sources.md), transmises à la lane core.
 
 ## Verdict validé
 
 | Boutique | Verdict | Réserve |
 |---|---|---|
 | Epic | automatique | captcha possible au clic final : bascule alors en « action requise » |
-| GOG | automatique | preuve de gratuité et retrait du marketing à confirmer au premier ajout |
+| GOG | automatique, **ajout réel prouvé** (*Memoria*, 2026-12-27) | |
 | Steam | automatique possible, notification seule conseillée | les conditions de Steam interdisent l'automatisation |
 
 ## Mesures (build release du prototype)
@@ -46,7 +47,7 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 
 ## Non vérifié
 
-Ajout réel, captcha Epic au clic, session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
+Ajout réel sur Epic et Steam, captcha Epic au clic, session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
 
 ## Décisions
 

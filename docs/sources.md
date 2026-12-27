@@ -103,3 +103,18 @@ Après l'ajout : l'identifiant est dans `/user/data/games`, et la commande a `to
 ### GOG : marketing
 
 Les abonnements sont des cases lisibles dans `/account/settings/subscriptions`. Parcours prévu : relever leur état, ajouter le jeu, relire, décocher seulement celles que l'ajout a cochées, puis relire pour vérifier. En cas d'échec : « action requise ». Le retrait lui-même n'est pas encore testé.
+
+## Premier ajout réel : *Memoria* sur GOG (2026-12-27)
+
+Fait avec l'accord de l'auteur, en un seul clic, après les huit vérifications de `prototype/sondes/gog-ajout.js`.
+
+| Question | Réponse |
+|---|---|
+| Le cadeau crée-t-il une commande ? | Oui, `status: purchase`, `total.isZero: true`, `0.00 EUR`, visible aussitôt |
+| Quand le jeu apparaît-il dans `/user/data/games` ? | Environ une minute après la commande : relire plusieurs fois avant de conclure |
+| Quels abonnements l'ajout active-t-il ? | Exactement deux : « Trusted Partners » et « Promotions and hot deals » |
+| Peut-on les retirer automatiquement ? | Oui, en décochant les cases ; état d'origine confirmé par une relecture dans une nouvelle instance |
+
+- Chaque abonnement e-mail a un identifiant stable, visible dans l'attribut de changement de sa case : `changeSubscriptionChannel('<uuid>')`. L'enregistrement est immédiat, sans bouton. Partenaires : `5353f0f4-3c06-11ee-b0fc-fa163ec9fc5f`. Promotions : `6c689b94-18f1-11ea-9c45-00163e4e09cc`.
+- **La réponse au clic s'est perdue** : le prototype attendait 20 s au plus, moins que la sonde. Le clic avait pourtant eu lieu. Le connecteur doit rendre la main juste après le clic et laisser `owns` conclure.
+- Avant et après : comparer toutes les cases, ne rétablir que celles que l'ajout a changées.
