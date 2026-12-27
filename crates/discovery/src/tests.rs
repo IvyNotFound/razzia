@@ -22,9 +22,7 @@ const EPIC: &str = include_str!("../tests/fixtures/epic_feed.json");
 const GOG_PAGE: &str = include_str!("../tests/fixtures/gog_page.json");
 const GOG_GIVEAWAY: &str = include_str!("../tests/fixtures/gog_giveaway.json");
 const STEAM_SEARCH: &str = include_str!("../tests/fixtures/steam_search.json");
-const TRAIN_SIMULATOR: &str = include_str!("../tests/fixtures/steam_app_24010.json");
-const HOLIDAY_EXPRESS: &str = include_str!("../tests/fixtures/steam_app_222621.json");
-const TEAM_FORTRESS: &str = include_str!("../tests/fixtures/steam_app_440.json");
+const STEAM_ITEMS: &str = include_str!("../tests/fixtures/steam_items.json");
 const GAMERPOWER: &str = include_str!("../tests/fixtures/gamerpower.json");
 
 const GOG_SECTION: &str = "5fc1d634-cb15-4288-a390-3d4da7d981b6";
@@ -60,8 +58,8 @@ impl FakeWeb {
         web.json(epic::FEED_URL, &epic_feed(vec![]))
             .json(gog::PAGE_URL, &json!({ "sections": [] }))
             .json(
-                steam::SEARCH_URL,
-                &json!({ "success": 1, "results_html": "", "total_count": 0 }),
+                &steam::search_url(),
+                &json!({ "response": { "metadata": { "total_matching_records": 0 } } }),
             )
             .json(&all_signals(), &json!({ "status": 0 }));
         web
@@ -73,8 +71,7 @@ impl FakeWeb {
         web.text(epic::FEED_URL, EPIC)
             .text(gog::PAGE_URL, GOG_PAGE)
             .text(&gog::section_url(GOG_SECTION), GOG_GIVEAWAY)
-            .text(steam::SEARCH_URL, STEAM_SEARCH)
-            .text(&steam::details_url("24010"), TRAIN_SIMULATOR)
+            .text(&steam::search_url(), STEAM_SEARCH)
             .text(&all_signals(), GAMERPOWER)
             .link(
                 "monument-valley-3-epic-games-giveaway",
@@ -88,9 +85,6 @@ impl FakeWeb {
                 "memoria-gog-giveaway",
                 "https://www.gog.com/en/game/memoria",
             );
-        for id in ["5557680", "222621", "4680240"] {
-            web.json(&steam::details_url(id), &steam_app(id, |_| ()));
-        }
         web
     }
 
@@ -173,36 +167,44 @@ fn epic_weekly(edit: impl FnOnce(&mut Value)) -> Value {
     })
 }
 
-/// Fiche Steam réelle d'un DLC à -100 %, renumérotée puis modifiée.
-fn steam_app(id: &str, edit: impl FnOnce(&mut Value)) -> Value {
-    let mut data = parse(HOLIDAY_EXPRESS)["222621"]["data"].take();
-    data["steam_appid"] = json!(id.parse::<u64>().unwrap());
-    edit(&mut data);
-    json!({ id: { "success": true, "data": data } })
+/// Fiche réelle : 0, DLC à garder ; 1, Train Simulator Classic ; 2, Team Fortress 2 ; 3, inconnu.
+fn steam_item(index: usize) -> Value {
+    parse(STEAM_ITEMS)["response"]["store_items"][index].take()
 }
 
+/// Le DLC réel à garder, renuméroté et présenté comme un jeu, puis modifié.
 fn steam_gift(edit: impl FnOnce(&mut Value)) -> Value {
-    steam_app("4242", |d| {
-        d["type"] = json!("game");
-        edit(d);
-    })
+    let mut item = steam_item(0);
+    item["id"] = json!(4242);
+    item["appid"] = json!(4242);
+    item["type"] = json!(0);
+    edit(&mut item);
+    item
 }
 
-fn steam_row(id: &str, discount: u32) -> Value {
-    json!({
-        "success": 1,
-        "total_count": 1,
-        "results_html": format!(
-            "<a href=\"x\" data-ds-appid=\"{id}\"><div data-discount=\"{discount}\"></div></a>"
-        ),
-    })
+fn steam_found(items: &[Value]) -> Value {
+    json!({ "response": {
+        "metadata": { "total_matching_records": items.len() },
+        "store_items": items,
+    } })
 }
 
-fn with_steam(details: &Value) -> Arc<FakeWeb> {
+fn steam_items(items: &[Value]) -> Value {
+    json!({ "response": { "store_items": items } })
+}
+
+/// Même fiche dans la recherche et à la confirmation.
+fn with_steam(item: &Value) -> Arc<FakeWeb> {
     let web = FakeWeb::empty();
-    web.json(steam::SEARCH_URL, &steam_row("4242", 100))
-        .json(&steam::details_url("4242"), details);
+    let items = std::slice::from_ref(item);
+    web.json(&steam::search_url(), &steam_found(items))
+        .json(&steam::items_url(&["4242"]), &steam_items(items));
     web
+}
+
+async fn steam_offer() -> Offer {
+    let web = with_steam(&steam_gift(|_| ()));
+    discover(&web).await.offers.swap_remove(0)
 }
 
 fn with_gog(edit: impl FnOnce(&mut Value)) -> Arc<FakeWeb> {
@@ -292,7 +294,7 @@ async fn contacted(stores: &[StoreId]) -> (DiscoveryReport, Vec<String>) {
 
 const EPIC_HOST: &str = "https://store-site-backend-static.ak.epicgames.com/";
 const GOG_HOST: &str = "https://sections.gog.com/";
-const STEAM_HOST: &str = "https://store.steampowered.com/";
+const STEAM_HOST: &str = "https://api.steampowered.com/";
 
 #[tokio::test(start_paused = true)]
 async fn no_active_store_means_no_request() {
@@ -649,152 +651,176 @@ async fn gog_signal_without_a_giveaway_section_is_dropped() {
 // --- Steam ---------------------------------------------------------------------------------
 
 #[tokio::test(start_paused = true)]
-async fn steam_gift_is_found_and_confirmed_with_its_subid() {
+async fn steam_gift_is_found_and_confirmed_with_its_package_and_end() {
     let web = with_steam(&steam_gift(|_| ()));
     let report = discover(&web).await;
     assert_eq!(report.failures, vec![]);
     assert_eq!(ids(&report), ["steam:4242"]);
     let offer = &report.offers[0];
     assert_eq!(offer.claim_ref.as_deref(), Some("1998885"));
-    // `final` vaut aussi 699 : seul `initial` est repris.
-    assert_eq!(offer.original_price.as_ref().unwrap().minor, 699);
+    assert_eq!(offer.ends_at, DateTime::from_timestamp(1_799_085_600, 0));
+    let price = offer.original_price.as_ref().unwrap();
+    assert_eq!((price.minor, price.currency.as_str()), (699, "EUR"));
+    assert_eq!(
+        offer.cover_url.as_deref(),
+        Some(
+            "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/222621/header.jpg?t=1796406978"
+        )
+    );
+    // Une seule requête suffit à la recherche.
+    let steam = |u: &&String| u.starts_with(STEAM_HOST);
+    assert_eq!(web.calls().iter().filter(steam).count(), 1);
     assert_eq!(
         confirm(&web, offer).await,
         Ok(Confirmation::Confirmed(Box::new(offer.clone())))
     );
 }
 
-#[tokio::test(start_paused = true)]
-async fn train_simulator_is_dropped_by_the_search_and_by_its_page() {
-    // La recherche l'affiche à -80 % : sa fiche n'est même pas demandée.
-    let web = FakeWeb::recorded();
-    discover(&web).await;
-    assert!(!web.calls().contains(&steam::details_url("24010")));
-
-    // Et si la recherche se trompait aussi sur la remise, la fiche l'écarterait.
-    let web = FakeWeb::empty();
-    web.json(steam::SEARCH_URL, &steam_row("24010", 100))
-        .text(&steam::details_url("24010"), TRAIN_SIMULATOR);
-    assert_eq!(discover(&web).await, DiscoveryReport::default());
-    assert!(web.calls().contains(&steam::details_url("24010")));
+#[test]
+fn steam_requests_are_grouped_and_encoded() {
+    let url = url::Url::parse(&steam::items_url(&["10", "20"])).unwrap();
+    assert_eq!(url.path(), "/IStoreBrowseService/GetItems/v1/");
+    let (name, input) = url.query_pairs().next().unwrap();
+    assert_eq!(name, "input_json");
+    let input = parse(&input);
+    assert_eq!(input["ids"], json!([{ "appid": 10 }, { "appid": 20 }]));
+    assert_eq!(input["context"]["country_code"], "FR");
 }
 
 #[tokio::test(start_paused = true)]
-async fn steam_free_weekend_is_not_a_gift() {
-    let weekend = |d: &mut Value| {
-        d["package_groups"][0]["subs"][0]["option_text"] =
-            json!("The Holiday Express - Free Weekend - Dec 2026 - Free");
+async fn steam_keeps_only_paid_games_explicitly_free_to_keep() {
+    let offer = steam_offer().await;
+    let option = |d: &mut Value, key: &str, value: Value| d["purchase_options"][0][key] = value;
+    // Train Simulator Classic, renvoyé à tort par la recherche, puis un free-to-play permanent.
+    let renumbered = |index| {
+        let mut item = steam_item(index);
+        item["id"] = json!(4242);
+        item["appid"] = json!(4242);
+        item
     };
-    // Remise ordinaire pendant l'essai, essai présenté à -100 %, puis paquet sans nom parlant.
-    let discounted = steam_gift(|d| {
-        weekend(d);
-        d["price_overview"]["discount_percent"] = json!(75);
-    });
-    let disguised = steam_gift(weekend);
-    let unnamed = steam_gift(|d| d["price_overview"]["discount_percent"] = json!(75));
-    for details in [discounted, disguised, unnamed] {
-        let web = with_steam(&details);
-        assert_eq!(discover(&web).await, DiscoveryReport::default());
-        let offer = discover(&with_steam(&steam_gift(|_| ())))
-            .await
-            .offers
-            .swap_remove(0);
+    for item in [
+        renumbered(1),
+        renumbered(2),
+        steam_gift(|d| d["type"] = json!(4)), // DLC
+        steam_gift(|d| d["purchase_options"] = json!([])),
+        // Week-end gratuit : jouable sans être à garder.
+        steam_gift(|d| option(d, "is_free_to_keep", json!(false))),
+        steam_gift(|d| option(d, "final_price_in_cents", json!("1"))),
+        steam_gift(|d| option(d, "original_price_in_cents", json!("0"))),
+        // Deux paquets gratuits : lequel garde le jeu ?
+        steam_gift(|d| {
+            let first = d["purchase_options"][0].clone();
+            d["purchase_options"][1] = first;
+        }),
+    ] {
+        let web = with_steam(&item);
+        assert_eq!(discover(&web).await, DiscoveryReport::default(), "{item}");
         assert_eq!(
             confirm(&web, &offer).await,
-            Ok(Confirmation::Rejected(FailureReason::NotFreeToKeep))
+            Ok(Confirmation::Rejected(FailureReason::NotFreeToKeep)),
+            "{item}"
         );
     }
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_game_named_weekend_is_still_a_gift() {
-    let web = with_steam(&steam_gift(|d| {
-        d["name"] = json!("Weekend Demo");
-        d["package_groups"][0]["subs"][0]["option_text"] =
-            json!("Weekend Demo Limited Free Promotional Package - Dec 2026 - Free");
-    }));
-    assert_eq!(ids(&discover(&web).await), ["steam:4242"]);
-}
-
-#[tokio::test(start_paused = true)]
-async fn steam_keeps_neither_dlc_nor_free_to_play_nor_doubtful_packages() {
-    let free_to_play = parse(TEAM_FORTRESS);
-    let web = FakeWeb::empty();
-    web.json(steam::SEARCH_URL, &steam_row("440", 100))
-        .json(&steam::details_url("440"), &free_to_play);
-    assert_eq!(discover(&web).await, DiscoveryReport::default());
-
-    let sub = |d: &mut Value, key: &str, value: Value| {
-        d["package_groups"][0]["subs"][0][key] = value;
-    };
-    for details in [
-        steam_app("4242", |_| ()), // DLC à -100 %
-        steam_gift(|d| d["type"] = json!("demo")),
-        steam_gift(|d| d["package_groups"] = json!([])),
-        steam_gift(|d| d["release_date"]["coming_soon"] = json!(true)),
-        steam_gift(|d| sub(d, "is_free_license", json!(false))),
-        steam_gift(|d| sub(d, "price_in_cents_with_discount", json!(1))),
-        steam_gift(|d| d["package_groups"][0]["is_recurring_subscription"] = json!("true")),
-        // Deux paquets gratuits : lequel garde le jeu ?
+async fn steam_expired_or_unknown_app_is_unavailable() {
+    let offer = steam_offer().await;
+    let mut unknown = steam_item(3);
+    unknown["id"] = json!(4242);
+    for item in [
         steam_gift(|d| {
-            let first = d["package_groups"][0]["subs"][0].clone();
-            d["package_groups"][0]["subs"][1] = first;
+            d["purchase_options"][0]["free_to_keep_ends"] = json!(now().timestamp());
         }),
+        unknown,
     ] {
-        let web = with_steam(&details);
+        let web = with_steam(&item);
         assert_eq!(discover(&web).await, DiscoveryReport::default());
+        assert_eq!(
+            confirm(&web, &offer).await,
+            Ok(Confirmation::Rejected(FailureReason::Unavailable))
+        );
     }
 }
 
 #[tokio::test(start_paused = true)]
-async fn steam_unknown_app_is_unavailable() {
-    let offer = discover(&with_steam(&steam_gift(|_| ())))
-        .await
-        .offers
-        .swap_remove(0);
-    let web = with_steam(&json!({ "4242": { "success": false } }));
-    assert_eq!(
-        confirm(&web, &offer).await,
-        Ok(Confirmation::Rejected(FailureReason::Unavailable))
-    );
-    // Une réponse qui parle d'un autre jeu n'est pas une réponse.
-    let other = steam_gift(|d| d["steam_appid"] = json!(7));
-    let web = with_steam(&other);
-    assert!(matches!(
-        confirm(&web, &offer).await,
-        Err(StoreError::StoreChanged { .. })
-    ));
+async fn steam_missing_or_unexpected_field_is_a_failure_never_an_offer() {
+    let offer = steam_offer().await;
+    let changed = failure(SourceId::SteamSearch, FailureReason::StoreChanged);
+    let without = |key: &str| {
+        steam_gift(|d| {
+            let option = d["purchase_options"][0].as_object_mut().unwrap();
+            option.remove(key).unwrap();
+        })
+    };
+    let with = |key: &str, value: Value| steam_gift(|d| d["purchase_options"][0][key] = value);
+    for item in [
+        without("packageid"),
+        without("is_free_to_keep"),
+        without("free_to_keep_ends"),
+        without("final_price_in_cents"),
+        without("original_price_in_cents"),
+        without("formatted_original_price"),
+        with("is_free_to_keep", json!("true")),
+        with("free_to_keep_ends", json!(0)),
+        with("free_to_keep_ends", json!("bientôt")),
+        with("final_price_in_cents", json!(0)),
+        with("original_price_in_cents", json!("6,99")),
+        with("formatted_original_price", json!("$6.99")),
+        steam_gift(|d| drop(d.as_object_mut().unwrap().remove("type"))),
+        steam_gift(|d| drop(d.as_object_mut().unwrap().remove("success"))),
+        // La fiche d'un autre jeu.
+        steam_gift(|d| d["appid"] = json!(7)),
+    ] {
+        let web = with_steam(&item);
+        let report = discover(&web).await;
+        assert_eq!(report.offers, vec![], "{item}");
+        assert_eq!(report.failures, changed, "{item}");
+        assert!(
+            matches!(
+                confirm(&web, &offer).await,
+                Err(StoreError::StoreChanged { .. })
+            ),
+            "{item}"
+        );
+    }
 }
 
 #[tokio::test(start_paused = true)]
-async fn steam_missing_field_or_unknown_layout_is_a_failure() {
+async fn steam_search_without_a_working_filter_is_a_failure() {
     let changed = failure(SourceId::SteamSearch, FailureReason::StoreChanged);
-    let web = with_steam(&steam_gift(|d| {
-        let price = d["price_overview"].as_object_mut().unwrap();
-        price.remove("discount_percent");
-    }));
-    let report = discover(&web).await;
-    assert_eq!((report.offers, report.failures), (vec![], changed.clone()));
-
-    let web = FakeWeb::empty();
-    web.json(
-        steam::SEARCH_URL,
-        &json!({ "success": 1, "total_count": 3, "results_html": "<div>refonte</div>" }),
-    );
-    assert_eq!(discover(&web).await.failures, changed);
+    let mut ignored = steam_found(&[steam_gift(|_| ())]);
+    // Total observé quand Steam ne reconnaît pas le filtre.
+    ignored["response"]["metadata"]["total_matching_records"] = json!(79736);
+    let mut emptied = steam_found(&[]);
+    emptied["response"]["metadata"]["total_matching_records"] = json!(3);
+    for answer in [ignored, emptied, json!({ "response": {} }), json!({})] {
+        let web = FakeWeb::empty();
+        web.json(&steam::search_url(), &answer);
+        let report = discover(&web).await;
+        assert_eq!((report.offers, report.failures), (vec![], changed.clone()));
+    }
 }
 
 #[tokio::test(start_paused = true)]
 async fn steam_signal_is_checked_like_a_search_result() {
-    let target = "https://store.steampowered.com/app/4242/Jeu/";
-    let web = with_signal(target, |_| ());
-    web.json(&steam::details_url("4242"), &steam_gift(|_| ()));
+    let details = steam::items_url(&["4242"]);
+    let asked = |web: &Arc<FakeWeb>| web.calls().iter().filter(|u| **u == details).count();
+    let web = with_signal("https://store.steampowered.com/app/4242/Jeu/", |_| ());
+    web.json(&details, &steam_items(&[steam_gift(|_| ())]));
     let report = discover(&web).await;
     assert_eq!(ids(&report), ["steam:4242"]);
     assert_eq!(report.offers[0].sources, [SourceId::GamerPower]);
+    assert_eq!(asked(&web), 1);
 
-    // Vu par les deux : une offre, une seule fiche demandée, deux sources.
-    web.json(steam::SEARCH_URL, &steam_row("4242", 100));
+    // Signalé mais pas à garder : la boutique tranche.
+    let dlc = steam_gift(|d| d["type"] = json!(4));
+    web.json(&details, &steam_items(&[dlc]));
+    assert_eq!(discover(&web).await.offers, vec![]);
+
+    // Vu par les deux : une offre, deux sources, aucune requête de plus.
+    let found = steam_found(&[steam_gift(|_| ())]);
+    web.json(&steam::search_url(), &found);
     web.calls.lock().unwrap().clear();
     let report = discover(&web).await;
     assert_eq!(ids(&report), ["steam:4242"]);
@@ -802,12 +828,12 @@ async fn steam_signal_is_checked_like_a_search_result() {
         report.offers[0].sources,
         [SourceId::SteamSearch, SourceId::GamerPower]
     );
-    let details = steam::details_url("4242");
-    assert_eq!(web.calls().iter().filter(|u| **u == details).count(), 1);
+    assert_eq!(asked(&web), 0);
 
-    // Signalé mais payant : la boutique tranche.
-    web.json(&steam::details_url("4242"), &steam_app("4242", |_| ()));
+    // Recherche refusée : on n'insiste pas auprès du même service.
+    web.reply(&steam::search_url(), Err(FetchError::Refused));
     assert_eq!(discover(&web).await.offers, vec![]);
+    assert_eq!(asked(&web), 0);
 }
 
 // --- GamerPower ----------------------------------------------------------------------------
@@ -878,7 +904,7 @@ async fn one_broken_source_never_hides_the_others() {
     let sources = [
         (epic::FEED_URL, SourceId::EpicFeed, "epic:monument"),
         (gog::PAGE_URL, SourceId::GogSections, "gog:"),
-        (steam::SEARCH_URL, SourceId::SteamSearch, "steam:"),
+        (&steam::search_url(), SourceId::SteamSearch, "steam:"),
         (&all_signals(), SourceId::GamerPower, "epic:together"),
     ];
     let errors = [
@@ -902,13 +928,8 @@ async fn one_broken_source_never_hides_the_others() {
     for (url, source, _) in sources {
         for (reply, reason) in &errors {
             let web = FakeWeb::recorded();
-            web.json(
-                &steam::details_url("222621"),
-                &steam_app("222621", |d| {
-                    d["type"] = json!("game");
-                }),
-            )
-            .reply(url, reply.clone());
+            web.json(&steam::search_url(), &steam_found(&[steam_gift(|_| ())]))
+                .reply(url, reply.clone());
             let report = discover(&web).await;
             assert_eq!(report.failures, failure(source, *reason), "{url}");
             for (_, other, prefix) in sources {
@@ -929,28 +950,30 @@ async fn one_broken_source_never_hides_the_others() {
 #[tokio::test(start_paused = true)]
 async fn a_refusal_stops_the_series() {
     let web = FakeWeb::recorded();
-    web.reply(&steam::details_url("5557680"), Err(FetchError::Refused));
+    let first = open_link("monument-valley-3-epic-games-giveaway");
+    web.reply(&first, Err(FetchError::Refused));
     let report = discover(&web).await;
     assert_eq!(
         report.failures,
-        failure(SourceId::SteamSearch, FailureReason::Unavailable)
+        failure(SourceId::GamerPower, FailureReason::Unavailable)
     );
-    let details = |u: &&String| u.contains("appdetails");
-    assert_eq!(web.calls().iter().filter(details).count(), 1);
+    let links = |u: &&String| u.contains("gamerpower.com/open/");
+    assert_eq!(web.calls().iter().filter(links).count(), 1);
 }
 
 #[tokio::test(start_paused = true)]
 async fn confirm_reports_store_errors_and_never_uses_a_cache() {
     let web = FakeWeb::recorded();
-    web.json(steam::SEARCH_URL, &steam_row("4242", 100))
-        .json(&steam::details_url("4242"), &steam_gift(|_| ()));
+    let gift = [steam_gift(|_| ())];
+    web.json(&steam::search_url(), &steam_found(&gift))
+        .json(&steam::items_url(&["4242"]), &steam_items(&gift));
     let offers = discover(&web).await.offers;
     let offer = |store| offers.iter().find(|o| o.store == store).unwrap();
     let targets = [
         (offer(StoreId::Epic), epic::FEED_URL.to_owned()),
         (offer(StoreId::Gog), gog::PAGE_URL.to_owned()),
         (offer(StoreId::Gog), gog::section_url(GOG_SECTION)),
-        (offer(StoreId::Steam), steam::details_url("4242")),
+        (offer(StoreId::Steam), steam::items_url(&["4242"])),
     ];
     for (offer, url) in targets {
         web.calls.lock().unwrap().clear();
