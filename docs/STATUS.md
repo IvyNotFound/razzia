@@ -10,11 +10,11 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 
 | Lane | Brief | Vague | État |
 |---|---|---|---|
-| core | [core.md](lanes/core.md) | 1 | lancée |
+| core | [core.md](lanes/core.md) | 1 | **terminée et fusionnée** |
 | discovery | [discovery.md](lanes/discovery.md) | 1 | **terminée et fusionnée** |
 | ui | [ui.md](lanes/ui.md) | 1 | direction B choisie (grandes jaquettes 4:5, une action à la fois), écrans en cours |
 | system | [system.md](lanes/system.md) | 1 | lancée |
-| stores | à écrire | 2 : GOG, puis Steam, puis Epic | attend le cycle des offres de core |
+| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | lancée |
 | review | à écrire | avant chaque fusion touchant stores, sessions ou IPC, et avant la livraison | |
 
 **Solliciter l'auteur seulement pour :** la direction visuelle, le premier ajout réel de chaque boutique (avec lui devant l'écran), et toute remise en cause des règles non négociables.
