@@ -1,0 +1,8 @@
+{
+  "name": "razzia-outils",
+  "private": true,
+  "description": "Outil de build de l'installateur, hors de l'application",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

@@ -1,0 +1,299 @@
+//! Preuve qu'une page de boutique ne peut rien appeler.
+//! Deux niveaux : la vraie ACL sur un moteur simulé, puis une page distante dans WebView2.
+
+use crate::{commands, window::LABEL};
+use razzia_contracts::api::AppApi;
+use razzia_fakes::{FakeApi, scenario::Scenario};
+use serde_json::{Value, json};
+use std::{
+    io::{Read, Write},
+    net::TcpListener,
+    sync::{Arc, mpsc},
+    time::{Duration, Instant},
+};
+use tauri::{
+    Builder, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    ipc::{CallbackFn, InvokeBody},
+    test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
+    webview::InvokeRequest,
+};
+
+const LOCAL: &str = "http://tauri.localhost/index.html";
+const STORES: [&str; 4] = [
+    "https://store.epicgames.com/fr/p/un-jeu",
+    "https://www.gog.com/en/",
+    "https://store.steampowered.com/app/1/",
+    "http://tauri.localhost.evil.com/",
+];
+
+/// Toutes les commandes d'`AppApi`, avec des arguments valides.
+fn commands() -> Vec<(&'static str, Value)> {
+    let settings = json!(Scenario::Active.snapshot(Default::default()).settings);
+    vec![
+        ("get_snapshot", json!({})),
+        ("get_history", json!({})),
+        ("check_now", json!({})),
+        ("set_paused", json!({ "paused": true })),
+        ("login", json!({ "store": "epic" })),
+        ("logout", json!({ "store": "epic" })),
+        ("open_offer", json!({ "offer": "epic:inconnue" })),
+        ("save_settings", json!({ "settings": settings })),
+    ]
+}
+
+/// Commandes internes de Tauri qu'une page hostile essaierait en premier.
+fn core_commands() -> Vec<(&'static str, Value)> {
+    let any = json!({ "kind": "Any" });
+    vec![
+        (
+            "plugin:event|listen",
+            json!({ "event": "snapshot", "target": any, "handler": 1 }),
+        ),
+        (
+            "plugin:event|emit",
+            json!({ "event": "snapshot", "payload": {} }),
+        ),
+        ("plugin:window|get_all_windows", json!({})),
+        ("plugin:window|close", json!({ "label": "main" })),
+        (
+            "plugin:webview|create_webview_window",
+            json!({ "options": { "label": "main" } }),
+        ),
+        ("plugin:app|version", json!({})),
+        ("plugin:path|resolve_directory", json!({ "directory": 1 })),
+    ]
+}
+
+fn app_api() -> Arc<dyn AppApi> {
+    Arc::new(FakeApi::new(Scenario::Active, None))
+}
+
+fn call(
+    webview: &WebviewWindow<MockRuntime>,
+    url: &str,
+    (cmd, args): (&str, Value),
+) -> Result<Value, Value> {
+    let request = InvokeRequest {
+        cmd: cmd.into(),
+        callback: CallbackFn(0),
+        error: CallbackFn(1),
+        url: url.parse().unwrap(),
+        body: InvokeBody::Json(args),
+        headers: Default::default(),
+        invoke_key: INVOKE_KEY.into(),
+    };
+    get_ipc_response(webview, request).map(|body| body.deserialize().unwrap())
+}
+
+fn refused(result: Result<Value, Value>) -> bool {
+    matches!(result, Err(Value::String(e)) if e.contains("not allowed"))
+}
+
+#[test]
+fn only_the_local_main_window_can_call_commands() {
+    let app = commands::register(mock_builder())
+        .manage(app_api())
+        .build(tauri::generate_context!())
+        .unwrap();
+    let open = |label| {
+        WebviewWindowBuilder::new(&app, label, WebviewUrl::default())
+            .build()
+            .unwrap()
+    };
+    let main = open(LABEL);
+    let store = open("store-epic");
+
+    for command in commands() {
+        let name = command.0;
+        let allowed = call(&main, LOCAL, command.clone());
+        assert!(
+            !refused(allowed),
+            "{name} doit marcher depuis la fenêtre locale"
+        );
+        assert!(
+            refused(call(&store, LOCAL, command.clone())),
+            "{name} depuis une autre fenêtre, même locale"
+        );
+        for url in STORES {
+            assert!(
+                refused(call(&store, url, command.clone())),
+                "{name} depuis {url}"
+            );
+            assert!(
+                refused(call(&main, url, command.clone())),
+                "{name} depuis {url} affichée dans la fenêtre principale"
+            );
+        }
+    }
+    for command in core_commands() {
+        let name = command.0;
+        if name != "plugin:event|listen" {
+            assert!(
+                refused(call(&main, LOCAL, command.clone())),
+                "{name} : hors capacité"
+            );
+        }
+        assert!(refused(call(&store, STORES[0], command.clone())), "{name}");
+        assert!(refused(call(&main, STORES[0], command)), "{name}");
+    }
+    let unknown = call(&main, LOCAL, ("signal", json!({ "signal": "Shutdown" })));
+    assert!(refused(unknown), "signal n'est pas une commande");
+}
+
+/// Essaie tout ce qu'une page peut essayer, puis renvoie le résultat au serveur local.
+const HOSTILE_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><script>
+(async () => {
+  const commands = __COMMANDS__;
+  const ipc = window.__TAURI_INTERNALS__;
+  const out = { bridge: !!ipc, invoke: {}, raw: {} };
+  const settle = p => Promise.race([
+    p.then(v => 'ACCEPTÉ ' + JSON.stringify(v), e => 'refusé : ' + (e?.message ?? e)),
+    new Promise(r => setTimeout(r, 3000, 'sans réponse')),
+  ]);
+  for (const [cmd, args] of commands) {
+    out.invoke[cmd] = ipc ? await settle(ipc.invoke(cmd, args)) : 'absent';
+    out.raw[cmd] = await settle(fetch('http://ipc.localhost/' + encodeURIComponent(cmd), {
+      method: 'POST', body: JSON.stringify(args),
+      headers: { 'Content-Type': 'application/json', 'Tauri-Callback': '1', 'Tauri-Error': '2', 'Tauri-Invoke-Key': 'devinée' },
+    }).then(async r => { if (!r.ok) throw new Error(r.status); return r.text(); }));
+  }
+  await fetch('/resultat', { method: 'POST', body: JSON.stringify(out) });
+})();
+</script>"#;
+
+/// Sert la page hostile et rend le premier résultat reçu.
+fn hostile_server() -> (u16, mpsc::Receiver<Value>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let mut all = commands();
+    all.extend(core_commands());
+    let page = HOSTILE_PAGE.replace("__COMMANDS__", &json!(all).to_string());
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0; 4096];
+            let body = loop {
+                let n = stream.read(&mut chunk).unwrap_or(0);
+                request.extend_from_slice(&chunk[..n]);
+                let text = String::from_utf8_lossy(&request).into_owned();
+                let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                    if n == 0 {
+                        break String::new();
+                    }
+                    continue;
+                };
+                let length = head
+                    .lines()
+                    .filter_map(|l| l.split_once(':'))
+                    .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+                    .map_or(0, |(_, v)| v.trim().parse().unwrap());
+                if body.len() >= length || n == 0 {
+                    break body.to_owned();
+                }
+            };
+            if request.starts_with(b"POST /resultat") {
+                let _ = tx.send(serde_json::from_str(&body).unwrap());
+            }
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}",
+                page.len()
+            );
+        }
+    });
+    (port, rx)
+}
+
+fn eval(window: &WebviewWindow, js: &str) -> Value {
+    let (tx, rx) = mpsc::channel();
+    window
+        .eval_with_callback(js, move |v| drop(tx.send(v)))
+        .unwrap();
+    let text = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    serde_json::from_str(&text).unwrap_or(Value::Null)
+}
+
+/// Vrai WebView2, fenêtres cachées, profil jetable, aucun accès à Internet.
+#[test]
+fn a_remote_page_in_webview2_gets_nothing() {
+    let profile = std::env::temp_dir().join(format!("razzia-isolation-{}", std::process::id()));
+    let app = commands::register(Builder::default().any_thread())
+        .manage(app_api())
+        .build(tauri::generate_context!())
+        .unwrap();
+    let handle = app.handle().clone();
+    let directory = profile.clone();
+    let checks = std::thread::spawn(move || {
+        // Quoi qu'il arrive, la boucle principale doit s'arrêter.
+        struct Stop(tauri::AppHandle);
+        impl Drop for Stop {
+            fn drop(&mut self) {
+                self.0.exit(0);
+            }
+        }
+        let _stop = Stop(handle.clone());
+        let open = |label: &str, url| {
+            WebviewWindowBuilder::new(&handle, label, url)
+                .visible(false)
+                .data_directory(directory.clone())
+                .build()
+                .unwrap()
+        };
+
+        // Même une page distante arrivée dans la fenêtre « main » est refusée.
+        for label in ["store-epic", LABEL] {
+            let (port, results) = hostile_server();
+            let url = format!("http://127.0.0.1:{port}/").parse().unwrap();
+            let window = open(label, WebviewUrl::External(url));
+            let result = results
+                .recv_timeout(Duration::from_secs(60))
+                .expect("la page hostile n'a rien renvoyé");
+            println!("{label} : {result:#}");
+            assert_eq!(result["bridge"], json!(true), "le test ne prouverait rien");
+            for (cmd, _) in commands().into_iter().chain(core_commands()) {
+                let answer = result["invoke"][cmd].as_str().unwrap();
+                assert!(answer.contains("not allowed"), "{label} {cmd} : {answer}");
+                let raw = result["raw"][cmd].as_str().unwrap();
+                assert!(!raw.starts_with("ACCEPTÉ"), "{label} {cmd} : {raw}");
+            }
+            window.destroy().unwrap();
+            while handle.get_webview_window(label).is_some() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+
+        // Témoin : le même appel, depuis la page locale, aboutit.
+        let local = open(LABEL, WebviewUrl::App("index.html".into()));
+        let until = Instant::now() + Duration::from_secs(30);
+        loop {
+            eval(
+                &local,
+                "window.__TAURI_INTERNALS__?.invoke('get_snapshot').then(s => { window.__r = s.phase }, e => { window.__r = 'refusé : ' + e }); 0",
+            );
+            std::thread::sleep(Duration::from_millis(200));
+            match eval(&local, "window.__r ?? null") {
+                Value::Null if Instant::now() < until => continue,
+                answer => {
+                    assert_eq!(answer, json!("idle"));
+                    break;
+                }
+            }
+        }
+    });
+    let code = app.run_return(|_, event| {
+        if let RunEvent::ExitRequested {
+            api, code: None, ..
+        } = event
+        {
+            api.prevent_exit();
+        }
+    });
+    checks.join().unwrap();
+    assert_eq!(code, 0);
+    let _ = std::fs::remove_dir_all(profile);
+}
