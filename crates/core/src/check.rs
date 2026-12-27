@@ -18,8 +18,9 @@ const MAX_RETRIES: i64 = 3;
 /// Filet de sécurité : un connecteur bloqué ne doit pas figer l'application. Les fenêtres
 /// ouvertes pour l'utilisateur n'ont pas de limite.
 const STORE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
-/// Le jeu met parfois quelques secondes à apparaître dans la bibliothèque.
-const POSSESSION_DELAYS: [u64; 4] = [0, 3, 10, 30];
+/// Secondes entre deux relectures, soit 5 s, 15 s, 45 s, 2 min et 5 min après le clic : GOG a mis
+/// environ une minute à lister un jeu dont la commande existait déjà.
+const POSSESSION_DELAYS: [u64; 5] = [5, 10, 30, 75, 180];
 
 type Result<T, E = DbError> = std::result::Result<T, E>;
 

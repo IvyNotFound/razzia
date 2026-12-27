@@ -5,6 +5,7 @@ use crate::Clock;
 use chrono::TimeDelta;
 use razzia_contracts::{DRY_RUN, api::*, money::Money, offer::*, proof::FreeProof, store::*};
 use razzia_fakes::Call;
+use std::{sync::atomic::Ordering, time::Duration};
 
 fn total(raw: Option<&str>) -> FreeProof {
     FreeProof::Total {
@@ -246,7 +247,29 @@ async fn a_network_cut_after_the_click_is_never_clicked_again() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_lost_answer_is_still_proven_by_the_library() {
+async fn a_game_listed_late_is_acquired_and_stays_claiming_meanwhile() {
+    let (world, offer) = one_epic_offer();
+    world.epic.late_reads.store(2, Ordering::Relaxed);
+    let b = world.start();
+    while b.clicks() == 0 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    let reads = b.epic.count(Call::Owns);
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    assert_eq!(b.epic.count(Call::Owns), reads + 2);
+    assert_eq!(b.state(&offer), state(OfferState::Claiming));
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert_eq!(b.epic.count(Call::Owns), reads + 3);
+    assert_eq!(b.state(&offer), state(OfferState::Acquired));
+    b.next_check().await;
+    assert_eq!(b.clicks(), 1);
+    assert_eq!(b.epic.count(Call::Claim), 1);
+    let titles = vec![offer.title.clone()];
+    assert_eq!(b.shell.notices(), [Notice::Acquired { titles }]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lost_answer_is_proven_by_the_library_then_settled() {
     let (world, offer) = one_epic_offer();
     world
         .epic
@@ -255,7 +278,11 @@ async fn a_lost_answer_is_still_proven_by_the_library() {
     let b = world.start();
     b.first_check().await;
     assert_eq!(b.state(&offer), state(OfferState::Acquired));
+    let calls = b.epic.fake.calls();
+    assert!(calls.ends_with(&[Call::FinalClick, Call::Owns, Call::Settle]));
+    b.next_check().await;
     assert_eq!(b.clicks(), 1);
+    assert_eq!(b.epic.count(Call::Claim), 1);
 }
 
 #[tokio::test(start_paused = true)]

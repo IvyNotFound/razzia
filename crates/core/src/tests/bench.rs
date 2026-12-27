@@ -112,6 +112,8 @@ pub struct Probe {
     hang: Mutex<Option<Point>>,
     reached: Notify,
     before_permit: Mutex<Option<Hook>>,
+    /// Relectures après le clic qui ne voient pas encore le jeu.
+    pub late_reads: AtomicUsize,
 }
 
 impl Probe {
@@ -121,6 +123,7 @@ impl Probe {
             hang: Mutex::new(None),
             reached: Notify::new(),
             before_permit: Mutex::new(None),
+            late_reads: AtomicUsize::new(0),
         }
     }
 
@@ -203,7 +206,13 @@ impl Store for Probe {
             Point::OwnsBeforeClaim
         })
         .await;
-        self.fake.owns(a, o).await
+        let seen = self.fake.owns(a, o).await;
+        let late = self.late_reads.load(Ordering::Relaxed);
+        if clicked && late > 0 {
+            self.late_reads.store(late - 1, Ordering::Relaxed);
+            return Ok(Ownership::NotOwned);
+        }
+        seen
     }
 
     async fn claim(
@@ -357,9 +366,9 @@ impl std::ops::Deref for Bench {
 }
 
 impl Bench {
-    /// Laisse passer le premier contrôle.
+    /// Laisse passer le premier contrôle, relectures après clic comprises.
     pub async fn first_check(&self) {
-        minutes(3).await;
+        minutes(8).await;
     }
 
     /// Laisse passer un contrôle normal.
