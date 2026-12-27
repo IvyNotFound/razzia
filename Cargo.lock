@@ -2477,7 +2477,6 @@ dependencies = [
  "async-trait",
  "chrono",
  "razzia-contracts",
- "razzia-fakes",
  "serde",
  "serde_json",
  "tauri",

@@ -1,0 +1,378 @@
+//! Une page de boutique : lecture, états communs à toutes les boutiques, clic final.
+//!
+//! Les scripts ne font que relever des textes et des états ; c'est Rust qui les interprète.
+//! Aucun contenu de page n'entre dans un message d'erreur ou dans le journal.
+
+use async_trait::async_trait;
+use razzia_contracts::{
+    offer::{AccountId, ActionReason, StoreId},
+    store::{FinalClickPermit, StoreError},
+};
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::Value;
+use std::time::Duration;
+use tokio::time::{Instant, sleep};
+use url::Url;
+
+const POLL: Duration = Duration::from_millis(400);
+/// Écart entre deux relevés identiques avant de tenir une page pour stable.
+const STEADY: Duration = Duration::from_millis(1500);
+/// Temps laissé à la demande pour partir après le clic : fermer plus tôt pourrait l'annuler.
+const AFTER_CLICK: Duration = Duration::from_secs(8);
+
+/// Ce qu'une boutique a le droit d'ouvrir.
+pub(crate) struct Site {
+    pub store: StoreId,
+    pub name: &'static str,
+    /// Seul hôte sur lequel les scripts s'exécutent.
+    pub host: &'static str,
+    /// Domaines autorisés, sous-domaines compris, authentification comprise.
+    pub allowed: &'static [&'static str],
+    /// Segments de chemin ou de sous-domaine interdits : panier et paiement.
+    pub blocked: &'static [&'static str],
+}
+
+impl Site {
+    pub fn allows(&self, url: &Url) -> bool {
+        let Some(host) = url.host_str() else {
+            return false;
+        };
+        let inside = |domain: &&str| {
+            host == *domain
+                || host
+                    .strip_suffix(*domain)
+                    .is_some_and(|rest| rest.ends_with('.'))
+        };
+        let mut parts = host
+            .split('.')
+            .chain(url.path_segments().into_iter().flatten());
+        url.scheme() == "https"
+            && url.port().is_none()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && self.allowed.iter().any(inside)
+            && !parts.any(|part| self.blocked.iter().any(|b| part.eq_ignore_ascii_case(b)))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum View {
+    Hidden,
+    /// L'utilisateur agit lui-même. Seul mode où une page peut ouvrir une autre fenêtre.
+    Visible,
+}
+
+#[async_trait]
+pub(crate) trait Browser: Send + Sync {
+    async fn open(
+        &self,
+        site: &'static Site,
+        account: &AccountId,
+        url: Url,
+        view: View,
+    ) -> Result<Box<dyn Page>, StoreError>;
+
+    /// Efface le profil du disque. Sans effet s'il n'existe pas.
+    async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError>;
+}
+
+/// Une fenêtre. Sa destruction ferme tout, même si l'appelant est abandonné en cours de route.
+#[async_trait]
+pub(crate) trait Page: Send + Sync {
+    /// Attend la fin du chargement, sans garantir son succès.
+    async fn goto(&self, url: Url) -> Result<(), StoreError>;
+    /// Évalue une expression synchrone. `Null` si la page n'a pas répondu.
+    async fn eval(&self, js: String) -> Value;
+    /// Se termine quand l'utilisateur ferme la fenêtre.
+    async fn closed(&self);
+    /// Google a refusé la connexion dans cette fenêtre.
+    fn google_refused(&self) -> bool;
+    /// Ferme et attend la destruction réelle.
+    async fn close(&mut self);
+}
+
+/// Preuve que le clic final a eu lieu. Obtenue seulement par [`Tab::final_click`].
+#[derive(Debug)]
+pub(crate) struct Clicked(());
+
+pub(crate) struct Tab {
+    page: Box<dyn Page>,
+    site: &'static Site,
+    patience: Duration,
+}
+
+/// Relevé commun à toutes les pages.
+#[derive(Debug, Deserialize)]
+struct Envelope {
+    protocol: String,
+    host: String,
+    status: u16,
+    /// Page d'attente de Cloudflare. Peut se terminer seule ; on ne fait qu'attendre.
+    interstitial: bool,
+    captcha: bool,
+    code: bool,
+    /// Absent hors de l'hôte de la boutique, ou si le script a échoué.
+    v: Option<Value>,
+}
+
+enum Seen {
+    Value(Value),
+    /// Rien d'utilisable pour l'instant, et l'erreur à rendre si cela dure.
+    Pending(StoreError),
+}
+
+/// `ARGS` vient toujours de `serde_json` : aucune valeur ne peut sortir de sa chaîne.
+fn wrap(site: &Site, args: &Value, body: &str) -> String {
+    format!(
+        r#"(() => {{
+const ARGS = {args};
+const shown = (e, min) => {{
+    const r = e.getBoundingClientRect();
+    return r.width > min && r.height > min && r.bottom > 0 && r.right > 0
+        && e.checkVisibility({{ opacityProperty: true, visibilityProperty: true }});
+}};
+const text = e => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const out = {{
+    protocol: location.protocol,
+    host: location.host,
+    status: performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0,
+    interstitial: typeof window._cf_chl_opt !== 'undefined' && !document.querySelector('main'),
+    captcha: [...document.querySelectorAll('iframe[src*="hcaptcha.com"], iframe[src*="recaptcha"], iframe[src*="challenges.cloudflare.com"], iframe[src*="arkoselabs.com"]')].some(f => shown(f, 60)),
+    code: [...document.querySelectorAll('input[autocomplete="one-time-code"]')].some(f => shown(f, 4)),
+}};
+if (location.origin !== 'https://{host}' || out.interstitial || out.captcha || out.code) return out;
+if (document.readyState === 'loading') return out;
+try {{ out.v = (() => {{ {body} }})() ?? null; }} catch {{}}
+return out;
+}})()"#,
+        host = site.host,
+    )
+}
+
+/// Enveloppe d'un script asynchrone. WebView2 n'attend pas les promesses : le résultat est
+/// déposé dans la page, puis relu par [`POLL_JS`].
+fn start(body: &str) -> String {
+    format!(
+        r#"window.__rz = {{}};
+const get = async (url, credentials = 'include') => {{
+    let r;
+    try {{ r = await fetch(url, {{ credentials, cache: 'no-store' }}); }} catch {{ throw 'network'; }}
+    let json = null;
+    try {{ json = await r.json(); }} catch {{}}
+    return {{ status: r.status, json }};
+}};
+(async () => {{ {body} }})().then(
+    v => {{ window.__rz = {{ v: v ?? null }}; }},
+    e => {{ window.__rz = {{ error: e === 'network' ? 'network' : 'script' }}; }});
+return true;"#
+    )
+}
+
+pub(crate) const POLL_JS: &str = "return window.__rz ?? null;";
+
+fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
+    let Ok(page) = serde_json::from_value::<Envelope>(raw) else {
+        return Ok(Seen::Pending(StoreError::Network));
+    };
+    // Page d'erreur de WebView2 : hôte introuvable, connexion coupée, certificat refusé.
+    if page.protocol == "chrome-error:" {
+        return Err(StoreError::Network);
+    }
+    if page.interstitial {
+        return Ok(Seen::Pending(StoreError::Action(ActionReason::Captcha)));
+    }
+    if page.captcha {
+        return Err(StoreError::Action(ActionReason::Captcha));
+    }
+    if page.code {
+        return Err(StoreError::Action(ActionReason::TwoFactor));
+    }
+    if page.protocol != "https:" {
+        return Ok(Seen::Pending(StoreError::Network));
+    }
+    if page.host != site.host {
+        // Un détour par la page de connexion renouvelle parfois la session sans rien demander.
+        return Ok(Seen::Pending(StoreError::Action(
+            ActionReason::SessionExpired,
+        )));
+    }
+    match page.status {
+        500..=599 => return Err(StoreError::Network),
+        403 | 429 => {
+            return Err(StoreError::StoreChanged {
+                what: "accès refusé par la boutique",
+            });
+        }
+        _ => {}
+    }
+    Ok(match page.v {
+        Some(v) => Seen::Value(v),
+        None => Seen::Pending(StoreError::StoreChanged {
+            what: "page illisible",
+        }),
+    })
+}
+
+/// Statut d'une réponse lue par `get` dans la page.
+pub(crate) fn check_status(status: u16) -> Result<(), StoreError> {
+    match status {
+        200 => Ok(()),
+        401 => Err(StoreError::Action(ActionReason::SessionExpired)),
+        500..=599 => Err(StoreError::Network),
+        _ => Err(StoreError::StoreChanged {
+            what: "réponse de la boutique",
+        }),
+    }
+}
+
+impl Tab {
+    pub fn new(page: Box<dyn Page>, site: &'static Site, patience: Duration) -> Self {
+        Self {
+            page,
+            site,
+            patience,
+        }
+    }
+
+    pub async fn goto(&self, url: Url) -> Result<(), StoreError> {
+        self.page.goto(url).await
+    }
+
+    pub async fn closed(&self) {
+        self.page.closed().await;
+    }
+
+    pub fn google_refused(&self) -> bool {
+        self.page.google_refused()
+    }
+
+    pub async fn close(mut self) {
+        self.page.close().await;
+    }
+
+    async fn look(&self, args: &Value, body: &str) -> Result<Seen, StoreError> {
+        interpret(self.site, self.page.eval(wrap(self.site, args, body)).await)
+    }
+
+    /// Relit la page jusqu'à ce que `ready` soit satisfait. `what` nomme le repère attendu.
+    pub async fn read<T: DeserializeOwned>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+        ready: impl Fn(&T) -> bool + Send + Sync,
+    ) -> Result<T, StoreError> {
+        let until = Instant::now() + self.patience;
+        loop {
+            let late = match self.look(&args, body).await? {
+                Seen::Value(v) => match serde_json::from_value::<T>(v) {
+                    Ok(v) if ready(&v) => return Ok(v),
+                    _ => StoreError::StoreChanged { what },
+                },
+                Seen::Pending(e) => e,
+            };
+            if Instant::now() >= until {
+                return Err(late);
+            }
+            sleep(POLL).await;
+        }
+    }
+
+    /// Comme [`Tab::read`], mais attend deux relevés identiques : une page qui se remplit
+    /// affiche d'abord des états par défaut.
+    pub async fn read_steady<T: DeserializeOwned + PartialEq + Send + Sync>(
+        &self,
+        what: &'static str,
+        body: &str,
+        ready: impl Fn(&T) -> bool + Send + Sync,
+    ) -> Result<T, StoreError> {
+        let until = Instant::now() + self.patience;
+        let mut last = self.read(what, Value::Null, body, &ready).await?;
+        loop {
+            sleep(STEADY).await;
+            let next = self.read(what, Value::Null, body, &ready).await?;
+            if next == last {
+                return Ok(next);
+            }
+            if Instant::now() >= until {
+                return Err(StoreError::StoreChanged { what });
+            }
+            last = next;
+        }
+    }
+
+    /// Exécute un script asynchrone, qui dispose de `get(url)`.
+    pub async fn fetch<T: DeserializeOwned>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+    ) -> Result<T, StoreError> {
+        #[derive(Deserialize)]
+        struct Reply {
+            v: Option<Value>,
+            error: Option<String>,
+        }
+        self.read::<bool>(what, args, &start(body), |started| *started)
+            .await?;
+        let reply: Reply = self
+            .read(what, Value::Null, POLL_JS, |r: &Reply| {
+                r.v.is_some() || r.error.is_some()
+            })
+            .await?;
+        if reply.error.as_deref() == Some("network") {
+            return Err(StoreError::Network);
+        }
+        reply
+            .v
+            .and_then(|v| serde_json::from_value(v).ok())
+            .ok_or(StoreError::StoreChanged { what })
+    }
+
+    /// Clic final. `body` revérifie la page et clique dans le même tour de script, puis rend
+    /// `true` ; il rend `false` sans cliquer si la page a changé depuis la preuve.
+    ///
+    /// Évalué une seule fois. Une réponse perdue compte comme un clic : `owns` conclura.
+    pub async fn final_click(
+        &self,
+        args: Value,
+        body: &str,
+        permit: FinalClickPermit,
+    ) -> Result<Clicked, StoreError> {
+        let _consumed = permit;
+        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        if raw.is_null() {
+            return Ok(Clicked(()));
+        }
+        match interpret(self.site, raw)? {
+            Seen::Value(Value::Bool(true)) => Ok(Clicked(())),
+            Seen::Pending(e @ StoreError::Action(_)) => Err(e),
+            Seen::Value(_) | Seen::Pending(_) => Err(StoreError::StoreChanged {
+                what: "page modifiée avant le clic",
+            }),
+        }
+    }
+
+    /// Laisse partir la demande. Seul un captcha ou une 2FA mérite d'être signalé : tout le
+    /// reste se lira dans la bibliothèque.
+    pub async fn after_click(&self, _: &Clicked, done: &str) -> Result<(), StoreError> {
+        let until = Instant::now() + AFTER_CLICK;
+        while Instant::now() < until {
+            sleep(POLL).await;
+            match self.look(&Value::Null, done).await {
+                Ok(Seen::Value(Value::Bool(true))) => break,
+                Err(e @ StoreError::Action(_)) => return Err(e),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Geste sans rapport avec un ajout, évalué une seule fois. Vrai s'il a eu lieu.
+    pub async fn act(&self, args: Value, body: &str) -> Result<bool, StoreError> {
+        Ok(matches!(
+            self.look(&args, body).await?,
+            Seen::Value(Value::Bool(true))
+        ))
+    }
+}
