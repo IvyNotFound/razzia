@@ -8,7 +8,7 @@ mod steam;
 
 use crate::{
     shop::{Connector, Shop},
-    tab::{Browser, POLL_JS, Page, Site, View},
+    tab::{Browser, MARK_JS, MARKED_JS, POLL_JS, Page, Site, View},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -44,6 +44,9 @@ pub(crate) struct World {
     pub opened: usize,
     pub shown: usize,
     pub erased: usize,
+    /// La navigation échoue sans quitter la page précédente.
+    pub stuck: bool,
+    marked: bool,
     pub user_closes: bool,
     pub google_refused: bool,
 }
@@ -108,12 +111,21 @@ impl Browser for FakeBrowser {
 #[async_trait]
 impl Page for FakePage {
     async fn goto(&self, url: Url) -> Result<(), StoreError> {
-        self.world.lock().unwrap().visited.push(url.into());
+        let mut world = self.world.lock().unwrap();
+        world.visited.push(url.into());
+        world.marked &= world.stuck;
         Ok(())
     }
 
     async fn eval(&self, js: String) -> Value {
         let mut world = self.world.lock().unwrap();
+        if js == MARK_JS {
+            world.marked = true;
+            return json!(true);
+        }
+        if js == MARKED_JS {
+            return json!(world.marked);
+        }
         let started = js.contains("window.__rz = {};");
         if js.contains(POLL_JS) {
             return envelope(self.host, world.pending.clone());

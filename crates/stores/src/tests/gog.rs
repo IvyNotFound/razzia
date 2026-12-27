@@ -339,6 +339,13 @@ async fn settle_unticks_what_the_claim_ticked_then_reads_again() {
     b.set(TOGGLES_JS, [now(dirty)]);
     assert_eq!(b.shop.settle(&account, &before(clean)).await, marketing);
 
+    // Le rechargement échoue : la page déjà décochée ne prouve rien.
+    let b = bench();
+    b.world.lock().unwrap().stuck = true;
+    b.set(TOGGLES_JS, [now(dirty), now(dirty), now(clean)]);
+    let out = b.shop.settle(&account, &before(clean)).await;
+    assert_eq!(out, Err(StoreError::Network));
+
     // Case disparue ou introuvable.
     let b = bench();
     b.value(TOGGLES_JS, json!([{ "key": "aaaaaaaa", "enabled": true }]));

@@ -64,7 +64,7 @@ fn order(changes: Value) -> Value {
     edit(
         json!({
             "offers": [format!("1-{REF}")], "titled": true,
-            "amounts": ["0,00 €"], "unread": 0,
+            "amounts": ["0,00 €"], "hidden": 0, "totals": [], "frames": 0, "asks": 0,
             "buttons": 1, "enabled": true, "boxes": 0,
         }),
         changes,
@@ -83,6 +83,7 @@ fn bench() -> Bench<Epic> {
     b.value(PRODUCT_JS, product(json!({})));
     b.value(ORDER_JS, order(json!({})));
     b.value(WAIVER_JS, json!({ "title": TITLE, "content": content() }));
+    b.value(COOKIES_JS, json!({ "asked": false, "refusable": false }));
     b.value(CLICK_JS, json!(true));
     b.value(DIALOG_JS, json!({ "dialog": null }));
     b.value(ACCEPT_JS, json!(true));
@@ -149,11 +150,6 @@ async fn only_a_paid_game_given_away_is_confirmed() {
             product(json!({ "missing": true, "title": null, "buttons": [] })),
             Unavailable,
         ),
-        (
-            "mauvais jeu",
-            product(json!({ "slug": "autre" })),
-            ProofMismatch,
-        ),
     ];
     for (name, page, reason) in cases {
         let b = bench();
@@ -170,6 +166,7 @@ async fn a_changed_product_page_is_an_error() {
     for page in [
         json!({}),
         product(json!({ "title": null })),
+        product(json!({ "slug": "autre" })),
         product(json!({ "buttons": ["Autre chose"] })),
         product(json!({ "buttons": ["Obtenir", "Obtenir"] })),
         product(json!({ "timeline": [] })),
@@ -223,8 +220,10 @@ async fn unknown_terms_stop_before_the_guard() {
     b.value(WAIVER_JS, json!({ "title": null, "content": null }));
     assert_eq!(b.claim(&game()).await, terms);
     let b = bench();
-    b.value(ORDER_JS, order(json!({ "boxes": 1 })));
-    assert_eq!(b.claim(&game()).await, terms);
+    for asks in [json!({ "boxes": 1 }), json!({ "asks": 1 })] {
+        b.value(ORDER_JS, order(asks));
+        assert_eq!(b.claim(&game()).await, terms);
+    }
     assert!(b.guard.proofs.lock().unwrap().is_empty());
     assert_eq!(b.count(CLICK_JS), 0);
 }
@@ -346,6 +345,9 @@ async fn another_window_after_the_click_is_never_accepted() {
         with(json!({ "boxes": 1 })),
         with(json!({ "accepts": 2 })),
         with(json!({ "buttons": ["J'accepte"] })),
+        with(
+            json!({ "buttons": ["Payer", "J'accepte"], "text": format!("{TITLE}\n\n{BODY}\n\nPayer\nJ'accepte") }),
+        ),
         with(json!({ "text": "" })),
     ] {
         let b = bench();
@@ -374,7 +376,12 @@ async fn anything_but_a_zero_total_is_refused() {
         (json!({ "amounts": ["0,00 €", "4,49 €"] }), paid),
         (json!({ "amounts": ["0,00 €", "0,00 €/mois 1"] }), paid),
         (json!({ "amounts": ["O,OO €"] }), unreadable),
-        (json!({ "unread": 1 }), unreadable),
+        (json!({ "hidden": 1 }), unreadable),
+        (json!({ "frames": 1 }), unreadable),
+        (json!({ "amounts": ["0,00 €", "0,00 €"] }), unreadable),
+        (json!({ "totals": ["0,00 €", "0,00 €"] }), unreadable),
+        (json!({ "totals": [""] }), unreadable),
+        (json!({ "totals": ["8,99 €"] }), paid),
     ] {
         let b = bench();
         b.value(ORDER_JS, order(page.clone()));
@@ -396,4 +403,50 @@ async fn a_refusal_or_a_changed_order_never_goes_further() {
     let out = b.claim(&game()).await;
     assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
     assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 0));
+}
+
+#[tokio::test(start_paused = true)]
+async fn another_game_says_nothing_about_this_one() {
+    let account = AccountId::default();
+    for label in ["Dans la bibliothèque", "Obtenir"] {
+        let b = bench();
+        b.value(
+            PRODUCT_JS,
+            product(json!({ "slug": "autre", "buttons": [label] })),
+        );
+        let owned = b.shop.owns(&account, &game()).await;
+        assert!(matches!(owned, Err(StoreError::StoreChanged { .. })));
+        let claimed = b.claim(&game()).await;
+        assert!(matches!(claimed, Err(StoreError::StoreChanged { .. })));
+        assert_eq!(b.count(CLICK_JS), 0);
+    }
+    // Page retirée : ni possédé, ni non possédé.
+    let b = bench();
+    b.value(
+        PRODUCT_JS,
+        product(json!({ "missing": true, "title": null, "buttons": [] })),
+    );
+    let owned = b.shop.owns(&account, &game()).await;
+    assert!(matches!(owned, Err(StoreError::StoreChanged { .. })));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cookie_banner_is_refused_or_stops_the_claim_before_the_guard() {
+    let state = |asked, refusable| Reply::Value(json!({ "asked": asked, "refusable": refusable }));
+    let b = bench();
+    b.set(
+        COOKIES_JS,
+        [state(true, true), state(true, true), state(false, false)],
+    );
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+
+    // Sans bouton de refus clair, ou si le refus reste sans effet.
+    for replies in [[state(true, false)], [state(true, true)]] {
+        let b = bench();
+        b.set(COOKIES_JS, replies);
+        let out = b.claim(&game()).await;
+        assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
+        assert!(b.guard.proofs.lock().unwrap().is_empty());
+        assert_eq!(b.count(CLICK_JS), 0);
+    }
 }

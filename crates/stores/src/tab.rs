@@ -79,7 +79,7 @@ pub(crate) trait Browser: Send + Sync {
 /// Une fenêtre. Sa destruction ferme tout, même si l'appelant est abandonné en cours de route.
 #[async_trait]
 pub(crate) trait Page: Send + Sync {
-    /// Attend la fin du chargement, sans garantir son succès.
+    /// Attend la fin du chargement. Erreur s'il ne se termine pas.
     async fn goto(&self, url: Url) -> Result<(), StoreError>;
     /// Évalue une expression synchrone. `Null` si la page n'a pas répondu.
     async fn eval(&self, js: String) -> Value;
@@ -168,6 +168,8 @@ return true;"#
     )
 }
 
+pub(crate) const MARK_JS: &str = "window.__rzOld = true";
+pub(crate) const MARKED_JS: &str = "window.__rzOld === true";
 pub(crate) const POLL_JS: &str = "return window.__rz ?? null;";
 
 fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
@@ -234,8 +236,21 @@ impl Tab {
         }
     }
 
+    /// Charge une autre page. L'ancienne ne doit jamais être relue à sa place : elle est marquée
+    /// avant, et la marque doit avoir disparu après.
     pub async fn goto(&self, url: Url) -> Result<(), StoreError> {
-        self.page.goto(url).await
+        if self.page.eval(MARK_JS.into()).await != Value::Bool(true) {
+            return Err(StoreError::Internal("page muette"));
+        }
+        self.page.goto(url).await?;
+        let until = Instant::now() + self.patience;
+        while self.page.eval(MARKED_JS.into()).await != Value::Bool(false) {
+            if Instant::now() >= until {
+                return Err(StoreError::Network);
+            }
+            sleep(POLL).await;
+        }
+        Ok(())
     }
 
     pub async fn closed(&self) {

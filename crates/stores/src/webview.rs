@@ -255,8 +255,10 @@ impl Page for Window {
         self.window
             .navigate(url)
             .map_err(|_| StoreError::Internal("fenêtre fermée"))?;
-        let _ = timeout(LOAD_TIMEOUT, loads.wait_for(|n| *n > before)).await;
-        Ok(())
+        match timeout(LOAD_TIMEOUT, loads.wait_for(|n| *n > before)).await {
+            Ok(Ok(_)) => Ok(()),
+            _ => Err(StoreError::Network),
+        }
     }
 
     async fn eval(&self, js: String) -> Value {
