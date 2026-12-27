@@ -1,7 +1,8 @@
 //! Flux officiel des jeux offerts par Epic.
 //!
-//! Deux formes d'entrée :
+//! Trois formes d'entrée :
 //! - un vrai produit (`BASE_GAME`), avec son prix et ses identifiants ;
+//! - une édition ou un lot (`EDITION`, `BUNDLE`), que la page produit doit confirmer ;
 //! - pendant les fêtes, un **emplacement générique** (`OTHERS`, prix 0, compte de test d'Epic)
 //!   relié au jeu par `productSlug` seulement. Ses identifiants ne sont pas ceux du jeu :
 //!   ils ne servent jamais de `claim_ref`, et la page produit doit confirmer.
@@ -188,8 +189,9 @@ impl Element {
         best.ok_or(FailureReason::Unavailable)
     }
 
+    /// L'interface affiche les jaquettes en 4:5.
     fn cover(&self) -> Option<String> {
-        ["OfferImageWide", "DieselStoreFrontWide", "OfferImageTall"]
+        ["OfferImageTall", "OfferImageWide", "DieselStoreFrontWide"]
             .iter()
             .filter_map(|kind| self.key_images.iter().find(|i| i.r#type == *kind))
             .find_map(|i| normalize::cover_url(StoreId::Epic, &i.url))
@@ -201,8 +203,11 @@ impl Element {
         let slot =
             self.offer_type == "OTHERS" && self.categories.iter().any(|c| c.path == "freegames");
         // Un prix d'origine nul désigne un jeu gratuit en permanence.
-        let paid_game = self.offer_type == "BASE_GAME" && price.original_price > 0;
-        if !slot && !paid_game {
+        let paid = price.original_price > 0;
+        let game = paid && self.offer_type == "BASE_GAME";
+        // Le flux ne dit pas si l'édition ou le lot contient le jeu : la page produit tranchera.
+        let pack = paid && matches!(self.offer_type.as_str(), "EDITION" | "BUNDLE");
+        if !slot && !game && !pack {
             return Err(FailureReason::NotFreeToKeep);
         }
         let title = normalize::title(&self.title).ok_or(FailureReason::StoreChanged)?;
@@ -227,7 +232,7 @@ impl Element {
         };
 
         let is_id = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric());
-        let claimable = paid_game
+        let claimable = game
             && start <= now
             && price.discount_price == 0
             && self.is_code_redemption_only == Some(false)

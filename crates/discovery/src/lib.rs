@@ -70,19 +70,24 @@ impl HttpDiscovery {
 
 #[async_trait]
 impl Discovery for HttpDiscovery {
-    async fn discover(&self, now: DateTime<Utc>) -> DiscoveryReport {
+    async fn discover(&self, now: DateTime<Utc>, stores: &[StoreId]) -> DiscoveryReport {
         let http = &*self.http;
+        let active = |store| stores.contains(&store);
+        // Une requête non attendue ne part jamais.
         let (epic, gog, search, gamerpower) = tokio::join!(
-            epic::discover(http, now),
-            gog::discover(http, now),
-            steam::search(http),
-            gamerpower::signals(http, now),
+            only_if(active(StoreId::Epic), epic::discover(http, now)),
+            only_if(active(StoreId::Gog), gog::discover(http, now)),
+            only_if(active(StoreId::Steam), steam::search(http)),
+            only_if(!stores.is_empty(), gamerpower::signals(http, now, stores)),
         );
 
         let (mut app_ids, mut steam_failure) = match search {
-            Ok(ids) => (ids, None),
-            Err(e) => (vec![], Some(e.into())),
+            Some(Ok(ids)) => (ids, None),
+            Some(Err(e)) => (vec![], Some(e.into())),
+            None => (vec![], None),
         };
+        let (epic, gog) = (epic.unwrap_or_default(), gog.unwrap_or_default());
+        let gamerpower = gamerpower.unwrap_or_default();
         let from_search = app_ids.clone();
         let (steam_signals, signals): (Vec<Signal>, Vec<Signal>) = gamerpower
             .found
@@ -150,6 +155,10 @@ impl Discovery for HttpDiscovery {
         }
         Ok(confirmation)
     }
+}
+
+async fn only_if<T>(active: bool, request: impl Future<Output = T>) -> Option<T> {
+    if active { Some(request.await) } else { None }
 }
 
 fn merge_sources(offer: &mut Offer, sources: &[SourceId]) {

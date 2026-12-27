@@ -57,6 +57,7 @@ struct Product {
     title: String,
     slug: String,
     product_type: String,
+    cover_vertical: Option<String>,
     cover_horizontal: Option<String>,
     price: Price,
 }
@@ -97,10 +98,11 @@ impl Giveaway {
             product_ref: product.id.clone(),
             claim_ref: None,
             page_url: normalize::page_url(StoreId::Gog, &product.slug),
-            cover_url: product
-                .cover_horizontal
-                .as_deref()
-                .and_then(|u| normalize::cover_url(StoreId::Gog, u)),
+            // L'interface affiche les jaquettes en 4:5.
+            cover_url: [&product.cover_vertical, &product.cover_horizontal]
+                .into_iter()
+                .flatten()
+                .find_map(|u| normalize::cover_url(StoreId::Gog, u)),
             original_price: normalize::price(base_price, &base.currency),
             starts_at: None,
             ends_at: Some(end),

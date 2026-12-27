@@ -3,7 +3,10 @@
 //! Interroge les sources publiques sans compte, affiche les offres puis la réponse de `confirm`.
 
 use chrono::Utc;
-use razzia_contracts::store::{Confirmation, Discovery};
+use razzia_contracts::{
+    offer::StoreId,
+    store::{Confirmation, Discovery},
+};
 use razzia_discovery::HttpDiscovery;
 use std::time::Duration;
 
@@ -11,7 +14,7 @@ use std::time::Duration;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let discovery = HttpDiscovery::new()?;
     let now = Utc::now();
-    let report = discovery.discover(now).await;
+    let report = discovery.discover(now, &StoreId::ALL).await;
     println!(
         "{} : {} offre(s), {} source(s) en échec",
         now.format("%Y-%m-%d %H:%M UTC"),
@@ -24,6 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for offer in &report.offers {
         println!("\n{} [{:?}] {}", offer.id, offer.kind, offer.title);
         println!("  page     {}", offer.page_url);
+        println!("  jaquette {}", offer.cover_url.as_deref().unwrap_or("?"));
         println!("  sources  {:?}", offer.sources);
         println!(
             "  période  {} → {}",

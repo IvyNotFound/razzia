@@ -14,10 +14,30 @@ use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
 
-pub(crate) const LIST_URL: &str =
-    "https://www.gamerpower.com/api/filter?platform=epic-games-store.gog.steam&type=game";
 const MAX_HOPS: usize = 3;
 const MAX_LINKS: usize = 30;
+
+/// Nom de la boutique dans l'adresse, puis dans le champ `platforms`.
+fn names(store: StoreId) -> (&'static str, &'static str) {
+    match store {
+        StoreId::Epic => ("epic-games-store", "Epic Games Store"),
+        StoreId::Gog => ("gog", "GOG"),
+        StoreId::Steam => ("steam", "Steam"),
+    }
+}
+
+/// Une seule requête, limitée aux boutiques actives.
+pub(crate) fn list_url(stores: &[StoreId]) -> String {
+    let platforms: Vec<_> = StoreId::ALL
+        .into_iter()
+        .filter(|store| stores.contains(store))
+        .map(|store| names(store).0)
+        .collect();
+    format!(
+        "https://www.gamerpower.com/api/filter?platform={}&type=game",
+        platforms.join(".")
+    )
+}
 
 #[derive(Deserialize)]
 struct Entry {
@@ -65,7 +85,11 @@ impl Signal {
 }
 
 impl Entry {
-    fn is_plausible(&self, now: DateTime<Utc>) -> bool {
+    fn is_on(&self, platform: &str) -> bool {
+        self.platforms.split(',').any(|p| p.trim() == platform)
+    }
+
+    fn is_plausible(&self, now: DateTime<Utc>, stores: &[StoreId]) -> bool {
         let excluded = normalize::has_word(
             &self.title,
             &["key", "keys", "dlc", "beta", "demo", "playtest"],
@@ -73,7 +97,8 @@ impl Entry {
         let current = self.ends_before_doubt().is_some_and(|end| now < end);
         self.r#type == "Game"
             && self.status == "Active"
-            && self.platforms.split(',').any(|p| p.trim() == "PC")
+            && self.is_on("PC")
+            && stores.iter().any(|store| self.is_on(names(*store).1))
             && !excluded
             && current
     }
@@ -128,9 +153,9 @@ async fn resolve(http: &dyn Fetch, link: &str) -> Result<Option<(StoreId, String
     Ok(normalize::store_page(&url))
 }
 
-pub(crate) async fn signals(http: &dyn Fetch, now: DateTime<Utc>) -> Signals {
+pub(crate) async fn signals(http: &dyn Fetch, now: DateTime<Utc>, stores: &[StoreId]) -> Signals {
     let mut signals = Signals::default();
-    let entries = match get_json::<Value>(http, LIST_URL).await {
+    let entries = match get_json::<Value>(http, &list_url(stores)).await {
         Ok(Value::Array(entries)) => entries,
         // Réponse documentée quand il n'y a rien : `{"status":0,"status_message":"No active…"}`.
         Ok(Value::Object(o)) if o.get("status") == Some(&Value::from(0)) => return signals,
@@ -146,7 +171,7 @@ pub(crate) async fn signals(http: &dyn Fetch, now: DateTime<Utc>) -> Signals {
     let mut plausible = Vec::new();
     for entry in entries {
         match serde_json::from_value::<Entry>(entry) {
-            Ok(entry) if entry.is_plausible(now) => plausible.push(entry),
+            Ok(entry) if entry.is_plausible(now, stores) => plausible.push(entry),
             Ok(_) => {}
             Err(_) => signals.failure = Some(FailureReason::StoreChanged),
         }
@@ -154,7 +179,8 @@ pub(crate) async fn signals(http: &dyn Fetch, now: DateTime<Utc>) -> Signals {
     for entry in plausible.iter().take(MAX_LINKS) {
         tokio::time::sleep(PAUSE).await;
         match resolve(http, &entry.open_giveaway_url).await {
-            Ok(Some((store, reference))) => {
+            // Une entrée commune à plusieurs boutiques peut mener à une boutique inactive.
+            Ok(Some((store, reference))) if stores.contains(&store) => {
                 if let Some(title) = entry.clean_title() {
                     signals.found.push(Signal {
                         store,
@@ -163,7 +189,7 @@ pub(crate) async fn signals(http: &dyn Fetch, now: DateTime<Utc>) -> Signals {
                     });
                 }
             }
-            Ok(None) => {}
+            Ok(_) => {}
             Err(e) => {
                 signals.failure = Some(e.into());
                 break;
