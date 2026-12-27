@@ -11,7 +11,7 @@ import { app, login, saveSettings } from "../store";
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
 const NOTES: Record<StoreId, string> = {
-  epic: "Chaque jeu offert est ajouté à votre compte. Si Epic demande une vérification anti-robot, razzia vous prévient.",
+  epic: "Chaque jeu offert est ajouté à votre compte. razzia accepte pour vous la renonciation au droit de rétractation, seulement sur les jeux à 0 €. Si Epic demande une vérification anti-robot, il vous prévient.",
   gog: "Réclamer un cadeau abonne votre compte au marketing de GOG. razzia vous en désabonne aussitôt.",
   steam: "Les conditions de Steam interdisent l’automatisation. Vous choisissez ce que razzia fait :",
 };
@@ -41,7 +41,7 @@ function finish(): void {
       <p class="dim small">Vous vous connectez sur la vraie page de chaque boutique. razzia ne voit ni votre mot de passe ni vos codes.</p>
     </header>
 
-    <main class="stage">
+    <main class="stage" tabindex="-1">
       <Problem />
       <ul>
         <li v-for="account in snapshot.accounts" :key="account.store">

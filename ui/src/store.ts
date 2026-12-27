@@ -1,5 +1,6 @@
 import { computed, reactive, shallowRef, watch } from "vue";
 import { type Api, toApiError } from "./api";
+import { followFocus } from "./lib/focus";
 import type { ApiError, AppSnapshot, History, Settings } from "./contract/contract";
 
 export const snapshot = shallowRef<AppSnapshot | null>(null);
@@ -9,7 +10,7 @@ export const app = reactive({
   loadError: null as ApiError | null,
   historyError: null as ApiError | null,
   /** Dernière commande refusée, affichée en haut de l'écran. */
-  problem: null as ApiError | null,
+  problem: null as ApiError | "unchanged" | null,
   /** Commandes en cours : `check`, `pause`, `login:epic`, `open:<offre>`. */
   pending: new Set<string>(),
 });
@@ -73,7 +74,9 @@ watch(
   { flush: "sync" },
 );
 
-async function run(key: string, command: () => Promise<void>): Promise<boolean> {
+const run = (key: string, command: () => Promise<void>): Promise<boolean> => followFocus(() => execute(key, command));
+
+async function execute(key: string, command: () => Promise<void>): Promise<boolean> {
   if (app.pending.has(key)) return false;
   app.pending.add(key);
   app.problem = null;
@@ -92,5 +95,13 @@ export const checkNow = () => run("check", () => api.checkNow());
 export const setPaused = (paused: boolean) => run("pause", () => api.setPaused(paused));
 export const login = (store: "epic" | "gog" | "steam") => run(`login:${store}`, () => api.login(store));
 export const logout = (store: "epic" | "gog" | "steam") => run(`logout:${store}`, () => api.logout(store));
-export const openOffer = (offer: string) => run(`open:${offer}`, () => api.openOffer(offer));
+export const openOffer = (id: string) =>
+  run(`open:${id}`, async () => {
+    const find = (from: AppSnapshot | null) => from?.current.find((offer) => offer.id === id);
+    const before = find(snapshot.value);
+    await api.openOffer(id);
+    const after = find(await api.getSnapshot());
+    // Fenêtre refermée sans effet visible : le dire plutôt que de laisser l'écran inchangé.
+    if (before && after && before.state === after.state && before.action === after.action) app.problem = "unchanged";
+  });
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));

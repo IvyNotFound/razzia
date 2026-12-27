@@ -20,7 +20,7 @@ const notes = computed(() => {
   const saved = history.value?.saved ?? [];
   return {
     accueil: "",
-    historique: saved.length === 1 ? `${total(saved)} économisés` : "",
+    historique: saved.length > 1 ? `${history.value?.items.length} jeux` : saved.length === 1 ? `${total(saved)} économisés` : "",
     comptes: expired[0]
       ? `${expired.length > 1 ? expired.length : STORES[expired[0]].name} à reconnecter`
       : connected === 0
@@ -39,15 +39,15 @@ const notes = computed(() => {
       <div role="status">
         <p class="lead-title">{{ state.title }}</p>
         <p class="detail dim">{{ state.detail }}</p>
+        <p v-for="line in state.more" :key="line" class="more dim">{{ line }}</p>
       </div>
       <div class="controls">
-        <button v-if="paused" class="quiet" type="button" @click="setPaused(false)"><Icon name="play" />Reprendre</button>
-        <template v-else>
-          <button class="quiet" type="button" :aria-disabled="blocked" @click="blocked || checkNow()">
-            <Icon :name="working ? 'spin' : 'refresh'" />Contrôler
-          </button>
-          <button class="quiet" type="button" @click="setPaused(true)"><Icon name="pause" />Pause</button>
-        </template>
+        <button v-if="!paused" class="quiet" type="button" :aria-disabled="blocked" @click="blocked || checkNow()">
+          <Icon :name="working ? 'spin' : 'refresh'" />Contrôler
+        </button>
+        <button key="pause" class="quiet" type="button" @click="setPaused(!paused)">
+          <Icon :name="paused ? 'play' : 'pause'" />{{ paused ? "Reprendre" : "Pause" }}
+        </button>
       </div>
     </div>
     <nav aria-label="Écrans">
@@ -66,8 +66,9 @@ const notes = computed(() => {
 <style scoped>
 .status { margin-block: auto; }
 .detail { margin-top: 0.9rem; text-wrap: balance; }
+.more { margin-top: 0.25rem; text-wrap: balance; }
 .controls { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1.3rem; }
-.controls .quiet { padding-inline: 0.75rem; }
+.controls .quiet { padding-inline: 0.62rem; }
 nav { display: grid; gap: 0.15rem; margin: 0 -0.75rem; }
 a { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; text-decoration: none; }
 a:hover { background: #222426; }

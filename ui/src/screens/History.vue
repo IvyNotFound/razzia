@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import type { HistoryItem } from "../contract/contract";
 import Cover from "../lib/Cover.vue";
+import { followFocus } from "../lib/focus";
 import { apiErrorText, money, STORES, total } from "../lib/text";
 import { date, month } from "../lib/time";
 import { app, history, loadHistory } from "../store";
@@ -23,7 +24,7 @@ const count = computed(() => history.value?.items.length ?? 0);
   <section v-if="app.historyError && !history" role="alert">
     <h1 class="screen-title">L’historique ne s’affiche pas</h1>
     <p class="prose gap">{{ apiErrorText(app.historyError).what }}. {{ apiErrorText(app.historyError).todo }}</p>
-    <button class="quiet" type="button" @click="loadHistory()">Réessayer</button>
+    <button class="quiet" type="button" @click="followFocus(loadHistory)">Réessayer</button>
   </section>
 
   <section v-else-if="!history" aria-busy="true">

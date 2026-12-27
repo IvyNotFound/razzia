@@ -3,7 +3,7 @@ import { toApiError } from "../src/api";
 import type { AccountState, ActionReason, ApiError, FailureReason, StoreId } from "../src/contract/contract";
 import { FIXTURES } from "../src/dev/fake";
 import { accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
-import { clock, moment, month, remaining } from "../src/lib/time";
+import { clock, moment, month, past, remaining } from "../src/lib/time";
 import { parseRoute } from "../src/router";
 
 const NOW = Date.parse("2026-12-27T18:00:00Z");
@@ -17,6 +17,12 @@ test("les heures sont locales", () => {
   expect(month("2026-12-31T23:30:00Z")).toBe("Janvier 2027");
 });
 
+test("un moment passé dit son jour", () => {
+  expect(past("2026-12-27T17:48:00Z", NOW)).toBe("à 18:48");
+  expect(past("2026-12-26T17:48:00Z", NOW)).toBe("hier à 18:48");
+  expect(past("2026-12-20T17:48:00Z", NOW)).toBe("le 20 décembre à 18:48");
+});
+
 test("temps restant", () => {
   const left = (iso: string | null) => remaining(iso, NOW)?.replaceAll("\u00a0", " ");
   expect(left("2026-12-27T18:00:20Z")).toBe("1 min");
@@ -25,7 +31,7 @@ test("temps restant", () => {
   expect(left("2026-12-28T18:00:00Z")).toBe("1 j");
   expect(left("2026-12-29T11:00:00Z")).toBe("1 j 17 h");
   expect(left("2027-01-08T20:00:00Z")).toBe("12 j");
-  expect(left("2026-12-27T18:00:00Z")).toBe("terminé");
+  expect(left("2026-12-27T18:00:00Z")).toBe("terminée");
   expect(left(null)).toBeUndefined();
 });
 
@@ -39,7 +45,7 @@ test("routage : les quatre noms, sinon l'accueil", () => {
 });
 
 // `Record` : un code ajouté au contrat et oublié ici ne compile pas.
-const ACTIONS: Record<ActionReason, 0> = { session_expired: 0, captcha: 0, two_factor: 0, check_possession: 0, marketing_opt_out: 0 };
+const ACTIONS: Record<ActionReason, 0> = { session_expired: 0, captcha: 0, two_factor: 0, accept_terms: 0, check_possession: 0, marketing_opt_out: 0 };
 const FAILURES: Record<FailureReason, 0> = { total_unreadable: 0, total_not_zero: 0, proof_mismatch: 0, not_free_to_keep: 0, unavailable: 0, network: 0, store_changed: 0, internal: 0 };
 const ERRORS: Record<ApiError, 0> = { offline: 0, busy: 0, unknown_offer: 0, invalid_settings: 0, closed_by_user: 0, store_changed: 0, storage: 0, internal: 0 };
 const ACCOUNTS: Record<AccountState, 0> = { connected: 0, disconnected: 0, expired: 0, unknown: 0 };
@@ -48,7 +54,7 @@ const keys = <K extends string>(record: Record<K, 0>) => Object.keys(record) as 
 test("chaque code dit ce qui s'est passé et quoi faire", () => {
   for (const store of ["epic", "gog", "steam"] satisfies StoreId[]) {
     for (const texts of [
-      keys(ACTIONS).map((r) => actionText(r, store)),
+      keys(ACTIONS).map((r) => actionText(r, store, "auto")),
       keys(FAILURES).map((r) => failureText(r, store)),
       keys(ERRORS).map((e) => apiErrorText(e)),
     ]) {
@@ -71,17 +77,17 @@ test("une erreur hors contrat devient interne", () => {
 test("l'état tient en une phrase", () => {
   const title = (name: string) => headline(FIXTURES[name]!.snapshot, NOW).title;
   expect(title("active")).toBe("Tout est à jour");
-  expect(headline(FIXTURES.active!.snapshot, NOW).detail).toBe("Prochain contrôle à 00:48");
-  expect(title("action_required")).toBe("5 jeux attendent une action de votre part");
+  expect(headline(FIXTURES.active!.snapshot, NOW).detail).toBe("Prochain contrôle demain 00:48");
+  expect(title("action_required")).toBe("6 jeux attendent une action de votre part");
   expect(title("failures")).toBe("5 jeux n’ont pas été ajoutés");
   expect(title("checking")).toBe("Contrôle en cours");
-  expect(headline(FIXTURES.claiming!.snapshot, NOW)).toEqual({ title: "Ajout en cours", detail: "Memento Quest, sur GOG" });
+  expect(headline(FIXTURES.claiming!.snapshot, NOW)).toEqual({ title: "Ajout en cours", detail: "Memento Quest, sur GOG", more: [] });
   expect(title("paused")).toBe("En pause");
   expect(title("offline")).toBe("Hors ligne");
 });
 
 test("« à jour » seulement quand tout va bien", () => {
-  const { snapshot } = structuredClone(FIXTURES.active!);
+  const { snapshot } = structuredClone(FIXTURES.empty!);
   const title = () => headline(snapshot, NOW).title;
   snapshot.failing_stores = ["gog"];
   expect(title()).toBe("Dernier contrôle incomplet");
@@ -93,13 +99,27 @@ test("« à jour » seulement quand tout va bien", () => {
   expect(title()).toBe("Aucune boutique connectée");
 });
 
+test("un jeu qui ne sera pas ajouté n'est jamais « à jour »", () => {
+  const { snapshot } = structuredClone(FIXTURES.active!);
+  snapshot.accounts[1]!.state = "disconnected";
+  expect(headline(snapshot, NOW).title).toBe("Un jeu attend une action de votre part");
+  snapshot.phase = "paused";
+  expect(headline(snapshot, NOW).more).toEqual(["Un jeu attend une action de votre part", "Dernier contrôle à 18:48"]);
+});
+
+test("avant le premier contrôle, rien n'est « à jour »", () => {
+  const { snapshot } = structuredClone(FIXTURES.empty!);
+  snapshot.last_check_at = null;
+  expect(headline(snapshot, NOW).title).toBe("Premier contrôle à venir");
+});
+
 test("aucun ajout promis quand il n'aura pas lieu", () => {
   const { snapshot } = structuredClone(FIXTURES.active!);
   const offer = snapshot.current.find((o) => o.state === "confirmed")!;
   expect(statusText(offer, snapshot).text).toBe("Ajout au prochain contrôle");
   expect(statusText(offer, { ...snapshot, dry_run: true }).text).toBe("Prêt, pas d’ajout en simulation");
-  snapshot.accounts.find((a) => a.store === offer.store)!.state = "disconnected";
-  expect(statusText(offer, snapshot).text).toBe("GOG n’est pas connecté");
+  expect(statusText(offer, { ...snapshot, phase: "paused" }).text).toBe("Ajout après la reprise");
+  expect(statusText(offer, { ...snapshot, phase: "offline" }).text).toBe("Ajout au retour d’internet");
   snapshot.settings.modes.gog = "off";
   expect(statusText(offer, snapshot).text).toBe("GOG est désactivé");
 });

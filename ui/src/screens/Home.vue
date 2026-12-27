@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed } from "vue";
 import type { AppSnapshot, OfferView, StoreId } from "../contract/contract";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
-import { expiredStores, failureText, needsUser, statusText, STORES, taskText, titleOf } from "../lib/text";
-import { moment, remaining } from "../lib/time";
+import { expiredStores, failureText, needsLogin, needsUser, statusText, STORES, taskText, titleOf } from "../lib/text";
+import { moment, past, remaining } from "../lib/time";
 import { app, login, openOffer } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
-const end = (offer: OfferView): number => (offer.ends_at ? Date.parse(offer.ends_at) : Infinity);
+// Un abonnement à retirer n'expire pas : le jeu est déjà acquis.
+const hasDeadline = (offer: OfferView): boolean => offer.action !== "marketing_opt_out";
+const end = (offer: OfferView): number =>
+  offer.ends_at && hasDeadline(offer) ? Date.parse(offer.ends_at) : Infinity;
+const ended = (offer: OfferView): boolean => end(offer) <= app.now;
 const tasks = computed(() =>
   props.snapshot.current.filter((o) => needsUser(o, props.snapshot)).sort((a, b) => end(a) - end(b) || 0),
 );
@@ -19,7 +23,22 @@ const failed = computed(() => props.snapshot.current.filter((o) => o.state === "
 const shelf = computed(() =>
   props.snapshot.current.filter((o) => o.state !== "failed" && !needsUser(o, props.snapshot)),
 );
-const empty = computed(() => props.snapshot.current.length + props.snapshot.upcoming.length === 0);
+const empty = computed(() => {
+  const { current, upcoming, phase, last_check_at: last, failing_stores: failing, settings } = props.snapshot;
+  if (current.length + upcoming.length > 0) return null;
+  if (phase === "checking") return { what: "Recherche en cours", todo: "Les offres trouvées apparaîtront ici." };
+  if (last === null)
+    return { what: "Pas encore de contrôle", todo: "Les offres apparaîtront ici après le premier contrôle." };
+  const followed = (Object.keys(STORES) as StoreId[]).filter((store) => settings.modes[store] !== "off");
+  if (followed.length === 0)
+    return { what: "Toutes les boutiques sont désactivées", todo: "Réactivez-en une dans les réglages pour suivre ses offres." };
+  if (followed.every((store) => failing.includes(store)))
+    return { what: "Aucune boutique n’a répondu", todo: "Les offres apparaîtront ici après un contrôle réussi." };
+  return {
+    what: "Aucun jeu offert en ce moment",
+    todo: "Dès qu’un jeu payant devient gratuit à conserver sur une boutique suivie, il apparaît ici.",
+  };
+});
 
 const list = new Intl.ListFormat("fr-FR");
 const names = (stores: StoreId[]): string => list.format(stores.map((store) => STORES[store].name));
@@ -34,33 +53,33 @@ const notices = computed(() => {
           : `${names(failing)} n’ont pas répondu au dernier contrôle. Leurs offres peuvent manquer ici, razzia réessaiera au prochain.`,
     });
   const expired = expiredStores(props.snapshot).filter(
-    (store) => !tasks.value.some((o) => o.store === store && o.action === "session_expired"),
+    (store) => !tasks.value.some((o) => o.store === store && needsLogin(o, props.snapshot)),
   );
-  if (expired.length > 0)
+  for (const store of expired)
     found.push({
-      text: `${names(expired)} ${expired.length > 1 ? "ont" : "a"} fermé votre session. razzia n’y ajoute plus rien en attendant.`,
+      text: `${STORES[store].name} a fermé votre session. ${
+        props.snapshot.settings.modes[store] === "auto"
+          ? "razzia n’y ajoute plus rien en attendant."
+          : "razzia ne sait plus quels jeux vous y avez déjà."
+      }`,
       link: "Se reconnecter",
     });
-  if (accounts.every((a) => a.state === "disconnected"))
+  if (accounts.every((a) => a.state === "disconnected") && !tasks.value.some((o) => needsLogin(o, props.snapshot)))
     found.push({ text: "Aucune boutique n’est connectée. razzia repère les offres, mais ne peut rien ajouter.", link: "Connecter une boutique" });
   return found;
 });
 
 const waiting = (offer: OfferView): boolean =>
-  app.pending.has(offer.action === "session_expired" ? `login:${offer.store}` : `open:${offer.id}`);
+  app.pending.has(needsLogin(offer, props.snapshot) ? `login:${offer.store}` : `open:${offer.id}`);
 
-const root = ref<HTMLElement>();
-async function act(offer: OfferView): Promise<void> {
+function act(offer: OfferView): void {
   if (waiting(offer)) return;
-  await (offer.action === "session_expired" ? login(offer.store) : openOffer(offer.id));
-  await nextTick();
-  // Le bouton utilisé a pu disparaître : le clavier reprend sur l'action suivante.
-  if (document.activeElement === document.body) (root.value?.querySelector("button") ?? root.value)?.focus();
+  void (needsLogin(offer, props.snapshot) ? login(offer.store) : openOffer(offer.id));
 }
 </script>
 
 <template>
-  <div ref="root" class="home" tabindex="-1">
+  <div class="home">
     <h1 class="sr">Accueil</h1>
 
     <ul v-if="notices.length" class="notices">
@@ -74,13 +93,15 @@ async function act(offer: OfferView): Promise<void> {
       <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" whole />
       <div>
         <p class="dim name">{{ titleOf(first) }}</p>
-        <h2 id="todo" class="screen-title">{{ taskText(first).what }}</h2>
-        <p class="todo">{{ taskText(first).todo }}</p>
+        <h2 id="todo" class="screen-title">{{ taskText(first, snapshot).what }}</h2>
+        <p class="todo">{{ taskText(first, snapshot).todo }}</p>
         <button class="go" type="button" :aria-disabled="waiting(first)" @click="act(first)">
           <template v-if="waiting(first)">Fenêtre ouverte</template>
-          <template v-else>{{ taskText(first).button }}<Icon name="open" /></template>
+          <template v-else>{{ taskText(first, snapshot).button }}<Icon name="open" /></template>
         </button>
-        <p v-if="first.ends_at" class="dim">
+        <p v-if="!hasDeadline(first)" class="dim">Le jeu reste sur votre compte.</p>
+        <p v-else-if="first.ends_at && ended(first)" class="dim">Offre terminée {{ past(first.ends_at, app.now) }}</p>
+        <p v-else-if="first.ends_at" class="dim">
           Encore {{ remaining(first.ends_at, app.now) }}, jusqu’à {{ moment(first.ends_at, app.now) }}
         </p>
         <p v-else class="dim">Date de fin inconnue</p>
@@ -94,11 +115,11 @@ async function act(offer: OfferView): Promise<void> {
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div class="text">
             <h3 class="item-title">{{ titleOf(offer) }}</h3>
-            <p class="dim small">{{ taskText(offer).what }}</p>
+            <p class="dim small">{{ taskText(offer, snapshot).what }}</p>
           </div>
-          <span class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
+          <span v-if="hasDeadline(offer)" class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button class="quiet" type="button" :aria-disabled="waiting(offer)" @click="act(offer)">
-            {{ waiting(offer) ? "Fenêtre ouverte" : taskText(offer).button
+            {{ waiting(offer) ? "Fenêtre ouverte" : taskText(offer, snapshot).button
             }}<span class="sr"> pour {{ titleOf(offer) }}</span>
           </button>
         </li>
@@ -137,7 +158,7 @@ async function act(offer: OfferView): Promise<void> {
           <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" whole />
           <h3 class="item-title" :title="titleOf(offer)">{{ titleOf(offer) }}</h3>
           <p class="dim small">
-            {{ STORES[offer.store].name }}, {{ offer.ends_at ? `encore ${remaining(offer.ends_at, app.now)}` : "fin inconnue" }}
+            {{ STORES[offer.store].name }}, {{ ended(offer) ? "offre terminée" : offer.ends_at ? `encore ${remaining(offer.ends_at, app.now)}` : "fin inconnue" }}
           </p>
           <p class="mark small" :class="statusText(offer, snapshot).icon">
             <Icon :name="statusText(offer, snapshot).icon" />{{ statusText(offer, snapshot).text }}
@@ -163,14 +184,14 @@ async function act(offer: OfferView): Promise<void> {
 
     <section v-if="empty" class="empty">
       <div class="slots" aria-hidden="true"><i /><i /><i /></div>
-      <h2 class="screen-title">Aucun jeu offert en ce moment</h2>
-      <p class="dim prose">Dès qu’un jeu payant devient gratuit à conserver sur Epic, GOG ou Steam, il apparaît ici.</p>
+      <h2 class="screen-title">{{ empty.what }}</h2>
+      <p class="dim prose">{{ empty.todo }}</p>
     </section>
   </div>
 </template>
 
 <style scoped>
-.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem clamp(2rem, 4vw, 5rem); align-items: start; outline: none; }
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem clamp(2rem, 4vw, 5rem); align-items: start; }
 
 .notices { display: grid; gap: 0.6rem; }
 .notices li { display: flex; gap: 0.7rem; }

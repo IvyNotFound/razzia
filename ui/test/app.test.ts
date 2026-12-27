@@ -17,6 +17,7 @@ const button = (label: string) => {
   return found;
 };
 async function press(label: string): Promise<void> {
+  button(label).focus();
   button(label).click();
   await settle();
 }
@@ -89,14 +90,46 @@ test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
   expect(all("#todo")[0]!.textContent).toBe("Epic demande une vérification anti-robot");
   await press("Ouvrir Epic");
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
-  expect(text()).toContain("4 jeux attendent");
-  expect(all("#todo")[0]!.textContent).toBe("GOG vous a abonné à ses e-mails");
+  expect(text()).toContain("5 jeux attendent");
+  expect(all("#todo")[0]!.textContent).toBe("Steam a fermé votre session");
+  expect(document.activeElement?.textContent).toContain("Se reconnecter");
 });
 
 test("session expirée : le bouton reconnecte la boutique", async () => {
   const api = await open("action_required");
   await press("Se reconnecter");
   expect(api.calls).toEqual(["login steam"]);
+});
+
+test("compte absent : le jeu menacé passe en action, pas en « à jour »", async () => {
+  const api = await open("active", { account: { gog: "disconnected" } });
+  expect(text()).not.toContain("Tout est à jour");
+  await press("Se connecter");
+  expect(api.calls).toEqual(["login gog"]);
+});
+
+test("fenêtre refermée sans effet : c'est dit", async () => {
+  const api = await open("action_required");
+  api.openOffer = async () => {};
+  await press("Ouvrir Epic");
+  expect(all('[role="alert"]')[0]!.textContent).toContain("n’a pas vu de changement");
+});
+
+test("le clavier garde sa place quand un bouton disparaît", async () => {
+  await open("active", {}, "comptes");
+  await press("Se déconnecter d’Epic");
+  await press("Effacer et se déconnecter");
+  expect(document.activeElement?.textContent).toContain("Se connecter à Epic");
+  await press("Pause");
+  expect(document.activeElement?.textContent).toContain("Reprendre");
+});
+
+test("offre terminée ou abonnement : pas de fausse échéance", async () => {
+  const api = await open("action_required");
+  api.now = () => Date.parse("2027-01-02T10:00:00Z");
+  await press("Pause");
+  expect(text()).toContain("Offre terminée le 27 décembre à 22:00");
+  expect(text()).not.toMatch(/[Ee]ncore terminé/);
 });
 
 test("notification seule : l'utilisateur ajoute le jeu lui-même", async () => {

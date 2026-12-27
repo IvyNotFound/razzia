@@ -9,7 +9,7 @@ import type {
   StoreId,
   StoreMode,
 } from "../contract/contract";
-import { clock, moment } from "./time";
+import { clock, isToday, moment, past } from "./time";
 
 export const STORES: Record<StoreId, { name: string; from: string }> = {
   epic: { name: "Epic", from: "d’Epic" },
@@ -33,13 +33,16 @@ export const titleOf = (offer: OfferView): string => (offer.kind === "mystery" ?
 /** Ce qui s'est passé, puis quoi faire. */
 export type Message = { what: string; todo: string };
 
-export function actionText(reason: ActionReason, store: StoreId): Message & { button: string } {
+export function actionText(reason: ActionReason, store: StoreId, mode: StoreMode): Message & { button: string } {
   const { name } = STORES[store];
   switch (reason) {
     case "session_expired":
       return {
         what: `${name} a fermé votre session`,
-        todo: "Reconnectez-vous, razzia reprendra ensuite.",
+        todo:
+          mode === "auto"
+            ? "Reconnectez-vous, razzia reprendra ensuite."
+            : "Reconnectez-vous pour que razzia reconnaisse les jeux que vous avez déjà.",
         button: "Se reconnecter",
       };
     case "captcha":
@@ -54,6 +57,12 @@ export function actionText(reason: ActionReason, store: StoreId): Message & { bu
         todo: "Ouvrez la page, saisissez le code reçu et terminez l’ajout.",
         button: `Ouvrir ${name}`,
       };
+    case "accept_terms":
+      return {
+        what: `${name} demande d’accepter un texte`,
+        todo: "razzia ne le reconnaît pas et s’est arrêté. Ouvrez la page, lisez-le, puis terminez l’ajout si vous êtes d’accord.",
+        button: `Ouvrir ${name}`,
+      };
     case "check_possession":
       return {
         what: `${name} n’a pas confirmé l’ajout`,
@@ -62,8 +71,8 @@ export function actionText(reason: ActionReason, store: StoreId): Message & { bu
       };
     case "marketing_opt_out":
       return {
-        what: `${name} vous a abonné à ses e-mails`,
-        todo: `Le désabonnement a échoué. Décochez-les dans les réglages de votre compte ${name}.`,
+        what: `Le jeu est à vous, mais ${name} vous a abonné à ses e-mails`,
+        todo: `razzia n’a pas pu vous désabonner. Décochez-les dans les réglages de votre compte ${name}.`,
         button: `Ouvrir ${name}`,
       };
   }
@@ -175,7 +184,12 @@ export function accountText(state: AccountState, store: StoreId, mode: StoreMode
         }[mode],
       };
     case "expired":
-      return { what: "Session fermée par la boutique", todo: "Reconnectez-vous pour que razzia y reprenne son travail." };
+      return { what: "Session fermée par la boutique", todo: {
+          auto: "Reconnectez-vous pour que les ajouts reprennent.",
+          notify: "Reconnectez-vous pour que razzia reconnaisse les jeux que vous avez déjà.",
+          off: `${name} est désactivé dans les réglages.`,
+        }[mode],
+      };
     case "unknown":
       return { what: "État inconnu", todo: `${name} n’a pas répondu. razzia vérifiera au prochain contrôle.` };
   }
@@ -190,11 +204,10 @@ export function statusText(offer: OfferView, snapshot: AppSnapshot): { icon: Sta
     case "detected":
       return { icon: "clock", text: "Gratuité à vérifier" };
     case "confirmed": {
-      const account = snapshot.accounts.find((a) => a.store === offer.store)?.state;
       if (snapshot.settings.modes[offer.store] === "off") return { icon: "clock", text: `${name} est désactivé` };
       if (snapshot.dry_run) return { icon: "clock", text: "Prêt, pas d’ajout en simulation" };
-      if (account === "disconnected" || account === "expired")
-        return { icon: "clock", text: `${name} n’est pas connecté` };
+      if (snapshot.phase === "paused") return { icon: "clock", text: "Ajout après la reprise" };
+      if (snapshot.phase === "offline") return { icon: "clock", text: "Ajout au retour d’internet" };
       return { icon: "clock", text: "Ajout au prochain contrôle" };
     }
     case "claiming":
@@ -216,12 +229,31 @@ export function statusText(offer: OfferView, snapshot: AppSnapshot): { icon: Sta
 export const isManual = (offer: OfferView, snapshot: AppSnapshot): boolean =>
   offer.state === "confirmed" && snapshot.settings.modes[offer.store] === "notify";
 
-export const needsUser = (offer: OfferView, snapshot: AppSnapshot): boolean =>
-  offer.action !== null || isManual(offer, snapshot);
+/** Sans connexion, un jeu confirmé en mode automatique ne sera jamais ajouté. */
+function lacksAccount(offer: OfferView, snapshot: AppSnapshot): boolean {
+  const account = snapshot.accounts.find((a) => a.store === offer.store)?.state;
+  return (
+    offer.state === "confirmed" &&
+    snapshot.settings.modes[offer.store] === "auto" &&
+    (account === "disconnected" || account === "expired")
+  );
+}
 
-export function taskText(offer: OfferView): Message & { button: string } {
-  if (offer.action) return actionText(offer.action, offer.store);
+export const needsLogin = (offer: OfferView, snapshot: AppSnapshot): boolean =>
+  offer.action === "session_expired" || lacksAccount(offer, snapshot);
+
+export const needsUser = (offer: OfferView, snapshot: AppSnapshot): boolean =>
+  offer.action !== null || isManual(offer, snapshot) || lacksAccount(offer, snapshot);
+
+export function taskText(offer: OfferView, snapshot: AppSnapshot): Message & { button: string } {
+  if (offer.action) return actionText(offer.action, offer.store, snapshot.settings.modes[offer.store]);
   const { name } = STORES[offer.store];
+  if (lacksAccount(offer, snapshot))
+    return {
+      what: `${name} n’est pas connecté, ce jeu ne sera pas ajouté`,
+      todo: `Connectez-vous pour que razzia l’ajoute, ou désactivez ${name} dans les réglages.`,
+      button: "Se connecter",
+    };
   return {
     what: `Gratuit sur ${name}, à vous de l’ajouter`,
     todo: "Ouvrez la page et ajoutez-le à votre compte.",
@@ -231,10 +263,9 @@ export function taskText(offer: OfferView): Message & { button: string } {
 
 function nextCheck(snapshot: AppSnapshot, now: number): string {
   const next = snapshot.next_check_at;
-  if (next === null) return "Aucun contrôle prévu";
-  const wait = Date.parse(next) - now;
-  if (wait <= 0) return "Contrôle imminent";
-  return `Prochain contrôle à ${wait < 86_400_000 ? clock(next) : moment(next, now)}`;
+  if (next === null) return snapshot.last_check_at === null ? "razzia le lancera dès que possible" : "Aucun contrôle prévu";
+  if (Date.parse(next) <= now) return "Contrôle imminent";
+  return `Prochain contrôle ${isToday(next, now) ? `à ${clock(next)}` : moment(next, now)}`;
 }
 
 /** Boutiques suivies dont la session est fermée. */
@@ -248,31 +279,47 @@ function accountsTitle(snapshot: AppSnapshot): string | null {
   return snapshot.accounts.every((a) => a.state === "disconnected") ? "Aucune boutique connectée" : null;
 }
 
-/** L'état de razzia en une phrase, et sa suite. */
-export function headline(snapshot: AppSnapshot, now: number): { title: string; detail: string } {
+function tasksTitle(snapshot: AppSnapshot): string | null {
+  const tasks = snapshot.current.filter((o) => needsUser(o, snapshot));
+  const n = tasks.length;
+  if (n === 0) return null;
+  if (tasks.every((o) => isManual(o, snapshot)))
+    return n === 1 ? "Un jeu à récupérer vous-même" : `${n} jeux à récupérer vous-même`;
+  return n === 1 ? "Un jeu attend une action de votre part" : `${n} jeux attendent une action de votre part`;
+}
+
+/** Échecs que l'utilisateur peut encore rattraper. */
+function failuresTitle(snapshot: AppSnapshot): string | null {
+  const n = snapshot.current.filter((o) => o.failure && failureText(o.failure, o.store).open).length;
+  if (n === 0) return null;
+  return n === 1 ? "Un jeu n’a pas été ajouté" : `${n} jeux n’ont pas été ajoutés`;
+}
+
+/** L'état de razzia en une phrase, sa suite, et ce que la phase ferait oublier. */
+export function headline(snapshot: AppSnapshot, now: number): { title: string; detail: string; more: string[] } {
+  const last = snapshot.last_check_at;
+  const tasks = tasksTitle(snapshot);
+  const waiting = tasks ? [tasks] : [];
+  const stopped = [...waiting, last ? `Dernier contrôle ${past(last, now)}` : "Aucun contrôle pour l’instant"];
   switch (snapshot.phase) {
     case "checking":
-      return { title: "Contrôle en cours", detail: "razzia interroge les boutiques" };
+      return { title: "Contrôle en cours", detail: "razzia interroge les boutiques", more: waiting };
     case "claiming": {
       const offer = snapshot.current.find((o) => o.state === "claiming");
-      return { title: "Ajout en cours", detail: offer ? `${titleOf(offer)}, sur ${STORES[offer.store].name}` : "" };
+      return { title: "Ajout en cours", detail: offer ? `${titleOf(offer)}, sur ${STORES[offer.store].name}` : "", more: waiting };
     }
     case "paused":
-      return { title: "En pause", detail: "Aucun contrôle ni ajout avant la reprise" };
+      return { title: "En pause", detail: "Aucun contrôle ni ajout avant la reprise", more: stopped };
     case "offline":
-      return { title: "Hors ligne", detail: "razzia reprendra au retour d’internet" };
+      return { title: "Hors ligne", detail: "razzia reprendra au retour d’internet", more: stopped };
     case "idle": {
-      const tasks = snapshot.current.filter((o) => needsUser(o, snapshot));
-      const failed = snapshot.current.filter((o) => o.state === "failed").length;
-      const n = tasks.length;
-      let title = "Tout est à jour";
-      if (n > 0 && tasks.every((o) => isManual(o, snapshot)))
-        title = n === 1 ? "Un jeu à récupérer vous-même" : `${n} jeux à récupérer vous-même`;
-      else if (n > 0)
-        title = n === 1 ? "Un jeu attend une action de votre part" : `${n} jeux attendent une action de votre part`;
-      else if (failed > 0) title = failed === 1 ? "Un jeu n’a pas été ajouté" : `${failed} jeux n’ont pas été ajoutés`;
-      else title = accountsTitle(snapshot) ?? (snapshot.failing_stores.length > 0 ? "Dernier contrôle incomplet" : title);
-      return { title, detail: nextCheck(snapshot, now) };
+      const title =
+        tasks ??
+        failuresTitle(snapshot) ??
+        accountsTitle(snapshot) ??
+        (last === null ? "Premier contrôle à venir" : null) ??
+        (snapshot.failing_stores.length > 0 ? "Dernier contrôle incomplet" : "Tout est à jour");
+      return { title, detail: nextCheck(snapshot, now), more: [] };
     }
   }
 }

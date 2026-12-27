@@ -17,6 +17,15 @@ export function month(iso: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** Un moment passé : « à 18:48 », « hier à 18:48 », « le 20 décembre à 18:48 ». */
+export function past(iso: string, now: number): string {
+  const end = midnightAfter(Date.parse(iso));
+  if (end > now) return `à ${clock(iso)}`;
+  return midnightAfter(end) > now ? `hier à ${clock(iso)}` : `le ${date(iso)} à ${clock(iso)}`;
+}
+
+export const isToday = (iso: string, now: number): boolean => midnightAfter(Date.parse(iso)) === midnightAfter(now);
+
 function midnightAfter(time: number): number {
   const day = new Date(time);
   day.setHours(24, 0, 0, 0);
@@ -46,5 +55,5 @@ function duration(ms: number): string {
 export function remaining(iso: string | null, now: number): string | null {
   if (iso === null) return null;
   const ms = Date.parse(iso) - now;
-  return ms > 0 ? duration(ms) : "terminé";
+  return ms > 0 ? duration(ms) : "terminée";
 }

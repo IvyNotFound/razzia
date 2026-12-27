@@ -2,7 +2,7 @@
 import { nextTick, ref } from "vue";
 import type { AccountView, AppSnapshot, StoreId } from "../contract/contract";
 import { accountText, MODES, STORES } from "../lib/text";
-import { moment } from "../lib/time";
+import { past } from "../lib/time";
 import { app, login, logout } from "../store";
 
 defineProps<{ snapshot: AppSnapshot }>();
@@ -44,14 +44,14 @@ function confirm(): void {
           </p>
           <p v-else class="dim small">
             {{ MODES[snapshot.settings.modes[account.store]]
-            }}<template v-if="account.checked_at">, vérifié à {{ moment(account.checked_at, app.now) }}</template>
+            }}<template v-if="account.checked_at">, vérifié {{ past(account.checked_at, app.now) }}</template>
           </p>
         </template>
       </div>
       <div class="buttons">
         <button
           v-if="account.state !== 'connected'"
-          :class="account.state === 'expired' && !busy(account) ? 'go' : 'quiet'"
+          :class="account.state === 'expired' && snapshot.settings.modes[account.store] !== 'off' && !busy(account) ? 'go' : 'quiet'"
           type="button"
           :aria-disabled="busy(account)"
           @click="busy(account) || login(account.store)"
@@ -76,8 +76,8 @@ function confirm(): void {
     <template v-if="leaving">
       <h2 id="leave" class="screen-title">Se déconnecter {{ STORES[leaving].from }} ?</h2>
       <p>
-        razzia efface de ce PC votre session et toutes les données de navigation {{ STORES[leaving].from }}. Pour reprendre les
-        ajouts, il faudra vous reconnecter.
+        razzia efface de ce PC votre session et toutes les données de navigation {{ STORES[leaving].from }}. Pour
+        que razzia y ait de nouveau accès, il faudra vous reconnecter.
       </p>
       <p class="dim">Les jeux déjà récupérés restent sur votre compte.</p>
       <div class="choice">

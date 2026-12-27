@@ -9,7 +9,7 @@ const props = defineProps<{ snapshot: AppSnapshot }>();
 
 const copy = (settings: Settings): Settings => structuredClone(toRaw(settings));
 const draft = ref(copy(props.snapshot.settings));
-const saved = ref(false);
+const outcome = ref<"" | "saved" | "refused">("");
 let waiting = 0;
 let queue = Promise.resolve();
 
@@ -25,12 +25,12 @@ watch(
 function save(): void {
   const wanted = structuredClone(toRaw(draft.value));
   waiting++;
-  saved.value = false;
+  outcome.value = "";
   queue = queue.then(async () => {
     const ok = await saveSettings(wanted);
     waiting--;
     if (!ok) draft.value = copy(props.snapshot.settings);
-    else if (waiting === 0) saved.value = true;
+    if (waiting === 0) outcome.value = ok ? "saved" : "refused";
   });
 }
 
@@ -52,7 +52,9 @@ const intervals = computed(() => {
 <template>
   <header>
     <h1 class="screen-title">Réglages</h1>
-    <p class="dim" role="status">{{ saved ? "Enregistré" : "Chaque changement est enregistré aussitôt." }}</p>
+    <p class="dim" role="status">{{
+      { "": "Chaque changement est enregistré aussitôt.", saved: "Enregistré", refused: "Le dernier changement n’a pas été enregistré." }[outcome]
+    }}</p>
   </header>
 
   <section>
@@ -130,4 +132,11 @@ input[role="switch"] {
 input[role="switch"]::before { content: ""; display: block; width: 0.9rem; height: 0.9rem; margin: calc(0.3rem - 1.5px); border-radius: 50%; background: var(--dim); transition: translate 0.12s, background 0.12s; }
 input[role="switch"]:checked { border-color: var(--accent); background: var(--accent); }
 input[role="switch"]:checked::before { translate: 1.2rem; background: var(--on-accent); }
+
+@media (forced-colors: active) {
+  input[role="switch"] { forced-color-adjust: none; border-color: ButtonText; background: Canvas; }
+  input[role="switch"]::before { background: ButtonText; }
+  input[role="switch"]:checked { border-color: Highlight; background: Highlight; }
+  input[role="switch"]:checked::before { background: HighlightText; }
+}
 </style>

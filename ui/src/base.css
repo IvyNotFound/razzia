@@ -74,9 +74,10 @@ main:focus-visible { outline: none; }
   background: var(--side);
 }
 .stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: safe center;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  min-width: 0;
   gap: 2rem;
   padding: 1.8rem clamp(1.8rem, 3.6vw, 6rem);
 }
@@ -103,7 +104,7 @@ main:focus-visible { outline: none; }
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  border: 0;
+  border: 1px solid transparent; /* visible en couleurs forcées */
   border-radius: 8px;
   text-decoration: none;
   transition: background 0.12s;
@@ -117,6 +118,12 @@ main:focus-visible { outline: none; }
 @media (max-width: 760px) {
   .split { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; height: auto; }
+}
+
+@media (forced-colors: active) {
+  .icon { color: CanvasText !important; }
+  nav [aria-current], .modes .on { border: 1px solid Highlight; }
+  .side { border-right: 1px solid CanvasText; }
 }
 
 @media (prefers-reduced-motion: reduce) {
