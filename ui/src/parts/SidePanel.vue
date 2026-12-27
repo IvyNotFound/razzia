@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import type { AppSnapshot } from "../contract/contract";
+import Icon from "../lib/Icon.vue";
+import { panelPose } from "../lib/mascot";
+import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
+import { route, ROUTES } from "../router";
+import { app, checkNow, history, setPaused } from "../store";
+import Mascot from "./Mascot.vue";
+import Simulation from "./Simulation.vue";
+
+const props = defineProps<{ snapshot: AppSnapshot }>();
+const state = computed(() => headline(props.snapshot, app.now));
+const pose = computed(() => panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null));
+const paused = computed(() => props.snapshot.phase === "paused");
+const working = computed(() => ["checking", "claiming"].includes(props.snapshot.phase) || app.pending.has("check"));
+const blocked = computed(() => working.value || props.snapshot.phase === "offline");
+
+const notes = computed(() => {
+  const accounts = props.snapshot.accounts;
+  const expired = expiredStores(props.snapshot);
+  const connected = accounts.filter((a) => canLogin(a.store) && a.state === "connected").length;
+  const saved = history.value?.saved ?? [];
+  return {
+    accueil: "",
+    historique: saved.length > 1 ? `${history.value?.items.length} jeux` : saved.length === 1 ? `${total(saved)} économisés` : "",
+    comptes: expired[0]
+      ? `${expired.length > 1 ? expired.length : STORES[expired[0]].name} à reconnecter`
+      : connected === 0
+        ? "Aucun connecté"
+        : `${connected} connecté${connected > 1 ? "s" : ""}`,
+    reglages: "",
+  };
+});
+</script>
+
+<template>
+  <header class="side">
+    <p class="brand">razzia</p>
+    <Simulation v-if="snapshot.dry_run" />
+    <Mascot v-if="pose" class="pose" :pose="pose" />
+    <div class="status">
+      <div role="status">
+        <p class="lead-title">{{ state.title }}</p>
+        <p class="detail dim">{{ state.detail }}</p>
+        <p v-for="line in state.more" :key="line" class="more dim">{{ line }}</p>
+      </div>
+      <div class="controls">
+        <button v-if="!paused" class="quiet" type="button" :aria-disabled="blocked" @click="blocked || checkNow()">
+          <Icon :name="working ? 'spin' : 'refresh'" />Contrôler
+        </button>
+        <button key="pause" class="quiet" type="button" @click="setPaused(!paused)">
+          <Icon :name="paused ? 'play' : 'pause'" />{{ paused ? "Reprendre" : "Pause" }}
+        </button>
+      </div>
+    </div>
+    <nav aria-label="Écrans">
+      <a
+        v-for="item in ROUTES"
+        :key="item.name"
+        :href="`#/${item.name}`"
+        :aria-current="route === item.name ? 'page' : undefined"
+      >
+        {{ item.title }}<small v-if="notes[item.name]" class="dim">{{ notes[item.name] }}</small>
+      </a>
+    </nav>
+  </header>
+</template>
+
+<style scoped>
+/* Le raton prend la place qui reste, et s'efface plutôt que de pousser le texte. */
+.pose { flex: 0 1 auto; width: auto; max-width: 100%; height: clamp(9rem, 24vh, 15rem); min-height: 0; margin-top: auto; }
+.pose + .status { margin-top: -0.4rem; }
+.status { flex: none; margin-block: auto; }
+.detail { margin-top: 0.9rem; text-wrap: balance; }
+.more { margin-top: 0.25rem; text-wrap: balance; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1.3rem; }
+.controls .quiet { padding-inline: 0.62rem; }
+nav { display: grid; gap: 0.15rem; margin: 0 -0.75rem; }
+a { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; text-decoration: none; }
+a:hover { background: #222426; }
+a[aria-current] { background: var(--lift); font-weight: 600; }
+a:focus-visible { outline-offset: -2px; }
+small { font-size: 0.86rem; font-weight: 400; white-space: nowrap; }
+</style>

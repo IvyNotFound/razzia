@@ -1,0 +1,362 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createApp } from "vue";
+import App from "../src/App.vue";
+import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
+import { ROUTES } from "../src/router";
+import { connect } from "../src/store";
+
+let stop = (): void => {};
+const warnings: unknown[] = [];
+
+const settle = () => new Promise((done) => setTimeout(done, 5));
+const text = () => document.body.textContent!.replace(/\s+/g, " ").trim();
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+const button = (label: string) => {
+  const found = all("button").find((b) => b.textContent!.replace(/\s+/g, " ").includes(label));
+  if (!found) throw new Error(`bouton absent : ${label}`);
+  return found;
+};
+async function press(label: string): Promise<void> {
+  button(label).focus();
+  button(label).click();
+  await settle();
+}
+async function go(name: string): Promise<void> {
+  location.hash = `#/${name}`;
+  dispatchEvent(new Event("hashchange"));
+  await settle();
+}
+async function open(scenario: string, options: Options = {}, route = "accueil") {
+  const api = fakeApi(scenario, options);
+  const app = createApp(App);
+  app.config.warnHandler = (message) => warnings.push(message);
+  app.config.errorHandler = (error) => warnings.push(error);
+  app.mount(document.body.appendChild(document.createElement("div")));
+  const disconnect = connect(api);
+  stop = () => {
+    disconnect();
+    app.unmount();
+  };
+  await go(route);
+  return api;
+}
+
+beforeEach(() => {
+  document.body.innerHTML = "";
+  warnings.length = 0;
+  localStorage.clear();
+  vi.stubGlobal("scrollTo", () => {});
+});
+afterEach(() => {
+  stop();
+  expect(warnings).toEqual([]);
+});
+
+test.each(Object.keys(FIXTURES))("%s : chaque écran s'affiche", async (scenario) => {
+  for (const { name } of ROUTES) {
+    await open(scenario, {}, name);
+    expect(text()).not.toMatch(/undefined|null|NaN|Invalid|\[object/);
+    expect(all("h1")).toHaveLength(1);
+    for (const control of all("button, a, input, select"))
+      expect(
+        control.textContent!.trim() || control.getAttribute("aria-label") || document.querySelector(`label[for="${control.id}"]`) || control.closest("label"),
+      ).toBeTruthy();
+    stop();
+  }
+  await open(scenario);
+});
+
+test("un clic sur une notification change d'écran", async () => {
+  await open("active");
+  await go("comptes");
+  expect(all("h1")[0]!.textContent).toBe("Comptes");
+  expect(all('nav [aria-current="page"]').map((a) => a.textContent)).toEqual([expect.stringContaining("Comptes")]);
+  await go("nimporte");
+  expect(all("h1")[0]!.textContent).toBe("Accueil");
+});
+
+test("chargement, puis erreur au démarrage avec nouvel essai", async () => {
+  await open("active", { load: "wait" });
+  expect(text()).toContain("Ouverture de razzia");
+  stop();
+  const api = await open("active", { load: "storage" });
+  expect(text()).toContain("Les données de razzia sont illisibles");
+  api.getSnapshot = async () => api.snapshot();
+  await press("Réessayer");
+  expect(text()).toContain("Tout est à jour");
+});
+
+test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
+  const api = await open("action_required");
+  expect(all("#todo")[0]!.textContent).toBe("Epic demande une vérification anti-robot");
+  await press("Ouvrir Epic");
+  expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
+  expect(text()).toContain("5 jeux attendent");
+  expect(all("#todo")[0]!.textContent).toBe("Gratuit sur Steam, à vous de l’ajouter");
+  expect(document.activeElement?.textContent).toContain("Ouvrir Steam");
+});
+
+test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () => {
+  await open("active", { account: { epic: "expired" } });
+  expect(text()).toContain("Epic a fermé votre session");
+  stop();
+  const api = await open("action_required");
+  expect(text()).not.toContain("Se reconnecter");
+  api.openOffer = async () => {};
+  await press("Ouvrir Steam");
+  expect(text()).toContain("razzia ne voit pas votre bibliothèque Steam");
+});
+
+test("compte absent : le jeu menacé passe en action, pas en « à jour »", async () => {
+  const api = await open("active", { account: { gog: "disconnected" } });
+  expect(text()).not.toContain("Tout est à jour");
+  await press("Se connecter");
+  expect(api.calls).toEqual(["login gog"]);
+});
+
+test("fenêtre refermée sans effet : c'est dit", async () => {
+  const api = await open("action_required");
+  api.openOffer = async () => {};
+  await press("Ouvrir Epic");
+  expect(all('[role="alert"]')[0]!.textContent).toContain("n’a pas vu de changement");
+});
+
+test("le clavier garde sa place quand un bouton disparaît", async () => {
+  await open("active", {}, "comptes");
+  await press("Se déconnecter d’Epic");
+  await press("Effacer et se déconnecter");
+  expect(document.activeElement?.textContent).toContain("Se connecter à Epic");
+  await press("Pause");
+  expect(document.activeElement?.textContent).toContain("Reprendre");
+});
+
+test("offre terminée ou abonnement : pas de fausse échéance", async () => {
+  const api = await open("action_required");
+  api.now = () => Date.parse("2027-01-02T10:00:00Z");
+  await press("Pause");
+  expect(text()).toContain("Offre terminée le 27 décembre à 22:00");
+  expect(text()).not.toMatch(/[Ee]ncore terminé/);
+});
+
+test("notification seule : l'utilisateur ajoute le jeu lui-même", async () => {
+  await open("active", { mode: { gog: "notify" } });
+  expect(text()).toContain("Un jeu à récupérer vous-même");
+  expect(text()).toContain("Gratuit sur GOG, à vous de l’ajouter");
+});
+
+test("une commande refusée s'explique, et le message se ferme", async () => {
+  await open("active", { fail: "busy" });
+  await press("Contrôler");
+  expect(all('[role="alert"]')[0]!.textContent).toContain("Une opération est déjà en cours");
+  all('[aria-label="Fermer ce message"]')[0]!.click();
+  await settle();
+  expect(all('[role="alert"]')).toHaveLength(0);
+});
+
+test("hors ligne : le contrôle est bloqué", async () => {
+  const api = await open("offline");
+  expect(button("Contrôler").getAttribute("aria-disabled")).toBe("true");
+  await press("Contrôler");
+  expect(api.calls).toEqual([]);
+});
+
+test("la déconnexion prévient et attend une confirmation", async () => {
+  const api = await open("active", {}, "comptes");
+  await press("Se déconnecter d’Epic");
+  expect(all("dialog")[0]!.textContent).toContain("efface de ce PC votre session");
+  await press("Annuler");
+  expect(api.calls).toEqual([]);
+  await press("Se déconnecter d’Epic");
+  await press("Effacer et se déconnecter");
+  expect(api.calls).toEqual(["logout epic"]);
+  expect(text()).toContain("Non connecté");
+});
+
+test("réglages : enregistrés aussitôt, dans l'ordre", async () => {
+  const api = await open("active", {}, "reglages");
+  all("#autostart")[0]!.click();
+  all("#acquired")[0]!.click();
+  await settle();
+  expect(api.calls).toHaveLength(2);
+  expect(api.snapshot().settings).toMatchObject({ autostart: false, notify_acquired: false, notify_action: true });
+  expect(text()).toContain("Enregistré");
+});
+
+test("réglage refusé : l'ancienne valeur revient", async () => {
+  await open("active", { fail: "invalid_settings" }, "reglages");
+  const box = all("#autostart")[0] as HTMLInputElement;
+  box.click();
+  await settle();
+  expect(box.checked).toBe(true);
+  expect(text()).toContain("Vos réglages précédents sont conservés");
+});
+
+test("À propos : lien actif vers GamerPower", async () => {
+  await open("active", {}, "reglages");
+  expect(all('a[href="https://www.gamerpower.com/"]')).toHaveLength(1);
+});
+
+test("tutoriel : sept étapes, rien ne s'ouvre sans clic", async () => {
+  const api = await open("onboarding");
+  const steps: [string, string, string][] = [
+    ["1 sur 7", "moi c’est razzia", "Commencer"],
+    ["2 sur 7", "aucun moyen de paiement", "Continuer"],
+    ["3 sur 7", "vous désabonne aussitôt", "Plus tard"],
+    ["4 sur 7", "droit de rétractation", "Plus tard"],
+    ["5 sur 7", "Vous l’ajoutez vous-même", "Continuer"],
+    ["6 sur 7", "petite flèche", "Continuer"],
+  ];
+  for (const [count, words, next] of steps) {
+    expect(text()).toContain(count);
+    expect(text()).toContain(words);
+    expect(text()).toContain("Passer le tutoriel");
+    expect(all("h1")).toHaveLength(1);
+    await press(next);
+  }
+  expect(text()).toContain("Pas encore connecté");
+  expect(api.calls).toEqual([]);
+  await press("Lancer la première recherche");
+  expect(api.calls.map((call) => call.split(" ")[0])).toEqual(["save_settings", "check_now"]);
+  expect(api.snapshot().settings).toMatchObject({ onboarding_done: true, modes: { epic: "auto", gog: "auto", steam: "notify" } });
+  expect(all("nav")).toHaveLength(1);
+});
+
+test("tutoriel : « Passer » mène à l'accueil sans rien ouvrir", async () => {
+  const api = await open("onboarding");
+  await press("Passer le tutoriel");
+  expect(api.snapshot().settings.onboarding_done).toBe(true);
+  expect(api.calls).toHaveLength(1);
+  expect(text()).toContain("Aucune boutique n’est connectée");
+});
+
+test("tutoriel : fermé en route, il reprend au même endroit avec ses connexions", async () => {
+  const api = await open("onboarding");
+  await press("Commencer");
+  await press("Continuer");
+  await press("Se connecter");
+  expect(api.calls).toEqual(["login gog"]);
+  expect(text()).toContain("GOG est connecté");
+  await press("Continuer");
+  stop();
+  await open("onboarding", { account: { gog: "connected" } });
+  expect(text()).toContain("4 sur 7");
+  await press("Retour");
+  expect(text()).toContain("GOG est connecté");
+});
+
+test("tutoriel : connexion annulée, en échec, en cours", async () => {
+  for (const [fail, words] of [["closed_by_user", "Connexion annulée"], ["store_changed", "La page de la boutique a changé"]] as const) {
+    localStorage.setItem("razzia.tutoriel", "2");
+    await open("onboarding", { fail });
+    await press("Se connecter");
+    expect(text()).toContain(words);
+    expect(text()).toContain("Réessayer");
+    await press("Plus tard");
+    expect(text()).not.toContain(words);
+    stop();
+  }
+  localStorage.setItem("razzia.tutoriel", "3");
+  await open("onboarding", { account: { epic: "busy" } });
+  expect(text()).toContain("Terminez dans la fenêtre d’Epic");
+  await press("Plus tard");
+  expect(text()).toContain("5 sur 7");
+});
+
+test("tutoriel : les choix de démarrage sont enregistrés aussitôt", async () => {
+  localStorage.setItem("razzia.tutoriel", "5");
+  const api = await open("onboarding");
+  all("#t-autostart")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings).toMatchObject({ autostart: false, onboarding_done: false });
+});
+
+test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
+  const api = await open("active", {}, "reglages");
+  await press("Revoir le tutoriel");
+  expect(text()).toContain("1 sur 7");
+  await press("Fermer le tutoriel");
+  expect(all("nav")).toHaveLength(1);
+  expect(api.calls).toEqual([]);
+});
+
+test("Steam : ni connexion ni mode automatique, nulle part", async () => {
+  const api = await open("active", { mode: { steam: "auto" }, account: { steam: "expired" } }, "comptes");
+  expect(all(".accounts li")[2]!.querySelectorAll("button")).toHaveLength(0);
+  expect(text()).not.toContain("Steam à reconnecter");
+  await go("reglages");
+  expect(all('input[name="mode-steam"]').map((i) => (i as HTMLInputElement).value)).toEqual(["notify", "off"]);
+  expect((all('input[name="mode-steam"]')[0] as HTMLInputElement).checked).toBe(true);
+  all("#autostart")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings.modes.steam).toBe("notify");
+});
+
+test("simulation : annoncée partout", async () => {
+  for (const scenario of ["active", "onboarding"]) {
+    await open(scenario, { dry: true });
+    expect(text()).toContain("n’ajoute aucun jeu");
+    stop();
+  }
+  await open("active");
+  expect(text()).not.toContain("n’ajoute aucun jeu");
+});
+
+test("historique : vide, en erreur, puis relu après un ajout", async () => {
+  await open("empty", {}, "historique");
+  expect(text()).toContain("Aucun jeu récupéré");
+  stop();
+  await open("active", { history: "storage" }, "historique");
+  expect(text()).toContain("L’historique ne s’affiche pas");
+  stop();
+  const api = await open("failures");
+  const reload = vi.spyOn(api, "getHistory");
+  await press("Ouvrir Epic");
+  expect(reload).toHaveBeenCalled();
+});
+
+test("jaquette en erreur : le dessin la remplace", async () => {
+  await open("active", { covers: "broken" });
+  const before = all(".shelf img").length;
+  expect(before).toBeGreaterThan(0);
+  for (const image of all(".shelf img")) image.dispatchEvent(new Event("error"));
+  await settle();
+  expect(all(".shelf img")).toHaveLength(0);
+  expect(all(".shelf .cover svg")).toHaveLength(before);
+});
+
+test("le raton : un par écran, et il rit si on le chatouille", async () => {
+  await open("active");
+  expect(all("img.mascot")).toHaveLength(1);
+  for (let i = 0; i < 5; i++) {
+    expect(all("img.mascot")[0]!.className).toContain("dort");
+    all("img.mascot")[0]!.click();
+    await settle();
+  }
+  expect(all("img.mascot")[0]!.className).toContain("rigole");
+  expect(all("img.mascot")[0]!.getAttribute("alt")).toBe("");
+  stop();
+  for (const [scenario, options, route, pose] of [
+    ["action_required", {}, "accueil", "presse"],
+    ["active", { mode: { gog: "notify" } }, "accueil", "a_toi"],
+    ["failures", {}, "accueil", "desole"],
+    ["checking", {}, "accueil", "patiente"],
+    ["claiming", {}, "accueil", "ajout"],
+    ["paused", {}, "accueil", "pause"],
+    ["offline", {}, "accueil", "debranche"],
+    ["empty", {}, "accueil", "perdu"],
+    ["active", {}, "historique", "collection"],
+    ["empty", {}, "historique", "perdu"],
+    ["active", {}, "reglages", "reflechit"],
+  ] as const) {
+    await open(scenario, options, route);
+    expect(all("img.mascot").map((i) => i.className.split(" ").find((c) => !["mascot", "pose", "big"].includes(c)))).toEqual([pose]);
+    stop();
+  }
+  await open("active");
+});
+
+test("ni v-html, ni style écrit dans un gabarit", () => {
+  const sources = import.meta.glob<string>("../src/**/*.vue", { eager: true, query: "?raw", import: "default" });
+  expect(Object.keys(sources).length).toBeGreaterThan(10);
+  for (const source of Object.values(sources)) expect(source).not.toMatch(/v-html|innerHTML|[\s"]style="/);
+});

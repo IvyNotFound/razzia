@@ -1,0 +1,155 @@
+:root {
+  --side: #161718;
+  --bg: #1e1f21;
+  --lift: #2b2d30;
+  --lift-2: #3c3f43;
+  --line: #34373a;
+  --edge: #7d8288;
+  --text: #f4f4f3;
+  --dim: #a9acb0;
+  --accent: #62d2a8;
+  --on-accent: #06231a;
+  --cover-0: #2a2c2f;
+  --cover-1: #383b3f;
+  --cover-2: #4d5156;
+  --cover-3: #7c8187;
+  --display: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html {
+  color-scheme: dark;
+  font-size: clamp(14px, 9.6px + 0.49vw, 20px);
+  background: var(--bg);
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+  color: var(--text);
+  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  line-height: 1.45;
+}
+h1, h2, h3, p, ul, dl, dd, fieldset { margin: 0; padding: 0; font: inherit; }
+fieldset { min-width: 0; border: 0; }
+ul { list-style: none; }
+button, select, input { font: inherit; color: inherit; }
+button, select, label { cursor: pointer; }
+a { color: inherit; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+main:focus-visible { outline: none; }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Deux volets ; sur un très grand écran, l'ensemble reste au centre. */
+.split {
+  display: grid;
+  grid-template-columns: clamp(16.5rem, 21vw, 28rem) minmax(0, 1fr);
+  max-width: 132rem;
+  min-height: 100vh;
+  margin: 0 auto;
+}
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  height: 100vh;
+  padding: 1.7rem clamp(1.4rem, 1.6vw, 2.4rem) 1.2rem;
+  background: var(--side);
+}
+.side::before {
+  content: "";
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: 100vw;
+  background: var(--side);
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  min-width: 0;
+  gap: 2rem;
+  padding: 1.8rem clamp(1.8rem, 3.6vw, 6rem);
+}
+
+.big { width: clamp(11rem, 17vw, 17rem); height: auto; margin-bottom: 1.4rem; }
+
+.brand { font: 700 1.15rem/1.45 var(--display); }
+.lead-title {
+  font: 600 clamp(1.9rem, 1.45rem + 0.95vw, 3rem)/1.12 var(--display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.screen-title {
+  font: 600 clamp(1.6rem, 1.2rem + 0.95vw, 2.7rem)/1.15 var(--display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.section-title { margin-bottom: 0.8rem; color: var(--dim); }
+.item-title { font: 600 1rem/1.25 var(--display); overflow-wrap: anywhere; }
+.dim { color: var(--dim); }
+.small { font-size: 0.93rem; }
+.prose { max-width: 60ch; text-wrap: pretty; }
+
+.go, .quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 1px solid transparent; /* visible en couleurs forcées */
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background 0.12s;
+}
+.go { padding: 0.7rem 1.3rem; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 1.07rem; }
+.go:hover { background: #7fe0bb; }
+.quiet { padding: 0.5rem 0.9rem; background: var(--lift); }
+.quiet:hover { background: var(--lift-2); }
+.go[aria-disabled="true"], .quiet[aria-disabled="true"] { background: var(--lift); color: var(--dim); cursor: default; }
+
+input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 2.7rem;
+  height: 1.5rem;
+  margin: 0;
+  border: 1.5px solid var(--edge);
+  border-radius: 1rem;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+input[role="switch"]::before { content: ""; display: block; width: 0.9rem; height: 0.9rem; margin: calc(0.3rem - 1.5px); border-radius: 50%; background: var(--dim); transition: translate 0.12s, background 0.12s; }
+input[role="switch"]:checked { border-color: var(--accent); background: var(--accent); }
+input[role="switch"]:checked::before { translate: 1.2rem; background: var(--on-accent); }
+
+@media (forced-colors: active) {
+  input[role="switch"] { forced-color-adjust: none; border-color: ButtonText; background: Canvas; }
+  input[role="switch"]::before { background: ButtonText; }
+  input[role="switch"]:checked { border-color: Highlight; background: Highlight; }
+  input[role="switch"]:checked::before { background: HighlightText; }
+}
+
+@media (max-width: 760px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; height: auto; }
+}
+
+@media (forced-colors: active) {
+  .icon { color: CanvasText !important; }
+  nav [aria-current], .modes .on { border: 1px solid Highlight; }
+  .side { border-right: 1px solid CanvasText; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
