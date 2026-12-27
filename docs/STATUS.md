@@ -47,7 +47,7 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 
 ## Non vérifié
 
-Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatique sur Epic, session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
+Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
 
 ## Décisions
 

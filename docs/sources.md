@@ -148,3 +148,7 @@ Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documen
 - Sous le bouton final, une mention légale dit que l'utilisateur affirme avoir plus de 18 ans, avec un lien vers le CLUF. 204 caractères, empreinte FNV-1a `4546f6e370190edc`, identique sur deux offres. L'auteur accepte que razzia la confirme pour lui.
 - Le titre est traduit sur la commande (« Messager des morts »), alors que la page produit et GamerPower donnent le titre anglais.
 - Un écran de défi est présent mais invisible (`visibility: hidden`). Il contient l'adresse IP de l'utilisateur : ne jamais journaliser le texte de cette page.
+
+## Premier ajout automatique Epic par l'application (2026-12-28)
+
+*Bunnyhop*, build d'essai limité à cette offre, auteur présent. Total `0,00 €` vérifié, clic unique, renonciation reconnue (2 boutons, 1 titre, 4 lignes) et acceptée, possession relue 9 s après la fin de la tentative. Aucun captcha. Les quatre autres offres sont restées en simulation.
