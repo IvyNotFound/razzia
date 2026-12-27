@@ -27,8 +27,11 @@ tauri-build = "2.8"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false }
 ts-rs = { version = "12", features = ["chrono-impl"] }
 url = { version = "2", features = ["serde"] }
+# Même version que celle de Tauri, pour ne pas compiler la caisse deux fois.
+windows = "0.62"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

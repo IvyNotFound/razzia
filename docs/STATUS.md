@@ -10,11 +10,11 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 
 | Lane | Brief | Vague | État |
 |---|---|---|---|
-| core | [core.md](lanes/core.md) | 1 | lancée |
-| discovery | [discovery.md](lanes/discovery.md) | 1 | lancée |
-| ui | [ui.md](lanes/ui.md) | 1 | lancée, s'arrête sur 2 directions visuelles à choisir |
+| core | [core.md](lanes/core.md) | 1 | **terminée et fusionnée** |
+| discovery | [discovery.md](lanes/discovery.md) | 1 | **terminée et fusionnée** |
+| ui | [ui.md](lanes/ui.md) | 1 | direction B choisie (grandes jaquettes 4:5, une action à la fois), écrans en cours |
 | system | [system.md](lanes/system.md) | 1 | lancée |
-| stores | à écrire | 2 : GOG, puis Steam, puis Epic | attend le cycle des offres de core |
+| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | lancée |
 | review | à écrire | avant chaque fusion touchant stores, sessions ou IPC, et avant la livraison | |
 
 **Solliciter l'auteur seulement pour :** la direction visuelle, le premier ajout réel de chaque boutique (avec lui devant l'écran), et toute remise en cause des règles non négociables.
@@ -26,13 +26,14 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 - Environnement vérifié : Rust 1.100, MSVC Build Tools 2022, WebView2 159, Node 26, Tauri 2.13.1.
 - Endpoints testés sans compte : voir [sources.md](sources.md).
 - Prototype WebView2 écrit dans `prototype/` (jetable), compilé en release.
+- Premier ajout réel GOG : commande à 0, jeu possédé, marketing retiré automatiquement. Leçons dans [sources.md](sources.md), transmises à la lane core.
 
 ## Verdict validé
 
 | Boutique | Verdict | Réserve |
 |---|---|---|
-| Epic | automatique | captcha possible au clic final : bascule alors en « action requise » |
-| GOG | automatique | preuve de gratuité et retrait du marketing à confirmer au premier ajout |
+| Epic | automatique, **ajout réel prouvé** (*The Seven Enchantments*, 2026-12-27) | aucun captcha sur cet essai, mais possible : bascule alors en « action requise » |
+| GOG | automatique, **ajout réel prouvé** (*Memoria*, 2026-12-27) | |
 | Steam | automatique possible, notification seule conseillée | les conditions de Steam interdisent l'automatisation |
 
 ## Mesures (build release du prototype)
@@ -46,7 +47,7 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 
 ## Non vérifié
 
-Ajout réel, captcha Epic au clic, session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
+Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatique sur Epic, session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
 
 ## Décisions
 
@@ -58,12 +59,19 @@ Ajout réel, captcha Epic au clic, session après redémarrage du PC, connexion 
 | 2026-12-27 | GOG : retirer automatiquement le consentement marketing après l'ajout, et prouver la gratuité sans total |
 | 2026-12-27 | Verdict validé : Epic et GOG automatiques, Steam en notification seule par défaut |
 | 2026-12-27 | GOG : la preuve « annonce et bandeau concordants » remplace le total à 0, illisible sur cette boutique |
+| 2026-12-27 | Epic : accepter automatiquement la renonciation au droit de rétractation, si le total est à 0 et le texte reconnu mot pour mot |
+| 2026-12-27 | Direction visuelle B, accent vert `#62d2a8` |
+| 2026-12-27 | Icône : raton laveur endormi sur sa manette, `docs/design/icone` |
+| 2026-12-27 | Steam : détection et notification seulement pour l'instant, ajout automatique reporté |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
 
 - Un seul endroit conclut « gratuit » : `FreeProof::verify`. Un seul délivre un clic final : le garde de `core`, après écriture en base.
 - La base interdit deux tentatives ouvertes et deux clics finals pour la même offre et le même cycle (`crates/contracts/schema/001_init.sql`).
+- Fenêtre au lancement : jamais au démarrage de Windows (argument `--hidden`), toujours sur un lancement manuel.
+- Interface : routage par hash, `#/accueil`, `#/historique`, `#/comptes`, `#/reglages`. CSP sans `'unsafe-inline'`. Liens externes en `<a href>` : l'enveloppe n'ouvre que GamerPower.com.
+- `system` appelle Windows par la caisse `windows` plutôt que par trois plugins Tauri ; tout `unsafe` reste dans un seul module.
 - `DRY_RUN = true` bloque tout clic final tant que le leader ne l'a pas levé.
 - Les types TypeScript et les états d'écran fictifs sont générés par `cargo test -p razzia-contracts -p razzia-fakes`.
 
