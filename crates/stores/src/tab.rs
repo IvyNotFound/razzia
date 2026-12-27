@@ -79,10 +79,11 @@ impl Site {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum View {
     Hidden,
-    /// Fenêtres filles permises, sans rien afficher à l'écran.
+    /// Comme `Visible`, sans rien afficher à l'écran.
     #[cfg(test)]
-    HiddenPopups,
-    /// L'utilisateur agit lui-même. Seul mode où une page peut ouvrir une autre fenêtre.
+    AsUser,
+    /// L'utilisateur agit lui-même. Seul mode où un lien « nouvelle fenêtre » est suivi, dans la
+    /// même fenêtre.
     Visible,
 }
 

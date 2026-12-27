@@ -655,10 +655,10 @@ const STATUS: &str = "
     });
     return { free: await at('/libre'), cart: await at('/cart/x'), upper: await at('/en/CheckOut'), frame };";
 
-/// Sur l'hôte de la boutique, seuls le panier et le paiement sont coupés, dans les fenêtres
-/// filles aussi. Rien ne survit à la fermeture, gestionnaire compris.
+/// Sur l'hôte de la boutique, seuls le panier et le paiement sont coupés, dans la page
+/// ouverte par un lien aussi. Rien ne survit à la fermeture, gestionnaire compris.
 #[tokio::test(flavor = "multi_thread")]
-async fn cart_requests_are_cut_in_every_window_then_everything_is_released() {
+async fn cart_requests_are_cut_and_everything_is_released_on_close() {
     let lab = Lab::new("panier");
     for path in ["/libre", "/cart/x", "/cart/cadre", "/en/CheckOut"] {
         publish(path, "servi");
@@ -666,27 +666,26 @@ async fn cart_requests_are_cut_in_every_window_then_everything_is_released() {
     let page = publish("/panier-a", "<p>a</p>");
     publish("/panier-b", "<p>b</p>");
     let expected = json!({ "free": 200, "cart": 403, "upper": 403, "frame": "" });
-    let tab = lab.tab_in(View::HiddenPopups, page).await;
+    let tab = lab.tab_in(View::AsUser, page).await;
     let seen: Value = tab.fetch("essai", Value::Null, STATUS).await.unwrap();
     assert_eq!(seen, expected);
 
-    // Refusée tant qu'un autre test crée une fenêtre.
-    let open = "window.child ??= window.open('/panier-b'); return !!window.child;";
-    for _ in 0..80 {
-        if value(&tab, open).await == json!(true) {
-            break;
-        }
-        wait(300).await;
-    }
-    wait(1500).await;
-    assert_eq!(windows("/panier-"), [false, false], "fenêtre fille cachée");
-    let js = STATUS
-        .replace("fetch(", "child.fetch(")
-        .replace("document.", "child.document.");
-    let seen: Value = tab.fetch("essai", Value::Null, &js).await.unwrap();
-    assert_eq!(seen, expected, "fenêtre fille");
-    let nested = value(&tab, "return child.open('/libre') === null;").await;
-    assert_eq!(nested, json!(true));
+    // Un lien « nouvelle fenêtre » remplace la page, s'il est permis.
+    value(&tab, "window.open('/cart/x'); return 1;").await;
+    wait(800).await;
+    assert_eq!(
+        value(&tab, "return location.pathname;").await,
+        json!("/panier-a")
+    );
+    value(&tab, "window.open('/panier-b'); return 1;").await;
+    wait(1200).await;
+    assert_eq!(
+        value(&tab, "return location.pathname;").await,
+        json!("/panier-b")
+    );
+    assert_eq!(windows("/panier-"), [false], "une seule fenêtre, cachée");
+    let seen: Value = tab.fetch("essai", Value::Null, STATUS).await.unwrap();
+    assert_eq!(seen, expected, "page ouverte par un lien");
 
     assert!(lab.alive() > 0);
     tab.close().await;

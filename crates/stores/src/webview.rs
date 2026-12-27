@@ -15,14 +15,14 @@ use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, TryLockError,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc,
     },
     time::Duration,
 };
 use tauri::{
-    AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
+    AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
     webview::{NewWindowResponse, PageLoadEvent, PermissionResponse},
 };
 use tokio::{
@@ -41,10 +41,6 @@ const ERASE_TRIES: u32 = 60;
 const ERASE_PAUSE: Duration = Duration::from_millis(250);
 /// Ceux de wry, sans l'autorisation de lire du son sans geste de l'utilisateur.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
-
-/// Une création à la fois. Une fenêtre fille naît sur le fil principal, au milieu de la création
-/// d'une autre s'il y en a une en cours : Tauri se bloque alors définitivement.
-static CREATING: Mutex<()> = Mutex::new(());
 
 static NEXT_LABEL: AtomicU64 = AtomicU64::new(0);
 
@@ -95,7 +91,6 @@ struct Shared {
     google_refused: AtomicBool,
     /// Navigations refusées, à arrêter aussi quand leur requête se présente.
     refused: Mutex<HashSet<String>>,
-    popups: Mutex<Vec<WebviewWindow>>,
 }
 
 impl Shared {
@@ -103,29 +98,17 @@ impl Shared {
         let refused = self.refused.lock().unwrap_or_else(|e| e.into_inner());
         self.site.allows_request(url) && !refused.contains(url)
     }
-
-    fn close_popups(&self) {
-        let popups = std::mem::take(&mut *self.popups.lock().unwrap_or_else(|e| e.into_inner()));
-        for popup in popups {
-            let _ = popup.destroy();
-        }
-    }
 }
 
 fn builder<'a>(
     app: &'a AppHandle,
     shared: &Arc<Shared>,
-    url: Url,
+    label: &str,
 ) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
     let site = shared.site;
     let visible = shared.view == View::Visible;
-    let label = format!(
-        "store-{}-{}",
-        site.store.as_str(),
-        NEXT_LABEL.fetch_add(1, Ordering::Relaxed)
-    );
     let nav = shared.clone();
-    WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(blank()))
         .title(format!("razzia : {}", site.name))
         .inner_size(1180.0, 860.0)
         .visible(visible)
@@ -189,41 +172,31 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
     let on_load = shared.clone();
     let on_popup = shared.clone();
     let popup_app = app.clone();
-    let _creating = CREATING.lock().unwrap_or_else(|e| e.into_inner());
-    let window = builder(app, shared, blank())
+    let label = format!(
+        "store-{}-{}",
+        shared.site.store.as_str(),
+        NEXT_LABEL.fetch_add(1, Ordering::Relaxed)
+    );
+    let popup_label = label.clone();
+    let window = builder(app, shared, &label)
         .on_page_load(move |_, load| {
             if load.event() == PageLoadEvent::Finished {
                 on_load.loads.send_modify(|n| *n += 1);
             }
         })
-        .on_new_window(move |url, features| {
-            let empty = url.as_str() == "about:blank";
-            if on_popup.view == View::Hidden || !(empty || on_popup.site.allows(&url)) {
-                return NewWindowResponse::Deny;
-            }
-            // Occupé : refuser. L'utilisateur pourra cliquer de nouveau.
-            let _creating = match CREATING.try_lock() {
-                Ok(lock) => lock,
-                Err(TryLockError::Poisoned(e)) => e.into_inner(),
-                Err(TryLockError::WouldBlock) => return NewWindowResponse::Deny,
-            };
-            // Fenêtre des connexions tierces : mêmes règles, et aucune autre à partir d'elle.
-            let popup = builder(&popup_app, &on_popup, blank())
-                .window_features(features)
-                .on_new_window(|_, _| NewWindowResponse::Deny)
-                .build();
-            match popup {
-                Ok(window) => {
-                    if !guard_requests(&window, &on_popup) {
-                        let _ = window.destroy();
-                        return NewWindowResponse::Deny;
+        .on_new_window(move |url, _| {
+            // Jamais de fenêtre fille : en créer une depuis ce gestionnaire peut figer toute
+            // l'application. La page demandée s'ouvre à la place de celle-ci, hors du fil
+            // principal, et seulement si l'utilisateur est devant.
+            if on_popup.view != View::Hidden && on_popup.site.allows(&url) {
+                let (app, label) = (popup_app.clone(), popup_label.clone());
+                tauri::async_runtime::spawn(async move {
+                    if let Some(window) = app.get_webview_window(&label) {
+                        let _ = window.navigate(url);
                     }
-                    let mut popups = on_popup.popups.lock().unwrap_or_else(|e| e.into_inner());
-                    popups.push(window.clone());
-                    NewWindowResponse::Create { window }
-                }
-                Err(_) => NewWindowResponse::Deny,
+                });
             }
+            NewWindowResponse::Deny
         })
         .build()
         .map_err(|_| StoreError::Internal("ouverture de la fenêtre"))?;
@@ -231,7 +204,6 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
             on_close.closed.send_replace(true);
-            on_close.close_popups();
         }
     });
     let window = Window {
@@ -245,7 +217,7 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
     }
 }
 
-/// Détruit la fenêtre et ses fenêtres filles dans tous les cas, abandon compris.
+/// Détruit la fenêtre dans tous les cas, abandon compris.
 struct Window {
     window: WebviewWindow,
     shared: Arc<Shared>,
@@ -253,7 +225,6 @@ struct Window {
 
 impl Drop for Window {
     fn drop(&mut self) {
-        self.shared.close_popups();
         if !*self.shared.closed.borrow() {
             let _ = self.window.destroy();
         }
@@ -277,7 +248,6 @@ impl Browser for Webviews {
             closed: watch::Sender::new(false),
             google_refused: AtomicBool::new(false),
             refused: Mutex::default(),
-            popups: Mutex::default(),
         });
         let mut loads = shared.loads.subscribe();
         let app = self.app.clone();
@@ -357,7 +327,6 @@ impl Page for Window {
     }
 
     async fn close(&mut self) {
-        self.shared.close_popups();
         if !*self.shared.closed.borrow() {
             let _ = self.window.destroy();
         }
