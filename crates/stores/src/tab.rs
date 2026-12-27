@@ -32,9 +32,48 @@ pub(crate) struct Site {
     pub blocked: &'static [&'static str],
 }
 
+/// Décode `%63` en `c`, jusqu'à ce que plus rien ne change : un serveur peut décoder deux fois.
+fn decoded(path: &str) -> String {
+    let mut bytes = path.as_bytes().to_vec();
+    loop {
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            let hex = |at: usize| bytes.get(at).and_then(|b| char::from(*b).to_digit(16));
+            match (bytes[i], hex(i + 1), hex(i + 2)) {
+                (b'%', Some(high), Some(low)) => {
+                    // Deux chiffres hexadécimaux tiennent dans un octet.
+                    out.push((high * 16 + low) as u8);
+                    i += 3;
+                }
+                (byte, ..) => {
+                    out.push(byte);
+                    i += 1;
+                }
+            }
+        }
+        if out == bytes {
+            return String::from_utf8_lossy(&out).into_owned();
+        }
+        bytes = out;
+    }
+}
+
+/// Hôte sans son point final facultatif : `www.gog.com.` désigne le même serveur.
+fn host(url: &Url) -> &str {
+    url.host_str().unwrap_or_default().trim_end_matches('.')
+}
+
+/// Une adresse telle que le serveur la voit, donc sans son fragment.
+pub(crate) fn without_fragment(url: &Url) -> String {
+    let mut url = url.clone();
+    url.set_fragment(None);
+    url.into()
+}
+
 impl Site {
     fn owns(&self, url: &Url) -> bool {
-        let host = url.host_str().unwrap_or_default();
+        let host = host(url);
         self.allowed.iter().any(|domain| {
             host == *domain
                 || host
@@ -45,10 +84,10 @@ impl Site {
 
     /// Panier ou paiement, d'après l'hôte et le chemin.
     fn is_blocked(&self, url: &Url) -> bool {
-        url.host_str()
-            .unwrap_or_default()
+        let path = decoded(url.path());
+        host(url)
             .split('.')
-            .chain(url.path_segments().into_iter().flatten())
+            .chain(path.split(['/', '\\', ';']))
             .any(|part| self.blocked.iter().any(|b| part.eq_ignore_ascii_case(b)))
     }
 
@@ -326,14 +365,15 @@ impl Tab {
     pub async fn read_steady<T: DeserializeOwned + PartialEq + Send + Sync>(
         &self,
         what: &'static str,
+        args: Value,
         body: &str,
         ready: impl Fn(&T) -> bool + Send + Sync,
     ) -> Result<T, StoreError> {
         let until = Instant::now() + self.patience;
-        let mut last = self.read(what, Value::Null, body, &ready).await?;
+        let mut last = self.read(what, args.clone(), body, &ready).await?;
         loop {
             sleep(STEADY).await;
-            let next = self.read(what, Value::Null, body, &ready).await?;
+            let next = self.read(what, args.clone(), body, &ready).await?;
             if next == last {
                 return Ok(next);
             }

@@ -18,7 +18,7 @@ use razzia_contracts::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 use tokio::time::{Instant, sleep};
 use url::Url;
 
@@ -81,12 +81,11 @@ return {
     buttons: [...document.querySelectorAll('main button[class*="sidebarBuyButton"]')].map(text),
 };"#;
 
-/// Bandeau de cookies de la boutique (OneTrust), à ne jamais confondre avec un texte à accepter.
+/// Bandeau de cookies, à ne jamais confondre avec un texte à accepter.
 macro_rules! cookies {
     () => {
         r#"
-const cookies = [...document.querySelectorAll('[id^="onetrust-"], #onetrust-consent-sdk')];
-const isCookie = e => cookies.some(c => c.contains(e));
+const isCookie = e => !!e.closest('[id^="onetrust-"], [id*="cookie" i], [class*="cookie" i]');
 const buttons = [...document.querySelectorAll('button')].filter(b => shown(b, 4));
 "#
     };
@@ -105,53 +104,86 @@ return { asked, refusable: refuse.length === 1 };"#
 
 /// Relevé de la commande, partagé par la lecture et par la revérification avant le clic.
 ///
-/// Les montants sont cherchés dans toute la page, avant tout tri. Ceux des lignes liées à un
-/// moyen de paiement sont seulement comptés : ni leur texte ni leur valeur ne sort de la page.
-/// Un prix n'est tenu pour « ancien » que si son style le barre.
+/// La règle est inversée : tout chiffre affiché doit être expliqué, sinon la commande est refusée.
+/// Sont expliqués le montant, seul sur sa ligne, le titre du jeu, une adresse e-mail, un nom de
+/// compte et une année de copyright. Le reste est seulement compté dans `unknown` : son texte ne
+/// sort pas de la page. Un prix barré, une devise inconnue ou un second montant en font partie.
 macro_rules! order {
     () => {
         concat!(
             cookies!(),
             r#"
-const private = /wallet|solde|carte|card|paypal|visa|mastercard|paiement|payment|prélev|débit|récompense|reward|@/i;
-const mark = '(?:\\p{Sc}|(?:EUR|USD|GBP|CHF|CAD|AUD|PLN)(?![A-Za-z])|euros?(?![a-z]))';
-const number = '-?(?:\\d{1,3}(?:[ .\\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,](?:\\d+|--))?';
-const money = () => new RegExp(`${number}\\s*${mark}|${mark}\\s*${number}`, 'giu');
 const clean = s => s.replace(/\s+/g, ' ').trim();
-const page = [document.body, ...[...document.querySelectorAll('*')].flatMap(e => [...(e.shadowRoot?.children ?? [])])]
-    .filter(e => !['STYLE', 'SCRIPT'].includes(e.tagName)).map(e => e.innerText ?? '').join('\n');
+const digit = /\p{N}/u;
+const roots = [document];
+for (const root of roots) for (const e of root.querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
+const every = roots.flatMap(r => [...r.querySelectorAll('*')]).filter(e => !e.closest('head, script, style, template, noscript'));
+const texts = [document.body, ...roots.slice(1).flatMap(r => [...r.children])].filter(e => !e.matches('script, style, template'));
+const page = texts.map(e => e.innerText ?? e.textContent ?? '').join('\n');
 const lines = page.split('\n').map(clean).filter(Boolean);
-const found = [...page.matchAll(money())].map(m => {
-    const end = page.indexOf('\n', m.index + m[0].length);
-    const around = page.slice(page.lastIndexOf('\n', m.index) + 1, end < 0 ? undefined : end);
-    return { amount: clean(m[0]), hidden: private.test(around) };
+const title = clean(ARGS.title);
+
+const private = /wallet|solde|carte|card|paypal|visa|mastercard|paiement|payment|prélev|débit|récompense|reward|@/i;
+const amount = /^(?:[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*(?:--)?\s?(?:\p{Sc}|[A-Z]{3})|(?:\p{Sc}|[A-Z]{3})\s?[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*)$/u;
+const account = /^\p{L}{4,}[\p{L}\p{N}_-]*$/u;
+const wording = /^(?:total|prix|montant|reste|payer|somme|solde|carte|euro|dollar|price|amount)/i;
+const known = (word, line) => !digit.test(word)
+    || (word.includes('@') && /^[^\p{Sc}]+$/u.test(word))
+    || (account.test(word) && !wording.test(word))
+    || (line.includes('©') && /^(?:19|20)\d\d(?:[-–](?:19|20)\d\d)?[.,]?$/.test(word));
+
+const amounts = [];
+// Des nombres par motif, sans contenu : de quoi comprendre un refus sans lire la page.
+const unknown = {};
+const odd = (why, n = 1) => { if (n) unknown[why] = (unknown[why] ?? 0) + n; };
+odd('invisible', /[\p{Cf}\p{Co}\p{Cn}]/u.test(page) ? 1 : 0);
+lines.forEach((line, i) => {
+    if (!digit.test(line) || (line === title && !/\p{Sc}/u.test(line))) return;
+    const mine = private.test(lines[i - 1] ?? '') && lines[i - 1] !== title && /[1-9]/.test(line);
+    if (amount.test(line) && !mine) amounts.push(line.slice(0, 40));
+    else odd('texte', line.split(' ').filter(word => !known(word, line)).length);
 });
-for (const e of document.querySelectorAll('body *')) {
-    if (!getComputedStyle(e).textDecorationLine.includes('line-through')) continue;
-    if (getComputedStyle(e.parentElement).textDecorationLine.includes('line-through')) continue;
-    const old = clean(e.innerText ?? '');
-    const at = found.findIndex(f => f.amount === old);
-    if (at >= 0) found.splice(at, 1);
+
+const opaque = e => {
+    // Un composant fermé ne se laisse pas lire. Un élément ordinaire affiche ce qu'on y met ;
+    // l'hôte d'un composant, non. L'ajout est retiré dans le même tour, sans être affiché.
+    if (e.shadowRoot || !shown(e, 0)) return false;
+    if (e.localName.includes('-')) return e.matches(':defined');
+    if (!/^(?:article|aside|blockquote|div|footer|h[1-6]|header|main|nav|p|section|span)$/.test(e.localName) || clean(e.innerText)) return false;
+    if ([...e.children].some(c => c.getClientRects().length)) return false;
+    const probe = document.createElement('span');
+    probe.textContent = 'x';
+    e.append(probe);
+    const hosted = probe.getClientRects().length === 0;
+    probe.remove();
+    return hosted;
+};
+for (const e of every) {
+    const style = getComputedStyle(e);
+    if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd('barre');
+    for (const side of ['::before', '::after']) {
+        const content = getComputedStyle(e, side).content;
+        if (/counter|attr\(/.test(content) || digit.test(content) || /\p{Sc}/u.test(content)) odd('pseudo');
+    }
+    if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
+        && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd('champ');
+    if (e.localName === 'text' && digit.test(e.textContent)) odd('dessin');
+    if (e.localName === 'canvas' && shown(e, 0)) odd('dessin');
+    if (opaque(e)) odd('ferme');
 }
-const label = /^total(?: à payer)?\s*:?\s*/i;
+
 const finals = [...document.querySelectorAll('button')].filter(b => text(b) === ARGS.button);
 const order = {
     offers: location.pathname.endsWith('/purchase') ? new URLSearchParams(location.search).getAll('offers') : [],
-    titled: lines.includes(clean(ARGS.title)),
-    amounts: found.filter(f => !f.hidden).map(f => f.amount),
-    hidden: found.filter(f => f.hidden && /[1-9]/.test(f.amount)).length,
-    totals: lines.flatMap((l, i) => {
-        if (!label.test(l)) return [];
-        const rest = l.replace(label, '');
-        if (rest && !new RegExp(`^(?:${money().source})$`, 'iu').test(rest)) return [];
-        const value = rest || lines[i + 1] || '';
-        return [private.test(value) ? '' : value.slice(0, 60)];
-    }),
-    frames: [...document.querySelectorAll('iframe, frame, object, embed')].filter(f => shown(f, 4) && !/^https:\/\/([a-z0-9-]+\.)*hcaptcha\.com\//.test(f.src ?? '')).length,
+    titled: lines.includes(title),
+    amounts,
+    unknown,
+    frames: every.filter(e => e.matches('iframe, frame, object, embed') && shown(e, 0) && !/^https:\/\/(?:[a-z0-9-]+\.)*hcaptcha\.com\//.test(e.src ?? '')).length,
     buttons: finals.length,
     enabled: finals.length === 1 && !finals[0].disabled,
-    boxes: document.querySelectorAll('input[type=checkbox]').length,
-    asks: buttons.filter(b => /accept/i.test(text(b))).length,
+    boxes: every.filter(e => e.matches('input[type=checkbox], input[type=radio]')).length,
+    cookies: buttons.filter(isCookie).length,
+    asks: buttons.filter(b => /accept/i.test(text(b)) && !isCookie(b)).length,
 };
 "#
         )
@@ -376,36 +408,39 @@ impl Product {
 pub(crate) struct Order {
     offers: Vec<String>,
     titled: bool,
-    /// Tous les montants de la page, sauf l'ancien prix barré et ceux comptés dans `hidden`.
+    /// Montants seuls sur leur ligne.
     amounts: Vec<String>,
-    /// Montants non nuls sur une ligne liée à un moyen de paiement. Jamais lus.
-    hidden: u32,
-    /// Ce qui suit chaque libellé « Total ».
-    totals: Vec<String>,
-    /// Cadres dont le contenu ne peut pas être lu.
+    /// Ce que rien n'explique, compté par motif. Jamais lu.
+    unknown: BTreeMap<String, u32>,
+    /// Cadres affichés, dont le contenu ne peut pas être lu. Le captcha connu n'en fait pas partie.
     frames: u32,
     buttons: u32,
     enabled: bool,
     boxes: u32,
-    /// Boutons « accepter » déjà affichés avant le clic.
+    /// Boutons d'un bandeau de cookies encore affiché.
+    cookies: u32,
+    /// Boutons « accepter » déjà affichés avant le clic, hors cookies.
     asks: u32,
 }
 
 impl Order {
-    /// Texte brut à soumettre au garde. Un seul montant non nul sur la page suffit à refuser, et
-    /// c'est lui qui est rendu. Au 2026-12-27, la page n'affiche qu'un montant, sans libellé
-    /// « Total » : à défaut de libellé, ce montant unique fait foi.
+    /// Texte brut à soumettre au garde : l'unique montant d'une page où tout est expliqué. Un
+    /// montant non nul est rendu dans tous les cas, pour que le refus dise pourquoi.
     pub fn total(&self) -> Option<String> {
-        if self.hidden != 0 || self.frames != 0 {
-            return None;
-        }
         if let Some(due) = self.amounts.iter().find(|a| !is_exactly_zero(a)) {
             return Some(due.clone());
         }
-        match (self.totals.as_slice(), self.amounts.as_slice()) {
-            ([total], _) => Some(total.clone()),
-            ([], [only]) => Some(only.clone()),
-            _ => None,
+        match self.amounts.as_slice() {
+            [only] if self.unknown.is_empty() && self.frames == 0 => Some(only.clone()),
+            amounts => {
+                tracing::warn!(
+                    montants = amounts.len(),
+                    cadres = self.frames,
+                    "commande Epic refusée, non expliqué : {:?}",
+                    self.unknown
+                );
+                None
+            }
         }
     }
 }
@@ -510,7 +545,12 @@ impl Epic {
     /// La page doit être celle du jeu demandé : un bouton ne vaut que pour son jeu.
     async fn product(&self, tab: &Tab, offer: &Offer) -> Result<Product, StoreError> {
         let product: Product = tab
-            .read_steady("page produit Epic", PRODUCT_JS, Product::complete)
+            .read_steady(
+                "page produit Epic",
+                Value::Null,
+                PRODUCT_JS,
+                Product::complete,
+            )
             .await?;
         if product.slug == offer.product_ref {
             Ok(product)
@@ -519,6 +559,25 @@ impl Epic {
                 what: "page d'un autre jeu",
             })
         }
+    }
+
+    /// Relevé d'une page stable, sans bandeau de cookies. Il peut s'afficher en retard : dans ce
+    /// cas, un second et dernier essai.
+    async fn order(&self, tab: &Tab, args: &Value) -> Result<Order, StoreError> {
+        for _ in 0..2 {
+            self.clear_cookies(tab).await?;
+            let order: Order = tab
+                .read_steady("bouton de commande", args.clone(), ORDER_JS, |o: &Order| {
+                    o.cookies != 0 || (o.enabled && !o.amounts.is_empty())
+                })
+                .await?;
+            if order.cookies == 0 {
+                return Ok(order);
+            }
+        }
+        Err(StoreError::StoreChanged {
+            what: "bandeau de cookies",
+        })
     }
 
     /// Écarte le bandeau de cookies en refusant, jamais en acceptant.
@@ -678,12 +737,7 @@ impl Connector for Epic {
 
         tab.goto(order_url(&gift.claim_ref)).await?;
         let args = json!({ "title": gift.title, "button": FINAL_BUTTON });
-        self.clear_cookies(tab).await?;
-        let order: Order = tab
-            .read("bouton de commande", args.clone(), ORDER_JS, |o: &Order| {
-                o.enabled && !o.amounts.is_empty()
-            })
-            .await?;
+        let order = self.order(tab, &args).await?;
         if order.offers != [format!("1-{}", gift.claim_ref)] || !order.titled {
             return refuse(FailureReason::ProofMismatch);
         }

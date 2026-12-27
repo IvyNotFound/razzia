@@ -16,7 +16,7 @@ tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 webview2-com.workspace = true
-windows.workspace = true
+windows = { workspace = true, features = ["Win32_Foundation"] }
 
 [dev-dependencies]
 # Contexte minimal pour `examples/essai.rs`, sans script de construction.

@@ -38,6 +38,7 @@ fn navigation_stays_on_the_listed_domains() {
         "https://www.gog.com/en/Cart/x",
         "https://cart.gog.com/",
         "https://payment.gog.com/x",
+        "https://www.gog.com/%63heckout",
     ] {
         assert!(!gog::SITE.allows(&url(ko)), "{ko}");
     }
@@ -200,6 +201,8 @@ fn requests_are_blocked_by_default_when_unreadable() {
     let site = &gog::SITE;
     for ok in [
         "https://www.gog.com/userData.json",
+        "https://www.gog.com/carts",
+        "https://www.gog.com/100%/x",
         "https://newassets.hcaptcha.com/x",
         "https://autre.test/cart/x",
         "blob:https://www.gog.com/1",
@@ -217,6 +220,15 @@ fn requests_are_blocked_by_default_when_unreadable() {
         "https://www.gog.com/cart/add",
         "https://cart.gog.com/",
         "https://www.gog.com/en/Checkout?x=1",
+        "https://www.gog.com/%63art/x",
+        "https://www.gog.com/%2563art/x",
+        "https://www.gog.com/cart%2Fx",
+        "https://www.gog.com/x%5Ccart",
+        "https://www.gog.com//cart",
+        "https://www.gog.com/cart;x=1",
+        "https://www.gog.com/cart#x",
+        "https://www.gog.com./cart",
+        "https://cart.gog.com./",
     ] {
         assert!(!site.allows_request(ko), "{ko}");
     }

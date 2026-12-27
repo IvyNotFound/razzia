@@ -64,7 +64,7 @@ fn order(changes: Value) -> Value {
     edit(
         json!({
             "offers": [format!("1-{REF}")], "titled": true,
-            "amounts": ["0,00 €"], "hidden": 0, "totals": [], "frames": 0, "asks": 0,
+            "amounts": ["0,00 €"], "unknown": {}, "frames": 0, "cookies": 0, "asks": 0,
             "buttons": 1, "enabled": true, "boxes": 0,
         }),
         changes,
@@ -376,12 +376,9 @@ async fn anything_but_a_zero_total_is_refused() {
         (json!({ "amounts": ["0,00 €", "4,49 €"] }), paid),
         (json!({ "amounts": ["0,00 €", "0,00 €/mois 1"] }), paid),
         (json!({ "amounts": ["O,OO €"] }), unreadable),
-        (json!({ "hidden": 1 }), unreadable),
+        (json!({ "unknown": { "texte": 1 } }), unreadable),
         (json!({ "frames": 1 }), unreadable),
         (json!({ "amounts": ["0,00 €", "0,00 €"] }), unreadable),
-        (json!({ "totals": ["0,00 €", "0,00 €"] }), unreadable),
-        (json!({ "totals": [""] }), unreadable),
-        (json!({ "totals": ["8,99 €"] }), paid),
     ] {
         let b = bench();
         b.value(ORDER_JS, order(page.clone()));
@@ -449,4 +446,31 @@ async fn a_cookie_banner_is_refused_or_stops_the_claim_before_the_guard() {
         assert!(b.guard.proofs.lock().unwrap().is_empty());
         assert_eq!(b.count(CLICK_JS), 0);
     }
+}
+
+/// Un bandeau tardif se réessaie au contrôle suivant ; un texte à accepter, non.
+#[tokio::test(start_paused = true)]
+async fn a_late_cookie_banner_is_refused_again_and_never_taken_for_terms() {
+    let with = |n| Reply::Value(order(json!({ "cookies": n })));
+    let b = bench();
+    b.set(ORDER_JS, [with(1), with(1), with(0)]);
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(b.count(COOKIES_JS), 2);
+
+    let b = bench();
+    b.set(ORDER_JS, [with(1)]);
+    let out = b.claim(&game()).await;
+    assert!(matches!(out, Err(StoreError::StoreChanged { what }) if what.contains("cookies")));
+    assert!(b.guard.proofs.lock().unwrap().is_empty());
+}
+
+/// Un montant qui change pendant le chargement n'est jamais présenté au garde.
+#[tokio::test(start_paused = true)]
+async fn the_order_is_read_once_it_stops_changing() {
+    let amount = |a: &str| Reply::Value(order(json!({ "amounts": [a] })));
+    let b = bench();
+    b.set(ORDER_JS, [amount("0,00 €"), amount("8,99 €")]);
+    let refused = stopped(FailureReason::TotalNotZero);
+    assert_eq!(b.claim(&game()).await, refused);
+    assert_eq!(b.guard.proofs.lock().unwrap().len(), 1);
 }
