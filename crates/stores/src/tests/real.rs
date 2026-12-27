@@ -186,6 +186,8 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
         "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p>© 2004-2026, Epic Games, Inc.</p>",
         "<p>Joueur123</p><p>joueur42@exemple.test</p><p>Jeu</p><p>0,00 €</p>",
         "<p>Jeu</p><p>0,00 €</p><p>Conditions commerciales</p>",
+        // Une devise en lettres est un mot entier.
+        "<p>Europe</p><p>Joueur123</p><p>Jeu</p><p>0,00 €</p><p>Union européenne</p><p>Eurogamer, dollarama</p>",
         "<p>Jeu</p><p>0,00 €</p><div style='width:9px;height:9px'></div><div><img width=9 height=9></div>",
         "<p>Jeu</p><p>0,00 €</p><input type=hidden value=42>",
         "<p>Jeu</p><p>0,00 €</p><p style='display:none'>8,99 €</p>",
@@ -400,6 +402,20 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
             "devise sans chiffre",
             format!("{z}<p>Huit euros par mois</p>"),
         ),
+        ("euros collé", format!("{z}<p>12euros</p>")),
+        ("EUR collé derrière", format!("{z}<p>8,99EUR</p>")),
+        ("EUR collé devant", format!("{z}<p>EUR8,99</p>")),
+        ("euro au singulier", format!("{z}<p>Un euro par mois</p>")),
+        ("dollars", format!("{z}<p>Dix DOLLARS</p>")),
+        ("centimes", format!("{z}<p>dix centimes</p>")),
+        (
+            "nom voisin d'une devise en lettres",
+            format!("{z}<p>Aide</p><p>Quelconque12</p><p>Un euro</p>"),
+        ),
+        (
+            "autre titre avec Euro",
+            format!("{z}<p>Euro Truck Simulator 2</p>"),
+        ),
         ("symbole seul", format!("{z}<p>par mois : €</p>")),
         (
             "puce",
@@ -495,11 +511,15 @@ async fn titles_that_look_private_are_still_found() {
         "Discarded",
         "Cartel Tycoon",
         "Monument Valley 3",
+        "Euro Truck Simulator 2",
+        "Euro",
     ]
     .iter()
     .enumerate()
     {
-        let body = format!("<h1>{title}</h1><p>0,00 €</p>");
+        let body = format!(
+            "<p>Joueur123</p><h1>{title}</h1><img alt='{title}' width=9 height=9><p>0,00 €</p>"
+        );
         let path = format!("/t{i}/purchase?offers=1-aaaa-bbbb");
         let (seen, total) = order(&lab, &path, title, &body).await;
         let seen = serde_json::to_value(seen).unwrap();
@@ -516,6 +536,16 @@ async fn titles_that_look_private_are_still_found() {
         ("1999", "<p>1999</p><p>8,99 €</p><p>0,00 €</p>"),
         ("Jeu 8,99", "<p>Jeu 8,99</p><p>0,00 €</p>"),
         ("12 EUR", "<p>12 EUR</p><p>0,00 €</p>"),
+        ("12euros", "<p>12euros</p><p>0,00 €</p>"),
+        ("Pack EUR8", "<p>Pack EUR8</p><p>0,00 €</p>"),
+        (
+            "Euro Truck Simulator 2",
+            "<p>Euro Truck Simulator 2 : 8</p><p>Euro Truck Simulator 2</p><p>0,00 €</p>",
+        ),
+        (
+            "Euro Truck Simulator 2",
+            "<p>Euro Truck Simulator 2</p><p>0,00 €</p><p>Total</p><p>Euro Truck Simulator 2</p>",
+        ),
         ("100 $", "<p>100 $</p><p>0,00 €</p>"),
         ("1999", "<p>1999</p><p>8,99 zł</p>"),
     ]
