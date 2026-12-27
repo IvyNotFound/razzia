@@ -129,6 +129,12 @@ impl Scenario {
                         ActionReason::CheckPossession,
                     ),
                     act(StoreId::Epic, "Petite Forge", 90, ActionReason::TwoFactor),
+                    act(
+                        StoreId::Epic,
+                        "Le Dernier Tram",
+                        94,
+                        ActionReason::AcceptTerms,
+                    ),
                 ];
                 s.accounts[2].state = AccountState::Expired;
             }

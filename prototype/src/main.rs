@@ -4,6 +4,7 @@
 //! razzia-proto check  <gog|steam|epic> [--hidden]  relit la session et la possession
 //! razzia-proto dryrun <gog|steam|epic>             décrit le dernier bouton, sans jamais cliquer
 //! razzia-proto dryrun <boutique> --url=<page> --js=<fichier>   sonde en lecture seule
+//! razzia-proto act <boutique> --url= --js= --marque=<nom>       action réelle, une seule fois
 //! razzia-proto idle                                scénario de mesure mémoire
 //!
 //! Le journal ne contient que des booléens, des compteurs, des hôtes et des libellés de boutons :
@@ -207,6 +208,10 @@ fn log(kind: &str, data: Value) {
 
 fn is_allowed(store: &Store, url: &Url) -> bool {
     let host = url.host_str().unwrap_or("");
+    // Aucun parcours utile ne passe par le panier ou le paiement de GOG.
+    if store.name == "gog" && (url.path().contains("checkout") || url.path().contains("/cart")) {
+        return false;
+    }
     url.scheme() == "https"
         && store
             .allowed
@@ -338,6 +343,53 @@ fn inspect(app: &AppHandle, store: &'static Store, offer: bool, visible: bool) {
     std::thread::sleep(Duration::from_secs(2));
 }
 
+/// Action réelle, une seule fois par `--marque`. Le marqueur est écrit AVANT l'action :
+/// une relance après crash ne peut donc pas la rejouer.
+fn act(app: &AppHandle, store: &'static Store) {
+    let arg = |name: &str| std::env::args().find_map(|a| a.strip_prefix(name).map(str::to_owned));
+    let mark = data_root().join(arg("--marque=").expect("--marque requis"));
+    let js = fs::read_to_string(arg("--js=").expect("--js requis")).expect("--js illisible");
+    let url = arg("--url=").expect("--url requis");
+    assert!(is_allowed(store, &url.parse().expect("--url invalide")), "--url hors liste");
+    let window = open(app, store, &url, true);
+    std::thread::sleep(Duration::from_secs(4));
+    let session = probe(&window, store.session_js);
+    if let Some(next) = arg("--puis=") {
+        let next: Url = next.parse().expect("--puis invalide");
+        assert!(is_allowed(store, &next), "--puis hors liste");
+        let path = next.path().to_owned();
+        let _ = window.navigate(next);
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(500));
+            if eval(&window, "document.readyState + location.pathname").as_str() == Some(&format!("complete{path}")) {
+                break;
+            }
+        }
+    }
+    if !on_store_host(&window, store) || session["loggedIn"] != json!(true) {
+        log("action", json!({ "store": store.name, "resultat": "non connecté, abandon" }));
+    } else if OpenOptions::new().write(true).create_new(true).open(&mark).is_err() {
+        log("action", json!({ "store": store.name, "resultat": "déjà tentée, abandon" }));
+    } else {
+        let result = probe(&window, &js);
+        let unfinished = result["aFinir"] == json!(true) || result.get("err").is_some();
+        log("action", json!({ "store": store.name, "resultat": result }));
+        std::thread::sleep(Duration::from_secs(5));
+        if unfinished {
+            // L'utilisateur termine lui-même, puis ferme la fenêtre.
+            let _ = window.set_title("razzia prototype : à toi de terminer, puis ferme cette fenêtre");
+            let _ = window.set_focus();
+            let until = Instant::now() + Duration::from_secs(5 * 60);
+            while Instant::now() < until && window.is_visible().is_ok() {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            log("action", json!({ "store": store.name, "resultat": "fenêtre rendue par l'utilisateur ou délai dépassé" }));
+        }
+    }
+    let _ = window.destroy();
+    std::thread::sleep(Duration::from_secs(2));
+}
+
 fn idle(app: &AppHandle) {
     let stage = |name: &str, secs: u64| {
         log("etape", json!(name));
@@ -378,7 +430,7 @@ fn main() {
     let mode = args.first().cloned().unwrap_or_default();
     let store = args.get(1).and_then(|n| STORES.iter().find(|s| s.name == n));
     let hidden = args.iter().any(|a| a == "--hidden");
-    if !matches!((mode.as_str(), store), ("login" | "check" | "dryrun", Some(_)) | ("idle", _)) {
+    if !matches!((mode.as_str(), store), ("login" | "check" | "dryrun" | "act", Some(_)) | ("idle", _)) {
         eprintln!("usage : razzia-proto login|check|dryrun <gog|steam|epic> [--hidden] | idle");
         std::process::exit(2);
     }
@@ -396,6 +448,7 @@ fn main() {
                     ("login", Some(s)) => login(&handle, s),
                     ("check", Some(s)) => inspect(&handle, s, false, !hidden),
                     ("dryrun", Some(s)) => inspect(&handle, s, true, !hidden),
+                    ("act", Some(s)) => act(&handle, s),
                     _ => idle(&handle),
                 }
                 handle.exit(0);

@@ -16,7 +16,7 @@ Fais deux maquettes navigables de l'**accueil** seulement, vraiment différentes
 - **Historique** : jeux récupérés, date, boutique, total économisé.
 - **Comptes** : trois boutiques, connecter ou déconnecter. La déconnexion efface réellement le profil : le dire avant de confirmer.
 - **Réglages** : démarrage avec Windows, fréquence, notifications, et par boutique : automatique, notification seule ou désactivée. « À propos » avec un lien actif vers GamerPower.com, qui l'exige.
-- **Premier lancement** : connexion des trois boutiques, chacune facultative. Pour Steam, une phrase dit que l'automatisation est interdite par ses conditions, puis l'utilisateur choisit le mode (notification seule par défaut). Pour GOG, une phrase dit que réclamer un cadeau abonne au marketing et que razzia s'en désabonne aussitôt.
+- **Premier lancement** : connexion des trois boutiques, chacune facultative. Pour Steam, une phrase dit que l'automatisation est interdite par ses conditions, puis l'utilisateur choisit le mode (notification seule par défaut). Pour GOG, une phrase dit que réclamer un cadeau abonne au marketing et que razzia s'en désabonne aussitôt. Pour Epic, une phrase dit que razzia accepte à la place de l'utilisateur la renonciation au droit de rétractation, seulement sur les jeux à 0 €.
 - **Simulation** : si `dry_run` est vrai, le dire clairement.
 
 ## Exigences
@@ -27,6 +27,8 @@ Fais deux maquettes navigables de l'**accueil** seulement, vraiment différentes
 - L'écran de l'utilisateur fait 5120×1440 : belle en petit (900×640) comme en large, sans étirer les lignes de texte.
 - États vides, chargement et erreur tous dessinés. Chaque `ActionReason`, `FailureReason` et `ApiError` a un texte français qui dit ce qui s'est passé et quoi faire ; un `switch` exhaustif le garantit à la compilation.
 - Dates affichées en heure locale. Jaquette absente ou en erreur : repli dessiné. Titre externe : jamais de `v-html`.
+- Routage par hash : `#/accueil`, `#/historique`, `#/comptes`, `#/reglages`. Un clic sur une notification change `location.hash`, fenêtre ouverte ou non.
+- CSP sans `'unsafe-inline'` : pas d'attribut `style=""` statique, les liaisons `:style` de Vue passent. Liens externes en `<a href>` normal ; l'enveloppe n'ouvre que GamerPower.com.
 - Premier affichage rapide : un seul bundle léger, aucun travail avant le premier rendu.
 
 ## Critères d'acceptation
