@@ -315,3 +315,89 @@ async fn an_unknown_offer_is_refused() {
     let id = OfferId::new(StoreId::Epic, "nope");
     assert_eq!(b.engine.open_offer(id).await, Err(ApiError::UnknownOffer));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_login_starts_a_full_check_at_once() {
+    let (world, known) = one_epic_offer();
+    world
+        .epic
+        .fake
+        .edit(|s| s.session = Ok(SessionStatus::Disconnected));
+    let b = world.start();
+    b.first_check().await;
+    assert_eq!(b.clicks(), 0);
+    let new = b.offer(StoreId::Epic, "b");
+    b.publish([known.clone(), new.clone()]);
+    b.engine.login(StoreId::Epic).await.unwrap();
+    // Deux ajouts, chacun suivi d'une première relecture à 5 s.
+    tokio::time::sleep(std::time::Duration::from_secs(11)).await;
+    assert_eq!(b.searches(), 2);
+    for offer in [&known, &new] {
+        assert_eq!(b.state(offer), state(OfferState::Acquired));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_login_does_not_wait_for_the_startup_delay() {
+    let (world, offer) = one_epic_offer();
+    let b = world.start();
+    b.engine.login(StoreId::Epic).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_secs(6)).await;
+    assert_eq!(b.state(&offer), state(OfferState::Acquired));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_login_refused_by_the_provider_is_reported() {
+    let b = World::new().start();
+    b.epic
+        .fake
+        .edit(|s| s.login = Err(StoreError::LoginRefused));
+    let refused = b.engine.login(StoreId::Epic).await;
+    assert_eq!(refused, Err(ApiError::LoginRefused));
+    assert!(!b.snapshot().await.accounts[0].busy);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_declared_game_is_owned_but_not_counted() {
+    // Mode notification, compte connecté.
+    let world = World::new();
+    let steam = world.offer(StoreId::Steam, "42");
+    // Mode automatique, compte jamais connecté.
+    let epic = world.offer(StoreId::Epic, "a");
+    world.publish([steam.clone(), epic.clone()]);
+    world
+        .epic
+        .fake
+        .edit(|s| s.session = Ok(SessionStatus::Disconnected));
+    let b = world.start();
+    b.first_check().await;
+    for offer in [&steam, &epic] {
+        b.engine.mark_owned(offer.id.clone()).await.unwrap();
+        b.engine.mark_owned(offer.id.clone()).await.unwrap();
+        assert_eq!(b.state(offer), state(OfferState::AlreadyOwned));
+    }
+    b.next_check().await;
+    assert_eq!(b.state(&steam), state(OfferState::AlreadyOwned));
+    let history = b.engine.get_history().await.unwrap();
+    assert_eq!((history.items, history.saved), (vec![], vec![]));
+    let unknown = OfferId::new(StoreId::Epic, "nope");
+    let refused = b.engine.mark_owned(unknown).await;
+    assert_eq!(refused, Err(ApiError::UnknownOffer));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_connected_automatic_store_refuses_a_declaration() {
+    let (world, offer) = one_epic_offer();
+    world.epic.hang_at(Some(Point::BeforePermit));
+    let b = world.start();
+    b.epic.reached().await;
+    let during = b.engine.mark_owned(offer.id.clone()).await;
+    assert_eq!(during, Err(ApiError::Busy));
+    // Le délai de sécurité abandonne la tentative bloquée.
+    minutes(20).await;
+    let before = b.state(&offer);
+    assert_eq!(before, failed(FailureReason::Internal));
+    let after = b.engine.mark_owned(offer.id.clone()).await;
+    assert_eq!(after, Err(ApiError::Internal));
+    assert_eq!(b.state(&offer), before);
+}

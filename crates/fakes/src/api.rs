@@ -87,6 +87,37 @@ impl AppApi for FakeApi {
         Ok(())
     }
 
+    async fn mark_owned(&self, offer: OfferId) -> Result<(), ApiError> {
+        {
+            let s = self.state();
+            let known = s
+                .current
+                .iter()
+                .find(|o| o.id == offer)
+                .ok_or(ApiError::UnknownOffer)?;
+            if known.state == OfferState::Claiming {
+                return Err(ApiError::Busy);
+            }
+            let connected = s
+                .accounts
+                .iter()
+                .any(|a| a.store == known.store && a.state == AccountState::Connected);
+            if connected && s.settings.modes.get(known.store) != StoreMode::Notify {
+                return Err(ApiError::Internal);
+            }
+        }
+        self.change(|s| {
+            for o in s
+                .current
+                .iter_mut()
+                .filter(|o| o.id == offer && o.state != OfferState::Acquired)
+            {
+                (o.state, o.action, o.failure) = (OfferState::AlreadyOwned, None, None);
+            }
+        });
+        Ok(())
+    }
+
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {
         if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
             .contains(&settings.check_interval_minutes)

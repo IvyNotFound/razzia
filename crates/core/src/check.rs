@@ -315,10 +315,12 @@ impl Engine {
         let now = self.clock.now();
         let id = known.offer.id.clone();
         match known.state {
-            OfferState::Acquired => return self.retry_settle(visit, &known).await,
-            OfferState::AlreadyOwned | OfferState::Expired | OfferState::Claiming => {
-                return Ok(Step::Next);
+            // `already_owned` aussi : un clic non prouvé, puis déclaré par l'utilisateur, a pu
+            // activer le marketing.
+            OfferState::Acquired | OfferState::AlreadyOwned => {
+                return self.retry_settle(visit, &known).await;
             }
+            OfferState::Expired | OfferState::Claiming => return Ok(Step::Next),
             OfferState::ActionRequired if known.action != Some(ActionReason::SessionExpired) => {
                 return self.recheck(visit, &known).await;
             }
@@ -877,9 +879,10 @@ fn failure_of(error: &StoreError) -> FailureReason {
     match error {
         StoreError::Network => FailureReason::Network,
         StoreError::StoreChanged { .. } => FailureReason::StoreChanged,
-        StoreError::Action(_) | StoreError::ClosedByUser | StoreError::Internal(_) => {
-            FailureReason::Internal
-        }
+        StoreError::Action(_)
+        | StoreError::ClosedByUser
+        | StoreError::LoginRefused
+        | StoreError::Internal(_) => FailureReason::Internal,
     }
 }
 

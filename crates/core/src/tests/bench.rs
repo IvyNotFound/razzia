@@ -411,26 +411,34 @@ pub async fn minutes(n: u64) {
     tokio::time::sleep(Duration::from_secs(60 * n)).await;
 }
 
-/// Dossier supprimé à la fin du test.
+/// Dossier des bases d'un test.
 pub struct TempDb(PathBuf);
 
 impl TempDb {
-    pub fn new(name: &str) -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let dir =
-            std::env::temp_dir().join(format!("razzia-core-{}-{name}-{n}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        Self(dir)
-    }
-
-    pub fn open(&self) -> Db {
-        Db::open(&self.0.join("razzia.db")).unwrap()
+    pub fn open(&self, name: &str) -> Db {
+        Db::open(&self.0.join(format!("{name}.db"))).unwrap()
     }
 }
 
 impl Drop for TempDb {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        let removed = fs::remove_dir_all(&self.0);
+        if !std::thread::panicking() {
+            removed.unwrap();
+        }
     }
+}
+
+/// Test sur disque, en temps simulé. Le dossier est supprimé après le runtime, donc après les
+/// tâches qui tiennent encore la base : Windows refuse de supprimer un fichier ouvert.
+pub fn on_disk(name: &str, test: impl AsyncFnOnce(&TempDb)) {
+    let dir = std::env::temp_dir().join(format!("razzia-core-{}-{name}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = TempDb(dir);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    runtime.block_on(test(&file));
 }
