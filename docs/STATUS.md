@@ -11,7 +11,7 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 | Lane | Brief | Vague | État |
 |---|---|---|---|
 | core | [core.md](lanes/core.md) | 1 | lancée |
-| discovery | [discovery.md](lanes/discovery.md) | 1 | relue, dernières corrections avant fusion |
+| discovery | [discovery.md](lanes/discovery.md) | 1 | **terminée et fusionnée** |
 | ui | [ui.md](lanes/ui.md) | 1 | direction B choisie (grandes jaquettes 4:5, une action à la fois), écrans en cours |
 | system | [system.md](lanes/system.md) | 1 | lancée |
 | stores | à écrire | 2 : GOG, puis Steam, puis Epic | attend le cycle des offres de core |
