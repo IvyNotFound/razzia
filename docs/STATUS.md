@@ -62,6 +62,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatiq
 | 2026-12-27 | Epic : accepter automatiquement la renonciation au droit de rétractation, si le total est à 0 et le texte reconnu mot pour mot |
 | 2026-12-27 | Direction visuelle B, accent vert `#62d2a8` |
 | 2026-12-27 | Icône : raton laveur endormi sur sa manette, `docs/design/icone` |
+| 2026-12-27 | Steam : détection et notification seulement pour l'instant, ajout automatique reporté |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception

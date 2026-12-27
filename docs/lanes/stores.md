@@ -1,6 +1,6 @@
 # Lane stores
 
-**Objectif :** les vrais connecteurs. Sessions, ajout et preuve de possession, dans cet ordre : GOG, Steam, Epic.
+**Objectif :** les vrais connecteurs. Sessions, ajout et preuve de possession, dans cet ordre : GOG, Epic. **Steam est reporté** : implémentation minimale, sans connexion ni clic (décision du 2026-12-27).
 
 **Fichiers :** `crates/stores/**`. **Contrats :** le trait `Store` (`store.rs`), `FreeProof` et `is_epic_withdrawal_waiver` (`proof.rs`). Les parcours réels sont décrits dans `docs/sources.md` et observables dans `prototype/` (à lire, pas à recopier tel quel).
 
