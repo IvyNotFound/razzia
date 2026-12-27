@@ -1,42 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, toRaw, watch } from "vue";
-import type { AppSnapshot, Settings, StoreId } from "../contract/contract";
-import { modeOf, STORES } from "../lib/text";
+import { computed } from "vue";
+import type { AppSnapshot, StoreId } from "../contract/contract";
+import { useSettings } from "../lib/settings";
+import { STORES } from "../lib/text";
 import ModePicker from "../parts/ModePicker.vue";
-import { saveSettings } from "../store";
+import { app } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
-function copy(settings: Settings): Settings {
-  const clone = structuredClone(toRaw(settings));
-  clone.modes.steam = modeOf(clone, "steam");
-  return clone;
-}
-const draft = ref(copy(props.snapshot.settings));
-const outcome = ref<"" | "saved" | "refused">("");
-let waiting = 0;
-let queue = Promise.resolve();
-
-// Un état reçu pendant l'enregistrement ne doit pas annuler un choix plus récent.
-watch(
-  () => props.snapshot.settings,
-  (settings) => {
-    if (waiting === 0) draft.value = copy(settings);
-  },
-);
-
-/** Chaque changement est enregistré aussitôt, l'un après l'autre. */
-function save(): void {
-  const wanted = structuredClone(toRaw(draft.value));
-  waiting++;
-  outcome.value = "";
-  queue = queue.then(async () => {
-    const ok = await saveSettings(wanted);
-    waiting--;
-    if (!ok) draft.value = copy(props.snapshot.settings);
-    if (waiting === 0) outcome.value = ok ? "saved" : "refused";
-  });
-}
+const { draft, outcome, save } = useSettings(() => props.snapshot);
 
 const STORE_IDS = Object.keys(STORES) as StoreId[];
 const INTERVALS = [
@@ -110,6 +82,7 @@ const intervals = computed(() => {
       razzia ajoute à vos comptes les jeux payants devenus gratuits à conserver. Il n’achète jamais rien. Une partie des
       offres est signalée par <a href="https://www.gamerpower.com/">GamerPower.com</a>.
     </p>
+    <button class="quiet tour" type="button" @click="app.tour = true">Revoir le tutoriel</button>
   </section>
 </template>
 
@@ -117,30 +90,9 @@ const intervals = computed(() => {
 header p { margin-top: 0.4rem; }
 section, header { max-width: 50rem; }
 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.4rem; min-height: 3.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.tour { margin-top: 1.1rem; }
 li > label { flex: 1; }
 li > div { flex: 1; min-width: 9rem; text-wrap: balance; }
 
 select { padding: 0.45rem 0.7rem; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); }
-
-input[role="switch"] {
-  appearance: none;
-  flex: none;
-  width: 2.7rem;
-  height: 1.5rem;
-  margin: 0;
-  border: 1.5px solid var(--edge);
-  border-radius: 1rem;
-  cursor: pointer;
-  transition: background 0.12s;
-}
-input[role="switch"]::before { content: ""; display: block; width: 0.9rem; height: 0.9rem; margin: calc(0.3rem - 1.5px); border-radius: 50%; background: var(--dim); transition: translate 0.12s, background 0.12s; }
-input[role="switch"]:checked { border-color: var(--accent); background: var(--accent); }
-input[role="switch"]:checked::before { translate: 1.2rem; background: var(--on-accent); }
-
-@media (forced-colors: active) {
-  input[role="switch"] { forced-color-adjust: none; border-color: ButtonText; background: Canvas; }
-  input[role="switch"]::before { background: ButtonText; }
-  input[role="switch"]:checked { border-color: Highlight; background: Highlight; }
-  input[role="switch"]:checked::before { background: HighlightText; }
-}
 </style>

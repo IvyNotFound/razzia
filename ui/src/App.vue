@@ -6,7 +6,7 @@ import { route } from "./router";
 import Accounts from "./screens/Accounts.vue";
 import History from "./screens/History.vue";
 import Home from "./screens/Home.vue";
-import Onboarding from "./screens/Onboarding.vue";
+import Tutorial from "./screens/Tutorial.vue";
 import Opening from "./screens/Opening.vue";
 import Settings from "./screens/Settings.vue";
 import { app, loadHistory, snapshot } from "./store";
@@ -14,6 +14,7 @@ import { app, loadHistory, snapshot } from "./store";
 const main = ref<HTMLElement>();
 watch(route, async (name) => {
   app.problem = null;
+  app.tour = false;
   if (name === "historique") void loadHistory();
   await nextTick();
   scrollTo(0, 0);
@@ -23,7 +24,7 @@ watch(route, async (name) => {
 
 <template>
   <Opening v-if="!snapshot" />
-  <Onboarding v-else-if="!snapshot.settings.onboarding_done" :snapshot="snapshot" />
+  <Tutorial v-else-if="!snapshot.settings.onboarding_done || app.tour" :snapshot="snapshot" />
   <div v-else class="split">
     <SidePanel :snapshot="snapshot" />
     <main ref="main" class="stage" tabindex="-1">

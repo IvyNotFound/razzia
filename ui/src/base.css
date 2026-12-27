@@ -115,6 +115,28 @@ main:focus-visible { outline: none; }
 .quiet:hover { background: var(--lift-2); }
 .go[aria-disabled="true"], .quiet[aria-disabled="true"] { background: var(--lift); color: var(--dim); cursor: default; }
 
+input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 2.7rem;
+  height: 1.5rem;
+  margin: 0;
+  border: 1.5px solid var(--edge);
+  border-radius: 1rem;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+input[role="switch"]::before { content: ""; display: block; width: 0.9rem; height: 0.9rem; margin: calc(0.3rem - 1.5px); border-radius: 50%; background: var(--dim); transition: translate 0.12s, background 0.12s; }
+input[role="switch"]:checked { border-color: var(--accent); background: var(--accent); }
+input[role="switch"]:checked::before { translate: 1.2rem; background: var(--on-accent); }
+
+@media (forced-colors: active) {
+  input[role="switch"] { forced-color-adjust: none; border-color: ButtonText; background: Canvas; }
+  input[role="switch"]::before { background: ButtonText; }
+  input[role="switch"]:checked { border-color: Highlight; background: Highlight; }
+  input[role="switch"]:checked::before { background: HighlightText; }
+}
+
 @media (max-width: 760px) {
   .split { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; height: auto; }

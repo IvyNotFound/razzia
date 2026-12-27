@@ -44,6 +44,7 @@ async function open(scenario: string, options: Options = {}, route = "accueil") 
 beforeEach(() => {
   document.body.innerHTML = "";
   warnings.length = 0;
+  localStorage.clear();
   vi.stubGlobal("scrollTo", () => {});
 });
 afterEach(() => {
@@ -195,42 +196,87 @@ test("À propos : lien actif vers GamerPower", async () => {
   expect(all('a[href="https://www.gamerpower.com/"]')).toHaveLength(1);
 });
 
-test("premier lancement : une boutique à la fois, rien ne s'ouvre sans clic", async () => {
+test("tutoriel : sept étapes, rien ne s'ouvre sans clic", async () => {
   const api = await open("onboarding");
-  expect(all("nav")).toHaveLength(0);
-  await press("Commencer");
-  expect(text()).toContain("vraie boutique Epic va s’ouvrir. razzia ne voit jamais votre mot de passe");
-  expect(text()).toContain("renonciation au droit de rétractation");
-  await press("Plus tard");
-  expect(text()).toContain("vous en désabonne aussitôt");
-  await press("Plus tard");
-  expect(text()).toContain("vous l’ajoutez vous-même");
-  expect(text()).not.toContain("Se connecter");
-  await press("Continuer");
-  expect(text()).toContain("Plus tard, depuis l’écran Comptes");
+  const steps: [string, string, string][] = [
+    ["1 sur 7", "Bonjour", "Commencer"],
+    ["2 sur 7", "aucun moyen de paiement", "Continuer"],
+    ["3 sur 7", "vous désabonne aussitôt", "Plus tard"],
+    ["4 sur 7", "droit de rétractation", "Plus tard"],
+    ["5 sur 7", "Vous l’ajoutez vous-même", "Continuer"],
+    ["6 sur 7", "petite flèche", "Continuer"],
+  ];
+  for (const [count, words, next] of steps) {
+    expect(text()).toContain(count);
+    expect(text()).toContain(words);
+    expect(text()).toContain("Passer le tutoriel");
+    expect(all("h1")).toHaveLength(1);
+    await press(next);
+  }
+  expect(text()).toContain("Pas encore connecté");
   expect(api.calls).toEqual([]);
-  await press("Ouvrir razzia");
+  await press("Lancer la première recherche");
+  expect(api.calls.map((call) => call.split(" ")[0])).toEqual(["save_settings", "check_now"]);
   expect(api.snapshot().settings).toMatchObject({ onboarding_done: true, modes: { epic: "auto", gog: "auto", steam: "notify" } });
+  expect(all("nav")).toHaveLength(1);
+});
+
+test("tutoriel : « Passer » mène à l'accueil sans rien ouvrir", async () => {
+  const api = await open("onboarding");
+  await press("Passer le tutoriel");
+  expect(api.snapshot().settings.onboarding_done).toBe(true);
+  expect(api.calls).toHaveLength(1);
   expect(text()).toContain("Aucune boutique n’est connectée");
 });
 
-test("premier lancement : connexion, puis récapitulatif", async () => {
+test("tutoriel : fermé en route, il reprend au même endroit avec ses connexions", async () => {
   const api = await open("onboarding");
   await press("Commencer");
-  await press("Se connecter");
-  expect(api.calls).toEqual(["login epic"]);
-  expect(text()).toContain("Epic est connecté");
   await press("Continuer");
+  await press("Se connecter");
+  expect(api.calls).toEqual(["login gog"]);
+  expect(text()).toContain("GOG est connecté");
+  await press("Continuer");
+  stop();
+  await open("onboarding", { account: { gog: "connected" } });
+  expect(text()).toContain("4 sur 7");
   await press("Retour");
-  expect(text()).toContain("Epic est connecté");
+  expect(text()).toContain("GOG est connecté");
 });
 
-test("premier lancement : « Plus tard » reste possible fenêtre ouverte", async () => {
+test("tutoriel : connexion annulée, en échec, en cours", async () => {
+  for (const [fail, words] of [["closed_by_user", "Connexion annulée"], ["store_changed", "La page de la boutique a changé"]] as const) {
+    localStorage.setItem("razzia.tutoriel", "2");
+    await open("onboarding", { fail });
+    await press("Se connecter");
+    expect(text()).toContain(words);
+    expect(text()).toContain("Réessayer");
+    await press("Plus tard");
+    expect(text()).not.toContain(words);
+    stop();
+  }
+  localStorage.setItem("razzia.tutoriel", "3");
   await open("onboarding", { account: { epic: "busy" } });
-  await press("Commencer");
-  expect(text()).toContain("Fenêtre ouverte");
+  expect(text()).toContain("Terminez dans la fenêtre d’Epic");
   await press("Plus tard");
-  expect(text()).toContain("Connecter GOG");
+  expect(text()).toContain("5 sur 7");
+});
+
+test("tutoriel : les choix de démarrage sont enregistrés aussitôt", async () => {
+  localStorage.setItem("razzia.tutoriel", "5");
+  const api = await open("onboarding");
+  all("#t-autostart")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings).toMatchObject({ autostart: false, onboarding_done: false });
+});
+
+test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
+  const api = await open("active", {}, "reglages");
+  await press("Revoir le tutoriel");
+  expect(text()).toContain("1 sur 7");
+  await press("Fermer le tutoriel");
+  expect(all("nav")).toHaveLength(1);
+  expect(api.calls).toEqual([]);
 });
 
 test("Steam : ni connexion ni mode automatique, nulle part", async () => {

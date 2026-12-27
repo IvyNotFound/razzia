@@ -12,6 +12,8 @@ export const app = reactive({
   historyError: null as ApiError | null,
   /** Dernière commande refusée, affichée en haut de l'écran. */
   problem: null as ApiError | "unchanged" | "unseen" | null,
+  /** Tutoriel rouvert depuis les réglages. */
+  tour: false,
   /** Commandes en cours : `check`, `pause`, `login:epic`, `open:<offre>`. */
   pending: new Set<string>(),
 });
@@ -22,7 +24,7 @@ export function connect(source: Api): () => void {
   api = source;
   snapshot.value = null;
   history.value = null;
-  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null });
+  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false });
   app.pending.clear();
   const live = (next: AppSnapshot): void => {
     if (api !== source) return;
