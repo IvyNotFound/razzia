@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::{
+    epic::Epic,
     gog::{self, Gog},
     webview::{is_google_refusal, profile_dir},
 };
@@ -150,4 +151,46 @@ async fn an_offer_from_another_store_is_refused() {
         .await;
     assert!(matches!(out, Err(StoreError::Internal(_))));
     assert_eq!(b.world.lock().unwrap().opened, 0);
+}
+
+/// Aucune fenêtre ne s'affiche sans un geste de l'utilisateur : seuls `login` et
+/// `open_for_user` ont ce droit, même quand la page demande un captcha ou une connexion.
+async fn background_calls_stay_hidden(connector: impl Connector, host: &str) {
+    let store = connector.site().store;
+    let b = Bench::new(connector);
+    let (account, offer) = (AccountId::default(), offer(store, "42"));
+    let data = RecoveryData {
+        toggles: vec![Toggle {
+            key: "a".into(),
+            enabled: false,
+        }],
+    };
+    for state in [
+        json!({ "captcha": true }),
+        json!({ "code": true }),
+        json!({ "host": "autre.test" }),
+        json!({}),
+    ] {
+        b.everywhere(page(host, state));
+        let _ = b.shop.session(&account).await;
+        let _ = b.shop.inspect(&account, &offer).await;
+        let _ = b.shop.owns(&account, &offer).await;
+        let _ = b.claim(&offer).await;
+        let _ = b.shop.settle(&account, &data).await;
+    }
+    {
+        let world = b.world.lock().unwrap();
+        assert!(world.opened >= 16);
+        assert_eq!(world.shown, 0, "fenêtre affichée sans geste");
+    }
+    b.world.lock().unwrap().user_closes = true;
+    let _ = b.shop.login(&account).await;
+    let _ = b.shop.open_for_user(&account, None, None).await;
+    assert_eq!(b.world.lock().unwrap().shown, 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_login_and_open_for_user_show_a_window() {
+    background_calls_stay_hidden(Gog, "www.gog.com").await;
+    background_calls_stay_hidden(Epic, "store.epicgames.com").await;
 }

@@ -42,6 +42,7 @@ pub(crate) struct World {
     pub visited: Vec<String>,
     pub open: usize,
     pub opened: usize,
+    pub shown: usize,
     pub erased: usize,
     pub user_closes: bool,
     pub google_refused: bool,
@@ -85,11 +86,12 @@ impl Browser for FakeBrowser {
         site: &'static Site,
         _: &AccountId,
         url: Url,
-        _: View,
+        view: View,
     ) -> Result<Box<dyn Page>, StoreError> {
         let mut world = self.0.lock().unwrap();
         world.open += 1;
         world.opened += 1;
+        world.shown += usize::from(view == View::Visible);
         world.visited.push(url.into());
         Ok(Box::new(FakePage {
             world: self.0.clone(),
