@@ -112,7 +112,14 @@ jobs:
       - name: Cycle de vie et budgets
         run: ./scripts/budgets.ps1 -SansDurees
       - name: Écrans dans la vraie fenêtre
-        run: node scripts/ecrans.mjs
+        # La machine de CI est administratrice : on redescend au niveau d'un utilisateur normal.
+        run: |
+          $sortie = "$env:TEMP\ecrans.txt"
+          Set-Content "$env:TEMP\ecrans.cmd" "@cd /d `"$PWD`"`r`n@node scripts\ecrans.mjs > `"$sortie`" 2>&1`r`n@echo code=%errorlevel%>> `"$sortie`""
+          runas /trustlevel:0x20000 "$env:TEMP\ecrans.cmd"
+          for ($i = 0; $i -lt 300 -and -not (Select-String $sortie -Pattern '^code=' -Quiet -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+          Get-Content $sortie -Encoding utf8
+          if (-not (Select-String $sortie -Pattern '^code=0' -Quiet)) { exit 1 }
       # Machine jetable : c'est ici que l'installation est essayée pour de vrai.
       - name: Installer, lancer, désinstaller
         run: ./scripts/essai-installateur.ps1 -Installateur (Get-Item target/release/bundle/nsis/*-setup.exe).FullName
