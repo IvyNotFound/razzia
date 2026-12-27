@@ -24,6 +24,10 @@ export const MODES: Record<StoreMode, string> = {
   off: "Désactivée",
 };
 
+/** Le dernier bouton d'Epic vaut déclaration : l'utilisateur doit savoir ce que razzia affirme pour lui. */
+export const EPIC_CONSENT =
+  "En mode automatique, razzia confirme pour vous que vous avez plus de 18\u00a0ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation, uniquement pour des jeux à 0\u00a0€. Sinon, choisissez «\u00a0Notification seule\u00a0».";
+
 /** Steam interdit l'automatisation : ni connexion ni ajout automatique en v1. */
 export const canLogin = (store: StoreId): boolean => store !== "steam";
 export const modesFor = (store: StoreId): StoreMode[] => (canLogin(store) ? ["auto", "notify", "off"] : ["notify", "off"]);

@@ -4,8 +4,9 @@ import type { ApiError, AppSnapshot, StoreId } from "../contract/contract";
 import type { Pose } from "../lib/mascot";
 import Icon from "../lib/Icon.vue";
 import { useSettings } from "../lib/settings";
-import { apiErrorText, modeOf, MODES, STORES } from "../lib/text";
+import { apiErrorText, EPIC_CONSENT, modeOf, MODES, STORES } from "../lib/text";
 import Mascot from "../parts/Mascot.vue";
+import ModePicker from "../parts/ModePicker.vue";
 import Problem from "../parts/Problem.vue";
 import Simulation from "../parts/Simulation.vue";
 import Tray from "../parts/Tray.vue";
@@ -23,7 +24,7 @@ const PRINCIPLES: { name: Pose; what: string; how: string }[] = [
 ];
 const LOGINS = {
   gog: "Recevoir un cadeau vous abonne aux e-mails de GOG. razzia vous désabonne aussitôt.",
-  epic: "Epic demande de renoncer au droit de rétractation. razzia l’accepte pour vous, seulement sur les jeux à 0\u00a0€.",
+  epic: EPIC_CONSENT,
 };
 const ORDER: StoreId[] = ["gog", "epic", "steam"];
 
@@ -92,6 +93,12 @@ function failureOf(store: StoreId): { what: string; todo: string } | null {
   return apiErrorText(error);
 }
 
+function joined(store: StoreId): string {
+  const mode = modeOf(draft.value, store);
+  if (mode === "auto") return "Parfait, ses jeux offerts iront sur votre compte.";
+  return mode === "notify" ? "Parfait, razzia vous préviendra de ses jeux offerts." : "Connecté, mais razzia n’y cherche aucun jeu.";
+}
+
 function recap(store: StoreId): string {
   const mode = modeOf(props.snapshot.settings, store);
   if (mode === "off") return "Désactivée";
@@ -142,12 +149,13 @@ function recap(store: StoreId): string {
             <h1 id="step-title" class="lead-title">
               {{ connected(step) ? `${STORES[step].name} est connecté` : `Connectez ${STORES[step].name}` }}
             </h1>
-            <p v-if="connected(step)" class="pitch good"><Icon name="check" />Parfait, ses jeux offerts iront sur votre compte.</p>
+            <p v-if="connected(step)" class="pitch good"><Icon name="check" />{{ joined(step) }}</p>
             <template v-else>
               <p class="pitch">Au clic, la vraie page {{ STORES[step].from }} s’ouvre dans une fenêtre. Vous vous y connectez comme d’habitude.</p>
               <p class="promise">razzia ne voit jamais votre mot de passe.</p>
             </template>
-            <p class="dim prose">{{ LOGINS[step] }}</p>
+            <p id="login-note" class="dim prose">{{ LOGINS[step] }}</p>
+            <ModePicker v-if="step === 'epic'" v-model="draft.modes.epic" store="epic" aria-describedby="login-note" @update:model-value="save" />
             <div class="live" role="status">
               <p v-if="busy(step)"><Icon name="spin" />Terminez dans la fenêtre {{ STORES[step].from }}, je vous attends.</p>
               <p v-else-if="failureOf(step)" class="prose">
@@ -242,6 +250,7 @@ main { display: flex; flex-direction: column; justify-content: safe center; gap:
 
 .pitch { max-width: 42ch; margin-top: 1rem; font-size: 1.2rem; text-wrap: pretty; }
 .prose { margin-top: 0.9rem; }
+.modes { margin-top: 0.9rem; }
 .promise { margin-top: 1.1rem; padding-left: 1rem; border-left: 2px solid var(--accent); font-weight: 600; }
 .good, .live p { display: flex; gap: 0.6rem; }
 .good .icon, .live .icon { flex: none; margin-top: 0.2em; }

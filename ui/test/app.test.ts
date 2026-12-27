@@ -295,6 +295,23 @@ test("tutoriel : les choix de démarrage sont enregistrés aussitôt", async () 
   expect(api.snapshot().settings).toMatchObject({ autostart: false, onboarding_done: false });
 });
 
+test("Epic : ce que razzia déclare est dit à côté du choix du mode", async () => {
+  const said = "plus de 18 ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation";
+  const notify = () => all('input[name="mode-epic"][value="notify"]')[0]!;
+  localStorage.setItem("razzia.tutoriel", "3");
+  const tour = await open("onboarding");
+  expect(text()).toContain(said);
+  notify().click();
+  await settle();
+  expect(tour.snapshot().settings).toMatchObject({ onboarding_done: false, modes: { epic: "notify", gog: "auto" } });
+  stop();
+  const api = await open("active", {}, "reglages");
+  expect(text()).toContain(said);
+  notify().click();
+  await settle();
+  expect(api.snapshot().settings.modes.epic).toBe("notify");
+});
+
 test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
   const api = await open("active", {}, "reglages");
   await press("Revoir le tutoriel");
