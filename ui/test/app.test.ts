@@ -312,6 +312,56 @@ test("Epic : ce que razzia déclare est dit à côté du choix du mode", async (
   expect(api.snapshot().settings.modes.epic).toBe("notify");
 });
 
+const DECLARES = "vous avez plus de 18 ans";
+
+test("Comptes : la déclaration d'Epic précède la connexion, tant qu'il n'est pas connecté", async () => {
+  for (const state of ["disconnected", "expired", "unknown", "busy"] as const) {
+    await open("active", { account: { epic: state === "busy" ? "disconnected" : state } }, "comptes");
+    const consent = all("#epic-consent")[0]!;
+    expect(consent.textContent!.replace(/\s/g, " ")).toContain(DECLARES);
+    expect(consent.compareDocumentPosition(button("à Epic")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    stop();
+  }
+  const api = await open("active", { account: { epic: "disconnected" } }, "comptes");
+  all('input[name="mode-epic"][value="notify"]')[0]!.click();
+  await settle();
+  expect(api.snapshot().settings.modes.epic).toBe("notify");
+  await press("Se connecter à Epic");
+  expect(api.calls.at(-1)).toBe("login epic");
+  expect(text()).not.toContain(DECLARES);
+});
+
+test("accueil : aucune connexion à Epic sans avoir vu la déclaration", async () => {
+  // Jamais connecté : toujours par Comptes.
+  let api = await open("active", { waiting: "epic", account: { epic: "disconnected" } });
+  await press("Se connecter");
+  expect(api.calls).toEqual([]);
+  expect(location.hash).toBe("#/comptes");
+  await go("accueil");
+  stop();
+
+  // Session expirée : par Comptes la première fois, directement ensuite.
+  localStorage.clear();
+  api = await open("active", { waiting: "epic", account: { epic: "expired" } });
+  await press("Se connecter");
+  expect(api.calls).toEqual([]);
+  dispatchEvent(new Event("hashchange"));
+  await settle();
+  expect(text()).toContain(DECLARES);
+  await go("accueil");
+  await press("Se connecter");
+  expect(api.calls).toEqual(["login epic"]);
+  await go("accueil");
+  stop();
+
+  // La page d'une offre permet aussi de se connecter.
+  localStorage.clear();
+  api = await open("action_required", { account: { epic: "expired" } });
+  await press("Ouvrir Epic");
+  expect(api.calls).toEqual([]);
+  expect(location.hash).toBe("#/comptes");
+});
+
 test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
   const api = await open("active", {}, "reglages");
   await press("Revoir le tutoriel");

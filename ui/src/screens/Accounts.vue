@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { nextTick, ref } from "vue";
 import type { AccountView, AppSnapshot, StoreId } from "../contract/contract";
+import { useSettings } from "../lib/settings";
 import { accountText, canLogin, MODES, STORES } from "../lib/text";
 import { past } from "../lib/time";
+import EpicConsent from "../parts/EpicConsent.vue";
+import ModePicker from "../parts/ModePicker.vue";
 import { app, login, logout } from "../store";
 
-defineProps<{ snapshot: AppSnapshot }>();
+const props = defineProps<{ snapshot: AppSnapshot }>();
+
+const { draft, save } = useSettings(() => props.snapshot);
+/** Epic pas encore connecté : ce que razzia déclarera se lit avant le bouton. */
+const declares = (account: AccountView): boolean => account.store === "epic" && account.state !== "connected";
 
 const leaving = ref<StoreId | null>(null);
 const dialog = ref<HTMLDialogElement>();
@@ -30,7 +37,7 @@ function confirm(): void {
     <p class="dim prose">Vous vous connectez sur la vraie page de chaque boutique. razzia ne voit ni votre mot de passe ni vos codes.</p>
   </header>
   <ul class="accounts">
-    <li v-for="account in snapshot.accounts" :key="account.store">
+    <li v-for="account in snapshot.accounts" :key="account.store" :class="{ declares: declares(account) }">
       <h2 class="screen-title">{{ STORES[account.store].name }}</h2>
       <div class="text">
         <template v-if="!canLogin(account.store)">
@@ -56,6 +63,10 @@ function confirm(): void {
             {{ MODES[snapshot.settings.modes[account.store]]
             }}<template v-if="account.checked_at">, vérifié {{ past(account.checked_at, app.now) }}</template>
           </p>
+        </template>
+        <template v-if="declares(account)">
+          <EpicConsent class="small consent" />
+          <ModePicker v-model="draft.modes.epic" store="epic" aria-describedby="epic-consent" @update:model-value="save" />
         </template>
       </div>
       <div v-if="canLogin(account.store)" class="buttons">
@@ -105,6 +116,10 @@ li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 1.4r
 li:last-child { border-bottom: 1px solid var(--line); }
 .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .buttons .go { padding: 0.5rem 0.9rem; font-size: 1rem; }
+.declares { align-items: start; }
+.declares .text { grid-column: 2 / -1; }
+.declares .buttons { grid-column: 2 / -1; justify-content: flex-start; }
+.consent { max-width: 65ch; margin: 0.8rem 0 0.9rem; }
 .text p { text-wrap: pretty; }
 
 dialog { max-width: min(34rem, calc(100vw - 3rem)); padding: 1.8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--text); }

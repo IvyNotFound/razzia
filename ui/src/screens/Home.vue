@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { AppSnapshot, OfferView, StoreId } from "../contract/contract";
+import { consentFirst } from "../lib/consent";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
 import { statePose } from "../lib/mascot";
@@ -83,6 +84,10 @@ const waiting = (offer: OfferView): boolean =>
 
 function act(offer: OfferView): void {
   if (waiting(offer)) return;
+  if (consentFirst(offer, props.snapshot)) {
+    location.hash = "#/comptes";
+    return;
+  }
   void (needsLogin(offer, props.snapshot) ? login(offer.store) : openOffer(offer.id));
 }
 </script>
@@ -106,7 +111,7 @@ function act(offer: OfferView): void {
         <p class="todo">{{ taskText(first, snapshot).todo }}</p>
         <button class="go" type="button" :aria-disabled="waiting(first)" @click="act(first)">
           <template v-if="waiting(first)">Fenêtre ouverte</template>
-          <template v-else>{{ taskText(first, snapshot).button }}<Icon name="open" /></template>
+          <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first, snapshot)" name="open" /></template>
         </button>
         <button v-if="canDeclare(first, snapshot)" class="plain" type="button" @click="markOwned(first.id)">Je l’ai ajouté</button>
         <p v-if="!hasDeadline(first)" class="dim">Le jeu reste sur votre compte.</p>

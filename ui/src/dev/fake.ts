@@ -15,6 +15,8 @@ export type Options = {
   covers?: "tall" | "wide" | "broken" | undefined;
   mode?: Partial<Record<StoreId, StoreMode>>;
   account?: Partial<Record<StoreId, AccountState | "busy">>;
+  /** Les jeux de cette boutique ne sont pas encore ajoutés. */
+  waiting?: StoreId;
   /** Erreur rendue par toutes les commandes. */
   fail?: ApiError | undefined;
   /** Erreur ou attente sans fin au chargement. */
@@ -58,6 +60,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
     if (state === "busy") account.busy = true;
     else if (state) account.state = state;
   }
+  for (const offer of snapshot.current) if (offer.store === options.waiting) offer.state = "confirmed";
   if (options.covers)
     for (const item of [...snapshot.current, ...snapshot.upcoming, ...history.items])
       if (!("kind" in item) || item.kind === "game")
