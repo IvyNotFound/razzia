@@ -1,7 +1,7 @@
 use crate::{Clock, Config, Db, Engine};
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{api::*, offer::*, proof::FreeProof, store::*};
+use razzia_contracts::{api::*, offer::*, policy::ClickPolicy, proof::FreeProof, store::*};
 use razzia_fakes::{Call, FakeDiscovery, FakeStore, Script, scenario};
 use std::{
     fs,
@@ -256,7 +256,7 @@ pub struct World {
     pub discovery: Arc<CountingDiscovery>,
     pub shell: Arc<Recorder>,
     pub clock: Arc<TestClock>,
-    pub dry_run: bool,
+    pub policy: ClickPolicy,
 }
 
 impl World {
@@ -273,7 +273,7 @@ impl World {
                 start: Instant::now(),
                 jump: Mutex::new(TimeDelta::zero()),
             }),
-            dry_run: false,
+            policy: ClickPolicy::Tous,
         }
     }
 
@@ -309,7 +309,7 @@ impl World {
         let stores = self.stores().map(|s| s.clone() as Arc<dyn Store>).into();
         let config = Config {
             clock: self.clock.clone(),
-            dry_run: self.dry_run,
+            policy: self.policy,
         };
         let engine = Engine::new(
             db,

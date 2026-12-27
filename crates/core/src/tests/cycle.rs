@@ -3,13 +3,33 @@
 use super::bench::*;
 use crate::Clock;
 use chrono::TimeDelta;
-use razzia_contracts::{DRY_RUN, api::*, money::Money, offer::*, proof::FreeProof, store::*};
+use razzia_contracts::{
+    api::*,
+    money::Money,
+    offer::*,
+    policy::{CLICK_POLICY, ClickPolicy},
+    proof::FreeProof,
+    store::*,
+};
 use razzia_fakes::Call;
 use std::{sync::atomic::Ordering, time::Duration};
 
 fn total(raw: Option<&str>) -> FreeProof {
     FreeProof::Total {
         raw: raw.map(str::to_owned),
+    }
+}
+
+fn giveaway(offer: &Offer) -> FreeProof {
+    FreeProof::GogGiveaway {
+        announced_product_id: offer.product_ref.clone(),
+        announced_title: offer.title.clone(),
+        announced_slug: "jeu".into(),
+        ends_at: offer.ends_at.unwrap(),
+        giveaway_count: 1,
+        banner_title: offer.title.clone(),
+        banner_slug: "jeu".into(),
+        banner_has_payment_link: false,
     }
 }
 
@@ -400,7 +420,7 @@ async fn no_source_is_searched_when_every_store_is_off() {
 #[tokio::test(start_paused = true)]
 async fn a_dry_run_goes_to_the_button_and_never_clicks() {
     let (mut world, offer) = one_epic_offer();
-    world.dry_run = true;
+    world.policy = ClickPolicy::Aucun;
     let b = world.start();
     b.first_check().await;
     b.next_check().await;
@@ -413,7 +433,102 @@ async fn a_dry_run_goes_to_the_button_and_never_clicks() {
 
 #[test]
 fn production_uses_the_shared_lock() {
-    assert_eq!(crate::Config::default().dry_run, DRY_RUN);
+    assert_eq!(crate::Config::default().policy, CLICK_POLICY);
+}
+
+/// Essai compilé pour `epic:a` seulement.
+fn trial() -> World {
+    let mut world = World::new();
+    world.policy = ClickPolicy::Seulement("epic:a");
+    world
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_trial_clicks_its_offer_and_still_announces_a_simulation() {
+    let world = trial();
+    let offer = world.offer(StoreId::Epic, "a");
+    world.publish([offer.clone()]);
+    let b = world.start();
+    b.first_check().await;
+    assert_eq!(b.clicks(), 1);
+    assert_eq!(b.state(&offer), state(OfferState::Acquired));
+    assert!(b.snapshot().await.dry_run);
+    let traced: String = b
+        .engine
+        .db
+        .conn()
+        .query_row(
+            "SELECT detail FROM journal WHERE code = 'click_policy'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(traced, "seulement epic:a");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_trial_only_simulates_another_offer_or_store() {
+    for (store, reference) in [
+        (StoreId::Epic, "b"),
+        (StoreId::Epic, "a-deluxe"),
+        (StoreId::Gog, "a"),
+        (StoreId::Steam, "a"),
+    ] {
+        let world = trial();
+        let offer = world.offer(store, reference);
+        world.publish([offer.clone()]);
+        for probe in world.stores() {
+            let proof = match store {
+                StoreId::Gog => giveaway(&offer),
+                _ => total(Some("0,00 €")),
+            };
+            probe.fake.edit(|s| s.proof = proof);
+        }
+        let b = world.start_with(|s| s.modes.steam = StoreMode::Auto);
+        b.first_check().await;
+        let claims: usize = b.stores().iter().map(|s| s.count(Call::Claim)).sum();
+        assert_eq!(claims, 1, "{}", offer.id);
+        assert_eq!(b.clicks(), 0, "{}", offer.id);
+        assert_eq!(b.state(&offer), state(OfferState::Confirmed));
+        assert_eq!(b.shell.notices(), []);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_trial_clicks_one_of_two_offers_in_a_row() {
+    // L'offre permise passe avant, puis après l'autre.
+    for other in ["b", "0"] {
+        let world = trial();
+        let offers = ["a", other].map(|r| world.offer(StoreId::Epic, r));
+        world.publish(offers.clone());
+        let b = world.start();
+        b.first_check().await;
+        b.next_check().await;
+        assert!(b.epic.count(Call::Claim) >= 3);
+        assert_eq!(b.clicks(), 1);
+        assert_eq!(b.state(&offers[0]), state(OfferState::Acquired));
+        assert_eq!(b.state(&offers[1]), state(OfferState::Confirmed));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_trial_never_clicks_again_in_a_second_cycle() {
+    let world = trial();
+    let offer = world.offer(StoreId::Epic, "a");
+    world.publish([offer.clone()]);
+    world.epic.fake.edit(|s| s.click_grants = false);
+    let b = world.start();
+    b.first_check().await;
+    assert_eq!(b.clicks(), 1);
+    minutes(11 * 24 * 60).await;
+    assert_eq!(b.state(&offer), state(OfferState::Expired));
+
+    let claims = b.epic.count(Call::Claim);
+    b.publish([b.offer(StoreId::Epic, "a")]);
+    b.next_check().await;
+    assert!(b.epic.count(Call::Claim) > claims);
+    assert_eq!(b.clicks(), 1);
+    assert_eq!(b.state(&offer), state(OfferState::Confirmed));
 }
 
 #[tokio::test(start_paused = true)]

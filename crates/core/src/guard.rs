@@ -3,13 +3,13 @@ use crate::{
     db::{ClickCommit, Db},
 };
 use async_trait::async_trait;
-use razzia_contracts::{offer::Offer, proof::FreeProof, store::*};
+use razzia_contracts::{offer::Offer, policy::ClickPolicy, proof::FreeProof, store::*};
 
 /// Seul endroit du projet qui délivre un [`FinalClickPermit`]. Vit le temps d'une tentative.
 pub(crate) struct Guard<'a> {
     pub db: &'a Db,
     pub clock: &'a dyn Clock,
-    pub dry_run: bool,
+    pub policy: ClickPolicy,
     pub attempt: i64,
     /// L'offre telle que confirmée, relue en base au début de la tentative.
     pub offer: &'a Offer,
@@ -26,7 +26,11 @@ impl ClaimGuard for Guard<'_> {
         let now = self.clock.now();
         // Vérifié avant le verrou : une simulation signale ainsi une preuve refusée.
         proof.verify(self.offer, now).map_err(Refusal::NotFree)?;
-        if self.dry_run {
+        let clicked_before = self.db.clicked_before(self.attempt).map_err(|e| {
+            tracing::error!("clic final refusé, lecture impossible : {e}");
+            Refusal::NotRecorded
+        })?;
+        if !self.policy.allows(&self.offer.id, clicked_before) {
             if let Err(e) = self.db.save_proof(self.attempt, proof) {
                 tracing::warn!("preuve de simulation non enregistrée : {e}");
             }

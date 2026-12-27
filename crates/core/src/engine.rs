@@ -6,7 +6,12 @@ use crate::{
     schedule::{Plan, STARTUP_DELAY},
 };
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{DRY_RUN, api::*, offer::*, store::*};
+use razzia_contracts::{
+    api::*,
+    offer::*,
+    policy::{CLICK_POLICY, ClickPolicy},
+    store::*,
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex, MutexGuard},
@@ -17,15 +22,15 @@ use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
 /// Ce que la production ne change jamais, et que les tests remplacent.
 pub struct Config {
     pub clock: Arc<dyn Clock>,
-    /// Vrai : le garde refuse tout clic final. Vaut [`DRY_RUN`] hors des tests.
-    pub dry_run: bool,
+    /// Invisible hors du crate : la production garde toujours [`CLICK_POLICY`].
+    pub(crate) policy: ClickPolicy,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             clock: Arc::new(SystemClock),
-            dry_run: DRY_RUN,
+            policy: CLICK_POLICY,
         }
     }
 }
@@ -37,7 +42,7 @@ pub struct Engine {
     pub(crate) stores: BTreeMap<StoreId, Slot>,
     pub(crate) shell: Arc<dyn Shell>,
     pub(crate) clock: Arc<dyn Clock>,
-    pub(crate) dry_run: bool,
+    pub(crate) policy: ClickPolicy,
     pub(crate) account: AccountId,
     state: Mutex<State>,
     pub(crate) wake: Notify,
@@ -113,6 +118,8 @@ impl Engine {
         config: Config,
     ) -> Result<Self, ApiError> {
         let now = config.clock.now();
+        tracing::info!(politique = %config.policy, "clic final");
+        db.info("click_policy", &config.policy.to_string(), now)?;
         if let Some(open) = db.open_attempt()?
             && !open.clicked
         {
@@ -147,7 +154,7 @@ impl Engine {
             stores: stores.into_iter().map(|s| (s.id(), slot(s))).collect(),
             shell,
             clock: config.clock,
-            dry_run: config.dry_run,
+            policy: config.policy,
             account: AccountId::default(),
             state: Mutex::new(state),
             wake: Notify::new(),
@@ -290,7 +297,7 @@ impl Engine {
                 })
                 .collect(),
             settings: s.settings.clone(),
-            dry_run: self.dry_run,
+            dry_run: self.policy.dry_run(),
         })
     }
 
