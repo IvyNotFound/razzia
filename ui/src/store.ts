@@ -107,4 +107,5 @@ export const openOffer = (id: string) =>
     // Fenêtre refermée sans effet visible : le dire plutôt que de laisser l'écran inchangé.
     if (before && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store) ? "unchanged" : "unseen";
   });
+export const markOwned = (offer: string) => run(`own:${offer}`, () => api.markOwned(offer));
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));

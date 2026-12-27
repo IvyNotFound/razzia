@@ -139,6 +139,9 @@ input[role="switch"]:checked::before { translate: 1.2rem; background: var(--on-a
   input[role="switch"]:checked::before { background: HighlightText; }
 }
 
+.plain { padding: 0.5rem 0.7rem; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--dim); }
+.plain:hover { color: var(--text); }
+
 @media (max-width: 760px) {
   .split { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; height: auto; }
