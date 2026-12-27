@@ -4,7 +4,7 @@ use super::*;
 use crate::{
     epic::Epic,
     gog::{self, Gog},
-    webview::{is_google_refusal, profile_dir},
+    webview::{Look, is_google_refusal, profile_dir},
 };
 use std::{path::Path, time::Duration};
 
@@ -220,4 +220,17 @@ fn requests_are_blocked_by_default_when_unreadable() {
     ] {
         assert!(!site.allows_request(ko), "{ko}");
     }
+}
+
+/// Vérifié sur la configuration : les tests n'affichent jamais de fenêtre.
+#[test]
+fn only_a_user_window_is_shown_focused_and_in_the_taskbar() {
+    let look = |shown| Look {
+        visible: shown,
+        focused: shown,
+        in_taskbar: shown,
+    };
+    assert_eq!(Look::of(View::Hidden), look(false));
+    assert_eq!(Look::of(View::AsUser), look(false));
+    assert_eq!(Look::of(View::Visible), look(true));
 }

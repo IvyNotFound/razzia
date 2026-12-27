@@ -100,20 +100,40 @@ impl Shared {
     }
 }
 
+/// Ce que l'utilisateur voit d'une fenêtre. Séparé de sa création pour être vérifié sans rien
+/// afficher.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Look {
+    pub visible: bool,
+    pub focused: bool,
+    pub in_taskbar: bool,
+}
+
+impl Look {
+    pub fn of(view: View) -> Self {
+        let shown = view == View::Visible;
+        Self {
+            visible: shown,
+            focused: shown,
+            in_taskbar: shown,
+        }
+    }
+}
+
 fn builder<'a>(
     app: &'a AppHandle,
     shared: &Arc<Shared>,
     label: &str,
 ) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
     let site = shared.site;
-    let visible = shared.view == View::Visible;
+    let look = Look::of(shared.view);
     let nav = shared.clone();
     WebviewWindowBuilder::new(app, label, WebviewUrl::External(blank()))
         .title(format!("razzia : {}", site.name))
         .inner_size(1180.0, 860.0)
-        .visible(visible)
-        .focused(visible)
-        .skip_taskbar(!visible)
+        .visible(look.visible)
+        .focused(look.focused)
+        .skip_taskbar(!look.in_taskbar)
         .data_directory(shared.profile.clone())
         .additional_browser_args(BROWSER_ARGS)
         .general_autofill_enabled(false)

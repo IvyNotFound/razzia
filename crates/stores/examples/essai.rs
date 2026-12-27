@@ -3,6 +3,7 @@
 //! cargo run -p razzia-stores --example essai -- <dossier de profils> <boutique> <action> [référence]
 //!
 //! Actions : login, session, logout, owns, inspect, claim, open.
+//! `login` et `open` affichent une fenêtre : seulement après accord explicite de l'utilisateur.
 //! N'affiche ni compte, ni adresse, ni contenu de page.
 
 use async_trait::async_trait;
