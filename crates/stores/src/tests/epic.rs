@@ -1,0 +1,298 @@
+use super::*;
+use crate::epic::*;
+use razzia_contracts::money::Money;
+
+const SLUG: &str = "jeu-1a2b3c";
+const REF: &str = "aaaa-bbbb";
+
+fn edit(mut v: Value, changes: Value) -> Value {
+    for (key, value) in changes.as_object().unwrap() {
+        v[key] = value.clone();
+    }
+    v
+}
+
+/// Période offerte, telle que la page la décrit.
+fn period(changes: Value) -> Value {
+    edit(
+        json!({
+            "kind": "AVAILABLE", "since": "2026-01-01T00:00:00Z",
+            "sandbox_id": "aaaa", "offer_id": "bbbb", "price": "CLAIM", "raw": 0,
+            "currency": "EUR", "decimals": 2, "original": "13,49\u{a0}€",
+            "end": later().to_rfc3339(),
+        }),
+        changes,
+    )
+}
+
+fn product(changes: Value) -> Value {
+    let next = period(json!({
+        "since": later().to_rfc3339(), "price": "PAID", "raw": 1349, "original": null, "end": null,
+    }));
+    edit(
+        json!({
+            "slug": SLUG, "missing": false, "title": "Jeu", "offer_type": "BASE_GAME",
+            "sandbox_id": "aaaa", "offer_id": "bbbb",
+            "cover": "https://cdn1.epicgames.com/spt-assets/x/jeu.png",
+            "timeline": [period(json!({})), next], "buttons": ["Obtenir"],
+        }),
+        changes,
+    )
+}
+
+fn current(changes: Value) -> Value {
+    product(json!({ "timeline": [period(changes)] }))
+}
+
+fn order(changes: Value) -> Value {
+    edit(
+        json!({
+            "offers": [format!("1-{REF}")], "titled": true,
+            "amounts": ["0,00 €", "0,00 €"], "totals": ["0,00 €"],
+            "buttons": 1, "enabled": true, "boxes": 0,
+        }),
+        changes,
+    )
+}
+
+fn game() -> Offer {
+    let mut game = offer(StoreId::Epic, SLUG);
+    game.claim_ref = Some(REF.into());
+    game
+}
+
+fn bench() -> Bench<Epic> {
+    let b = Bench::new(Epic);
+    b.value(SESSION_JS, json!({ "nav": "true", "root": true }));
+    b.value(PRODUCT_JS, product(json!({})));
+    b.value(ORDER_JS, order(json!({})));
+    b.value(WAIVER_JS, json!({ "title": "Autre", "content": "Autre" }));
+    b.value(CLICK_JS, json!(true));
+    b.value(DIALOG_JS, json!({ "dialog": null }));
+    b.value(ACCEPT_JS, json!(true));
+    *b.guard.offer.lock().unwrap() = Some(game());
+    b
+}
+
+fn stopped(reason: FailureReason) -> Result<ClaimOutcome, StoreError> {
+    Ok(ClaimOutcome::Stopped(Refusal::NotFree(reason)))
+}
+
+#[tokio::test(start_paused = true)]
+async fn inspect_completes_the_offer_from_the_product_page() {
+    let b = bench();
+    let mut seen = offer(StoreId::Epic, SLUG);
+    seen.ends_at = None;
+    let out = b.shop.inspect(&AccountId::default(), &seen).await;
+    let Ok(Confirmation::Confirmed(offer)) = out else {
+        panic!("{out:?}");
+    };
+    assert_eq!(offer.claim_ref.as_deref(), Some(REF));
+    assert_eq!(
+        offer.original_price,
+        Some(Money {
+            minor: 1349,
+            currency: "EUR".into()
+        })
+    );
+    assert!(offer.ends_at.is_some());
+    assert!(offer.cover_url.is_some());
+    assert_eq!(offer.id, seen.id);
+    b.assert_closed();
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_paid_game_given_away_is_confirmed() {
+    use FailureReason::*;
+    let past = (Utc::now() - TimeDelta::minutes(1)).to_rfc3339();
+    let cases = [
+        (
+            "gratuit en permanence",
+            current(json!({ "original": null, "end": null })),
+            NotFreeToKeep,
+        ),
+        (
+            "DLC",
+            product(json!({ "offer_type": "DLC" })),
+            NotFreeToKeep,
+        ),
+        (
+            "payant",
+            current(json!({ "price": "PAID", "raw": 1011 })),
+            TotalNotZero,
+        ),
+        ("expirée", current(json!({ "end": past })), Unavailable),
+        (
+            "pas en vente",
+            current(json!({ "kind": "COMING_SOON" })),
+            Unavailable,
+        ),
+        (
+            "page absente",
+            product(json!({ "missing": true, "title": null, "buttons": [] })),
+            Unavailable,
+        ),
+        (
+            "mauvais jeu",
+            product(json!({ "slug": "autre" })),
+            ProofMismatch,
+        ),
+    ];
+    for (name, page, reason) in cases {
+        let b = bench();
+        b.value(PRODUCT_JS, page);
+        let out = b.shop.inspect(&AccountId::default(), &game()).await;
+        assert_eq!(out, Ok(Confirmation::Rejected(reason)), "{name}");
+        assert_eq!(b.claim(&game()).await, stopped(reason), "{name}");
+        assert_eq!(b.count(CLICK_JS), 0, "{name}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_changed_product_page_is_an_error() {
+    for page in [
+        json!({}),
+        product(json!({ "title": null })),
+        product(json!({ "buttons": ["Autre chose"] })),
+        product(json!({ "buttons": ["Obtenir", "Obtenir"] })),
+        product(json!({ "timeline": [] })),
+        product(json!({ "offer_id": "../x" })),
+        current(json!({ "original": "13.49 $" })),
+        current(json!({ "currency": "USD" })),
+        current(json!({ "offer_id": "cccc" })),
+    ] {
+        let b = bench();
+        b.value(PRODUCT_JS, page.clone());
+        let out = b.shop.inspect(&AccountId::default(), &game()).await;
+        assert!(
+            matches!(out, Err(StoreError::StoreChanged { .. })),
+            "{page}"
+        );
+        b.assert_closed();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn ownership_is_read_on_the_product_button() {
+    let account = AccountId::default();
+    let b = bench();
+    for (label, owned) in [
+        ("Dans la bibliothèque", Ownership::Owned),
+        ("Obtenir", Ownership::NotOwned),
+        ("Acheter maintenant", Ownership::NotOwned),
+    ] {
+        b.value(PRODUCT_JS, product(json!({ "buttons": [label] })));
+        assert_eq!(b.shop.owns(&account, &game()).await, Ok(owned));
+    }
+    // Le libellé change pendant que la page se remplit : seul l'état stable compte.
+    let label = |l: &str| Reply::Value(product(json!({ "buttons": [l] })));
+    b.set(
+        PRODUCT_JS,
+        [label("Obtenir"), label("Dans la bibliothèque")],
+    );
+    let owned = b.shop.owns(&account, &game()).await;
+    assert_eq!(owned, Ok(Ownership::Owned));
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::AlreadyOwned));
+    assert_eq!(b.count(CLICK_JS), 0);
+}
+
+/// Le texte réel n'est pas dans le dépôt : ici, tout texte est donc inconnu.
+#[tokio::test(start_paused = true)]
+async fn unknown_terms_stop_before_the_guard() {
+    let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
+    let b = bench();
+    assert_eq!(b.claim(&game()).await, terms);
+    b.value(WAIVER_JS, json!({ "title": null, "content": null }));
+    assert_eq!(b.claim(&game()).await, terms);
+    let b = bench();
+    b.value(ORDER_JS, order(json!({ "boxes": 1 })));
+    assert_eq!(b.claim(&game()).await, terms);
+    assert!(b.guard.proofs.lock().unwrap().is_empty());
+    assert_eq!(b.count(CLICK_JS), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_order_must_be_for_the_confirmed_offer() {
+    let mismatch = stopped(FailureReason::ProofMismatch);
+    let mut other = game();
+    other.claim_ref = Some("aaaa-cccc".into());
+    assert_eq!(bench().claim(&other).await, mismatch);
+    for page in [
+        json!({ "offers": ["1-aaaa-cccc"] }),
+        json!({ "offers": [format!("1-{REF}"), "1-aaaa-cccc"] }),
+        json!({ "titled": false }),
+    ] {
+        let b = bench();
+        b.value(ORDER_JS, order(page.clone()));
+        assert_eq!(b.claim(&game()).await, mismatch, "{page}");
+        assert_eq!(b.count(CLICK_JS), 0);
+    }
+    for page in [json!({ "enabled": false }), json!({ "totals": [] })] {
+        let b = bench();
+        b.value(ORDER_JS, order(page.clone()));
+        let out = b.claim(&game()).await;
+        assert!(
+            matches!(out, Err(StoreError::StoreChanged { .. })),
+            "{page}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn blocked_pages_stop_every_operation() {
+    let host = "store.epicgames.com";
+    let action = StoreError::Action;
+    let cases = [
+        (
+            page(host, json!({ "captcha": true })),
+            action(ActionReason::Captcha),
+        ),
+        (
+            page(host, json!({ "interstitial": true, "status": 403 })),
+            action(ActionReason::Captcha),
+        ),
+        (
+            page(host, json!({ "code": true })),
+            action(ActionReason::TwoFactor),
+        ),
+        (
+            page("www.epicgames.com", json!({})),
+            action(ActionReason::SessionExpired),
+        ),
+        (
+            page("chromewebdata", json!({ "protocol": "chrome-error:" })),
+            StoreError::Network,
+        ),
+        (Reply::Silence, StoreError::Network),
+    ];
+    let account = AccountId::default();
+    for (reply, error) in cases {
+        let b = bench();
+        b.everywhere(reply);
+        assert_eq!(b.claim(&game()).await, Err(error.clone()));
+        assert_eq!(b.shop.session(&account).await, Err(error.clone()));
+        assert_eq!(b.shop.owns(&account, &game()).await, Err(error.clone()));
+        assert_eq!(b.shop.inspect(&account, &game()).await, Err(error));
+        b.assert_closed();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn disconnected_needs_two_signs() {
+    let account = AccountId::default();
+    let b = bench();
+    b.value(SESSION_JS, json!({ "nav": "false", "root": false }));
+    let out = b.shop.session(&account).await;
+    assert_eq!(out, Ok(SessionStatus::Disconnected));
+    let expired = Err(StoreError::Action(ActionReason::SessionExpired));
+    assert_eq!(b.claim(&game()).await, expired);
+    for unreadable in [
+        json!({ "nav": "false", "root": true }),
+        json!({ "nav": null, "root": false }),
+        json!({ "nav": "", "root": null }),
+    ] {
+        b.value(SESSION_JS, unreadable);
+        let out = b.shop.session(&account).await;
+        assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
+    }
+}

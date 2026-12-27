@@ -355,17 +355,34 @@ impl Tab {
 
     /// Laisse partir la demande. Seul un captcha ou une 2FA mérite d'être signalé : tout le
     /// reste se lira dans la bibliothèque.
-    pub async fn after_click(&self, _: &Clicked, done: &str) -> Result<(), StoreError> {
+    pub async fn after_click(&self, clicked: &Clicked, done: &str) -> Result<(), StoreError> {
         let until = Instant::now() + AFTER_CLICK;
         while Instant::now() < until {
             sleep(POLL).await;
-            match self.look(&Value::Null, done).await {
-                Ok(Seen::Value(Value::Bool(true))) => break,
-                Err(e @ StoreError::Action(_)) => return Err(e),
-                _ => {}
+            if self.after::<bool>(clicked, done).await? == Some(true) {
+                break;
             }
         }
         Ok(())
+    }
+
+    /// Lit la page après le clic. `None` si elle n'a rien d'utile à dire ; captcha et 2FA
+    /// seuls remontent.
+    pub async fn after<T: DeserializeOwned>(
+        &self,
+        _: &Clicked,
+        body: &str,
+    ) -> Result<Option<T>, StoreError> {
+        match self.look(&Value::Null, body).await {
+            Ok(Seen::Value(v)) => Ok(serde_json::from_value(v).ok()),
+            Err(e @ StoreError::Action(_)) => Err(e),
+            _ => Ok(None),
+        }
+    }
+
+    /// Accepte un texte déjà reconnu, dans le prolongement du clic autorisé. Évalué une fois.
+    pub async fn accept(&self, _: &Clicked, args: Value, body: &str) -> Result<bool, StoreError> {
+        self.act(args, body).await
     }
 
     /// Geste sans rapport avec un ajout, évalué une seule fois. Vrai s'il a eu lieu.

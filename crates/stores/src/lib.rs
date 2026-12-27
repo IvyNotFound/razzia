@@ -5,8 +5,10 @@
 //! - [`webview`] : la vraie fenêtre WebView2.
 //! - un module par boutique : ses adresses, ses sélecteurs et leur interprétation.
 
+mod epic;
 mod gog;
 mod shop;
+mod steam;
 mod tab;
 mod webview;
 
@@ -22,5 +24,9 @@ use std::{path::PathBuf, sync::Arc};
 /// fermeture de la dernière fenêtre.
 pub fn all(app: &tauri::AppHandle, profiles: PathBuf) -> Vec<Arc<dyn Store>> {
     let browser: Arc<dyn tab::Browser> = Arc::new(webview::Webviews::new(app.clone(), profiles));
-    vec![Arc::new(shop::Shop::new(browser, gog::Gog))]
+    vec![
+        Arc::new(shop::Shop::new(browser.clone(), epic::Epic)),
+        Arc::new(shop::Shop::new(browser.clone(), gog::Gog)),
+        Arc::new(steam::Steam(browser)),
+    ]
 }

@@ -2,7 +2,9 @@
 //! préparée, réduite et sans donnée personnelle ; les clics et les fenêtres sont comptés.
 
 mod common;
+mod epic;
 mod gog;
+mod steam;
 
 use crate::{
     shop::{Connector, Shop},
