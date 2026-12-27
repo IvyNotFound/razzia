@@ -127,7 +127,11 @@ const title = clean(ARGS.title);
 
 const private = /wallet|solde|carte|card|paypal|visa|mastercard|paiement|payment|prélev|débit|récompense|reward|@/i;
 const amount = /^(?:[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*(?:--)?\s?(?:\p{Sc}|[A-Z]{3})|(?:\p{Sc}|[A-Z]{3})\s?[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*)$/u;
-const money = /\p{Sc}|(?<!\p{L})(?:EUR|USD|GBP|CHF|CAD|AUD|NZD|PLN|SEK|NOK|DKK|CZK|HUF|RON|BGN|TRY|JPY|CNY|KRW|BRL|MXN|kr|zł|kč|ft|lei|лв)(?!\p{L})|euro|dollar|centime/iu;
+// En lettres, un mot entier seulement : « Europe » n'est pas une devise, « 12euros » en est une.
+const money = /\p{Sc}|(?<!\p{L})(?:euros?|dollars?|centimes?|EUR|USD|GBP|CHF|CAD|AUD|NZD|PLN|SEK|NOK|DKK|CZK|HUF|RON|BGN|TRY|JPY|CNY|KRW|BRL|MXN|kr|zł|kč|ft|lei|лв)(?!\p{L})/iu;
+const priced = new RegExp(`\\p{Sc}|\\p{N}\\s*(?:${money.source})|(?:${money.source})\\s*\\p{N}|\\d[.,]\\d`, 'iu');
+// *Euro Truck Simulator 2* contient une devise, mais aucun montant.
+const isTitle = s => s === title && !priced.test(s);
 const wording = /^(?:sous|total|prix|montant|reste|pay|paiement|somme|solde|carte|livraison|abonnement|frais|taxe|tva|remise|achat|facture|commande|mensu|annu|price|amount|due|fee|tax|sub)/i;
 const account = /^\p{L}{4,}[\p{L}\p{N}_-]*$/u;
 const email = /^[a-z0-9][a-z0-9._+-]*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
@@ -140,10 +144,18 @@ for (const root of roots) {
     while (walk.nextNode()) alone.add(clean(walk.currentNode.data));
 }
 const near = (i, test) => [lines[i - 1], lines[i + 1]].some(l => l !== undefined && test(l));
+// Seule exception à `TRY`, la livre turque : le bouton « TRY AGAIN » de la vraie page. Écrit une
+// fois de plus que de boutons, le texte vient d'ailleurs et redevient une devise.
+const RETRY = 'TRY AGAIN';
+const retries = every.filter(e => e.localName === 'button' && text(e) === RETRY && shown(e, 0)).length;
+const onlyRetries = page.split(RETRY).length - 1 === retries;
+const isRetry = (line, i) => onlyRetries && line.includes(RETRY)
+    && [line.replaceAll(RETRY, ' '), lines[i - 1] ?? '', lines[i + 1] ?? ''].every(l => !digit.test(l) && !money.test(l));
 const known = (line, i) => {
-    if (money.test(line) || wording.test(lines[i - 1] ?? '')) return false;
-    if (line === title) return !/\d[.,]\d/.test(line);
-    if (near(i, l => money.test(l))) return false;
+    if (isRetry(line, i)) return true;
+    if (wording.test(lines[i - 1] ?? '')) return false;
+    if (isTitle(line)) return true;
+    if (money.test(line) || near(i, l => money.test(l) && !isTitle(l))) return false;
     return copyright.test(line) || (alone.has(line) && (email.test(line) || (account.test(line) && !wording.test(line))));
 };
 
@@ -183,7 +195,7 @@ for (const e of every) {
     if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
         && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd('champ');
     if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd('replie');
-    if (e.localName === 'img' && money.test(e.alt)) odd('dessin');
+    if (e.localName === 'img' && money.test(e.alt) && !isTitle(clean(e.alt))) odd('dessin');
     if (e.localName === 'canvas' && shown(e, 0)) odd('dessin');
     if (opaque(e)) odd('ferme');
 }
