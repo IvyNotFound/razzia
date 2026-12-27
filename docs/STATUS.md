@@ -2,7 +2,7 @@
 
 Mis à jour le 2026-12-27.
 
-**Phase : corrections de stores, puis assemblage dans `src-tauri/src/main.rs`.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
+**Phase : application assemblée, `DRY_RUN` fermé. Reste : dernières corrections du relevé Epic, installation chez l'auteur, premier ajout automatique avec lui.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
 
 ## Reprendre le projet comme leader
 
@@ -13,9 +13,9 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 | core | [core.md](lanes/core.md) | 1 | **terminée et fusionnée** |
 | discovery | [discovery.md](lanes/discovery.md) | 1 | **terminée et fusionnée** |
 | ui | [ui.md](lanes/ui.md) | 1 | **terminée et fusionnée** |
-| system | [system.md](lanes/system.md) | 1 | **terminée et fusionnée**, encore sur `FakeApi` |
-| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | corrections de la première relecture en cours |
-| review | brief dans la session | avant fusion de stores et avant livraison | première relecture faite : 4 blocages sur stores, 1 sur system (corrigé) |
+| system | [system.md](lanes/system.md) | 1 | **terminée et fusionnée** |
+| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | **fusionnée**, dernières corrections avant de lever `DRY_RUN` |
+| review | brief dans la session | avant fusion de stores et avant livraison | deux relectures faites ; une dernière avant de lever `DRY_RUN` |
 
 **Solliciter l'auteur seulement pour :** la direction visuelle, le premier ajout réel de chaque boutique (avec lui devant l'écran), et toute remise en cause des règles non négociables.
 
