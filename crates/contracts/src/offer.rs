@@ -149,6 +149,8 @@ pub enum ActionReason {
     SessionExpired,
     Captcha,
     TwoFactor,
+    /// La boutique demande d'accepter un texte que l'application ne reconnaît pas.
+    AcceptTerms,
     /// Clic effectué mais possession non relue, par exemple après un crash.
     CheckPossession,
     /// GOG : un abonnement marketing activé par l'ajout n'a pas pu être retiré.
