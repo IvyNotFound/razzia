@@ -40,6 +40,8 @@ function Start-Razzia {
   # Seconde exécution : crée le cache de l'interface, que la désinstallation doit retirer.
   Start-Process "$app\razzia.exe"
   Wait-For 'moteur en marche' { Select-String "$data\journaux\razzia.log" -Pattern 'état phase=' -Encoding utf8 -Quiet }
+  # Sur le programme réellement livré, pas seulement sur celui qui sort du compilateur.
+  & "$PSScriptRoot/garde-essai.ps1" -Journal "$data\journaux\razzia.log"
   Wait-For 'fenêtre ouverte' { Select-String "$data\journaux\razzia.log" -Pattern 'fenêtre prête' -Encoding utf8 -Quiet }
 }
 # Un autre processus garde un fichier de session ouvert, comme une fenêtre de boutique qui se ferme.

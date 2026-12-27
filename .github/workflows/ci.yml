@@ -81,6 +81,11 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
+      # Une version livrée n'a jamais droit au clic final. Le programme livré est vérifié plus loin.
+      - name: Aucun clic réel possible
+        run: |
+          ./scripts/garde-essai.ps1 -Sources
+          ./scripts/garde-essai.ps1 -Preuves
       # Les tests viennent de régénérer les types et les états fictifs.
       - name: Contrat TypeScript à jour
         shell: bash

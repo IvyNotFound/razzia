@@ -81,6 +81,7 @@ $app = Start-Process -FilePath $Exe -ArgumentList '--hidden' -PassThru
 try {
   $null = Wait-For 'journal' 15 { Test-Path $log }
   Start-Sleep -Seconds 4
+  & "$PSScriptRoot/garde-essai.ps1" -Journal $log
   Add-Mesure 'Fenêtres visibles au démarrage' (Get-Visible).Count 0 ''
   Add-Mesure 'Processus WebView2 au démarrage' (Get-WebView2) 0 ''
   Add-Memoire 'avant toute ouverture' 30
