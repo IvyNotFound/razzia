@@ -1,6 +1,175 @@
 {
-  "success": 1,
-  "results_html": "<!-- List Items -->\n<a href=\"https://store.steampowered.com/app/24010/Train_Simulator_Classic/\" data-ds-appid=\"24010\" data-ds-itemkey=\"App_24010\" class=\"search_result_row\">\n<span class=\"title\">Train Simulator Classic</span>\n<div class=\"discount_block\" data-price-final=\"599\" data-bundlediscount=\"0\" data-discount=\"80\"></div>\n</a>\n<a href=\"https://store.steampowered.com/app/5557680/Avatar_Legends_The_Fighting_Game_Tagah_Character_Pack/\" data-ds-appid=\"5557680\" data-ds-itemkey=\"App_5557680\" class=\"search_result_row\">\n<span class=\"title\">Avatar Legends: The Fighting Game - Tagah Character Pack</span>\n<div class=\"discount_block\" data-price-final=\"0\" data-bundlediscount=\"0\" data-discount=\"100\"></div>\n</a>\n<a href=\"https://store.steampowered.com/app/222621/The_Holiday_Express/\" data-ds-appid=\"222621\" data-ds-itemkey=\"App_222621\" class=\"search_result_row\">\n<span class=\"title\">The Holiday Express</span>\n<div class=\"discount_block\" data-price-final=\"0\" data-bundlediscount=\"0\" data-discount=\"100\"></div>\n</a>\n<a href=\"https://store.steampowered.com/app/4680240/Train_Sim_World_7_Metrolink_Holiday_Train_Pack/\" data-ds-appid=\"4680240\" data-ds-itemkey=\"App_4680240\" class=\"search_result_row\">\n<span class=\"title\">Train Sim World® 7: Metrolink Holiday Train Pack</span>\n<div class=\"discount_block\" data-price-final=\"0\" data-bundlediscount=\"0\" data-discount=\"100\"></div>\n</a>",
-  "total_count": 4,
-  "start": 0
+  "response": {
+    "metadata": {
+      "total_matching_records": 4,
+      "start": 0,
+      "count": 4
+    },
+    "store_items": [
+      {
+        "item_type": 0,
+        "id": 222621,
+        "success": 1,
+        "visible": true,
+        "name": "The Holiday Express",
+        "appid": 222621,
+        "type": 4,
+        "is_free": true,
+        "is_free_temporarily": true,
+        "assets": {
+          "asset_url_format": "steam/apps/222621/${FILENAME}?t=1796406978",
+          "header": "header.jpg"
+        },
+        "purchase_options": [
+          {
+            "packageid": 1998885,
+            "purchase_option_name": "Train Simulator: The Holiday Express Limited Free Promotional Package - Dec 2026",
+            "final_price_in_cents": "0",
+            "original_price_in_cents": "699",
+            "formatted_final_price": "0,00€",
+            "formatted_original_price": "6,99€",
+            "discount_pct": 100,
+            "is_free_to_keep": true,
+            "free_to_keep_ends": 1799085600
+          },
+          {
+            "packageid": 55820,
+            "purchase_option_name": "Train Simulator: The Holiday Express",
+            "final_price_in_cents": "699",
+            "formatted_final_price": "6,99€"
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 4680240,
+        "success": 1,
+        "visible": true,
+        "name": "Train Sim World® 7: Metrolink Holiday Train Pack",
+        "appid": 4680240,
+        "type": 4,
+        "is_free": true,
+        "is_free_temporarily": true,
+        "assets": {
+          "asset_url_format": "steam/apps/4680240/${FILENAME}?t=1797532564",
+          "header": "e932b5f635618128a67cc28aeb85d054eadf0ed4/header.jpg"
+        },
+        "purchase_options": [
+          {
+            "packageid": 1946142,
+            "purchase_option_name": "Train Sim World® 7: Metrolink Holiday Train Pack Limited Free Promotional Package - Dec 2026",
+            "final_price_in_cents": "0",
+            "original_price_in_cents": "599",
+            "formatted_final_price": "0,00€",
+            "formatted_original_price": "5,99€",
+            "discount_pct": 100,
+            "is_free_to_keep": true,
+            "free_to_keep_ends": 1799085600
+          },
+          {
+            "packageid": 1629116,
+            "purchase_option_name": "Train Sim World® 7: Metrolink Holiday Train Pack",
+            "final_price_in_cents": "599",
+            "formatted_final_price": "5,99€"
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 24010,
+        "success": 1,
+        "visible": true,
+        "name": "Train Simulator Classic",
+        "appid": 24010,
+        "type": 0,
+        "is_free": true,
+        "is_free_temporarily": true,
+        "assets": {
+          "asset_url_format": "steam/apps/24010/${FILENAME}?t=1797530043",
+          "header": "1323454fa36647dd6ee09f1f05c1e6e0d1d09d92/header.jpg"
+        },
+        "purchase_options": [
+          {
+            "packageid": 1300437,
+            "purchase_option_name": "Train Simulator Classic",
+            "final_price_in_cents": "599",
+            "original_price_in_cents": "2999",
+            "formatted_final_price": "5,99€",
+            "formatted_original_price": "29,99€",
+            "discount_pct": 80
+          },
+          {
+            "packageid": 1046865,
+            "purchase_option_name": "Train Simulator Classic: Rail Subscription (1 Month)",
+            "final_price_in_cents": "769",
+            "original_price_in_cents": "1099",
+            "formatted_final_price": "7,69€",
+            "formatted_original_price": "10,99€",
+            "discount_pct": 30
+          },
+          {
+            "packageid": 1046867,
+            "purchase_option_name": "Train Simulator Classic: Rail Subscription (3 Month)",
+            "final_price_in_cents": "2099",
+            "original_price_in_cents": "2999",
+            "formatted_final_price": "20,99€",
+            "formatted_original_price": "29,99€",
+            "discount_pct": 30
+          },
+          {
+            "packageid": 1046868,
+            "purchase_option_name": "Train Simulator Classic: Rail Subscription (6 Months)",
+            "final_price_in_cents": "3849",
+            "original_price_in_cents": "5499",
+            "formatted_final_price": "38,49€",
+            "formatted_original_price": "54,99€",
+            "discount_pct": 30
+          },
+          {
+            "bundleid": 64798,
+            "purchase_option_name": "Train Simulator Classic: Buchan Line Starter Bundle",
+            "final_price_in_cents": "2398",
+            "original_price_in_cents": "5998",
+            "formatted_final_price": "23,98€",
+            "formatted_original_price": "59,98€",
+            "discount_pct": 60
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 5557680,
+        "success": 1,
+        "visible": true,
+        "name": "Avatar Legends: The Fighting Game - Tagah Character Pack",
+        "appid": 5557680,
+        "type": 4,
+        "is_free": true,
+        "is_free_temporarily": true,
+        "assets": {
+          "asset_url_format": "steam/apps/5557680/${FILENAME}?t=1797908661",
+          "header": "347e3ee36dd381a82a52a7e00eadc27d3462d88e/header.jpg"
+        },
+        "purchase_options": [
+          {
+            "packageid": 1999404,
+            "purchase_option_name": "Avatar Legends: The Fighting Game - Tagah Character Pack Limited Free Promotional Package - Dec 2026",
+            "final_price_in_cents": "0",
+            "original_price_in_cents": "699",
+            "formatted_final_price": "0,00€",
+            "formatted_original_price": "6,99€",
+            "discount_pct": 100,
+            "is_free_to_keep": true,
+            "free_to_keep_ends": 1798477200
+          },
+          {
+            "packageid": 1916457,
+            "purchase_option_name": "Avatar Legends: The Fighting Game - Tagah Character Pack",
+            "final_price_in_cents": "699",
+            "formatted_final_price": "6,99€"
+          }
+        ]
+      }
+    ]
+  }
 }
