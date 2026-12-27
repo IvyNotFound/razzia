@@ -125,6 +125,10 @@ pub trait Store: Send + Sync {
     async fn owns(&self, account: &AccountId, offer: &Offer) -> Result<Ownership, StoreError>;
 
     /// Va jusqu'au bouton final, demande l'autorisation, puis clique au plus une fois.
+    ///
+    /// Epic affiche ensuite la renonciation au droit de rétractation. L'auteur a choisi de
+    /// l'accepter automatiquement : cette acceptation prolonge le clic déjà autorisé, et n'est
+    /// permise que si le texte est reconnu mot pour mot. Sinon : [`ActionReason::AcceptTerms`].
     async fn claim(
         &self,
         account: &AccountId,

@@ -16,7 +16,7 @@ Fais deux maquettes navigables de l'**accueil** seulement, vraiment différentes
 - **Historique** : jeux récupérés, date, boutique, total économisé.
 - **Comptes** : trois boutiques, connecter ou déconnecter. La déconnexion efface réellement le profil : le dire avant de confirmer.
 - **Réglages** : démarrage avec Windows, fréquence, notifications, et par boutique : automatique, notification seule ou désactivée. « À propos » avec un lien actif vers GamerPower.com, qui l'exige.
-- **Premier lancement** : connexion des trois boutiques, chacune facultative. Pour Steam, une phrase dit que l'automatisation est interdite par ses conditions, puis l'utilisateur choisit le mode (notification seule par défaut). Pour GOG, une phrase dit que réclamer un cadeau abonne au marketing et que razzia s'en désabonne aussitôt.
+- **Premier lancement** : connexion des trois boutiques, chacune facultative. Pour Steam, une phrase dit que l'automatisation est interdite par ses conditions, puis l'utilisateur choisit le mode (notification seule par défaut). Pour GOG, une phrase dit que réclamer un cadeau abonne au marketing et que razzia s'en désabonne aussitôt. Pour Epic, une phrase dit que razzia accepte à la place de l'utilisateur la renonciation au droit de rétractation, seulement sur les jeux à 0 €.
 - **Simulation** : si `dry_run` est vrai, le dire clairement.
 
 ## Exigences

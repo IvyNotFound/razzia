@@ -32,7 +32,7 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 
 | Boutique | Verdict | Réserve |
 |---|---|---|
-| Epic | automatique | captcha possible au clic final : bascule alors en « action requise » |
+| Epic | automatique, **ajout réel prouvé** (*The Seven Enchantments*, 2026-12-27) | aucun captcha sur cet essai, mais possible : bascule alors en « action requise » |
 | GOG | automatique, **ajout réel prouvé** (*Memoria*, 2026-12-27) | |
 | Steam | automatique possible, notification seule conseillée | les conditions de Steam interdisent l'automatisation |
 
@@ -47,7 +47,7 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 
 ## Non vérifié
 
-Ajout réel sur Epic et Steam, captcha Epic au clic, session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
+Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatique sur Epic, session après redémarrage du PC, connexion via Google, conditions d'Epic et de GOG.
 
 ## Décisions
 
@@ -59,6 +59,7 @@ Ajout réel sur Epic et Steam, captcha Epic au clic, session après redémarrage
 | 2026-12-27 | GOG : retirer automatiquement le consentement marketing après l'ajout, et prouver la gratuité sans total |
 | 2026-12-27 | Verdict validé : Epic et GOG automatiques, Steam en notification seule par défaut |
 | 2026-12-27 | GOG : la preuve « annonce et bandeau concordants » remplace le total à 0, illisible sur cette boutique |
+| 2026-12-27 | Epic : accepter automatiquement la renonciation au droit de rétractation, si le total est à 0 et le texte reconnu mot pour mot |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception

@@ -118,3 +118,18 @@ Fait avec l'accord de l'auteur, en un seul clic, après les huit vérifications 
 - Chaque abonnement e-mail a un identifiant stable, visible dans l'attribut de changement de sa case : `changeSubscriptionChannel('<uuid>')`. L'enregistrement est immédiat, sans bouton. Partenaires : `5353f0f4-3c06-11ee-b0fc-fa163ec9fc5f`. Promotions : `6c689b94-18f1-11ea-9c45-00163e4e09cc`.
 - **La réponse au clic s'est perdue** : le prototype attendait 20 s au plus, moins que la sonde. Le clic avait pourtant eu lieu. Le connecteur doit rendre la main juste après le clic et laisser `owns` conclure.
 - Avant et après : comparer toutes les cases, ne rétablir que celles que l'ajout a changées.
+
+## Premier ajout réel : *The Seven Enchantments* sur Epic (2026-12-27)
+
+Fait avec l'accord de l'auteur, en un seul clic, après les six vérifications de `prototype/sondes/epic-ajout.js`.
+
+| Question | Réponse |
+|---|---|
+| Un captcha apparaît-il au clic final ? | Non, sur cet essai. Un seul essai ne garantit rien pour la suite |
+| Que se passe-t-il après le clic ? | Epic affiche « Informations sur le droit de rétractation », avec « J'accepte » et « Annuler ». L'auteur l'a accepté lui-même cette fois |
+| Le jeu est-il possédé ? | Oui, la page produit affiche « Dans la bibliothèque » |
+
+- L'auteur a choisi d'automatiser « J'accepte ». Seul le texte reconnu par `proof::is_epic_withdrawal_waiver` est accepté, après un total vérifié à 0. Tout autre texte : `action_required` / `accept_terms`.
+- La page de commande contient ce texte **avant** le clic, sous les clés `eu.waiver.title` et `eu.waiver.content` (`prototype/sondes/epic-renonciation.js`). Le connecteur le vérifie donc avant de cliquer, puis vérifie que la fenêtre affichée est bien celle-là. Retirer le lien « En savoir plus » avant la comparaison.
+- L'empreinte porte sur la version française : ouvrir Epic en `/fr/`.
+- L'enchaînement complet clic, puis « J'accepte » automatique, n'est pas encore testé.

@@ -354,13 +354,37 @@ fn act(app: &AppHandle, store: &'static Store) {
     let window = open(app, store, &url, true);
     std::thread::sleep(Duration::from_secs(4));
     let session = probe(&window, store.session_js);
+    if let Some(next) = arg("--puis=") {
+        let next: Url = next.parse().expect("--puis invalide");
+        assert!(is_allowed(store, &next), "--puis hors liste");
+        let path = next.path().to_owned();
+        let _ = window.navigate(next);
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(500));
+            if eval(&window, "document.readyState + location.pathname").as_str() == Some(&format!("complete{path}")) {
+                break;
+            }
+        }
+    }
     if !on_store_host(&window, store) || session["loggedIn"] != json!(true) {
         log("action", json!({ "store": store.name, "resultat": "non connecté, abandon" }));
     } else if OpenOptions::new().write(true).create_new(true).open(&mark).is_err() {
         log("action", json!({ "store": store.name, "resultat": "déjà tentée, abandon" }));
     } else {
-        log("action", json!({ "store": store.name, "resultat": probe(&window, &js) }));
+        let result = probe(&window, &js);
+        let unfinished = result["aFinir"] == json!(true) || result.get("err").is_some();
+        log("action", json!({ "store": store.name, "resultat": result }));
         std::thread::sleep(Duration::from_secs(5));
+        if unfinished {
+            // L'utilisateur termine lui-même, puis ferme la fenêtre.
+            let _ = window.set_title("razzia prototype : à toi de terminer, puis ferme cette fenêtre");
+            let _ = window.set_focus();
+            let until = Instant::now() + Duration::from_secs(5 * 60);
+            while Instant::now() < until && window.is_visible().is_ok() {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            log("action", json!({ "store": store.name, "resultat": "fenêtre rendue par l'utilisateur ou délai dépassé" }));
+        }
     }
     let _ = window.destroy();
     std::thread::sleep(Duration::from_secs(2));
