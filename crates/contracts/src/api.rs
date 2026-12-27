@@ -175,6 +175,9 @@ pub enum ApiError {
     InvalidSettings,
     #[error("fenêtre fermée avant la fin")]
     ClosedByUser,
+    /// Le fournisseur d'identité, Google par exemple, refuse la connexion dans cette fenêtre.
+    #[error("connexion refusée par le fournisseur d'identité")]
+    LoginRefused,
     #[error("page de boutique inattendue")]
     StoreChanged,
     #[error("base de données illisible")]
@@ -196,6 +199,10 @@ pub trait AppApi: Send + Sync {
     async fn logout(&self, store: StoreId) -> Result<(), ApiError>;
     /// Ouvre la page de l'offre, puis relit la possession à la fermeture.
     async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError>;
+    /// « Je l'ai ajouté » : déclaré par l'utilisateur, donc `already_owned`, hors historique et
+    /// économies. Seulement en mode `Notify` ou sans compte connecté, sinon `Internal` ; `Busy`
+    /// pendant une tentative ou un contrôle de cette boutique.
+    async fn mark_owned(&self, offer: OfferId) -> Result<(), ApiError>;
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError>;
     async fn signal(&self, signal: SystemSignal);
 }
