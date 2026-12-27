@@ -1,0 +1,28 @@
+{
+  "sections": [
+    {
+      "sectionId": "530a9d97-d94f-48a8-891c-f69524d9c543",
+      "sectionType": "TAKEOVER_SECTION"
+    },
+    {
+      "sectionId": "178f1717-a4fe-458a-a67e-e312d40d420f",
+      "sectionType": "BIG_SPOT_V2_SECTION"
+    },
+    {
+      "sectionId": "85045e11-6016-4122-851f-59cef1d723d5",
+      "sectionType": "PRODUCTS_SECTION"
+    },
+    {
+      "sectionId": "9523d474-71fa-4e0f-9a7b-1826d3f013ae",
+      "sectionType": "PRODUCTS_SECTION"
+    },
+    {
+      "sectionId": "5fc1d634-cb15-4288-a390-3d4da7d981b6",
+      "sectionType": "GIVEAWAY_SECTION"
+    },
+    {
+      "sectionId": "4773ae04-994f-4dba-aa8e-c87db103a436",
+      "sectionType": "PROMO_BANNER_SECTION"
+    }
+  ]
+}
