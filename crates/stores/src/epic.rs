@@ -151,30 +151,40 @@ const account = /^\p{L}{4,}[\p{L}\p{N}_-]*$/u;
 const email = /^[a-z0-9][a-z0-9._+-]*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
 const copyright = /^(?:copyright\s*)?©\s*(?:19|20)\d\d(?:\s*[-–]\s*(?:19|20)\d\d)?(?![\p{N}.]|,\p{N})\P{N}*$/iu;
 // Une ligne faite de plusieurs éléments collés n'est pas un nom : `Sous-total` et `12` se
-// lisent « Sous-total12 ». Chaque texte de la page est donc aussi relevé séparément.
+// lisent « Sous-total12 ». Chaque texte de la page est donc aussi relevé séparément, sans tenir
+// compte de la casse : la ligne est lue telle que le style l'affiche.
 const alone = new Set();
 for (const root of roots) {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) alone.add(clean(walk.currentNode.data));
+    while (walk.nextNode()) alone.add(clean(walk.currentNode.data).toLowerCase());
 }
 const near = (i, test) => [lines[i - 1], lines[i + 1]].some(l => l !== undefined && test(l));
 // Seule exception à `TRY`, la livre turque : le bouton « TRY AGAIN » de la vraie page. Écrit une
-// fois de plus que de boutons, le texte vient d'ailleurs et redevient une devise. Sont comptés les
-// boutons que la lecture du texte inclut, même transparents ou repliés ; pas ceux qu'elle ignore.
+// fois de plus que de boutons, le texte vient d'ailleurs et redevient une devise.
 const RETRY = 'TRY AGAIN';
-const retries = every.filter(e => e.localName === 'button' && text(e) === RETRY
-    && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible');
-const onlyRetries = page.split(RETRY).length - 1 === retries.length;
-const folded = e => { for (; e; e = e.parentElement) if (getComputedStyle(e).overflow !== 'visible' && (e.clientWidth === 0 || e.clientHeight === 0)) return true; return false; };
-const unseenRetries = retries.every(e => !shown(e, 0) || folded(e));
-const isRetry = (line, i) => onlyRetries && line.includes(RETRY) && (unseenRetries && line === RETRY
-    || [line.replaceAll(RETRY, ' '), lines[i - 1] ?? '', lines[i + 1] ?? ''].every(l => !digit.test(l) && !money.test(l)));
+const retries = every.filter(e => e.localName === 'button' && text(e) === RETRY && shown(e, 0)).length;
+const onlyRetries = page.split(RETRY).length - 1 === retries;
+const isRetry = (line, i) => onlyRetries && line.includes(RETRY)
+    && [line.replaceAll(RETRY, ' '), lines[i - 1] ?? '', lines[i + 1] ?? ''].every(l => !digit.test(l) && !money.test(l));
 const known = (line, i) => {
     if (isRetry(line, i)) return true;
     if (wording.test(lines[i - 1] ?? '')) return false;
     if (isTitle(line)) return true;
     if (money.test(line) || near(i, l => money.test(l) && !isTitle(l))) return false;
-    return copyright.test(line) || (alone.has(line) && (email.test(line) || (account.test(line) && !wording.test(line))));
+    return copyright.test(line) || (alone.has(line.toLowerCase()) && (email.test(line) || (account.test(line) && !wording.test(line))));
+};
+
+// Raison d'un refus pour le journal : balise, forme et condition manquante, jamais le texte. Le mot
+// d'une devise vient de la liste ci-dessus.
+const tag = e => !e ? '?' : e.localName.includes('-') ? 'composant' : e.localName;
+const why = (line, i) => {
+    const from = `texte <${tag(every.findLast(e => clean(e.innerText ?? '') === line))}>`;
+    const coin = money.exec(line);
+    if (coin) return `${from} devise ${coin[0].toLowerCase()}`;
+    if (!account.test(line) && !email.test(line)) return `${from} nombre`;
+    const lack = wording.test(line) || wording.test(lines[i - 1] ?? '') ? 'libellé'
+        : near(i, l => money.test(l)) ? 'devise voisine' : 'plusieurs textes';
+    return `${from} nom, ${lack}`;
 };
 
 const amounts = [];
@@ -186,7 +196,7 @@ lines.forEach((line, i) => {
     if (!digit.test(line) && !money.test(line)) return;
     const mine = private.test(lines[i - 1] ?? '') && lines[i - 1] !== title && /[1-9]/.test(line);
     if (amount.test(line) && !mine) amounts.push(line.slice(0, 40));
-    else if (!known(line, i)) odd(money.test(line) ? 'devise' : /^\p{L}[\p{L}\p{N}._-]*$/u.test(line) ? 'mot' : 'nombre');
+    else if (!known(line, i)) odd(why(line, i));
 });
 
 const opaque = e => {
@@ -205,17 +215,17 @@ const opaque = e => {
 };
 for (const e of every) {
     const style = getComputedStyle(e);
-    if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd('barre');
+    if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd(`texte barré <${tag(e)}>`);
     for (const side of ['::before', '::after', '::marker']) {
         const content = getComputedStyle(e, side).content;
-        if (/counter|attr\(/.test(content) || digit.test(content.replace(/^url\(.*\)$/, '')) || money.test(content)) odd('pseudo');
+        if (/counter|attr\(/.test(content) || digit.test(content.replace(/^url\(.*\)$/, '')) || money.test(content)) odd(`css ${side} <${tag(e)}>`);
     }
     if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
-        && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd('champ');
-    if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd('replie');
-    if (e.localName === 'img' && money.test(e.alt) && !isTitle(clean(e.alt))) odd('dessin');
-    if (e.localName === 'canvas' && shown(e, 0)) odd('dessin');
-    if (opaque(e)) odd('ferme');
+        && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd(`champ <${tag(e)}>`);
+    if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd(`replié <${tag(e)}>`);
+    if (e.localName === 'img' && money.test(e.alt) && !isTitle(clean(e.alt))) odd('attribut alt <img>');
+    if (e.localName === 'canvas' && shown(e, 0)) odd('dessin <canvas>');
+    if (opaque(e)) odd(`fermé <${tag(e)}>`);
 }
 
 const finals = [...document.querySelectorAll('button')].filter(b => text(b) === ARGS.button);

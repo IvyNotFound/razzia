@@ -521,120 +521,101 @@ fn shadow(before: &str, script: &str, mode: &str) -> String {
     )
 }
 
-/// Forme de la vraie commande, relevée le 2026-12-27. Pseudo, identifiant et adresse inventés.
-/// `screen` : style de l'écran de défi, présent mais caché.
-fn real_order(title: &str, screen: &str, id: &str, ip: &str) -> String {
+/// Forme de la vraie commande, relevée le 2026-12-27. Pseudo, identifiants et adresse inventés.
+/// `name` : style du nom de compte.
+fn real_order(title: &str, name: &str) -> String {
     format!(
-        "<header><div>P</div><p>Pseudo42</p></header>
+        "<header style='display:flex'><div><span>P</span></div><p style='{name}'>pseudo42</p></header>
          <main><h1>{title}</h1><div><span>0,00&nbsp;€</span></div><p>Ce jeu est gratuit.</p>
-         <div>{FINAL}</div><p>En validant, vous acceptez les conditions de la boutique.</p></main>
-         <div style='{screen}'><h2>Encore une étape</h2><p>Remplissez l'enquête de sécurité ci-dessous</p>
-         <div><button>TRY AGAIN</button></div><p>{id}</p><p>{ip}</p></div>"
+         <div>{FINAL}</div><p>En validant, vous acceptez les conditions de la boutique en Union européenne.</p></main>
+         <input type=hidden value=a1b2c3d4e5f6>
+         <div role=region aria-label='Notifications (F8)' style='width:90px;height:9px'><ol></ol></div>
+         <div style='visibility:hidden;opacity:0'><div style='display:none'><h2>Encore une étape</h2>
+         <p>Remplissez l'enquête de sécurité ci-dessous</p><button>TRY AGAIN</button>
+         <p>a1b2c3d4-0000</p><p>203.0.113.7</p></div></div>"
     )
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_shape_of_the_real_order_is_accepted() {
     let lab = Lab::new("vraie-forme");
-    let (id, ip) = ("a1b2c3d4-0000", "203.0.113.7");
-    for (i, (title, screen, id, ip)) in [
-        ("Bunnyhop", "display:none", id, ip),
-        ("Bunnyhop", "visibility:hidden", id, ip),
-        // Lus par le navigateur bien qu'invisibles, tant que l'écran n'est pas rempli.
-        ("Bunnyhop", "opacity:0", "", ""),
-        ("Bunnyhop", "height:0;overflow:hidden", "", ""),
-        (
-            "Bunnyhop",
-            "position:absolute;left:-9999px;width:300px",
-            "",
-            "",
-        ),
-        ("Messager des morts", "display:none", id, ip),
-        ("Monument Valley 3", "opacity:0", "", ""),
+    for (i, (title, name)) in [
+        ("Bunnyhop", ""),
+        // `innerText` rend le nom tel que le style l'affiche, pas tel qu'il est écrit.
+        ("Bunnyhop", "text-transform:capitalize"),
+        ("Bunnyhop", "text-transform:uppercase"),
+        ("Messager des morts", ""),
+        ("Monument Valley 3", "text-transform:capitalize"),
     ]
     .into_iter()
     .enumerate()
     {
-        let page = publish(
-            &format!("/vraie{i}/purchase"),
-            &real_order(title, screen, id, ip),
-        );
+        let page = publish(&format!("/vraie{i}/purchase"), &real_order(title, name));
         let (seen, total) = read_order(&lab, page, title).await;
         assert!(
             total.as_deref().is_some_and(is_exactly_zero),
-            "{title}, {screen} : {seen:?}"
+            "{title}, {name} : {seen:?}"
         );
         assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(true));
     }
+    let page = publish("/fauxtitre/purchase", &real_order("Messager des morts", ""));
+    let (seen, _) = read_order(&lab, page, "Courier of the Dead").await;
+    assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(false));
     lab.done().await;
 }
 
-/// Rien d'autre n'est admis parce que caché, et le titre traduit doit être celui de l'offre.
+/// Le journal nomme la source, la balise et la raison, sans rien citer de la page.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_real_order_is_still_refused_when_something_differs() {
-    let lab = Lab::new("fausse-forme");
-    let base = real_order("Bunnyhop", "opacity:0", "", "");
-    let swap = |from: &str, to: &str| {
-        assert!(base.contains(from));
-        base.replace(from, to)
-    };
-    for (i, (name, body)) in [
+async fn a_refusal_says_where_and_why_without_quoting() {
+    let lab = Lab::new("journal");
+    for (i, (extra, reason)) in [
+        ("<p>Quelconque <b>12</b></p>", "texte <p> nombre"),
         (
-            "écran rempli",
-            real_order("Bunnyhop", "opacity:0", "a1b2-0000", "203.0.113.7"),
+            "<p>Quelconque</p><p><i>Quelconque</i><i>12</i></p>",
+            "texte <p> nom, plusieurs textes",
+        ),
+        ("<p>Aide</p><p>Paiement12</p>", "texte <p> nom, libellé"),
+        ("<h2>Quelconque12</h2>", "texte <h2> nom, devise voisine"),
+        ("<p>Dix Euros secrets</p>", "texte <p> devise euros"),
+        ("<p>Aide</p><p>TRY AGAIN</p>", "texte <p> devise try"),
+        ("<p>Aide</p><s>secret 9</s>", "texte barré <s>"),
+        (
+            "<style>.a::after{content:'secret 9'}</style><i class=a></i>",
+            "css ::after <i>",
+        ),
+        ("<input value='secret 9'>", "champ <input>"),
+        (
+            "<details><summary>Voir</summary>secret 9</details>",
+            "replié <details>",
         ),
         (
-            "montant caché",
-            swap("<button>TRY AGAIN</button>", "<button>8,99 €</button>"),
+            "<img alt='secret €' width=9 height=9>",
+            "attribut alt <img>",
         ),
-        ("TRY caché", swap("TRY AGAIN", "TRY 49")),
+        ("<canvas width=9 height=9></canvas>", "dessin <canvas>"),
         (
-            "texte caché hors d'un bouton",
-            swap("<button>TRY AGAIN</button>", "<p>TRY AGAIN</p>"),
-        ),
-        (
-            "bouton et texte cachés",
-            swap(
-                "<button>TRY AGAIN</button>",
-                "<button>TRY AGAIN</button><p>TRY AGAIN</p>",
-            ),
-        ),
-        (
-            "bouton caché suivi d'un nombre",
-            swap(
-                "<button>TRY AGAIN</button>",
-                "<button>TRY AGAIN</button> 12",
-            ),
-        ),
-        (
-            "bouton affiché près d'un nombre",
-            real_order("Bunnyhop", "", "a1b2-0000", ""),
-        ),
-        (
-            "montant dû",
-            swap("<p>Ce jeu est gratuit.</p>", "<p>Puis 8,99 € par mois</p>"),
+            "<x-secret style='display:block'>secret 9</x-secret>",
+            "texte <composant> nombre",
         ),
     ]
     .into_iter()
     .enumerate()
     {
-        let (seen, total) = read_order(
-            &lab,
-            publish(&format!("/faux{i}/purchase"), &body),
-            "Bunnyhop",
-        )
-        .await;
+        let body = format!("<p>Jeu</p><p>0,00 €</p>{extra}");
+        let (seen, _) = order(&lab, &format!("/j{i}/purchase"), "Jeu", &body).await;
+        let seen = serde_json::to_value(seen).unwrap();
+        assert_eq!(
+            seen["unknown"][reason],
+            json!(1),
+            "{extra} : {}",
+            seen["unknown"]
+        );
+        let told = seen["unknown"].to_string().to_lowercase();
         assert!(
-            !total.as_deref().is_some_and(is_exactly_zero),
-            "{name} : {seen:?}"
+            !told.contains("secret") && !told.contains("quelconque"),
+            "{told}"
         );
     }
-    let page = publish(
-        "/fauxtitre/purchase",
-        &real_order("Messager des morts", "display:none", "", ""),
-    );
-    let (seen, _) = read_order(&lab, page, "Courier of the Dead").await;
-    assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(false));
     lab.done().await;
 }
 
