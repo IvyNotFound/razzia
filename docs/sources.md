@@ -55,3 +55,14 @@ Tests du 2026-12-27, vers 18:06 UTC, **sans compte connecté**, depuis la France
 | `Citrinate/FreePackages` | Apache-2.0 | lecture seule à ce stade |
 
 SteamDB n'est pas utilisé : sa FAQ interdit le scraping.
+
+## Parcours observés sur les pages (2026-12-27)
+
+- **Steam** : la page d'un contenu à -100 % affiche « Free to keep when you get it before… », un prix final `0,--€` et un formulaire `POST freelicense/addfreelicense/` contenant le `subid`. Le total à 0 est donc lisible avant l'ajout.
+- **GOG** : le bouton « Add to library » est visible sans connexion. Le texte associé vaut accord pour recevoir du marketing de GOG, y compris via ses partenaires ; il se retire ensuite dans « Privacy & settings ».
+- **Epic** : l'état de connexion est exposé par `<egs-navigation isloggedin>`. Un jeu possédé affiche un bouton désactivé « Dans la bibliothèque ».
+
+## Conditions d'utilisation
+
+- **Steam** : l'accord de souscription, section 4.C, interdit les scripts, bots et macros pour interagir avec Steam.
+- **Epic et GOG** : non vérifié, les pages refusent la lecture automatisée (403). À lire à la main.

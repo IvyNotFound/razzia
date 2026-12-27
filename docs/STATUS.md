@@ -8,6 +8,7 @@ Mis à jour le 2026-12-27.
 
 - Environnement vérifié : Rust 1.100, MSVC Build Tools 2022, WebView2 159, Node 26, Tauri 2.13.1.
 - Endpoints testés sans compte : voir [sources.md](sources.md).
+- Prototype WebView2 écrit dans `prototype/` (jetable), compilé en release.
 
 ## Reste à faire dans l'étape 0
 
@@ -21,12 +22,13 @@ Mis à jour le 2026-12-27.
 |---|---|
 | 2026-12-27 | Nom définitif : razzia |
 | 2026-12-27 | Dépôt GitHub **public** (et non privé), sans aucun secret ni donnée de session |
+| 2026-12-27 | Repli GOG si la connexion WebView2 échoue : jeton collé par l’auteur dans l’application, chiffré localement. Jamais pour passer outre un anti-bot |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Questions ouvertes pour l'auteur
 
-- GOG et Steam n'affichent pas de total à 0 avant l'ajout : quelle preuve équivalente accepter ?
-- GOG : consentement marketing éventuel lors de la réclamation, à vérifier.
+- GOG n'affiche aucun total à 0 (prix catalogue toujours payant pendant le cadeau) : quelle preuve équivalente accepter ?
+- GOG : réclamer un cadeau vaut consentement marketing (confirmé). Quel comportement choisir ?
 
 ## Règles non négociables
 

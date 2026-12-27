@@ -13,3 +13,6 @@ EBWebView/
 *.har
 *.log
 captures-privees/
+
+# prototype
+prototype/gen/
