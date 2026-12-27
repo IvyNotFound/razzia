@@ -1,6 +1,9 @@
 use super::*;
 use crate::{clock::Clock, guard::Guard};
-use razzia_contracts::store::{ClaimGuard, FinalClickPermit, Refusal, Toggle};
+use razzia_contracts::{
+    policy::ClickPolicy::{self, Aucun, Tous},
+    store::{ClaimGuard, FinalClickPermit, Refusal, Toggle},
+};
 use razzia_fakes::scenario;
 use std::{fs, path::PathBuf};
 
@@ -56,13 +59,13 @@ async fn authorize(
     offer: &Offer,
     proof: &FreeProof,
     at: DateTime<Utc>,
-    dry_run: bool,
+    policy: ClickPolicy,
     allowed: bool,
 ) -> Result<FinalClickPermit, Refusal> {
     Guard {
         db,
         clock: &FixedClock(at),
-        dry_run,
+        policy,
         attempt,
         offer,
         allowed: &|| allowed,
@@ -201,10 +204,10 @@ async fn a_permit_is_only_given_after_the_click_is_recorded() {
     let db = db_with(&offer);
     let attempt = db.begin_attempt(&offer.id, now()).unwrap();
     assert!(!db.attempt(attempt).unwrap().clicked);
-    let permit = authorize(&db, attempt, &offer, &free(), now(), false, true).await;
+    let permit = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
     assert!(permit.is_ok());
     assert!(db.attempt(attempt).unwrap().clicked);
-    let again = authorize(&db, attempt, &offer, &free(), now(), false, true).await;
+    let again = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
     assert_eq!(again.unwrap_err(), Refusal::AlreadyClicked);
 }
 
@@ -217,35 +220,66 @@ async fn every_refusal_leaves_no_click() {
         raw: Some(raw.into()),
     };
     let late = now() + TimeDelta::hours(25);
-    for (proof, at, dry_run, allowed, expected) in [
-        (free(), now(), true, true, Refusal::DryRun),
-        (free(), now(), false, false, Refusal::Cancelled),
+    for (proof, at, policy, allowed, expected) in [
+        (free(), now(), Aucun, true, Refusal::DryRun),
+        (free(), now(), Tous, false, Refusal::Cancelled),
         (
             total("4,99 €"),
             now(),
-            false,
+            Tous,
             true,
             Refusal::NotFree(FailureReason::TotalNotZero),
         ),
         (
             total("Gratuit"),
             now(),
-            false,
+            Tous,
             true,
             Refusal::NotFree(FailureReason::TotalUnreadable),
         ),
         (
             free(),
             late,
-            false,
+            Tous,
             true,
             Refusal::NotFree(FailureReason::Unavailable),
         ),
     ] {
-        let got = authorize(&db, attempt, &offer, &proof, at, dry_run, allowed).await;
+        let got = authorize(&db, attempt, &offer, &proof, at, policy, allowed).await;
         assert_eq!(got.unwrap_err(), expected);
         assert!(!db.attempt(attempt).unwrap().clicked);
     }
+}
+
+#[tokio::test]
+async fn a_trial_click_is_refused_by_the_base_after_any_other_cycle() {
+    let trial = ClickPolicy::Seulement("epic:a");
+    let offer = epic();
+    let db = db_with(&offer);
+    let first = db.begin_attempt(&offer.id, now()).unwrap();
+    let permit = authorize(&db, first, &offer, &free(), now(), trial, true).await;
+    assert!(permit.is_ok());
+    let again = authorize(&db, first, &offer, &free(), now(), trial, true).await;
+    assert_eq!(again.unwrap_err(), Refusal::AlreadyClicked);
+    let unproven = Next::Action(ActionReason::CheckPossession);
+    db.finish_attempt(first, "unproven", unproven, true, None, now())
+        .unwrap();
+    db.transition(&offer.id, Next::Expired, None, now())
+        .unwrap();
+
+    let back = Offer {
+        ends_at: offer.ends_at.map(|e| e + TimeDelta::days(30)),
+        ..offer
+    };
+    db.record_discovered(&back, now()).unwrap();
+    db.record_confirmed(&back, now()).unwrap();
+    let second = db.begin_attempt(&back.id, now()).unwrap();
+    let refused = authorize(&db, second, &back, &free(), now(), trial, true).await;
+    assert_eq!(refused.unwrap_err(), Refusal::DryRun);
+    assert!(!db.attempt(second).unwrap().clicked);
+    // Hors essai, un nouveau cycle garde droit à son clic.
+    let open = authorize(&db, second, &back, &free(), now(), Tous, true).await;
+    assert!(open.is_ok());
 }
 
 #[tokio::test]
@@ -254,7 +288,7 @@ async fn a_failed_write_means_no_permit() {
     let db = db_with(&offer);
     let attempt = db.begin_attempt(&offer.id, now()).unwrap();
     db.conn().pragma_update(None, "query_only", true).unwrap();
-    let got = authorize(&db, attempt, &offer, &free(), now(), false, true).await;
+    let got = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
     assert_eq!(got.unwrap_err(), Refusal::NotRecorded);
     db.conn().pragma_update(None, "query_only", false).unwrap();
     assert!(!db.attempt(attempt).unwrap().clicked);
@@ -267,7 +301,7 @@ async fn a_closed_attempt_gives_no_permit() {
     let attempt = db.begin_attempt(&offer.id, now()).unwrap();
     db.finish_attempt(attempt, "interrupted", Next::Confirmed, false, None, now())
         .unwrap();
-    let got = authorize(&db, attempt, &offer, &free(), now(), false, true).await;
+    let got = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
     assert_eq!(got.unwrap_err(), Refusal::NotRecorded);
 }
 

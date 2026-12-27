@@ -549,6 +549,16 @@ impl Db {
         })
     }
 
+    /// L'offre a-t-elle été cliquée lors d'une autre tentative, quel que soit le cycle ?
+    pub(crate) fn clicked_before(&self, attempt: i64) -> Result<bool> {
+        Ok(self.conn().query_row(
+            "SELECT EXISTS (SELECT 1 FROM attempt a JOIN attempt b ON a.offer_id = b.offer_id
+             WHERE b.attempt_id = ?1 AND a.attempt_id <> ?1 AND a.click_committed_at IS NOT NULL)",
+            [attempt],
+            |r| r.get(0),
+        )?)
+    }
+
     /// Simulation : garde la preuve lue, sans clic.
     pub(crate) fn save_proof(&self, attempt: i64, proof: &FreeProof) -> Result<()> {
         self.update_open(attempt, "proof_json", &serde_json::to_string(proof)?)
@@ -695,6 +705,10 @@ impl Db {
         now: DateTime<Utc>,
     ) -> Result<()> {
         self.log(&self.conn(), now, "warn", code, offer, Some(detail))
+    }
+
+    pub(crate) fn info(&self, code: &str, detail: &str, now: DateTime<Utc>) -> Result<()> {
+        self.log(&self.conn(), now, "info", code, None, Some(detail))
     }
 
     /// Nombre d'entrées `code` pour cette offre depuis le début du cycle en cours.
