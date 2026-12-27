@@ -564,6 +564,57 @@ async fn the_shape_of_the_real_order_is_accepted() {
     lab.done().await;
 }
 
+/// Le relevé que l'on exécute sur la vraie page est exactement le script du connecteur.
+#[test]
+fn releve_file_is_up_to_date() {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/releve-epic.js");
+    let wanted = epic::diagnostic_js();
+    if std::env::var_os("RAZZIA_RELEVE").is_some() {
+        std::fs::write(&file, &wanted).unwrap();
+    }
+    let found = std::fs::read_to_string(file).unwrap_or_default();
+    assert!(
+        found.replace("\r\n", "\n") == wanted,
+        "relancer avec RAZZIA_RELEVE=1"
+    );
+    assert!(!wanted.contains(".click("));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn releve_follows_the_page_and_masks_everything() {
+    let lab = Lab::new("releve");
+    let late = "<script>setTimeout(() => document.querySelector('main').insertAdjacentHTML('afterbegin', '<p>Secret 57</p><p>moi42@exemple.test reste 8</p>'), 1500)</script>";
+    let page = publish(
+        "/releve/purchase",
+        &format!("{}{late}", real_order("Bunnyhop", "")),
+    );
+    let page = lab
+        .browser
+        .open(&SITE, &lab.account, page, View::Hidden)
+        .await
+        .unwrap();
+    let tab = Tab::new(page, &SITE, Duration::from_secs(15));
+    let seen: Value = tab
+        .fetch("relevé", Value::Null, &epic::diagnostic_js())
+        .await
+        .unwrap();
+    let states = seen["etats"].as_array().unwrap();
+    assert_eq!(states.len(), 2, "{seen:#}");
+    assert_eq!(states[0]["state"]["unexplained"], json!([]));
+    assert_eq!(states[1]["state"]["order"]["amounts"], json!(["0,00 €"]));
+    let odd = &states[1]["state"]["unexplained"];
+    assert_eq!(odd[0]["form"], json!("Xxxxxx 99"));
+    assert_eq!(odd[0]["rule"], json!("texte <p> nombre"));
+    assert_eq!(odd[1]["form"], json!("<e-mail> xxxxx 9"));
+    let told = seen.to_string();
+    for secret in ["seudo", "42", "Secret", "57", "moi", "203", "a1b2"] {
+        assert!(!told.contains(secret), "{secret}");
+    }
+    assert_eq!(value(&tab, CLICKS).await, json!(0));
+    tab.close().await;
+    lab.done().await;
+}
+
 /// Le journal nomme la source, la balise et la raison, sans rien citer de la page.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refusal_says_where_and_why_without_quoting() {

@@ -190,13 +190,15 @@ const why = (line, i) => {
 const amounts = [];
 // Des nombres par motif, sans contenu : de quoi comprendre un refus sans lire la page.
 const unknown = {};
-const odd = (why, n = 1) => { if (n) unknown[why] = (unknown[why] ?? 0) + n; };
-odd('invisible', /[\p{Cf}\p{Co}\p{Cn}]/u.test(page) ? 1 : 0);
+// `samples` ne sort pas : seul le relevé de diagnostic s'en sert, après masquage.
+const samples = [];
+const odd = (why, sample = '') => { unknown[why] = (unknown[why] ?? 0) + 1; samples.push([why, sample]); };
+if (/[\p{Cf}\p{Co}\p{Cn}]/u.test(page)) odd('invisible');
 lines.forEach((line, i) => {
     if (!digit.test(line) && !money.test(line)) return;
     const mine = private.test(lines[i - 1] ?? '') && lines[i - 1] !== title && /[1-9]/.test(line);
     if (amount.test(line) && !mine) amounts.push(line.slice(0, 40));
-    else if (!known(line, i)) odd(why(line, i));
+    else if (!known(line, i)) odd(why(line, i), line);
 });
 
 const opaque = e => {
@@ -215,15 +217,15 @@ const opaque = e => {
 };
 for (const e of every) {
     const style = getComputedStyle(e);
-    if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd(`texte barré <${tag(e)}>`);
+    if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd(`texte barré <${tag(e)}>`, e.textContent);
     for (const side of ['::before', '::after', '::marker']) {
         const content = getComputedStyle(e, side).content;
-        if (/counter|attr\(/.test(content) || digit.test(content.replace(/^url\(.*\)$/, '')) || money.test(content)) odd(`css ${side} <${tag(e)}>`);
+        if (/counter|attr\(/.test(content) || digit.test(content.replace(/^url\(.*\)$/, '')) || money.test(content)) odd(`css ${side} <${tag(e)}>`, content);
     }
     if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
-        && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd(`champ <${tag(e)}>`);
-    if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd(`replié <${tag(e)}>`);
-    if (e.localName === 'img' && money.test(e.alt) && !isTitle(clean(e.alt))) odd('attribut alt <img>');
+        && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd(`champ <${tag(e)}>`, e.value || e.placeholder);
+    if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd(`replié <${tag(e)}>`, e.textContent);
+    if (e.localName === 'img' && money.test(e.alt) && !isTitle(clean(e.alt))) odd('attribut alt <img>', e.alt);
     if (e.localName === 'canvas' && shown(e, 0)) odd('dessin <canvas>');
     if (opaque(e)) odd(`fermé <${tag(e)}>`);
 }
@@ -247,6 +249,62 @@ const order = {
 }
 
 pub(crate) const ORDER_JS: &str = concat!(order!(), "return order;");
+
+/// Relevé de diagnostic pour `examples/releve-epic.js` : le script ci-dessus, répété pendant huit
+/// secondes, avec la forme masquée de chaque ligne. Ne clique pas.
+#[cfg(test)]
+pub(crate) fn diagnostic_js() -> String {
+    [
+        r#"// Généré depuis `src/epic.rs`, ne pas modifier : RAZZIA_RELEVE=1 cargo test -p razzia-stores releve
+// Relevé de la page de commande Epic, en lecture seule. Aucun clic.
+//
+// Corps de fonction asynchrone, à exécuter sur store.epicgames.com/purchase. Rend chaque état
+// différent de la page, avec son heure en millisecondes. Les textes sont masqués : lettres en x ou
+// X, chiffres en 9 (0 reste 0), e-mails retirés. Ajouter le titre français du jeu s'il manque.
+const TITLES = ['Bunnyhop', 'Together After Dark', 'Wondering Heart', 'Messager des morts', 'Pinlody Midnight Gold'];
+"#,
+        crate::tab::TOOLS,
+        r#"const mask = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    .replace(/\S+@\S+/g, '@')
+    .replace(/\p{L}/gu, c => c !== c.toLowerCase() ? 'X' : 'x')
+    .replace(/[1-9]/g, '9')
+    .replace(/[^\P{N}0-9]/gu, 'N')
+    .replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, c => '<U+' + c.codePointAt(0).toString(16) + '>')
+    .replace(/@/g, '<e-mail>');
+const look = ARGS => {
+"#,
+        order!(),
+        r#"
+return {
+    order: { ...order, offers: order.offers.length },
+    unexplained: samples.map(([rule, sample]) => {
+        const i = lines.indexOf(sample);
+        const e = every.findLast(e => clean(e.innerText ?? '') === sample);
+        return {
+            rule, form: mask(sample), before: mask(lines[i - 1]), after: i < 0 ? '' : mask(lines[i + 1]),
+            copies: lines.filter(l => l === sample).length,
+            children: e?.childNodes.length ?? null, parent: e ? tag(e.parentElement) : null,
+            same_as_text: e ? clean(e.textContent) === sample : null, alone: alone.has(sample.toLowerCase()),
+        };
+    }),
+    lines: lines.map(mask),
+};
+};
+const states = [];
+const start = performance.now();
+while (performance.now() - start < 8000) {
+    const title = TITLES.find(t => document.body.innerText.split('\n').some(l => l.trim() === t)) ?? '';
+    let state;
+    try { state = { titre: TITLES.indexOf(title), ...look({ title, button: 'Ajouter à la bibliothèque' }) }; }
+    catch (e) { state = { erreur: e.name }; }
+    if (JSON.stringify(state) !== JSON.stringify(states.at(-1)?.state)) states.push({ ms: Math.round(performance.now() - start), state });
+    await new Promise(r => setTimeout(r, 400));
+}
+return { largeur: innerWidth, hauteur: innerHeight, langue: document.documentElement.lang, visibilite: document.visibilityState, depuis: Math.round(start), etats: states };
+"#,
+    ]
+    .concat()
+}
 
 pub(crate) const CLICK_JS: &str = concat!(
     order!(),

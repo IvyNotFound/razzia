@@ -185,21 +185,24 @@ enum Seen {
     Pending(StoreError),
 }
 
+/// Outils offerts à tous les scripts.
+pub(crate) const TOOLS: &str = r#"const shown = (e, min) => {
+    const r = e.getBoundingClientRect();
+    return r.width > min && r.height > min && r.bottom > 0 && r.right > 0
+        && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+};
+const text = e => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+// `serde_json` trie les champs, pas la page : l'ordre ne doit pas compter.
+const sorted = (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v;
+const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+"#;
+
 /// `ARGS` vient toujours de `serde_json` : aucune valeur ne peut sortir de sa chaîne.
 fn wrap(site: &Site, args: &Value, body: &str) -> String {
     format!(
         r#"(() => {{
 const ARGS = {args};
-const shown = (e, min) => {{
-    const r = e.getBoundingClientRect();
-    return r.width > min && r.height > min && r.bottom > 0 && r.right > 0
-        && e.checkVisibility({{ opacityProperty: true, visibilityProperty: true }});
-}};
-const text = e => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
-// `serde_json` trie les champs, pas la page : l'ordre ne doit pas compter.
-const sorted = (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v;
-const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
-const out = {{
+{TOOLS}const out = {{
     protocol: location.protocol,
     host: location.host,
     status: performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0,
