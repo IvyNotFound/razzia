@@ -4,36 +4,26 @@
 
 mod autostart;
 mod commands;
+mod connect;
 mod events;
 #[cfg(test)]
 mod isolation;
 mod logs;
 mod paths;
+#[cfg(test)]
+mod screens;
 mod shell;
 mod toast;
 mod tray;
 mod win32;
 mod window;
 
-use razzia_contracts::api::{AppApi, Shell, SystemSignal};
+use razzia_contracts::api::{AppApi, SystemSignal};
 use std::{
     sync::{Arc, Once, mpsc},
     time::Duration,
 };
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
-
-/// En attendant `razzia-core` : c'est la seule ligne à remplacer.
-fn connect(shell: Arc<dyn Shell>) -> Arc<dyn AppApi> {
-    Arc::new(razzia_fakes::FakeApi::new(scenario(), Some(shell)))
-}
-
-/// Disparaît avec `FakeApi`. `RAZZIA_SCENARIO=action_required` montre l'icône d'alerte.
-fn scenario() -> razzia_fakes::scenario::Scenario {
-    use razzia_fakes::scenario::Scenario;
-    let wanted = std::env::var("RAZZIA_SCENARIO").unwrap_or_default();
-    let found = Scenario::ALL.into_iter().find(|(name, _)| *name == wanted);
-    found.map_or(Scenario::Active, |(_, s)| s)
-}
 
 fn main() {
     if !win32::instance::acquire() {
@@ -48,7 +38,7 @@ fn main() {
             win32::set_app_id(paths::IDENTIFIER);
             let events = events::channel();
             tray::create(app)?;
-            let api = connect(Arc::new(shell::WindowsShell::new(app.clone())));
+            let api = connect::connect(app, Arc::new(shell::WindowsShell::new(app.clone())));
             app.manage(api.clone());
             win32::signals::start()?;
             tauri::async_runtime::spawn(events::run(app.clone(), api, events));

@@ -9,11 +9,11 @@ publish.workspace = true
 tauri-build.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 razzia-contracts.workspace = true
 razzia-core.workspace = true
 razzia-discovery.workspace = true
 razzia-stores.workspace = true
-razzia-fakes.workspace = true
 serde_json.workspace = true
 tauri.workspace = true
 tokio.workspace = true
@@ -38,6 +38,7 @@ windows = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+razzia-fakes.workspace = true
 tauri = { workspace = true, features = ["test"] }
 
 [lints]

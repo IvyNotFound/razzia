@@ -5,9 +5,12 @@ param(
   [int]$SecondesCpu = 30,
   [string]$Rapport,
   # Machine de CI, lente et partagée : les durées d'ouverture sont affichées sans être jugées.
-  [switch]$SansDurees
+  [switch]$SansDurees,
+  # Ouvre des fenêtres : hors CI, seulement si la personne devant l'écran est d'accord.
+  [switch]$Accord
 )
 $ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS -and -not $Accord) { throw "Ce script ouvre des fenêtres à l'écran. Demander d'abord, puis relancer avec -Accord." }
 
 Add-Type -Namespace Rz -Name Win -MemberDefinition @'
 public delegate bool Visit(IntPtr hwnd, IntPtr state);

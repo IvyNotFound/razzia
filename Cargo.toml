@@ -32,6 +32,8 @@ ts-rs = { version = "12", features = ["chrono-impl"] }
 url = { version = "2", features = ["serde"] }
 # Même version que celle de Tauri, pour ne pas compiler la caisse deux fois.
 windows = "0.62"
+# Même version que wry, à faire évoluer avec lui.
+webview2-com = "0.39"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -230,11 +230,12 @@ mod tests {
         );
     }
 
-    /// Affiche une vraie notification, sous le nom de PowerShell :
-    /// `cargo test -p razzia windows_accepts -- --ignored`.
+    /// Affiche une vraie notification, sous le nom de PowerShell : jamais ailleurs qu'en CI.
     #[test]
-    #[ignore = "visible à l'écran"]
     fn windows_accepts_the_notification() {
+        if std::env::var_os("GITHUB_ACTIONS").is_none() {
+            return println!("ignoré hors CI : visible à l'écran");
+        }
         let count = || {
             let history = ToastNotificationManager::History().unwrap();
             history.GetHistoryWithId(&app_id()).unwrap().Size().unwrap()
