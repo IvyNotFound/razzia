@@ -9,11 +9,12 @@ publish.workspace = true
 tauri-build.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 razzia-contracts.workspace = true
 razzia-core.workspace = true
 razzia-discovery.workspace = true
 razzia-stores.workspace = true
-razzia-fakes.workspace = true
+razzia-fakes = { workspace = true, optional = true }
 serde_json.workspace = true
 tauri.workspace = true
 tokio.workspace = true
@@ -37,7 +38,12 @@ windows = { workspace = true, features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[features]
+# Données fictives, pour le parcours des écrans en CI. Jamais dans une version livrée.
+demo = ["dep:razzia-fakes"]
+
 [dev-dependencies]
+razzia-fakes.workspace = true
 tauri = { workspace = true, features = ["test"] }
 
 [lints]
