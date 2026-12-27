@@ -1,0 +1,308 @@
+//! Commandes de la fenêtre locale et signaux du système.
+
+use crate::{
+    check::bounded,
+    db::{DbError, Next},
+    engine::{Engine, Slot, marketing_left},
+    schedule::WAKE_DELAY,
+};
+use async_trait::async_trait;
+use razzia_contracts::{api::*, money::Money, offer::*, store::*};
+use std::collections::BTreeMap;
+use tokio::sync::MutexGuard;
+
+impl From<DbError> for ApiError {
+    fn from(e: DbError) -> Self {
+        tracing::error!("base : {e}");
+        match e {
+            DbError::Transition { .. } | DbError::Missing => ApiError::Internal,
+            _ => ApiError::Storage,
+        }
+    }
+}
+
+fn api_error(e: StoreError) -> ApiError {
+    match e {
+        StoreError::Network => ApiError::Offline,
+        StoreError::ClosedByUser => ApiError::ClosedByUser,
+        StoreError::StoreChanged { .. } => ApiError::StoreChanged,
+        StoreError::Action(_) | StoreError::Internal(_) => ApiError::Internal,
+    }
+}
+
+/// Boutique réservée à une fenêtre de l'utilisateur. Libérée à la destruction.
+struct Window<'a> {
+    engine: &'a Engine,
+    store: StoreId,
+    slot: &'a Slot,
+    lock: Option<MutexGuard<'a, ()>>,
+}
+
+impl Drop for Window<'_> {
+    fn drop(&mut self) {
+        self.lock.take();
+        let mut s = self.engine.state();
+        s.windows.remove(&self.store);
+        s.logins.remove(&self.store);
+        if s.deferred.remove(&self.store) {
+            s.known.insert(self.store);
+            self.engine.wake.notify_one();
+        }
+    }
+}
+
+impl Engine {
+    /// `Busy` si une fenêtre est déjà ouverte ; attend la fin d'un contrôle en cours.
+    async fn window(&self, store: StoreId, login: bool) -> Result<Window<'_>, ApiError> {
+        let slot = self.stores.get(&store).ok_or(ApiError::Internal)?;
+        {
+            let mut s = self.state();
+            if !s.windows.insert(store) {
+                return Err(ApiError::Busy);
+            }
+            if login {
+                s.logins.insert(store);
+            }
+        }
+        let mut window = Window {
+            engine: self,
+            store,
+            slot,
+            lock: None,
+        };
+        self.publish();
+        window.lock = Some(slot.lock.lock().await);
+        Ok(window)
+    }
+
+    fn require_network(&self) -> Result<(), ApiError> {
+        if self.state().online {
+            Ok(())
+        } else {
+            Err(ApiError::Offline)
+        }
+    }
+
+    /// Les offres bloquées par la session repartent de `confirmed`.
+    fn release_expired_session(&self, store: StoreId) -> Result<(), DbError> {
+        for o in self.db.offers()? {
+            if o.offer.store == store && o.action == Some(ActionReason::SessionExpired) {
+                self.db
+                    .transition(&o.offer.id, Next::Confirmed, None, self.clock.now())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn connected(&self, store: StoreId) -> Result<(), DbError> {
+        self.db
+            .set_account(store, AccountState::Connected, self.clock.now())?;
+        self.release_expired_session(store)?;
+        self.state().known.insert(store);
+        self.wake.notify_one();
+        Ok(())
+    }
+
+    async fn visit_by_user(&self, slot: &Slot, id: &OfferId) -> Result<(), ApiError> {
+        let load = || self.db.offer(id)?.ok_or(ApiError::UnknownOffer);
+        let mut known = load()?;
+        // La boutique est à nous : une offre encore `claiming` vient d'un arrêt brutal.
+        if known.state == OfferState::Claiming
+            && let Some(open) = self.db.open_attempt()?
+        {
+            if !self.resume(Some(slot), &known.offer, open).await? {
+                return Ok(());
+            }
+            self.publish();
+            known = load()?;
+        }
+
+        let marketing = known.unsettled.filter(|_| marketing_left(&known));
+        let reason = match marketing {
+            Some(_) => Some(ActionReason::MarketingOptOut),
+            None => known.action,
+        };
+        let store = &slot.store;
+        match store
+            .open_for_user(&self.account, Some(&known.offer), reason)
+            .await
+        {
+            Ok(()) | Err(StoreError::ClosedByUser) => {}
+            Err(e) => return Err(api_error(e)),
+        }
+        if let Some(attempt) = marketing {
+            self.settle(slot, attempt).await?;
+            return Ok(());
+        }
+        if known.offer.kind == OfferKind::Mystery
+            || matches!(known.state, OfferState::Acquired | OfferState::AlreadyOwned)
+        {
+            return Ok(());
+        }
+        if reason == Some(ActionReason::SessionExpired)
+            && bounded(store.session(&self.account)).await == Ok(SessionStatus::Connected)
+        {
+            self.connected(known.offer.store)?;
+        }
+        match bounded(store.owns(&self.account, &known.offer)).await {
+            Ok(Ownership::Owned) if known.state == OfferState::Expired => {
+                self.db
+                    .transition(id, Next::AlreadyOwned, None, self.clock.now())?;
+                Ok(())
+            }
+            Ok(Ownership::Owned) => {
+                self.acquired(slot, &known).await?;
+                // L'utilisateur vient de le faire : inutile de le lui annoncer.
+                self.db.mark_acquired_told(id, self.clock.now())?;
+                Ok(())
+            }
+            Ok(Ownership::NotOwned) | Err(StoreError::Action(_)) => Ok(()),
+            Err(e) => Err(api_error(e)),
+        }
+    }
+}
+
+#[async_trait]
+impl AppApi for Engine {
+    async fn get_snapshot(&self) -> Result<AppSnapshot, ApiError> {
+        Ok(self.snapshot()?)
+    }
+
+    async fn get_history(&self) -> Result<History, ApiError> {
+        let items = self.db.history()?;
+        let mut saved: BTreeMap<String, u32> = BTreeMap::new();
+        for price in items.iter().filter_map(|i| i.original_price.as_ref()) {
+            let total = saved.entry(price.currency.clone()).or_default();
+            *total = total.saturating_add(price.minor);
+        }
+        let saved = saved
+            .into_iter()
+            .map(|(currency, minor)| Money { minor, currency })
+            .collect();
+        Ok(History { items, saved })
+    }
+
+    async fn check_now(&self) -> Result<(), ApiError> {
+        self.require_network()?;
+        {
+            let mut s = self.state();
+            if s.manual || s.running.is_some() {
+                return Err(ApiError::Busy);
+            }
+            s.manual = true;
+        }
+        self.wake.notify_one();
+        self.publish();
+        Ok(())
+    }
+
+    async fn set_paused(&self, paused: bool) -> Result<(), ApiError> {
+        self.db.set_paused(paused)?;
+        {
+            let mut s = self.state();
+            // Un contrôle manuel pendant la pause a pu confirmer des offres sans les ajouter.
+            if s.paused && !paused {
+                s.known.extend(StoreId::ALL);
+            }
+            s.paused = paused;
+        }
+        self.wake.notify_one();
+        self.publish();
+        Ok(())
+    }
+
+    async fn login(&self, store: StoreId) -> Result<(), ApiError> {
+        self.require_network()?;
+        let window = self.window(store, true).await?;
+        let result = match window.slot.store.login(&self.account).await {
+            Ok(SessionStatus::Connected) => self.connected(store).map_err(ApiError::from),
+            Ok(SessionStatus::Disconnected) => Err(ApiError::ClosedByUser),
+            Err(e) => Err(api_error(e)),
+        };
+        drop(window);
+        self.publish();
+        result
+    }
+
+    async fn logout(&self, store: StoreId) -> Result<(), ApiError> {
+        let window = self.window(store, false).await?;
+        let result = match window.slot.store.logout(&self.account).await {
+            Ok(()) => self
+                .db
+                .set_account(store, AccountState::Disconnected, self.clock.now())
+                .and_then(|()| self.release_expired_session(store))
+                .map_err(ApiError::from),
+            Err(e) => Err(api_error(e)),
+        };
+        drop(window);
+        self.publish();
+        result
+    }
+
+    async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError> {
+        let store = self
+            .db
+            .offer(&offer)?
+            .ok_or(ApiError::UnknownOffer)?
+            .offer
+            .store;
+        self.require_network()?;
+        let window = self.window(store, false).await?;
+        let result = self.visit_by_user(window.slot, &offer).await;
+        drop(window);
+        self.publish();
+        result
+    }
+
+    async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {
+        if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
+            .contains(&settings.check_interval_minutes)
+        {
+            return Err(ApiError::InvalidSettings);
+        }
+        self.db.save_settings(&settings)?;
+        let autostart = settings.autostart;
+        {
+            let mut s = self.state();
+            if s.settings.modes != settings.modes
+                || s.settings.onboarding_done != settings.onboarding_done
+            {
+                s.full = true;
+            }
+            s.settings = settings;
+        }
+        self.shell.set_autostart(autostart);
+        self.wake.notify_one();
+        self.publish();
+        Ok(())
+    }
+
+    async fn signal(&self, signal: SystemSignal) {
+        let now = self.clock.now();
+        {
+            let mut s = self.state();
+            match signal {
+                SystemSignal::Resumed => s.hold_until = s.hold_until.max(now + WAKE_DELAY),
+                SystemSignal::NetworkUp if !s.online => {
+                    s.online = true;
+                    s.hold_until = s.hold_until.max(now + WAKE_DELAY);
+                    if !s.failing.is_empty() {
+                        s.retry_at = Some(now);
+                    }
+                }
+                SystemSignal::NetworkUp => {}
+                SystemSignal::NetworkDown => {
+                    s.online = false;
+                    if std::mem::take(&mut s.manual) {
+                        s.full = true;
+                    }
+                }
+                SystemSignal::Shutdown => {
+                    self.stop.send_replace(true);
+                }
+            }
+        }
+        self.wake.notify_one();
+        self.publish();
+    }
+}
