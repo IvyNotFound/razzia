@@ -103,6 +103,20 @@ if (ARGS.refuse && refuse.length === 1) refuse[0].click();
 return { asked, refusable: refuse.length === 1 };"#
 );
 
+/// Titre français de l'offre exacte, dans le catalogue public d'Epic. La page produit garde parfois
+/// le titre d'origine alors que la commande affiche la traduction. Demandé sans cookie.
+pub(crate) const CATALOG_JS: &str = r#"
+const query = 'query offer($n: String!, $i: String!) { Catalog { catalogOffer(namespace: $n, id: $i, locale: "fr") { id namespace title } } }';
+let r;
+try {
+    r = await fetch('/graphql', {
+        method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query, variables: { n: ARGS.sandbox, i: ARGS.offer } }),
+    });
+} catch { throw 'network'; }
+const found = r.ok ? (await r.json())?.data?.Catalog?.catalogOffer : null;
+return { sandbox: found?.namespace ?? null, offer: found?.id ?? null, title: found?.title ?? null };"#;
+
 /// Relevé de la commande, partagé par la lecture et par la revérification avant le clic.
 ///
 /// La règle est inversée : tout chiffre et toute devise affichés doivent être expliqués, sinon la
@@ -145,12 +159,16 @@ for (const root of roots) {
 }
 const near = (i, test) => [lines[i - 1], lines[i + 1]].some(l => l !== undefined && test(l));
 // Seule exception à `TRY`, la livre turque : le bouton « TRY AGAIN » de la vraie page. Écrit une
-// fois de plus que de boutons, le texte vient d'ailleurs et redevient une devise.
+// fois de plus que de boutons, le texte vient d'ailleurs et redevient une devise. Sont comptés les
+// boutons que la lecture du texte inclut, même transparents ou repliés ; pas ceux qu'elle ignore.
 const RETRY = 'TRY AGAIN';
-const retries = every.filter(e => e.localName === 'button' && text(e) === RETRY && shown(e, 0)).length;
-const onlyRetries = page.split(RETRY).length - 1 === retries;
-const isRetry = (line, i) => onlyRetries && line.includes(RETRY)
-    && [line.replaceAll(RETRY, ' '), lines[i - 1] ?? '', lines[i + 1] ?? ''].every(l => !digit.test(l) && !money.test(l));
+const retries = every.filter(e => e.localName === 'button' && text(e) === RETRY
+    && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible');
+const onlyRetries = page.split(RETRY).length - 1 === retries.length;
+const folded = e => { for (; e; e = e.parentElement) if (getComputedStyle(e).overflow !== 'visible' && (e.clientWidth === 0 || e.clientHeight === 0)) return true; return false; };
+const unseenRetries = retries.every(e => !shown(e, 0) || folded(e));
+const isRetry = (line, i) => onlyRetries && line.includes(RETRY) && (unseenRetries && line === RETRY
+    || [line.replaceAll(RETRY, ' '), lines[i - 1] ?? '', lines[i + 1] ?? ''].every(l => !digit.test(l) && !money.test(l)));
 const known = (line, i) => {
     if (isRetry(line, i)) return true;
     if (wording.test(lines[i - 1] ?? '')) return false;
@@ -168,7 +186,7 @@ lines.forEach((line, i) => {
     if (!digit.test(line) && !money.test(line)) return;
     const mine = private.test(lines[i - 1] ?? '') && lines[i - 1] !== title && /[1-9]/.test(line);
     if (amount.test(line) && !mine) amounts.push(line.slice(0, 40));
-    else if (!known(line, i)) odd('texte');
+    else if (!known(line, i)) odd(money.test(line) ? 'devise' : /^\p{L}[\p{L}\p{N}._-]*$/u.test(line) ? 'mot' : 'nombre');
 });
 
 const opaque = e => {
@@ -324,6 +342,23 @@ struct Period {
     decimals: Option<u32>,
     original: Option<String>,
     end: Option<DateTime<Utc>>,
+}
+
+#[derive(Deserialize)]
+struct Listed {
+    sandbox: Option<String>,
+    offer: Option<String>,
+    title: Option<String>,
+}
+
+impl Listed {
+    /// Seulement si la réponse porte sur l'offre demandée.
+    fn title_of(&self, sandbox: &str, offer: &str) -> Option<String> {
+        let same = self.sandbox.as_deref() == Some(sandbox) && self.offer.as_deref() == Some(offer);
+        let title = self.title.as_deref().filter(|_| same)?;
+        let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+        (!title.is_empty()).then_some(title)
+    }
 }
 
 /// Ce que la page produit établit pour un jeu offert.
@@ -626,6 +661,27 @@ impl Epic {
         }
     }
 
+    /// Titre que la commande affichera. À demander depuis la page produit. Sans réponse utilisable,
+    /// celui de la page produit reste exigé : rien n'est assoupli.
+    async fn title(&self, tab: &Tab, gift: &Gift) -> Result<String, StoreError> {
+        let Some((sandbox, offer)) = gift.claim_ref.split_once('-') else {
+            return Ok(gift.title.clone());
+        };
+        let args = json!({ "sandbox": sandbox, "offer": offer });
+        let listed = tab
+            .fetch::<Listed>("catalogue Epic", args, CATALOG_JS)
+            .await;
+        let title = match listed {
+            Err(e @ StoreError::Action(_)) => return Err(e),
+            Err(_) => None,
+            Ok(listed) => listed.title_of(sandbox, offer),
+        };
+        if title.is_none() {
+            tracing::warn!("titre français Epic introuvable, titre de la page produit gardé");
+        }
+        Ok(title.unwrap_or_else(|| gift.title.clone()))
+    }
+
     /// Relevé d'une page stable, sans bandeau de cookies. Il peut s'afficher en retard : dans ce
     /// cas, un second et dernier essai.
     async fn order(&self, tab: &Tab, args: &Value) -> Result<Order, StoreError> {
@@ -784,7 +840,7 @@ impl Connector for Epic {
             return Ok(Confirmation::AlreadyOwned);
         }
         Ok(Confirmation::Confirmed(Box::new(Offer {
-            title: gift.title,
+            title: self.title(tab, &gift).await?,
             claim_ref: Some(gift.claim_ref),
             cover_url: gift.cover.or_else(|| offer.cover_url.clone()),
             original_price: Some(gift.original),
@@ -813,8 +869,9 @@ impl Connector for Epic {
             return refuse(FailureReason::ProofMismatch);
         }
 
+        let title = self.title(tab, &gift).await?;
         tab.goto(self.order_url(&gift.claim_ref)).await?;
-        let args = json!({ "title": gift.title, "button": FINAL_BUTTON });
+        let args = json!({ "title": title, "button": FINAL_BUTTON });
         let order = self.order(tab, &args).await?;
         let same_offer = order.offers == [format!("1-{}", gift.claim_ref)];
         if !same_offer || !order.titled {

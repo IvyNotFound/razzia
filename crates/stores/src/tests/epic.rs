@@ -71,6 +71,10 @@ fn order(changes: Value) -> Value {
     )
 }
 
+fn listed(offer: &str, title: &str) -> Value {
+    json!({ "sandbox": "aaaa", "offer": offer, "title": title })
+}
+
 fn game() -> Offer {
     let mut game = offer(StoreId::Epic, SLUG);
     game.claim_ref = Some(REF.into());
@@ -81,6 +85,7 @@ fn bench() -> Bench<Epic> {
     let b = Bench::new(Epic(&SITE));
     b.value(SESSION_JS, json!({ "nav": "true", "root": true }));
     b.value(PRODUCT_JS, product(json!({})));
+    b.value(CATALOG_JS, listed("bbbb", "Jeu"));
     b.value(ORDER_JS, order(json!({})));
     b.value(WAIVER_JS, json!({ "title": TITLE, "content": content() }));
     b.value(COOKIES_JS, json!({ "asked": false, "refusable": false }));
@@ -492,4 +497,45 @@ fn the_window_shape_quotes_nothing() {
         shape("Débit de 8,99 € pour pseudo42"),
         "2 boutons dont 1 d'acceptation, 0 cases, 1 titres, 4 lignes, renonciation non reconnue"
     );
+}
+
+/// Titre exigé sur la page de commande, tel qu'il a été transmis au script.
+fn expected_title(b: &Bench<Epic>) -> String {
+    let world = b.world.lock().unwrap();
+    let js = world.evals.iter().find(|js| js.contains(ORDER_JS)).unwrap();
+    let args = js.split("const ARGS = ").nth(1).unwrap();
+    let args = args.split(";\n").next().unwrap();
+    let args: Value = serde_json::from_str(args).unwrap();
+    args["title"].as_str().unwrap().to_owned()
+}
+
+/// Epic traduit certains titres sur la commande, mais pas sur la page produit.
+#[tokio::test(start_paused = true)]
+async fn the_order_title_comes_from_the_catalogue_for_the_exact_offer() {
+    let b = bench();
+    b.value(CATALOG_JS, listed("bbbb", " Messager  des morts "));
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(expected_title(&b), "Messager des morts");
+    let out = b.shop.inspect(&AccountId::default(), &game()).await;
+    let Ok(Confirmation::Confirmed(seen)) = out else {
+        panic!("{out:?}");
+    };
+    assert_eq!(seen.title, "Messager des morts");
+
+    // Autre offre, réponse vide ou panne : le titre de la page produit reste exigé.
+    for reply in [
+        Reply::Value(listed("cccc", "Autre jeu")),
+        Reply::Value(edit(
+            listed("bbbb", "Autre jeu"),
+            json!({ "sandbox": "zzzz" }),
+        )),
+        Reply::Value(listed("bbbb", " ")),
+        Reply::Value(json!({ "sandbox": null, "offer": null, "title": null })),
+        Reply::Offline,
+    ] {
+        let b = bench();
+        b.set(CATALOG_JS, [reply]);
+        assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+        assert_eq!(expected_title(&b), "Jeu");
+    }
 }

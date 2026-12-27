@@ -165,7 +165,10 @@ fn order_args(title: &str) -> Value {
 
 /// Total rendu au garde pour une page de commande.
 async fn order(lab: &Lab, path: &str, title: &str, body: &str) -> (epic::Order, Option<String>) {
-    let page = publish(path, &format!("{body}{FINAL}"));
+    read_order(lab, publish(path, &format!("{body}{FINAL}")), title).await
+}
+
+async fn read_order(lab: &Lab, page: Url, title: &str) -> (epic::Order, Option<String>) {
     let tab = lab.tab(page).await;
     let order: epic::Order = tab
         .read("commande", order_args(title), epic::ORDER_JS, |_| true)
@@ -516,6 +519,123 @@ fn shadow(before: &str, script: &str, mode: &str) -> String {
     format!(
         "{before}<div id=h></div><script>const a=h.attachShadow({{mode:'{mode}'}});{script}</script>"
     )
+}
+
+/// Forme de la vraie commande, relevée le 2026-12-27. Pseudo, identifiant et adresse inventés.
+/// `screen` : style de l'écran de défi, présent mais caché.
+fn real_order(title: &str, screen: &str, id: &str, ip: &str) -> String {
+    format!(
+        "<header><div>P</div><p>Pseudo42</p></header>
+         <main><h1>{title}</h1><div><span>0,00&nbsp;€</span></div><p>Ce jeu est gratuit.</p>
+         <div>{FINAL}</div><p>En validant, vous acceptez les conditions de la boutique.</p></main>
+         <div style='{screen}'><h2>Encore une étape</h2><p>Remplissez l'enquête de sécurité ci-dessous</p>
+         <div><button>TRY AGAIN</button></div><p>{id}</p><p>{ip}</p></div>"
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_shape_of_the_real_order_is_accepted() {
+    let lab = Lab::new("vraie-forme");
+    let (id, ip) = ("a1b2c3d4-0000", "203.0.113.7");
+    for (i, (title, screen, id, ip)) in [
+        ("Bunnyhop", "display:none", id, ip),
+        ("Bunnyhop", "visibility:hidden", id, ip),
+        // Lus par le navigateur bien qu'invisibles, tant que l'écran n'est pas rempli.
+        ("Bunnyhop", "opacity:0", "", ""),
+        ("Bunnyhop", "height:0;overflow:hidden", "", ""),
+        (
+            "Bunnyhop",
+            "position:absolute;left:-9999px;width:300px",
+            "",
+            "",
+        ),
+        ("Messager des morts", "display:none", id, ip),
+        ("Monument Valley 3", "opacity:0", "", ""),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let page = publish(
+            &format!("/vraie{i}/purchase"),
+            &real_order(title, screen, id, ip),
+        );
+        let (seen, total) = read_order(&lab, page, title).await;
+        assert!(
+            total.as_deref().is_some_and(is_exactly_zero),
+            "{title}, {screen} : {seen:?}"
+        );
+        assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(true));
+    }
+    lab.done().await;
+}
+
+/// Rien d'autre n'est admis parce que caché, et le titre traduit doit être celui de l'offre.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_real_order_is_still_refused_when_something_differs() {
+    let lab = Lab::new("fausse-forme");
+    let base = real_order("Bunnyhop", "opacity:0", "", "");
+    let swap = |from: &str, to: &str| {
+        assert!(base.contains(from));
+        base.replace(from, to)
+    };
+    for (i, (name, body)) in [
+        (
+            "écran rempli",
+            real_order("Bunnyhop", "opacity:0", "a1b2-0000", "203.0.113.7"),
+        ),
+        (
+            "montant caché",
+            swap("<button>TRY AGAIN</button>", "<button>8,99 €</button>"),
+        ),
+        ("TRY caché", swap("TRY AGAIN", "TRY 49")),
+        (
+            "texte caché hors d'un bouton",
+            swap("<button>TRY AGAIN</button>", "<p>TRY AGAIN</p>"),
+        ),
+        (
+            "bouton et texte cachés",
+            swap(
+                "<button>TRY AGAIN</button>",
+                "<button>TRY AGAIN</button><p>TRY AGAIN</p>",
+            ),
+        ),
+        (
+            "bouton caché suivi d'un nombre",
+            swap(
+                "<button>TRY AGAIN</button>",
+                "<button>TRY AGAIN</button> 12",
+            ),
+        ),
+        (
+            "bouton affiché près d'un nombre",
+            real_order("Bunnyhop", "", "a1b2-0000", ""),
+        ),
+        (
+            "montant dû",
+            swap("<p>Ce jeu est gratuit.</p>", "<p>Puis 8,99 € par mois</p>"),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (seen, total) = read_order(
+            &lab,
+            publish(&format!("/faux{i}/purchase"), &body),
+            "Bunnyhop",
+        )
+        .await;
+        assert!(
+            !total.as_deref().is_some_and(is_exactly_zero),
+            "{name} : {seen:?}"
+        );
+    }
+    let page = publish(
+        "/fauxtitre/purchase",
+        &real_order("Messager des morts", "display:none", "", ""),
+    );
+    let (seen, _) = read_order(&lab, page, "Courier of the Dead").await;
+    assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(false));
+    lab.done().await;
 }
 
 /// « Tout accepter » d'un bandeau n'est pas un texte à accepter : l'un se réessaie, l'autre non.
