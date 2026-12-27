@@ -66,3 +66,40 @@ SteamDB n'est pas utilisé : sa FAQ interdit le scraping.
 
 - **Steam** : l'accord de souscription, section 4.C, interdit les scripts, bots et macros pour interagir avec Steam.
 - **Epic et GOG** : non vérifié, les pages refusent la lecture automatisée (403). À lire à la main.
+
+## Prototype WebView2, comptes connectés (2026-12-27)
+
+Connexions faites par l'auteur dans les fenêtres du prototype. Relectures faites après relance de l'application, fenêtre cachée, **sans aucun clic d'ajout**.
+
+| | GOG | Steam | Epic |
+|---|---|---|---|
+| Connexion dans WebView2 | oui | oui | oui, hCaptcha présent sur la page mais non bloquant |
+| Session conservée après relance de l'application | oui | oui | oui |
+| Possession lue | `/user/data/games` | `dynamicstore/userdata` | bouton de la page produit |
+| Dernier bouton atteint | « Add to library » | « Ajouter au compte » | « Ajouter à la bibliothèque » |
+| Total à 0 lisible | non | oui (`0,--€`) | oui (`0,00 €`) |
+| Commande de l'application appelée depuis la page | refusée | refusée | refusée |
+
+Non testé : session après redémarrage du PC, connexion via Google, durée de vie réelle des sessions, ajout réel.
+
+### Epic : parcours détaillé
+
+- La page produit affiche `-100 %`, l'ancien prix barré, « Gratuit » et la date de fin. Cela distingue un cadeau d'un jeu gratuit permanent.
+- `offerId` et `sandboxId` se lisent dans les données de rendu du bouton « Obtenir ».
+- `store.epicgames.com/purchase?offers=1-<sandboxId>-<offerId>` ouvre directement la commande, avec le total et le bouton final.
+- hCaptcha est chargé sur cette page mais invisible avant le clic. **Inconnu : se déclenche-t-il au clic ?** Des utilisateurs de projets existants le signalent.
+- D'autres jeux à -100 % existent hors du flux officiel (trois vérifiés), d'où l'intérêt du recoupement GamerPower.
+
+### GOG : preuve de gratuité sans total
+
+Avant l'ajout, toutes ces conditions doivent être vraies, sinon abandon :
+
+1. l'API des sections annonce un seul cadeau, non expiré ;
+2. le bandeau de la page désigne le même jeu (même `slug`, même titre) et propose « Add to library » ;
+3. le bandeau ne contient aucun lien vers le panier ou le paiement, et l'application bloque ces pages.
+
+Après l'ajout : l'identifiant est dans `/user/data/games`, et la commande a `total.isZero` vrai dans `/account/settings/orders/data`. Que le cadeau crée bien une commande reste à confirmer au premier ajout réel.
+
+### GOG : marketing
+
+Les abonnements sont des cases lisibles dans `/account/settings/subscriptions`. Parcours prévu : relever leur état, ajouter le jeu, relire, décocher seulement celles que l'ajout a cochées, puis relire pour vérifier. En cas d'échec : « action requise ». Le retrait lui-même n'est pas encore testé.

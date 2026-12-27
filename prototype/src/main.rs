@@ -3,6 +3,7 @@
 //! razzia-proto login  <gog|steam|epic>             ouvre la connexion, se ferme une fois connecté
 //! razzia-proto check  <gog|steam|epic> [--hidden]  relit la session et la possession
 //! razzia-proto dryrun <gog|steam|epic>             décrit le dernier bouton, sans jamais cliquer
+//! razzia-proto dryrun <boutique> --url=<page> --js=<fichier>   sonde en lecture seule
 //! razzia-proto idle                                scénario de mesure mémoire
 //!
 //! Le journal ne contient que des booléens, des compteurs, des hôtes et des libellés de boutons :
@@ -140,9 +141,30 @@ const STORES: [Store; 3] = [
                 ctaText: q()?.textContent.trim() ?? null,
                 ctaDisabled: q()?.disabled ?? null,
                 alreadyOwned: /biblioth|library/i.test(q()?.textContent ?? ''),
+                offers: [...new Set([...document.documentElement.innerHTML.replace(/\\"/g, '"')
+                    .matchAll(/"namespace":"([0-9a-f]{32}|[a-z0-9]{3,40})"[^{}]{0,200}"offerId":"([0-9a-f]{32})"|"offerId":"([0-9a-f]{32})"[^{}]{0,200}"namespace":"([0-9a-f]{32}|[a-z0-9]{3,40})"/g)]
+                    .map(m => (m[1] || m[4]) + ':' + (m[2] || m[3])))].slice(0, 6),
+                prices: [...new Set([...document.querySelectorAll('main span, main strong')].filter(e => !e.children.length)
+                    .map(e => e.textContent.trim()).filter(t => /^(-?\d+ ?%|gratuit|free|[\d.,]+\s*€|€\s*[\d.,]+)$/i.test(t)))].slice(0, 8),
             };"#,
     },
 ];
+
+/// Page de commande Epic. Ne lit que les lignes de total et le bouton final :
+/// jamais le moyen de paiement ni l'adresse. Aucun clic.
+const EPIC_ORDER_JS: &str = r#"
+    const btn = () => [...document.querySelectorAll('button')].find(b => /passer (la )?commande|place order|commander|confirmer/i.test(b.textContent));
+    for (let i = 0; i < 30 && !btn(); i++) await new Promise(r => setTimeout(r, 500));
+    const lines = document.body.innerText.split('\n').map(s => s.trim()).filter(Boolean);
+    const totals = [];
+    lines.forEach((l, i) => { if (/^(total|prix|price|sous-total|remise|discount|tva|vat)/i.test(l)) totals.push((l + ' | ' + (lines[i + 1] ?? '')).slice(0, 80)); });
+    return {
+        path: location.pathname,
+        lastButton: btn()?.textContent.trim() ?? null,
+        lastButtonDisabled: btn()?.disabled ?? null,
+        totals: totals.slice(0, 10),
+        buttons: btn() ? undefined : [...document.querySelectorAll('button')].map(b => b.textContent.trim().slice(0, 40)).filter(Boolean).slice(0, 8),
+    };"#;
 
 /// Présence d'un défi anti-bot. On le constate, on ne le résout pas.
 const CHALLENGE_JS: &str = r#"({
@@ -292,7 +314,13 @@ fn login(app: &AppHandle, store: &'static Store) {
 }
 
 fn inspect(app: &AppHandle, store: &'static Store, offer: bool, visible: bool) {
-    let url = if offer { store.offer_url } else { store.home_url };
+    let custom = std::env::args().find_map(|a| a.strip_prefix("--url=").map(str::to_owned));
+    let url = custom.as_deref().unwrap_or(if offer { store.offer_url } else { store.home_url });
+    let custom_js = std::env::args()
+        .find_map(|a| a.strip_prefix("--js=").map(str::to_owned))
+        .map(|p| fs::read_to_string(p).expect("--js illisible"));
+    let order = url.starts_with("https://store.epicgames.com/purchase?");
+    assert!(is_allowed(store, &url.parse().expect("--url invalide")), "--url hors liste");
     let window = open(app, store, url, visible);
     std::thread::sleep(Duration::from_secs(5));
     log("page", json!({ "store": store.name, "visible": visible, "etat": eval(&window, CHALLENGE_JS) }));
@@ -300,7 +328,8 @@ fn inspect(app: &AppHandle, store: &'static Store, offer: bool, visible: bool) {
         log("ipc", json!({ "store": store.name, "resultat": probe(&window, IPC_JS) }));
         log("session", json!({ "store": store.name, "resultat": probe(&window, store.session_js) }));
         if offer {
-            log("simulation", json!({ "store": store.name, "clic": false, "resultat": probe(&window, store.offer_js) }));
+            log("simulation", json!({ "store": store.name, "clic": false, "resultat": probe(&window, custom_js.as_deref().unwrap_or(if order { EPIC_ORDER_JS } else { store.offer_js })) }));
+            log("page", json!({ "store": store.name, "moment": "fin", "etat": eval(&window, CHALLENGE_JS) }));
         }
     } else {
         log("session", json!({ "store": store.name, "resultat": "hôte inattendu" }));
