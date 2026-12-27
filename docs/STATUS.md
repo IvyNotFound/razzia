@@ -2,7 +2,7 @@
 
 Mis à jour le 2026-12-27.
 
-**Phase : application assemblée, `DRY_RUN` fermé. Reste : dernières corrections du relevé Epic, installation chez l'auteur, premier ajout automatique avec lui.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
+**Phase : application assemblée, clics finals verrouillés. Reste : dernières corrections du relevé Epic, installation chez l'auteur, premier ajout automatique avec lui.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
 
 ## Reprendre le projet comme leader
 
@@ -14,8 +14,8 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 | discovery | [discovery.md](lanes/discovery.md) | 1 | **terminée et fusionnée** |
 | ui | [ui.md](lanes/ui.md) | 1 | **terminée et fusionnée** |
 | system | [system.md](lanes/system.md) | 1 | **terminée et fusionnée** |
-| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | **fusionnée**, dernières corrections avant de lever `DRY_RUN` |
-| review | brief dans la session | avant fusion de stores et avant livraison | deux relectures faites ; une dernière avant de lever `DRY_RUN` |
+| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | **fusionnée**, dernières corrections avant de lever le verrou |
+| review | brief dans la session | avant fusion de stores et avant livraison | deux relectures faites ; une dernière avant de lever le verrou |
 
 **Solliciter l'auteur seulement pour :** la direction visuelle, le premier ajout réel de chaque boutique (avec lui devant l'écran), et toute remise en cause des règles non négociables.
 
@@ -72,7 +72,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatiq
 - Fenêtre au lancement : jamais au démarrage de Windows (argument `--hidden`), toujours sur un lancement manuel.
 - Interface : routage par hash, `#/accueil`, `#/historique`, `#/comptes`, `#/reglages`. CSP sans `'unsafe-inline'`. Liens externes en `<a href>` : l'enveloppe n'ouvre que GamerPower.com.
 - `system` appelle Windows par la caisse `windows` plutôt que par trois plugins Tauri ; tout `unsafe` reste dans un seul module.
-- `DRY_RUN = true` bloque tout clic final tant que le leader ne l'a pas levé.
+- `CLICK_POLICY` (`crates/contracts/src/policy.rs`) vaut `Aucun` : tout clic final est refusé. `RAZZIA_ESSAI=<offre>` à la compilation autorise un seul clic sur cette offre ; jamais dans une version livrée.
 - Les types TypeScript et les états d'écran fictifs sont générés par `cargo test -p razzia-contracts -p razzia-fakes`.
 
 ## Règles non négociables
