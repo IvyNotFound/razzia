@@ -77,48 +77,48 @@ impl Discovery for HttpDiscovery {
         let (epic, gog, search, gamerpower) = tokio::join!(
             only_if(active(StoreId::Epic), epic::discover(http, now)),
             only_if(active(StoreId::Gog), gog::discover(http, now)),
-            only_if(active(StoreId::Steam), steam::search(http)),
+            only_if(active(StoreId::Steam), steam::search(http, now)),
             only_if(!stores.is_empty(), gamerpower::signals(http, now, stores)),
         );
 
-        let (mut app_ids, mut steam_failure) = match search {
-            Some(Ok(ids)) => (ids, None),
-            Some(Err(e)) => (vec![], Some(e.into())),
-            None => (vec![], None),
-        };
         let (epic, gog) = (epic.unwrap_or_default(), gog.unwrap_or_default());
-        let gamerpower = gamerpower.unwrap_or_default();
-        let from_search = app_ids.clone();
+        let (steam, gamerpower) = (search.unwrap_or_default(), gamerpower.unwrap_or_default());
+
         let (steam_signals, signals): (Vec<Signal>, Vec<Signal>) = gamerpower
             .found
             .into_iter()
             .partition(|s| s.store == StoreId::Steam);
-        app_ids.extend(steam_signals.iter().map(|s| s.reference.clone()));
-        let mut seen = std::collections::HashSet::new();
-        app_ids.retain(|id| seen.insert(id.clone()));
-        let mut steam = steam::check(http, &app_ids).await;
-        steam_failure = steam_failure.or(steam.failure);
-        for offer in &mut steam.offers {
-            let signaled = steam_signals
-                .iter()
-                .any(|s| s.reference == offer.product_ref);
-            offer.sources = match (from_search.contains(&offer.product_ref), signaled) {
-                (true, true) => vec![SourceId::SteamSearch, SourceId::GamerPower],
-                (false, _) => vec![SourceId::GamerPower],
-                (true, false) => vec![SourceId::SteamSearch],
-            };
+        let mut unseen: Vec<String> = Vec::new();
+        for signal in &steam_signals {
+            let id = &signal.reference;
+            if !steam.app_ids.contains(id) && !unseen.contains(id) {
+                unseen.push(id.clone());
+            }
         }
+        // Refus ou coupure : on n'insiste pas auprès du même service.
+        if !matches!(
+            steam.found.failure,
+            None | Some(FailureReason::StoreChanged)
+        ) {
+            unseen.clear();
+        }
+        let mut signaled = steam::check(http, &unseen, now).await;
+        for offer in &mut signaled.offers {
+            offer.sources = vec![SourceId::GamerPower];
+        }
+        let steam_failure = steam.found.failure.or(signaled.failure);
 
         let mut offers = Vec::new();
         for offer in epic
             .offers
             .into_iter()
             .chain(gog.offers)
-            .chain(steam.offers)
+            .chain(steam.found.offers)
+            .chain(signaled.offers)
         {
             add(&mut offers, offer);
         }
-        for signal in signals {
+        for signal in signals.into_iter().chain(steam_signals) {
             cross_check(&mut offers, signal);
         }
 
@@ -148,7 +148,7 @@ impl Discovery for HttpDiscovery {
         let mut confirmation = match offer.store {
             StoreId::Epic => epic::confirm(http, offer, now).await?,
             StoreId::Gog => gog::confirm(http, offer, now).await?,
-            StoreId::Steam => steam::confirm(http, offer).await?,
+            StoreId::Steam => steam::confirm(http, offer, now).await?,
         };
         if let Confirmation::Confirmed(fresh) = &mut confirmation {
             merge_sources(fresh, &offer.sources);
@@ -190,7 +190,7 @@ fn cross_check(offers: &mut Vec<Offer>, signal: Signal) {
     match known {
         Some(offer) => merge_sources(offer, &[SourceId::GamerPower]),
         None if signal.store == StoreId::Epic => offers.push(signal.into_epic_offer()),
-        // GOG : le cadeau est toujours annoncé par ses sections. Absent, il n'existe pas.
+        // GOG et Steam : la boutique a déjà répondu, elle ne confirme pas ce signal.
         None => {}
     }
 }
