@@ -316,6 +316,9 @@ async fn an_offer_that_returns_later_gets_a_new_cycle() {
     b.next_check().await;
     assert_eq!(b.state(&offer), state(OfferState::Acquired));
     assert_eq!(b.clicks(), 2);
+    let calls = b.epic.fake.calls();
+    let claim = calls.iter().rposition(|c| *c == Call::Claim).unwrap();
+    assert_eq!(calls[claim - 1], Call::Owns);
 }
 
 #[tokio::test(start_paused = true)]
@@ -371,6 +374,8 @@ async fn a_disabled_store_is_never_contacted_nor_shown() {
     b.first_check().await;
     assert_eq!(b.epic.fake.calls(), []);
     assert_eq!(b.snapshot().await.current, []);
+    let asked = b.discovery.inner.asked.lock().unwrap().clone();
+    assert_eq!(asked, [vec![StoreId::Gog, StoreId::Steam]]);
     assert!(b.engine.db.offer(&offer.id).unwrap().is_none());
 
     b.engine.save_settings(settings(|_| ())).await.unwrap();
@@ -483,4 +488,124 @@ async fn a_rejected_offer_never_reaches_the_store() {
     b.first_check().await;
     assert_eq!(b.state(&offer), failed(FailureReason::NotFreeToKeep));
     assert_eq!(b.epic.fake.calls(), []);
+}
+
+#[tokio::test(start_paused = true)]
+async fn unknown_terms_wait_for_the_user_before_or_after_the_click() {
+    let refused = Some(StoreError::Action(ActionReason::AcceptTerms));
+    for clicked in [false, true] {
+        let (world, offer) = one_epic_offer();
+        world.epic.fake.edit(|s| {
+            s.click_grants = false;
+            if clicked {
+                s.after_click = refused.clone();
+            } else {
+                s.before_click = refused.clone();
+            }
+        });
+        let b = world.start();
+        for _ in 0..3 {
+            b.next_check().await;
+        }
+        assert_eq!(b.state(&offer), action(ActionReason::AcceptTerms));
+        assert_eq!(b.shell.notices().len(), 1);
+        b.epic.fake.edit(|s| {
+            s.owned.insert("a".into());
+        });
+        b.engine.open_offer(offer.id.clone()).await.unwrap();
+        assert_eq!(b.state(&offer), state(OfferState::Acquired));
+        assert_eq!(b.epic.count(Call::Claim), 1);
+        assert_eq!(b.clicks(), usize::from(clicked));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_undated_offer_ends_after_two_healthy_reports_without_it() {
+    for clicked in [false, true] {
+        let world = World::new();
+        let offer = Offer {
+            ends_at: None,
+            sources: vec![SourceId::GamerPower],
+            ..world.offer(StoreId::Epic, "a")
+        };
+        world.publish([offer.clone()]);
+        world.epic.fake.edit(|s| s.click_grants = false);
+        let b = world.start_with(|s| {
+            if !clicked {
+                s.modes.epic = StoreMode::Notify;
+            }
+        });
+        b.first_check().await;
+        let before = b.state(&offer);
+        b.publish([]);
+        b.next_check().await;
+        assert_eq!(b.state(&offer), before, "une absence");
+        // Une source en panne ne prouve rien.
+        b.sources_fail(vec![SourceFailure {
+            source: SourceId::GamerPower,
+            reason: FailureReason::Network,
+        }]);
+        b.next_check().await;
+        assert_eq!(b.state(&offer), before, "source en panne");
+        b.sources_fail(vec![]);
+        // Revue une fois : le compte repart de zéro.
+        b.publish([offer.clone()]);
+        b.next_check().await;
+        b.publish([]);
+        b.next_check().await;
+        assert_eq!(b.state(&offer), before, "revue entre-temps");
+        b.next_check().await;
+        assert_eq!(b.state(&offer), state(OfferState::Expired));
+        assert_eq!(b.clicks(), usize::from(clicked));
+    }
+}
+
+fn needs_page(world: &World) {
+    *world.discovery.inner.confirmation.lock().unwrap() = Some(Ok(Confirmation::NeedsStorePage));
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_store_page_is_opened_as_little_as_possible() {
+    // Notification seule : une fois à la détection.
+    let (world, _) = one_epic_offer();
+    needs_page(&world);
+    let b = world.start_with(|s| s.modes.epic = StoreMode::Notify);
+    for _ in 0..4 {
+        b.next_check().await;
+    }
+    assert_eq!(b.epic.count(Call::Inspect), 1);
+    assert_eq!(b.shell.notices().len(), 1);
+
+    // Confirmée avant la fin du premier lancement, puis relue une fois juste avant l'ajout.
+    let (world, offer) = one_epic_offer();
+    needs_page(&world);
+    let b = world.start_with(|s| s.onboarding_done = false);
+    b.first_check().await;
+    b.next_check().await;
+    assert_eq!(b.epic.count(Call::Inspect), 1);
+    b.engine.save_settings(settings(|_| ())).await.unwrap();
+    b.next_check().await;
+    b.next_check().await;
+    assert_eq!(b.epic.count(Call::Inspect), 2);
+    assert_eq!(b.state(&offer), state(OfferState::Acquired));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_expired_session_is_seen_before_any_inspection() {
+    let world = World::new();
+    needs_page(&world);
+    let b = world.start();
+    b.engine.login(StoreId::Epic).await.unwrap();
+    b.publish(["a", "b", "c"].map(|r| b.offer(StoreId::Epic, r)));
+    b.epic
+        .fake
+        .edit(|s| s.session = Ok(SessionStatus::Disconnected));
+    b.first_check().await;
+    b.next_check().await;
+    assert_eq!(b.epic.count(Call::Inspect), 0);
+    assert_eq!(b.shell.notices().len(), 1);
+    b.engine.login(StoreId::Epic).await.unwrap();
+    b.first_check().await;
+    assert_eq!(b.clicks(), 3);
+    assert_eq!(b.epic.count(Call::Inspect), 3);
 }

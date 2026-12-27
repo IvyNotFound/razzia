@@ -311,7 +311,7 @@ impl Engine {
 
 /// Reste affichée après la fin de l'offre : possession ou marketing encore à régler.
 fn outlives_its_offer(o: &StoredOffer) -> bool {
-    o.action == Some(ActionReason::CheckPossession) || marketing_left(o)
+    (o.state == OfferState::ActionRequired && o.clicked) || marketing_left(o)
 }
 
 /// Jeu acquis, mais `settle` a échoué. L'état en base reste `acquired`, et l'interface montre

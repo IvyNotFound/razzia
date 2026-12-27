@@ -15,6 +15,8 @@ use std::{
 
 /// Une offre en échec est retentée trois fois au plus, à raison d'une par contrôle.
 const MAX_RETRIES: i64 = 3;
+/// Sans date de fin, une offre est finie après autant d'absences de suite dans la recherche.
+const MISSING_REPORTS: i64 = 2;
 /// Filet de sécurité : un connecteur bloqué ne doit pas figer l'application. Les fenêtres
 /// ouvertes pour l'utilisateur n'ont pas de limite.
 const STORE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -150,7 +152,8 @@ impl Engine {
         let mut unreachable = BTreeSet::new();
         if job != Job::Known && !enabled.is_empty() {
             let now = self.clock.now();
-            let report = tokio::time::timeout(STORE_TIMEOUT, self.discovery.discover(now)).await;
+            let report =
+                tokio::time::timeout(STORE_TIMEOUT, self.discovery.discover(now, &enabled)).await;
             if self.cancelled() {
                 return Ok(false);
             }
@@ -213,28 +216,48 @@ impl Engine {
         }
         for known in self.db.offers()? {
             let offer = &known.offer;
-            let sources_ok = !out.failing.contains(&offer.store)
-                && !report
-                    .failures
-                    .iter()
-                    .any(|f| f.source == SourceId::GamerPower);
+            let sources_ok = !report.failures.iter().any(|f| {
+                if offer.sources.is_empty() {
+                    store_of(f.source).is_none_or(|s| s == offer.store)
+                } else {
+                    offer.sources.contains(&f.source)
+                }
+            });
             // Une offre datée et en cours reste : `confirm` tranchera. Les autres n'ont plus
             // rien pour les retenir.
             let loose = offer.kind == OfferKind::Mystery
                 || offer.ends_at.is_none()
                 || offer.starts_at.is_some_and(|s| s > now);
-            if enabled.contains(&offer.store)
-                && !seen.contains(&offer.id)
-                && sources_ok
-                && loose
-                && !known.clicked
-                && known.state.can_become(OfferState::Expired)
+            if !enabled.contains(&offer.store)
+                || seen.contains(&offer.id)
+                || !sources_ok
+                || !loose
+                || !known.state.can_become(OfferState::Expired)
             {
+                continue;
+            }
+            if offer.ends_at.is_none() {
+                self.db
+                    .warn(code::MISSING, Some(&offer.id), "absente", now)?;
+                if !self.gone(&known)? {
+                    continue;
+                }
+            }
+            // Après un clic, `recheck` relit d'abord la possession.
+            if !known.clicked {
                 self.db
                     .transition(&offer.id, Next::Expired, Some("disparue"), now)?;
             }
         }
         Ok(unreachable)
+    }
+
+    /// Offre sans date de fin que la recherche ne trouve plus.
+    fn gone(&self, known: &StoredOffer) -> Result<bool> {
+        Ok(
+            known.offer.ends_at.is_none()
+                && self.db.count(code::MISSING, known)? >= MISSING_REPORTS,
+        )
     }
 
     // --- Boutique ---
@@ -324,8 +347,28 @@ impl Engine {
 
         let account = &self.account;
         let confirmation = match bounded(self.discovery.confirm(&known.offer, now)).await {
+            // Une webview par inspection : à la première détection, puis juste avant l'ajout.
             Ok(Confirmation::NeedsStorePage) => {
-                bounded(visit.slot.store.inspect(account, &known.offer)).await
+                let session = self.session(visit).await?;
+                let claimable = visit.mode == StoreMode::Auto && self.may_claim(visit.store);
+                match session {
+                    Session::Down => return Ok(Step::StoreDown),
+                    Session::On if claimable || known.state != OfferState::Confirmed => {
+                        bounded(visit.slot.store.inspect(account, &known.offer)).await
+                    }
+                    Session::On if visit.mode == StoreMode::Auto => return Ok(Step::Next),
+                    _ => {
+                        if known.state == OfferState::Confirmed {
+                            self.without_claim(visit, &known, session, out)?;
+                        } else if let Session::Blocked(reason) = session
+                            && visit.mode == StoreMode::Auto
+                        {
+                            self.require_action(&known, reason)?;
+                        }
+                        // Jamais lue : elle attend la connexion, annoncée pour la boutique.
+                        return Ok(Step::Next);
+                    }
+                }
             }
             other => other,
         };
@@ -375,33 +418,43 @@ impl Engine {
                 Err(e) => return self.store_error(visit, &offer, e),
             },
             Session::Down => return Ok(Step::StoreDown),
-            Session::Blocked(reason) => {
-                if visit.mode == StoreMode::Auto {
-                    self.require_action(&offer, reason)?;
-                }
-                return Ok(Step::Next);
-            }
-            Session::Off { .. } => {}
+            Session::Blocked(_) | Session::Off { .. } => {}
         }
 
-        let ready = self.state().settings.onboarding_done;
-        match (visit.mode, session) {
-            _ if !ready || self.cancelled() => {}
-            (StoreMode::Auto, Session::On) if offer.clicked => {
+        if visit.mode != StoreMode::Auto || session != Session::On {
+            self.without_claim(visit, &offer, session, out)?;
+        } else if self.may_claim(visit.store) {
+            if offer.clicked {
                 self.require_action(&offer, ActionReason::CheckPossession)?;
+            } else {
+                self.claim(visit, &offer).await?;
             }
-            (StoreMode::Auto, Session::On) => {
-                if self.may_claim(visit.store) {
-                    self.claim(visit, &offer).await?;
-                }
-            }
-            (StoreMode::Auto, Session::Off { expired: true }) => {
-                self.require_action(&offer, ActionReason::SessionExpired)?;
-            }
-            // Mode notification, ou compte jamais connecté : signaler suffit.
-            _ => out.available.push(id),
         }
         Ok(Step::Next)
+    }
+
+    /// Offre confirmée que razzia n'ajoutera pas lui-même : demander ou signaler.
+    fn without_claim(
+        &self,
+        visit: &Visit<'_>,
+        offer: &StoredOffer,
+        session: Session,
+        out: &mut Outcome,
+    ) -> Result<()> {
+        if !self.state().settings.onboarding_done || self.cancelled() {
+            return Ok(());
+        }
+        match (visit.mode, session) {
+            (StoreMode::Auto, Session::Off { expired: true }) => {
+                self.require_action(offer, ActionReason::SessionExpired)
+            }
+            (StoreMode::Auto, Session::Blocked(reason)) => self.require_action(offer, reason),
+            // Mode notification, ou compte jamais connecté : signaler suffit.
+            _ => {
+                out.available.push(offer.offer.id.clone());
+                Ok(())
+            }
+        }
     }
 
     async fn session(&self, visit: &mut Visit<'_>) -> Result<Session> {
@@ -521,7 +574,7 @@ impl Engine {
             Session::Off { .. } | Session::Blocked(_) => None,
         };
         let now = self.clock.now();
-        let over = ended(&known.offer, now);
+        let over = ended(&known.offer, now) || self.gone(known)?;
         match owned {
             Some(Ownership::Owned) => self.acquired(visit.slot, known).await?,
             // Après un clic, seule une réponse claire de la boutique permet d'abandonner.
@@ -591,7 +644,17 @@ impl Engine {
                 self.db
                     .warn("click_without_permit", id, detail, self.clock.now())?;
             }
-            self.conclude(visit.slot, &offer.offer, recorded).await?;
+            // La boutique attend un geste de l'utilisateur : le dire vaut mieux que patienter.
+            let waiting = match result {
+                Err(StoreError::Action(
+                    r @ (ActionReason::Captcha
+                    | ActionReason::TwoFactor
+                    | ActionReason::AcceptTerms),
+                )) => Some(r),
+                _ => None,
+            };
+            self.conclude(visit.slot, &offer.offer, recorded, waiting)
+                .await?;
             return Ok(());
         }
 
@@ -636,8 +699,16 @@ impl Engine {
 
     /// Après un clic : relire la possession, remettre en état, conclure. Ne clique jamais.
     /// Faux si un arrêt survient : la tentative reste ouverte et sera reprise au démarrage.
-    async fn conclude(&self, slot: &Slot, offer: &Offer, attempt: Attempt) -> Result<bool> {
-        let Some(owned) = self.prove(slot, offer).await? else {
+    async fn conclude(
+        &self,
+        slot: &Slot,
+        offer: &Offer,
+        attempt: Attempt,
+        waiting: Option<ActionReason>,
+    ) -> Result<bool> {
+        let reads = waiting.map_or(POSSESSION_DELAYS.len(), |_| 1);
+        let unproven = waiting.unwrap_or(ActionReason::CheckPossession);
+        let Some(owned) = self.prove(slot, offer, reads).await? else {
             return Ok(false);
         };
         // Même sans preuve : le clic a pu activer le marketing.
@@ -647,7 +718,7 @@ impl Engine {
         let (outcome, next) = if owned {
             ("acquired", Next::Acquired)
         } else {
-            ("unproven", Next::Action(ActionReason::CheckPossession))
+            ("unproven", Next::Action(unproven))
         };
         let now = self.clock.now();
         self.db
@@ -655,16 +726,16 @@ impl Engine {
         let left = match (owned, settled) {
             (true, true) => return Ok(true),
             (true, false) => ActionReason::MarketingOptOut,
-            (false, _) => ActionReason::CheckPossession,
+            (false, _) => unproven,
         };
         self.notify_action(offer.store, Some(&offer.title), left);
         Ok(true)
     }
 
     /// `None` si un arrêt survient avant la réponse.
-    async fn prove(&self, slot: &Slot, offer: &Offer) -> Result<Option<bool>> {
+    async fn prove(&self, slot: &Slot, offer: &Offer, reads: usize) -> Result<Option<bool>> {
         let mut stop = self.stop.subscribe();
-        for delay in POSSESSION_DELAYS {
+        for &delay in &POSSESSION_DELAYS[..reads] {
             tokio::select! {
                 biased;
                 _ = stop.wait_for(|s| *s) => return Ok(None),
@@ -762,7 +833,7 @@ impl Engine {
             return Ok(true);
         }
         if let Some(slot) = slot {
-            return self.conclude(slot, offer, open).await;
+            return self.conclude(slot, offer, open, None).await;
         }
         let next = Next::Action(ActionReason::CheckPossession);
         let now = self.clock.now();

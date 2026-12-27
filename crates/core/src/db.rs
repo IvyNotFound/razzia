@@ -109,6 +109,7 @@ pub(crate) enum ClickCommit {
 pub(crate) mod code {
     pub const FAILED: &str = "offer_failed";
     pub const SETTLE_FAILED: &str = "settle_failed";
+    pub const MISSING: &str = "offer_missing";
     pub const TOLD_AVAILABLE: &str = "notified_available";
     pub const TOLD_ACQUIRED: &str = "notified_acquired";
 }
@@ -339,6 +340,10 @@ impl Db {
                 }
                 Some(_) => self.update_fields(tx, offer, now)?,
             }
+            tx.execute(
+                "DELETE FROM journal WHERE code = ?1 AND offer_id = ?2",
+                [code::MISSING, &offer.id.0],
+            )?;
             let mut stmt = tx.prepare_cached(
                 "INSERT INTO offer_source (account_id, offer_id, source, seen_at)
                  VALUES (?1, ?2, ?3, ?4)

@@ -77,9 +77,9 @@ pub struct CountingDiscovery {
 
 #[async_trait]
 impl Discovery for CountingDiscovery {
-    async fn discover(&self, now: DateTime<Utc>) -> DiscoveryReport {
+    async fn discover(&self, now: DateTime<Utc>, stores: &[StoreId]) -> DiscoveryReport {
         self.searches.fetch_add(1, Ordering::Relaxed);
-        self.inner.discover(now).await
+        self.inner.discover(now, stores).await
     }
 
     async fn confirm(&self, offer: &Offer, now: DateTime<Utc>) -> Result<Confirmation, StoreError> {
