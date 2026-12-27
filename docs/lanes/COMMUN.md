@@ -30,6 +30,7 @@ razzia est une application Windows 11 en Rust (Tauri 2, interface Vue 3 + TypeSc
 - `crates/contracts`, `crates/fakes`, `Cargo.toml` (racine), `docs/` et `prototype/` appartiennent au leader. Besoin d'un changement de contrat ou d'une dépendance : décris-le précisément au leader et continue sur le reste. Un ajout dans le `Cargo.toml` de ton propre crate, à partir des dépendances déjà déclarées à la racine, est libre.
 - Petits commits, messages en français. Pousse ta branche ; n'ouvre pas de PR et ne fusionne pas : le leader relit et intègre.
 - Bloqué après deux tentatives sérieuses : remonte le problème au lieu d'insister.
+- **Aucune fenêtre visible sur l'écran de l'utilisateur** sans son accord, demandé juste avant. Tests cachés, ou réservés à la CI.
 - PowerShell : écris un `.ps1` puis exécute-le, jamais de commande en ligne contenant des variables `$`. Pas de WSL. N'arrête que les processus que tu as lancés.
 - Dépendances limitées et justifiées. Pas de code spéculatif.
 
