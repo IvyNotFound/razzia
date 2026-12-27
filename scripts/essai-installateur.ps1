@@ -48,7 +48,7 @@ function Uninstall-Razzia([string]$Options) {
   Assert 'réglage du Gestionnaire des tâches retiré' ($null -eq (Get-ItemProperty $approved -ErrorAction SilentlyContinue).razzia)
   Assert 'raccourcis retirés' (-not (Get-Raccourcis))
   $restes = @(reg.exe query 'HKCU\Software' /s /f razzia 2>$null | Select-String '^HKEY')
-  $restes | ForEach-Object { Write-Output "  registre : $_" }
+  reg.exe query 'HKCU\Software' /s /f razzia 2>$null | Where-Object { $_ -match 'razzia|^HKEY' } | ForEach-Object { Write-Output "  registre : $_" }
   # Traces tenues par l'Explorateur pour tout programme lancé, hors de portée d'un désinstallateur.
   $restes = $restes | Where-Object { $_ -notmatch 'MuiCache|AppCompatFlags|FeatureUsage|UserAssist|\\Shell\\BagMRU' }
   Assert 'aucune clé de registre restante' (-not $restes)
