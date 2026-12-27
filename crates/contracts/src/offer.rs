@@ -1,0 +1,215 @@
+use crate::money::Money;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use ts_rs::TS;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum StoreId {
+    Epic,
+    Gog,
+    Steam,
+}
+
+impl StoreId {
+    pub const ALL: [StoreId; 3] = [StoreId::Epic, StoreId::Gog, StoreId::Steam];
+
+    /// Valeur écrite en base et dans les identifiants.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StoreId::Epic => "epic",
+            StoreId::Gog => "gog",
+            StoreId::Steam => "steam",
+        }
+    }
+}
+
+/// La v1 n'utilise que [`AccountId::default`], mais tout est déjà indexé par compte.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct AccountId(pub String);
+
+impl Default for AccountId {
+    fn default() -> Self {
+        Self("default".into())
+    }
+}
+
+/// `<boutique>:<product_ref>`, stable d'un contrôle à l'autre : c'est la clé de dédoublonnage.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct OfferId(pub String);
+
+impl OfferId {
+    pub fn new(store: StoreId, product_ref: &str) -> Self {
+        Self(format!("{}:{product_ref}", store.as_str()))
+    }
+}
+
+impl fmt::Display for OfferId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum OfferKind {
+    Game,
+    /// Emplacement « Mystery Game » d'Epic : affiché, jamais ajouté.
+    Mystery,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum SourceId {
+    EpicFeed,
+    GogSections,
+    SteamSearch,
+    GamerPower,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct Offer {
+    pub id: OfferId,
+    pub store: StoreId,
+    pub kind: OfferKind,
+    pub title: String,
+    /// Epic : slug de la page produit. GOG : identifiant du produit. Steam : `appid`.
+    pub product_ref: String,
+    /// Ce qu'il faut pour l'ajout. Epic : `<sandboxId>-<offerId>`. Steam : `subid`. GOG : `None`.
+    pub claim_ref: Option<String>,
+    pub page_url: String,
+    pub cover_url: Option<String>,
+    pub original_price: Option<Money>,
+    pub starts_at: Option<DateTime<Utc>>,
+    pub ends_at: Option<DateTime<Utc>>,
+    pub sources: Vec<SourceId>,
+}
+
+impl Offer {
+    pub fn is_live(&self, now: DateTime<Utc>) -> bool {
+        self.starts_at.is_none_or(|s| s <= now) && self.ends_at.is_none_or(|e| now < e)
+    }
+}
+
+/// `Detected → Confirmed → Claiming → Acquired`, et les sorties.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum OfferState {
+    Detected,
+    Confirmed,
+    Claiming,
+    /// Possession relue auprès de la boutique. Un clic réussi ne suffit pas.
+    Acquired,
+    AlreadyOwned,
+    ActionRequired,
+    Failed,
+    Expired,
+}
+
+impl OfferState {
+    pub fn can_become(self, next: OfferState) -> bool {
+        use OfferState::*;
+        match self {
+            Detected => matches!(
+                next,
+                Confirmed | AlreadyOwned | ActionRequired | Failed | Expired
+            ),
+            Confirmed => matches!(
+                next,
+                Claiming | AlreadyOwned | ActionRequired | Failed | Expired
+            ),
+            // `Confirmed` : simulation terminée ou arrêt avant le clic final.
+            Claiming => matches!(
+                next,
+                Confirmed | Acquired | AlreadyOwned | ActionRequired | Failed | Expired
+            ),
+            ActionRequired => {
+                matches!(next, Confirmed | Acquired | AlreadyOwned | Failed | Expired)
+            }
+            Failed => matches!(next, Confirmed | AlreadyOwned | ActionRequired | Expired),
+            // La même offre peut revenir plus tard : nouveau cycle.
+            Expired => matches!(next, Detected | AlreadyOwned),
+            Acquired | AlreadyOwned => false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum ActionReason {
+    SessionExpired,
+    Captcha,
+    TwoFactor,
+    /// Clic effectué mais possession non relue, par exemple après un crash.
+    CheckPossession,
+    /// GOG : un abonnement marketing activé par l'ajout n'a pas pu être retiré.
+    MarketingOptOut,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum FailureReason {
+    TotalUnreadable,
+    TotalNotZero,
+    /// GOG : l'annonce, le bandeau et l'offre ne désignent pas le même cadeau.
+    ProofMismatch,
+    /// Gratuit le temps d'un week-end, démo, free-to-play permanent, DLC.
+    NotFreeToKeep,
+    Unavailable,
+    Network,
+    /// La page ne ressemble plus à ce que le connecteur attend.
+    StoreChanged,
+    Internal,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OfferState::{self, *};
+
+    const ALL: [OfferState; 8] = [
+        Detected,
+        Confirmed,
+        Claiming,
+        Acquired,
+        AlreadyOwned,
+        ActionRequired,
+        Failed,
+        Expired,
+    ];
+
+    #[test]
+    fn owned_states_are_final() {
+        for next in ALL {
+            assert!(!Acquired.can_become(next));
+            assert!(!AlreadyOwned.can_become(next));
+        }
+    }
+
+    #[test]
+    fn claiming_is_only_reached_from_confirmed() {
+        for from in ALL {
+            assert_eq!(from.can_become(Claiming), from == Confirmed, "{from:?}");
+        }
+    }
+
+    #[test]
+    fn acquired_requires_an_attempt_or_a_user_action() {
+        for from in ALL {
+            assert_eq!(
+                from.can_become(Acquired),
+                matches!(from, Claiming | ActionRequired),
+                "{from:?}"
+            );
+        }
+    }
+}

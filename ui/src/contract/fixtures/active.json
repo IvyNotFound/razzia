@@ -1,0 +1,163 @@
+{
+  "history": {
+    "items": [
+      {
+        "acquired_at": "2026-12-27T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:les-jardins-de-brume",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "store": "epic",
+        "title": "Les Jardins de Brume"
+      },
+      {
+        "acquired_at": "2026-12-20T18:00:00Z",
+        "cover_url": null,
+        "id": "gog:le-phare",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 999
+        },
+        "store": "gog",
+        "title": "Le Phare"
+      },
+      {
+        "acquired_at": "2026-12-13T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:cap-sur-orion",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 2499
+        },
+        "store": "epic",
+        "title": "Cap sur Orion"
+      }
+    ],
+    "saved": [
+      {
+        "currency": "EUR",
+        "minor": 5497
+      }
+    ]
+  },
+  "now": "2026-12-27T18:00:00Z",
+  "snapshot": {
+    "accounts": [
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "epic"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "gog"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "steam"
+      }
+    ],
+    "current": [
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-28T16:00:00Z",
+        "failure": null,
+        "id": "epic:les-jardins-de-brume",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "acquired",
+        "store": "epic",
+        "title": "Les Jardins de Brume"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-29T11:00:00Z",
+        "failure": null,
+        "id": "gog:memento-quest",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "confirmed",
+        "store": "gog",
+        "title": "Memento Quest"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-30T11:00:00Z",
+        "failure": null,
+        "id": "steam:turbo-taupe",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "already_owned",
+        "store": "steam",
+        "title": "Turbo Taupe"
+      }
+    ],
+    "dry_run": false,
+    "failing_stores": [],
+    "last_check_at": "2026-12-27T17:48:00Z",
+    "next_check_at": "2026-12-27T23:48:00Z",
+    "phase": "idle",
+    "settings": {
+      "autostart": true,
+      "check_interval_minutes": 360,
+      "modes": {
+        "epic": "auto",
+        "gog": "auto",
+        "steam": "notify"
+      },
+      "notify_acquired": true,
+      "notify_action": true,
+      "onboarding_done": true
+    },
+    "upcoming": [
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-29T16:00:00Z",
+        "failure": null,
+        "id": "epic:mystery-game-22",
+        "kind": "mystery",
+        "original_price": null,
+        "starts_at": "2026-12-28T16:00:00Z",
+        "state": "detected",
+        "store": "epic",
+        "title": "Mystery Game 22"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-30T16:00:00Z",
+        "failure": null,
+        "id": "epic:mystery-game-46",
+        "kind": "mystery",
+        "original_price": null,
+        "starts_at": "2026-12-29T16:00:00Z",
+        "state": "detected",
+        "store": "epic",
+        "title": "Mystery Game 46"
+      }
+    ]
+  }
+}

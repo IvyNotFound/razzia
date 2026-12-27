@@ -2,7 +2,24 @@
 
 Mis à jour le 2026-12-27.
 
-**Phase : étape 0 terminée, verdict soumis à l'auteur.** Les contrats et les lanes ne démarrent qu'après son accord.
+**Phase : vague 1 en cours.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
+
+## Reprendre le projet comme leader
+
+Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/fakes`, le `Cargo.toml` racine et `docs/`. Une sous-session, une branche et un worktree par lane. Il relance lui-même les vérifications avant chaque fusion, prévient les lanes avant de changer un contrat, et parle français à l'auteur, franchement et sans remplissage.
+
+| Lane | Brief | Vague | État |
+|---|---|---|---|
+| core | [core.md](lanes/core.md) | 1 | lancée |
+| discovery | [discovery.md](lanes/discovery.md) | 1 | lancée |
+| ui | [ui.md](lanes/ui.md) | 1 | lancée, s'arrête sur 2 directions visuelles à choisir |
+| system | [system.md](lanes/system.md) | 1 | lancée |
+| stores | à écrire | 2 : GOG, puis Steam, puis Epic | attend le cycle des offres de core |
+| review | à écrire | avant chaque fusion touchant stores, sessions ou IPC, et avant la livraison | |
+
+**Solliciter l'auteur seulement pour :** la direction visuelle, le premier ajout réel de chaque boutique (avec lui devant l'écran), et toute remise en cause des règles non négociables.
+
+**Terminé quand :** l'installateur fonctionne, démarre caché avec Windows et se désinstalle proprement ; les sessions survivent à un redémarrage du PC ; chaque boutique tient son mode avec au moins un ajout réel prouvé (sinon le dire) ; les budgets sont mesurés en release ; la relecture finale ne laisse rien d'ouvert sur l'argent, les secrets ou l'isolation ; le README explique l'installation, les limites et la réparation d'un connecteur.
 
 ## Fait
 
@@ -10,7 +27,7 @@ Mis à jour le 2026-12-27.
 - Endpoints testés sans compte : voir [sources.md](sources.md).
 - Prototype WebView2 écrit dans `prototype/` (jetable), compilé en release.
 
-## Verdict proposé
+## Verdict validé
 
 | Boutique | Verdict | Réserve |
 |---|---|---|
@@ -39,12 +56,16 @@ Ajout réel, captcha Epic au clic, session après redémarrage du PC, connexion 
 | 2026-12-27 | Dépôt GitHub **public** (et non privé), sans aucun secret ni donnée de session |
 | 2026-12-27 | Repli GOG si la connexion WebView2 échoue : jeton collé par l’auteur dans l’application, chiffré localement. Jamais pour passer outre un anti-bot |
 | 2026-12-27 | GOG : retirer automatiquement le consentement marketing après l'ajout, et prouver la gratuité sans total |
+| 2026-12-27 | Verdict validé : Epic et GOG automatiques, Steam en notification seule par défaut |
+| 2026-12-27 | GOG : la preuve « annonce et bandeau concordants » remplace le total à 0, illisible sur cette boutique |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
-## Questions ouvertes pour l'auteur
+## Choix de conception
 
-- GOG n'affiche aucun total à 0 : accepter la preuve décrite dans [sources.md](sources.md) à la place ?
-- Steam : mode par défaut ?
+- Un seul endroit conclut « gratuit » : `FreeProof::verify`. Un seul délivre un clic final : le garde de `core`, après écriture en base.
+- La base interdit deux tentatives ouvertes et deux clics finals pour la même offre et le même cycle (`crates/contracts/schema/001_init.sql`).
+- `DRY_RUN = true` bloque tout clic final tant que le leader ne l'a pas levé.
+- Les types TypeScript et les états d'écran fictifs sont générés par `cargo test -p razzia-contracts -p razzia-fakes`.
 
 ## Règles non négociables
 

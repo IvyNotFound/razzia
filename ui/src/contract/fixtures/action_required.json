@@ -1,0 +1,168 @@
+{
+  "history": {
+    "items": [
+      {
+        "acquired_at": "2026-12-27T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:les-jardins-de-brume",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "store": "epic",
+        "title": "Les Jardins de Brume"
+      },
+      {
+        "acquired_at": "2026-12-20T18:00:00Z",
+        "cover_url": null,
+        "id": "gog:le-phare",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 999
+        },
+        "store": "gog",
+        "title": "Le Phare"
+      },
+      {
+        "acquired_at": "2026-12-13T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:cap-sur-orion",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 2499
+        },
+        "store": "epic",
+        "title": "Cap sur Orion"
+      }
+    ],
+    "saved": [
+      {
+        "currency": "EUR",
+        "minor": 5497
+      }
+    ]
+  },
+  "now": "2026-12-27T18:00:00Z",
+  "snapshot": {
+    "accounts": [
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "epic"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "gog"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "expired",
+        "store": "steam"
+      }
+    ],
+    "current": [
+      {
+        "action": "captcha",
+        "cover_url": null,
+        "ends_at": "2026-12-27T21:00:00Z",
+        "failure": null,
+        "id": "epic:les-jardins-de-brume",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "action_required",
+        "store": "epic",
+        "title": "Les Jardins de Brume"
+      },
+      {
+        "action": "marketing_opt_out",
+        "cover_url": null,
+        "ends_at": "2026-12-29T11:00:00Z",
+        "failure": null,
+        "id": "gog:memento-quest",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "action_required",
+        "store": "gog",
+        "title": "Memento Quest"
+      },
+      {
+        "action": "session_expired",
+        "cover_url": null,
+        "ends_at": "2026-12-30T11:00:00Z",
+        "failure": null,
+        "id": "steam:turbo-taupe",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "action_required",
+        "store": "steam",
+        "title": "Turbo Taupe"
+      },
+      {
+        "action": "check_possession",
+        "cover_url": null,
+        "ends_at": "2026-12-30T16:00:00Z",
+        "failure": null,
+        "id": "epic:cap-sur-orion",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "action_required",
+        "store": "epic",
+        "title": "Cap sur Orion"
+      },
+      {
+        "action": "two_factor",
+        "cover_url": null,
+        "ends_at": "2026-12-31T12:00:00Z",
+        "failure": null,
+        "id": "epic:petite-forge",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "action_required",
+        "store": "epic",
+        "title": "Petite Forge"
+      }
+    ],
+    "dry_run": false,
+    "failing_stores": [],
+    "last_check_at": "2026-12-27T17:48:00Z",
+    "next_check_at": "2026-12-27T23:48:00Z",
+    "phase": "idle",
+    "settings": {
+      "autostart": true,
+      "check_interval_minutes": 360,
+      "modes": {
+        "epic": "auto",
+        "gog": "auto",
+        "steam": "notify"
+      },
+      "notify_acquired": true,
+      "notify_action": true,
+      "onboarding_done": true
+    },
+    "upcoming": []
+  }
+}

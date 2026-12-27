@@ -1,0 +1,365 @@
+{
+  "history": {
+    "items": [
+      {
+        "acquired_at": "2026-12-27T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:les-jardins-de-brume",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "store": "epic",
+        "title": "Les Jardins de Brume"
+      },
+      {
+        "acquired_at": "2026-12-20T18:00:00Z",
+        "cover_url": null,
+        "id": "gog:le-phare",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 999
+        },
+        "store": "gog",
+        "title": "Le Phare"
+      },
+      {
+        "acquired_at": "2026-12-13T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:cap-sur-orion",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 2499
+        },
+        "store": "epic",
+        "title": "Cap sur Orion"
+      }
+    ],
+    "saved": [
+      {
+        "currency": "EUR",
+        "minor": 5497
+      }
+    ]
+  },
+  "now": "2026-12-27T18:00:00Z",
+  "snapshot": {
+    "accounts": [
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "epic"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "gog"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "state": "connected",
+        "store": "steam"
+      }
+    ],
+    "current": [
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-27T20:00:00Z",
+        "failure": null,
+        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-0",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "acquired",
+        "store": "epic",
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 0"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-28T05:00:00Z",
+        "failure": null,
+        "id": "gog:jeu-1",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "confirmed",
+        "store": "gog",
+        "title": "Jeu 1"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-28T14:00:00Z",
+        "failure": null,
+        "id": "steam:jeu-2",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "already_owned",
+        "store": "steam",
+        "title": "Jeu 2"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-28T23:00:00Z",
+        "failure": null,
+        "id": "epic:jeu-3",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "acquired",
+        "store": "epic",
+        "title": "Jeu 3"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-29T08:00:00Z",
+        "failure": null,
+        "id": "gog:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-4",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "confirmed",
+        "store": "gog",
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 4"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-29T17:00:00Z",
+        "failure": null,
+        "id": "steam:jeu-5",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "already_owned",
+        "store": "steam",
+        "title": "Jeu 5"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-30T02:00:00Z",
+        "failure": null,
+        "id": "epic:jeu-6",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "acquired",
+        "store": "epic",
+        "title": "Jeu 6"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-30T11:00:00Z",
+        "failure": null,
+        "id": "gog:jeu-7",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "confirmed",
+        "store": "gog",
+        "title": "Jeu 7"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-30T20:00:00Z",
+        "failure": null,
+        "id": "steam:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-8",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "already_owned",
+        "store": "steam",
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 8"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-31T05:00:00Z",
+        "failure": null,
+        "id": "epic:jeu-9",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "acquired",
+        "store": "epic",
+        "title": "Jeu 9"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-31T14:00:00Z",
+        "failure": null,
+        "id": "gog:jeu-10",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "confirmed",
+        "store": "gog",
+        "title": "Jeu 10"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-31T23:00:00Z",
+        "failure": null,
+        "id": "steam:jeu-11",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "already_owned",
+        "store": "steam",
+        "title": "Jeu 11"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2027-01-01T08:00:00Z",
+        "failure": null,
+        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-12",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "acquired",
+        "store": "epic",
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 12"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2027-01-01T17:00:00Z",
+        "failure": null,
+        "id": "gog:jeu-13",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "confirmed",
+        "store": "gog",
+        "title": "Jeu 13"
+      }
+    ],
+    "dry_run": false,
+    "failing_stores": [],
+    "last_check_at": "2026-12-27T17:48:00Z",
+    "next_check_at": "2026-12-27T23:48:00Z",
+    "phase": "idle",
+    "settings": {
+      "autostart": true,
+      "check_interval_minutes": 360,
+      "modes": {
+        "epic": "auto",
+        "gog": "auto",
+        "steam": "notify"
+      },
+      "notify_acquired": true,
+      "notify_action": true,
+      "onboarding_done": true
+    },
+    "upcoming": [
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-29T18:00:00Z",
+        "failure": null,
+        "id": "epic:mystery-game-24",
+        "kind": "mystery",
+        "original_price": null,
+        "starts_at": "2026-12-28T18:00:00Z",
+        "state": "detected",
+        "store": "epic",
+        "title": "Mystery Game 24"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-30T18:00:00Z",
+        "failure": null,
+        "id": "epic:mystery-game-48",
+        "kind": "mystery",
+        "original_price": null,
+        "starts_at": "2026-12-29T18:00:00Z",
+        "state": "detected",
+        "store": "epic",
+        "title": "Mystery Game 48"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2026-12-31T18:00:00Z",
+        "failure": null,
+        "id": "epic:mystery-game-72",
+        "kind": "mystery",
+        "original_price": null,
+        "starts_at": "2026-12-30T18:00:00Z",
+        "state": "detected",
+        "store": "epic",
+        "title": "Mystery Game 72"
+      },
+      {
+        "action": null,
+        "cover_url": null,
+        "ends_at": "2027-01-01T18:00:00Z",
+        "failure": null,
+        "id": "epic:mystery-game-96",
+        "kind": "mystery",
+        "original_price": null,
+        "starts_at": "2026-12-31T18:00:00Z",
+        "state": "detected",
+        "store": "epic",
+        "title": "Mystery Game 96"
+      }
+    ]
+  }
+}

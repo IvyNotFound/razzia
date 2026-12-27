@@ -1,0 +1,229 @@
+use crate::{
+    money::Money,
+    offer::{ActionReason, FailureReason, OfferId, OfferKind, OfferState, StoreId},
+};
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Événement unique vers l'interface : la charge utile est un [`AppSnapshot`] complet.
+pub const SNAPSHOT_EVENT: &str = "snapshot";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum StoreMode {
+    Auto,
+    Notify,
+    Off,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct StoreModes {
+    pub epic: StoreMode,
+    pub gog: StoreMode,
+    pub steam: StoreMode,
+}
+
+impl StoreModes {
+    pub fn get(&self, store: StoreId) -> StoreMode {
+        match store {
+            StoreId::Epic => self.epic,
+            StoreId::Gog => self.gog,
+            StoreId::Steam => self.steam,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct Settings {
+    pub autostart: bool,
+    /// Entre [`Settings::MIN_INTERVAL`] et [`Settings::MAX_INTERVAL`].
+    pub check_interval_minutes: u32,
+    pub notify_acquired: bool,
+    pub notify_action: bool,
+    pub modes: StoreModes,
+    pub onboarding_done: bool,
+}
+
+impl Settings {
+    pub const MIN_INTERVAL: u32 = 60;
+    pub const MAX_INTERVAL: u32 = 24 * 60;
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            autostart: true,
+            check_interval_minutes: 6 * 60,
+            notify_acquired: true,
+            notify_action: true,
+            // Steam interdit l'automatisation dans ses conditions : l'utilisateur choisit.
+            modes: StoreModes {
+                epic: StoreMode::Auto,
+                gog: StoreMode::Auto,
+                steam: StoreMode::Notify,
+            },
+            onboarding_done: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum Phase {
+    Idle,
+    Checking,
+    Claiming,
+    Paused,
+    Offline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum AccountState {
+    Connected,
+    /// Jamais connecté, ou déconnecté par l'utilisateur.
+    Disconnected,
+    /// Était connecté, la boutique redemande une connexion.
+    Expired,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct AccountView {
+    pub store: StoreId,
+    pub state: AccountState,
+    pub checked_at: Option<DateTime<Utc>>,
+    /// Fenêtre de connexion ouverte.
+    pub busy: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct OfferView {
+    pub id: OfferId,
+    pub store: StoreId,
+    pub kind: OfferKind,
+    pub title: String,
+    pub cover_url: Option<String>,
+    pub original_price: Option<Money>,
+    pub starts_at: Option<DateTime<Utc>>,
+    pub ends_at: Option<DateTime<Utc>>,
+    pub state: OfferState,
+    /// Renseigné si et seulement si `state` vaut `action_required`.
+    pub action: Option<ActionReason>,
+    /// Renseigné si et seulement si `state` vaut `failed`.
+    pub failure: Option<FailureReason>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct AppSnapshot {
+    pub phase: Phase,
+    pub last_check_at: Option<DateTime<Utc>>,
+    pub next_check_at: Option<DateTime<Utc>>,
+    /// Boutiques dont la dernière recherche a échoué.
+    pub failing_stores: Vec<StoreId>,
+    /// Offres en cours, celles qui demandent une action comprises.
+    pub current: Vec<OfferView>,
+    pub upcoming: Vec<OfferView>,
+    pub accounts: Vec<AccountView>,
+    pub settings: Settings,
+    /// Aucun clic final n'est autorisé dans ce build.
+    pub dry_run: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct HistoryItem {
+    pub id: OfferId,
+    pub store: StoreId,
+    pub title: String,
+    pub cover_url: Option<String>,
+    pub original_price: Option<Money>,
+    pub acquired_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct History {
+    /// Du plus récent au plus ancien.
+    pub items: Vec<HistoryItem>,
+    /// Une ligne par devise.
+    pub saved: Vec<Money>,
+}
+
+/// L'interface traduit ces codes en « ce qui s'est passé, quoi faire ».
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum ApiError {
+    #[error("réseau indisponible")]
+    Offline,
+    #[error("opération déjà en cours")]
+    Busy,
+    #[error("offre inconnue")]
+    UnknownOffer,
+    #[error("réglage invalide")]
+    InvalidSettings,
+    #[error("fenêtre fermée avant la fin")]
+    ClosedByUser,
+    #[error("page de boutique inattendue")]
+    StoreChanged,
+    #[error("base de données illisible")]
+    Storage,
+    #[error("erreur interne")]
+    Internal,
+}
+
+/// Implémenté par `razzia-core`, exposé à la fenêtre locale par `src-tauri`.
+/// Chaque méthode, sauf `signal`, est une commande Tauri du même nom.
+#[async_trait]
+pub trait AppApi: Send + Sync {
+    async fn get_snapshot(&self) -> Result<AppSnapshot, ApiError>;
+    async fn get_history(&self) -> Result<History, ApiError>;
+    /// Rend la main dès que le contrôle est lancé.
+    async fn check_now(&self) -> Result<(), ApiError>;
+    async fn set_paused(&self, paused: bool) -> Result<(), ApiError>;
+    async fn login(&self, store: StoreId) -> Result<(), ApiError>;
+    async fn logout(&self, store: StoreId) -> Result<(), ApiError>;
+    /// Ouvre la page de l'offre, puis relit la possession à la fermeture.
+    async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError>;
+    async fn save_settings(&self, settings: Settings) -> Result<(), ApiError>;
+    async fn signal(&self, signal: SystemSignal);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemSignal {
+    Resumed,
+    NetworkUp,
+    NetworkDown,
+    Shutdown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Notice {
+    /// Une seule notification pour tous les jeux acquis pendant un contrôle.
+    Acquired { titles: Vec<String> },
+    Action {
+        store: StoreId,
+        title: Option<String>,
+        reason: ActionReason,
+    },
+    /// Mode « notification seule ».
+    Available { offers: Vec<(StoreId, String)> },
+}
+
+/// Implémenté par `src-tauri`, appelé par `core`.
+pub trait Shell: Send + Sync {
+    fn snapshot_changed(&self, snapshot: &AppSnapshot);
+    fn notify(&self, notice: Notice);
+    fn set_autostart(&self, enabled: bool);
+}

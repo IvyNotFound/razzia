@@ -2,7 +2,7 @@
 
 Application Windows 11 légère (Rust, Tauri 2) qui repère les jeux payants devenus temporairement gratuits **à conserver** sur Epic Games, GOG et Steam, et les ajoute à votre compte.
 
-> **État : étape 0, prototype de faisabilité.** Rien n'est encore utilisable. Suivi dans [docs/STATUS.md](docs/STATUS.md).
+> **État : en développement.** Rien n'est encore utilisable. Suivi dans [docs/STATUS.md](docs/STATUS.md).
 
 ## Principes
 

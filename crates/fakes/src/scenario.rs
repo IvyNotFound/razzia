@@ -1,0 +1,315 @@
+//! États d'écran, tous fictifs. Exportés en JSON pour l'interface :
+//! `cargo test -p razzia-fakes` réécrit `ui/src/contract/fixtures/`.
+
+use chrono::{DateTime, TimeDelta, Utc};
+use razzia_contracts::{api::*, money::Money, offer::*};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scenario {
+    /// Premier lancement, aucun compte.
+    Onboarding,
+    /// Tout est à jour, aucune offre.
+    Empty,
+    /// Offres en cours et à venir, rien à faire.
+    Active,
+    /// Captcha, session expirée, possession à vérifier, marketing GOG.
+    ActionRequired,
+    /// Échecs et boutique en panne.
+    Failures,
+    Checking,
+    Claiming,
+    Paused,
+    Offline,
+    /// Titres longs, sans jaquette, beaucoup d'offres.
+    Crowded,
+}
+
+impl Scenario {
+    pub const ALL: [(&'static str, Scenario); 10] = [
+        ("onboarding", Scenario::Onboarding),
+        ("empty", Scenario::Empty),
+        ("active", Scenario::Active),
+        ("action_required", Scenario::ActionRequired),
+        ("failures", Scenario::Failures),
+        ("checking", Scenario::Checking),
+        ("claiming", Scenario::Claiming),
+        ("paused", Scenario::Paused),
+        ("offline", Scenario::Offline),
+        ("crowded", Scenario::Crowded),
+    ];
+
+    pub fn snapshot(self, now: DateTime<Utc>) -> AppSnapshot {
+        let first_run = self == Scenario::Onboarding;
+        let account = |store, state| AccountView {
+            store,
+            state,
+            checked_at: (!first_run).then_some(now),
+            busy: false,
+        };
+        let connected = if first_run {
+            AccountState::Disconnected
+        } else {
+            AccountState::Connected
+        };
+        let mut s = AppSnapshot {
+            phase: Phase::Idle,
+            last_check_at: (!first_run).then(|| now - TimeDelta::minutes(12)),
+            next_check_at: (!first_run).then(|| now + TimeDelta::minutes(348)),
+            failing_stores: vec![],
+            current: vec![],
+            upcoming: vec![],
+            accounts: StoreId::ALL.map(|id| account(id, connected)).into(),
+            settings: Settings {
+                onboarding_done: !first_run,
+                ..Settings::default()
+            },
+            dry_run: false,
+        };
+        let live = |id, title, h, state| view(now, id, title, h, state);
+        match self {
+            Scenario::Onboarding | Scenario::Empty => {}
+            Scenario::Active
+            | Scenario::Checking
+            | Scenario::Claiming
+            | Scenario::Paused
+            | Scenario::Offline => {
+                s.current = vec![
+                    live(
+                        StoreId::Epic,
+                        "Les Jardins de Brume",
+                        22,
+                        OfferState::Acquired,
+                    ),
+                    live(StoreId::Gog, "Memento Quest", 41, OfferState::Confirmed),
+                    live(StoreId::Steam, "Turbo Taupe", 65, OfferState::AlreadyOwned),
+                ];
+                s.upcoming = vec![mystery(now, 22), mystery(now, 46)];
+                s.phase = match self {
+                    Scenario::Checking => Phase::Checking,
+                    Scenario::Claiming => Phase::Claiming,
+                    Scenario::Paused => Phase::Paused,
+                    Scenario::Offline => Phase::Offline,
+                    _ => Phase::Idle,
+                };
+                if self == Scenario::Claiming {
+                    s.current[1].state = OfferState::Claiming;
+                }
+                if matches!(self, Scenario::Paused | Scenario::Offline) {
+                    s.next_check_at = None;
+                }
+            }
+            Scenario::ActionRequired => {
+                let act = |id, title, h, reason| OfferView {
+                    action: Some(reason),
+                    ..live(id, title, h, OfferState::ActionRequired)
+                };
+                s.current = vec![
+                    act(
+                        StoreId::Epic,
+                        "Les Jardins de Brume",
+                        3,
+                        ActionReason::Captcha,
+                    ),
+                    act(
+                        StoreId::Gog,
+                        "Memento Quest",
+                        41,
+                        ActionReason::MarketingOptOut,
+                    ),
+                    act(
+                        StoreId::Steam,
+                        "Turbo Taupe",
+                        65,
+                        ActionReason::SessionExpired,
+                    ),
+                    act(
+                        StoreId::Epic,
+                        "Cap sur Orion",
+                        70,
+                        ActionReason::CheckPossession,
+                    ),
+                    act(StoreId::Epic, "Petite Forge", 90, ActionReason::TwoFactor),
+                ];
+                s.accounts[2].state = AccountState::Expired;
+            }
+            Scenario::Failures => {
+                let fail = |id, title, reason| OfferView {
+                    failure: Some(reason),
+                    ..live(id, title, 30, OfferState::Failed)
+                };
+                s.current = vec![
+                    fail(
+                        StoreId::Epic,
+                        "Les Jardins de Brume",
+                        FailureReason::TotalNotZero,
+                    ),
+                    fail(
+                        StoreId::Epic,
+                        "Cap sur Orion",
+                        FailureReason::TotalUnreadable,
+                    ),
+                    fail(StoreId::Gog, "Memento Quest", FailureReason::ProofMismatch),
+                    fail(StoreId::Steam, "Turbo Taupe", FailureReason::StoreChanged),
+                    fail(StoreId::Steam, "Petite Forge", FailureReason::Network),
+                ];
+                s.failing_stores = vec![StoreId::Gog];
+                s.accounts[1].state = AccountState::Unknown;
+            }
+            Scenario::Crowded => {
+                let long = "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire";
+                s.current = (0..14)
+                    .map(|i| {
+                        let store = StoreId::ALL[i % 3];
+                        let title = if i % 4 == 0 {
+                            format!("{long} {i}")
+                        } else {
+                            format!("Jeu {i}")
+                        };
+                        let state = [
+                            OfferState::Acquired,
+                            OfferState::Confirmed,
+                            OfferState::AlreadyOwned,
+                        ][i % 3];
+                        view(now, store, &title, 2 + 9 * i as i64, state)
+                    })
+                    .collect();
+                s.upcoming = (1..5).map(|d| mystery(now, 24 * d)).collect();
+            }
+        }
+        s
+    }
+
+    pub fn history(self, now: DateTime<Utc>) -> History {
+        if matches!(self, Scenario::Onboarding | Scenario::Empty) {
+            return History {
+                items: vec![],
+                saved: vec![],
+            };
+        }
+        let games = [
+            (StoreId::Epic, "Les Jardins de Brume", 1999),
+            (StoreId::Gog, "Le Phare", 999),
+            (StoreId::Epic, "Cap sur Orion", 2499),
+        ];
+        let items: Vec<_> = (0i64..)
+            .zip(games)
+            .map(|(i, (store, title, minor))| HistoryItem {
+                id: OfferId::new(store, &slug(title)),
+                store,
+                title: title.into(),
+                cover_url: None,
+                original_price: Some(eur(minor)),
+                acquired_at: now - TimeDelta::days(7 * i),
+            })
+            .collect();
+        History {
+            items,
+            saved: vec![eur(games.iter().map(|g| g.2).sum())],
+        }
+    }
+}
+
+fn eur(minor: u32) -> Money {
+    Money {
+        minor,
+        currency: "EUR".into(),
+    }
+}
+
+fn slug(title: &str) -> String {
+    title
+        .to_lowercase()
+        .replace(|c: char| !c.is_alphanumeric(), "-")
+}
+
+fn view(
+    now: DateTime<Utc>,
+    store: StoreId,
+    title: &str,
+    hours: i64,
+    state: OfferState,
+) -> OfferView {
+    OfferView {
+        id: OfferId::new(store, &slug(title)),
+        store,
+        kind: OfferKind::Game,
+        title: title.into(),
+        cover_url: None,
+        original_price: Some(eur(1999)),
+        starts_at: Some(now - TimeDelta::hours(2)),
+        ends_at: Some(now + TimeDelta::hours(hours)),
+        state,
+        action: None,
+        failure: None,
+    }
+}
+
+fn mystery(now: DateTime<Utc>, hours: i64) -> OfferView {
+    OfferView {
+        kind: OfferKind::Mystery,
+        original_price: None,
+        starts_at: Some(now + TimeDelta::hours(hours)),
+        ends_at: Some(now + TimeDelta::hours(hours + 24)),
+        ..view(
+            now,
+            StoreId::Epic,
+            &format!("Mystery Game {hours}"),
+            0,
+            OfferState::Detected,
+        )
+    }
+}
+
+/// Offre confirmable, en cours pendant 24 h.
+pub fn offer(store: StoreId, product_ref: &str) -> Offer {
+    let now = Utc::now();
+    Offer {
+        id: OfferId::new(store, product_ref),
+        store,
+        kind: OfferKind::Game,
+        title: format!("Jeu {product_ref}"),
+        product_ref: product_ref.into(),
+        claim_ref: None,
+        page_url: "https://example.test/".into(),
+        cover_url: None,
+        original_price: Some(eur(1999)),
+        starts_at: Some(now - TimeDelta::hours(1)),
+        ends_at: Some(now + TimeDelta::hours(24)),
+        sources: vec![],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, path::Path};
+
+    #[test]
+    fn views_carry_a_reason_exactly_when_needed() {
+        for (name, scenario) in Scenario::ALL {
+            for o in scenario.snapshot(Utc::now()).current {
+                assert_eq!(
+                    o.action.is_some(),
+                    o.state == OfferState::ActionRequired,
+                    "{name}"
+                );
+                assert_eq!(o.failure.is_some(), o.state == OfferState::Failed, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn export_fixtures() {
+        let now = "2026-12-27T18:00:00Z".parse().unwrap();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/contract/fixtures");
+        fs::create_dir_all(&dir).unwrap();
+        for (name, s) in Scenario::ALL {
+            let json = serde_json::json!({ "now": now, "snapshot": s.snapshot(now), "history": s.history(now) });
+            fs::write(
+                dir.join(format!("{name}.json")),
+                serde_json::to_string_pretty(&json).unwrap() + "\n",
+            )
+            .unwrap();
+        }
+    }
+}

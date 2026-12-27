@@ -1,0 +1,48 @@
+{
+  "history": {
+    "items": [],
+    "saved": []
+  },
+  "now": "2026-12-27T18:00:00Z",
+  "snapshot": {
+    "accounts": [
+      {
+        "busy": false,
+        "checked_at": null,
+        "state": "disconnected",
+        "store": "epic"
+      },
+      {
+        "busy": false,
+        "checked_at": null,
+        "state": "disconnected",
+        "store": "gog"
+      },
+      {
+        "busy": false,
+        "checked_at": null,
+        "state": "disconnected",
+        "store": "steam"
+      }
+    ],
+    "current": [],
+    "dry_run": false,
+    "failing_stores": [],
+    "last_check_at": null,
+    "next_check_at": null,
+    "phase": "idle",
+    "settings": {
+      "autostart": true,
+      "check_interval_minutes": 360,
+      "modes": {
+        "epic": "auto",
+        "gog": "auto",
+        "steam": "notify"
+      },
+      "notify_acquired": true,
+      "notify_action": true,
+      "onboarding_done": false
+    },
+    "upcoming": []
+  }
+}

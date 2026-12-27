@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "razzia",
+  "identifier": "io.github.ivynotfound.razzia",
+  "build": { "frontendDist": "../ui/placeholder" },
+  "app": { "windows": [], "security": { "csp": "default-src 'self'; img-src 'self' https:; style-src 'self' 'unsafe-inline'" } },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

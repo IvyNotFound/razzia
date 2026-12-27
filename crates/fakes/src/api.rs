@@ -1,0 +1,121 @@
+use crate::scenario::Scenario;
+use async_trait::async_trait;
+use chrono::{TimeDelta, Utc};
+use razzia_contracts::{api::*, offer::*};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+/// `AppApi` en mémoire, pour l'interface et la lane `system`.
+pub struct FakeApi {
+    snapshot: Mutex<AppSnapshot>,
+    history: History,
+    shell: Option<Arc<dyn Shell>>,
+}
+
+impl FakeApi {
+    pub fn new(scenario: Scenario, shell: Option<Arc<dyn Shell>>) -> Self {
+        let now = Utc::now();
+        Self {
+            snapshot: Mutex::new(scenario.snapshot(now)),
+            history: scenario.history(now),
+            shell,
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, AppSnapshot> {
+        self.snapshot.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn change(&self, f: impl FnOnce(&mut AppSnapshot)) {
+        let snapshot = {
+            let mut s = self.state();
+            f(&mut s);
+            s.clone()
+        };
+        if let Some(shell) = &self.shell {
+            shell.snapshot_changed(&snapshot);
+        }
+    }
+}
+
+#[async_trait]
+impl AppApi for FakeApi {
+    async fn get_snapshot(&self) -> Result<AppSnapshot, ApiError> {
+        Ok(self.state().clone())
+    }
+
+    async fn get_history(&self) -> Result<History, ApiError> {
+        Ok(self.history.clone())
+    }
+
+    async fn check_now(&self) -> Result<(), ApiError> {
+        if self.state().phase == Phase::Offline {
+            return Err(ApiError::Offline);
+        }
+        self.change(|s| {
+            let now = Utc::now();
+            s.last_check_at = Some(now);
+            s.next_check_at =
+                Some(now + TimeDelta::minutes(s.settings.check_interval_minutes.into()));
+        });
+        Ok(())
+    }
+
+    async fn set_paused(&self, paused: bool) -> Result<(), ApiError> {
+        self.change(|s| s.phase = if paused { Phase::Paused } else { Phase::Idle });
+        Ok(())
+    }
+
+    async fn login(&self, store: StoreId) -> Result<(), ApiError> {
+        self.set_account(store, AccountState::Connected);
+        Ok(())
+    }
+
+    async fn logout(&self, store: StoreId) -> Result<(), ApiError> {
+        self.set_account(store, AccountState::Disconnected);
+        Ok(())
+    }
+
+    async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError> {
+        if !self.state().current.iter().any(|o| o.id == offer) {
+            return Err(ApiError::UnknownOffer);
+        }
+        self.change(|s| {
+            for o in s.current.iter_mut().filter(|o| o.id == offer) {
+                (o.state, o.action, o.failure) = (OfferState::Acquired, None, None);
+            }
+        });
+        Ok(())
+    }
+
+    async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {
+        if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
+            .contains(&settings.check_interval_minutes)
+        {
+            return Err(ApiError::InvalidSettings);
+        }
+        if let Some(shell) = &self.shell {
+            shell.set_autostart(settings.autostart);
+        }
+        self.change(|s| s.settings = settings);
+        Ok(())
+    }
+
+    async fn signal(&self, signal: SystemSignal) {
+        match signal {
+            SystemSignal::NetworkDown => self.change(|s| s.phase = Phase::Offline),
+            SystemSignal::NetworkUp => self.change(|s| s.phase = Phase::Idle),
+            SystemSignal::Resumed | SystemSignal::Shutdown => {}
+        }
+    }
+}
+
+impl FakeApi {
+    fn set_account(&self, store: StoreId, state: AccountState) {
+        self.change(|s| {
+            for a in s.accounts.iter_mut().filter(|a| a.store == store) {
+                a.state = state;
+                a.checked_at = Some(Utc::now());
+            }
+        });
+    }
+}
