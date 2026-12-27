@@ -6,6 +6,8 @@ import Icon from "../lib/Icon.vue";
 import { useSettings } from "../lib/settings";
 import { apiErrorText, modeOf, MODES, STORES } from "../lib/text";
 import Mascot from "../parts/Mascot.vue";
+import EpicConsent from "../parts/EpicConsent.vue";
+import ModePicker from "../parts/ModePicker.vue";
 import Problem from "../parts/Problem.vue";
 import Simulation from "../parts/Simulation.vue";
 import Tray from "../parts/Tray.vue";
@@ -21,10 +23,7 @@ const PRINCIPLES: { name: Pose; what: string; how: string }[] = [
   { name: "verification", what: "Il vérifie", how: "Le prix doit être de 0\u00a0€. Au moindre doute, il s’arrête." },
   { name: "ajout", what: "Il ajoute", how: "Le jeu rejoint votre compte, et il est à vous pour de bon." },
 ];
-const LOGINS = {
-  gog: "Recevoir un cadeau vous abonne aux e-mails de GOG. razzia vous désabonne aussitôt.",
-  epic: "Epic demande de renoncer au droit de rétractation. razzia l’accepte pour vous, seulement sur les jeux à 0\u00a0€.",
-};
+const GOG_NOTE = "Recevoir un cadeau vous abonne aux e-mails de GOG. razzia vous désabonne aussitôt.";
 const ORDER: StoreId[] = ["gog", "epic", "steam"];
 
 // La fenêtre peut être fermée en route : on reprend à la même étape, comptes déjà connectés.
@@ -92,6 +91,12 @@ function failureOf(store: StoreId): { what: string; todo: string } | null {
   return apiErrorText(error);
 }
 
+function joined(store: StoreId): string {
+  const mode = modeOf(draft.value, store);
+  if (mode === "auto") return "Parfait, ses jeux offerts iront sur votre compte.";
+  return mode === "notify" ? "Parfait, razzia vous préviendra de ses jeux offerts." : "Connecté, mais razzia n’y cherche aucun jeu.";
+}
+
 function recap(store: StoreId): string {
   const mode = modeOf(props.snapshot.settings, store);
   if (mode === "off") return "Désactivée";
@@ -142,12 +147,16 @@ function recap(store: StoreId): string {
             <h1 id="step-title" class="lead-title">
               {{ connected(step) ? `${STORES[step].name} est connecté` : `Connectez ${STORES[step].name}` }}
             </h1>
-            <p v-if="connected(step)" class="pitch good"><Icon name="check" />Parfait, ses jeux offerts iront sur votre compte.</p>
+            <p v-if="connected(step)" class="pitch good"><Icon name="check" />{{ joined(step) }}</p>
             <template v-else>
               <p class="pitch">Au clic, la vraie page {{ STORES[step].from }} s’ouvre dans une fenêtre. Vous vous y connectez comme d’habitude.</p>
               <p class="promise">razzia ne voit jamais votre mot de passe.</p>
             </template>
-            <p class="dim prose">{{ LOGINS[step] }}</p>
+            <p v-if="step === 'gog'" class="dim prose">{{ GOG_NOTE }}</p>
+            <template v-else>
+              <EpicConsent class="prose" />
+              <ModePicker v-model="draft.modes.epic" store="epic" aria-describedby="epic-consent" @update:model-value="save" />
+            </template>
             <div class="live" role="status">
               <p v-if="busy(step)"><Icon name="spin" />Terminez dans la fenêtre {{ STORES[step].from }}, je vous attends.</p>
               <p v-else-if="failureOf(step)" class="prose">
@@ -242,6 +251,7 @@ main { display: flex; flex-direction: column; justify-content: safe center; gap:
 
 .pitch { max-width: 42ch; margin-top: 1rem; font-size: 1.2rem; text-wrap: pretty; }
 .prose { margin-top: 0.9rem; }
+.modes { margin-top: 0.9rem; }
 .promise { margin-top: 1.1rem; padding-left: 1rem; border-left: 2px solid var(--accent); font-weight: 600; }
 .good, .live p { display: flex; gap: 0.6rem; }
 .good .icon, .live .icon { flex: none; margin-top: 0.2em; }

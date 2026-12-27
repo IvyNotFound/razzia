@@ -3,6 +3,7 @@ import { computed } from "vue";
 import type { AppSnapshot, StoreId } from "../contract/contract";
 import { useSettings } from "../lib/settings";
 import { STORES } from "../lib/text";
+import EpicConsent from "../parts/EpicConsent.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import { app } from "../store";
 
@@ -40,8 +41,9 @@ const intervals = computed(() => {
         <div>
           <p>{{ STORES[store].name }}</p>
           <p v-if="store === 'steam'" class="dim small">Vous ajoutez les jeux vous-même.</p>
+          <EpicConsent v-if="store === 'epic'" class="small consent" />
         </div>
-        <ModePicker v-model="draft.modes[store]" :store="store" @update:model-value="save" />
+        <ModePicker v-model="draft.modes[store]" :store="store" :aria-describedby="store === 'epic' ? 'epic-consent' : undefined" @update:model-value="save" />
       </li>
     </ul>
   </section>
@@ -93,6 +95,7 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
 .tour { margin-top: 1.1rem; }
 li > label { flex: 1; }
 li > div { flex: 1; min-width: 9rem; text-wrap: balance; }
+.consent { max-width: 60ch; margin-top: 0.2rem; text-wrap: pretty; }
 
 select { padding: 0.45rem 0.7rem; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); }
 </style>
