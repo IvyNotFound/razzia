@@ -16,6 +16,12 @@ const COMMANDS: &[&str] = &[
 fn main() {
     // Tauri ne surveille pas l'icône : sans cette ligne, la remplacer laisse l'ancienne dans l'exécutable.
     println!("cargo:rerun-if-changed=icons/icon.ico");
+    // De même pour l'interface, embarquée dans l'exécutable.
+    println!("cargo:rerun-if-changed=../ui/dist");
+    assert!(
+        std::path::Path::new("../ui/dist/index.html").exists(),
+        "interface absente : lancer d'abord `npm ci` puis `npm run build` dans ui/"
+    );
     tauri_build::try_build(Attributes::new().app_manifest(AppManifest::new().commands(COMMANDS)))
         .expect("préparation du build Tauri");
 }

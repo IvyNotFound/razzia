@@ -8,7 +8,6 @@ param(
   [switch]$SansDurees
 )
 $ErrorActionPreference = 'Stop'
-if (Get-Process razzia -ErrorAction SilentlyContinue) { throw 'razzia tourne déjà : la quitter avant de mesurer.' }
 
 Add-Type -Namespace Rz -Name Win -MemberDefinition @'
 public delegate bool Visit(IntPtr hwnd, IntPtr state);

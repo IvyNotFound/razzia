@@ -1,4 +1,7 @@
-use std::path::PathBuf;
+use std::{
+    hash::{DefaultHasher, Hash, Hasher},
+    path::PathBuf,
+};
 
 /// Même dossier que l'identifiant dans `tauri.conf.json` : c'est celui que le désinstallateur
 /// propose d'effacer.
@@ -14,6 +17,17 @@ pub fn data_dir() -> PathBuf {
         },
         PathBuf::from,
     )
+}
+
+/// Distingue l'application installée d'un essai lancé dans un autre dossier de données : les deux
+/// peuvent tourner ensemble sans se répondre.
+pub fn instance_name() -> String {
+    let Some(dir) = std::env::var_os("RAZZIA_DATA_DIR") else {
+        return IDENTIFIER.into();
+    };
+    let mut hasher = DefaultHasher::new();
+    dir.hash(&mut hasher);
+    format!("{IDENTIFIER}.{:x}", hasher.finish())
 }
 
 pub fn logs_dir() -> PathBuf {

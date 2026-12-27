@@ -9,6 +9,12 @@ Push-Location $PSScriptRoot
 try {
   npm ci --no-audit --no-fund
   if ($LASTEXITCODE) { throw 'npm ci a échoué' }
+  # L'interface d'abord : elle est embarquée dans l'exécutable.
+  Set-Location "$root/ui"
+  npm ci --no-audit --no-fund
+  if ($LASTEXITCODE) { throw 'npm ci a échoué dans ui' }
+  npm run build
+  if ($LASTEXITCODE) { throw "le build de l'interface a échoué" }
   Set-Location "$root/src-tauri"
   node "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js" build --ci -- --locked
   if ($LASTEXITCODE) { throw 'le build a échoué' }

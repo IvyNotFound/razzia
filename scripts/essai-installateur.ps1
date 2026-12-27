@@ -36,10 +36,20 @@ function Start-Razzia {
   Start-Process "$app\razzia.exe"
   Wait-For 'fenêtre ouverte' { Select-String "$data\journaux\razzia.log" -Pattern 'fenêtre prête' -Encoding utf8 -Quiet }
 }
-function Uninstall-Razzia([string]$Options) {
+# Un autre processus garde un fichier de session ouvert, comme une fenêtre de boutique qui se ferme.
+function Lock-Session([int]$Secondes) {
+  $null = New-Item "$data\sessions\epic" -ItemType Directory -Force
+  Set-Content "$data\sessions\epic\Cookies" 'essai'
+  $code = "`$f = [IO.File]::Open('$data\sessions\epic\Cookies', 'Open', 'ReadWrite', 'None'); New-Item '$env:TEMP\razzia-verrou' -Force; Start-Sleep $Secondes; `$f.Close()"
+  Remove-Item "$env:TEMP\razzia-verrou" -ErrorAction SilentlyContinue
+  $p = Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))) -PassThru -WindowStyle Hidden
+  Wait-For "fichier de session verrouillé pour $Secondes s" { Test-Path "$env:TEMP\razzia-verrou" }
+  $p
+}
+function Uninstall-Razzia([string]$Options, [int]$Code = 0) {
   # _?= : le désinstallateur ne se recopie pas ailleurs, donc -Wait attend vraiment la fin.
   $p = Start-Process "$app\uninstall.exe" "/S $Options _?=$app" -PassThru -Wait
-  Assert 'désinstallation silencieuse' ($p.ExitCode -eq 0)
+  Assert "désinstallation silencieuse, code $Code" ($p.ExitCode -eq $Code)
   Remove-Item "$app\uninstall.exe" -ErrorAction SilentlyContinue # conséquence de _?=
   if ((Test-Path $app) -and -not (Get-ChildItem $app -Force)) { Remove-Item $app }
   Assert 'programme supprimé' (-not (Test-Path $app))
@@ -76,9 +86,19 @@ Uninstall-Razzia ''
 $gardes = (Get-ChildItem $data -Name | Sort-Object) -join ', '
 Assert "seules la base et les sessions restent ($gardes)" ($gardes -eq 'razzia.db, sessions')
 
-Write-Output '--- réinstallation, puis désinstallation avec effacement'
+Write-Output '--- effacement, avec un fichier de session verrouillé cinq secondes'
 Install-Razzia
 Start-Razzia
+$null = Lock-Session 5
 Uninstall-Razzia '/DELETEAPPDATA'
-Assert 'données effacées' (-not (Test-Path $data))
+Assert 'données effacées, sessions comprises' (-not (Test-Path $data))
+
+Write-Output '--- effacement impossible : il doit être signalé'
+Install-Razzia
+$verrou = Lock-Session 60
+Uninstall-Razzia '/DELETEAPPDATA' 3
+Assert 'le fichier verrouillé est encore là' (Test-Path "$data\sessions\epic\Cookies")
+Stop-Process -Id $verrou.Id
+$verrou.WaitForExit()
+Remove-Item $data -Recurse -Force
 Write-Output 'Tout est propre.'

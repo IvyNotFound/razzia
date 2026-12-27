@@ -64,18 +64,16 @@ jobs:
           rustup default $env:RUST_TOOLCHAIN
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: hashFiles('ui/package.json') != ''
         with:
           node-version: ${{ env.NODE_VERSION }}
       # Avant Rust : Tauri embarque le résultat du build de l'interface.
       - name: Interface
-        if: hashFiles('ui/package.json') != ''
         working-directory: ui
         shell: bash
         run: |
           npm ci
           npm run check
-          npm run test --if-present
+          npm run test
           npm run build
       - name: Format
         run: cargo fmt --all --check
@@ -109,17 +107,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Interface
-        if: hashFiles('ui/package.json') != ''
-        working-directory: ui
-        shell: bash
-        run: |
-          npm ci
-          npm run build
       - name: Construire
         run: ./scripts/installateur.ps1
       - name: Cycle de vie et budgets
         run: ./scripts/budgets.ps1 -SansDurees
+      - name: Écrans dans la vraie fenêtre
+        run: node scripts/ecrans.mjs
       # Machine jetable : c'est ici que l'installation est essayée pour de vrai.
       - name: Installer, lancer, désinstaller
         run: ./scripts/essai-installateur.ps1 -Installateur (Get-Item target/release/bundle/nsis/*-setup.exe).FullName

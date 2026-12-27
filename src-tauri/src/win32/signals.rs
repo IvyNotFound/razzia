@@ -1,7 +1,10 @@
 //! Ce que Windows nous dit, sans jamais l'interroger : apparence, veille, réseau, seconde instance.
 //! La fin de session passe par `RunEvent::Exit`, que Tauri émet sur `WM_ENDSESSION`.
 
-use crate::events::{self, Event};
+use crate::{
+    events::{self, Event},
+    paths,
+};
 use razzia_contracts::api::SystemSignal;
 use std::ffi::c_void;
 use windows::{
@@ -22,16 +25,21 @@ use windows::{
             WS_EX_TOOLWINDOW,
         },
     },
-    core::{PCWSTR, Result, w},
+    core::{HSTRING, PCWSTR, Result},
 };
 
-pub const CLASS: PCWSTR = w!("razzia.signaux");
+/// Classe de la fenêtre cachée, par laquelle une seconde instance trouve la première.
+pub fn class_name() -> HSTRING {
+    format!("{}.signaux", paths::instance_name()).into()
+}
+
 /// Envoyé par une seconde instance.
 pub const OPEN: u32 = WM_APP + 1;
 
 /// À appeler sur le fil principal : la boucle de Tauri distribue les messages de la fenêtre.
 pub fn start() -> Result<()> {
-    // SAFETY: les noms sont constants, les trois fonctions rappelées ont la signature attendue et
+    let class = class_name();
+    // SAFETY: `class` vit pendant les deux appels, les trois fonctions rappelées ont la signature attendue et
     // n'utilisent aucun contexte, et `resume` n'est jamais libéré. Les autres pointeurs sont locaux
     // et ne servent que pendant l'appel.
     unsafe {
@@ -39,14 +47,14 @@ pub fn start() -> Result<()> {
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(on_message),
             hInstance: module.into(),
-            lpszClassName: CLASS,
+            lpszClassName: PCWSTR(class.as_ptr()),
             ..Default::default()
         });
         // Jamais affichée. Une fenêtre « message seulement » ne recevrait pas les diffusions.
         CreateWindowExW(
             WS_EX_TOOLWINDOW,
-            CLASS,
-            CLASS,
+            &class,
+            &class,
             WINDOW_STYLE(0),
             0,
             0,

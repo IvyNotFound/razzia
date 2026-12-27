@@ -12,8 +12,10 @@ use std::{
 use tracing_subscriber::{Layer, filter::filter_fn, layer::SubscriberExt, util::SubscriberInitExt};
 
 const MAX_BYTES: u64 = 512 * 1024;
-/// Au-delà, une suite opaque est tenue pour un jeton. Un UUID (36) reste lisible.
-const MAX_TOKEN: usize = 40;
+/// Au-delà, une suite qui contient un chiffre ou une majuscule est tenue pour un jeton. Un UUID ou
+/// une référence de jeu peut y passer : mieux vaut un journal moins précis.
+const MAX_TOKEN: usize = 16;
+const DELIMITERS: [char; 3] = ['=', ':', '&'];
 
 pub fn init() {
     let Ok(file) = RotatingFile::open(paths::logs_dir(), MAX_BYTES) else {
@@ -113,8 +115,9 @@ fn redact_word(word: &str, out: &mut String) {
         out.push_str("[masqué]");
         return;
     }
-    for piece in word.split_inclusive(['=', ':', '&']) {
-        if piece.len() > MAX_TOKEN {
+    for piece in word.split_inclusive(DELIMITERS) {
+        let opaque = piece.contains(|c: char| c.is_ascii_digit() || c.is_uppercase());
+        if opaque && piece.trim_end_matches(DELIMITERS).len() > MAX_TOKEN {
             out.push_str("[masqué]");
         } else {
             out.push_str(piece);
@@ -147,8 +150,16 @@ mod tests {
                 "INFO razzia::window: fenêtre prête ms=278 store=Epic",
             ),
             (
-                "offre epic:monument-valley-3-e8f642 confirmée",
-                "offre epic:monument-valley-3-e8f642 confirmée",
+                "offre epic:les-jardins-de-brume confirmée",
+                "offre epic:les-jardins-de-brume confirmée",
+            ),
+            (
+                "sid=0123456789abcdef0123456789abcdef id=b34ac5a8-4d5a-5e8e-0000-123456789abc",
+                "sid=[masqué] id=[masqué]",
+            ),
+            (
+                "2026-12-27T19:40:26.388628Z ERROR razzia: panique place=\"engine.rs:120\"",
+                "2026-12-27T19:40:26.388628Z ERROR razzia: panique place=\"engine.rs:120\"",
             ),
         ] {
             assert_eq!(redact(line), expected);
