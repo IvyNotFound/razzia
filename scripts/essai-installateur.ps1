@@ -1,0 +1,80 @@
+# Installe, lance, puis désinstalle pour de vrai, et vérifie qu'il ne reste rien.
+# Pour une machine jetable (CI). Ailleurs, il faut l'accord de la personne : -Accord.
+param([Parameter(Mandatory)][string]$Installateur, [switch]$Accord)
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS -and -not $Accord) { throw "Ce script installe razzia sur cette machine. Relancer avec -Accord." }
+
+$id = 'io.github.ivynotfound.razzia'
+$app = "$env:LOCALAPPDATA\razzia"
+$data = "$env:LOCALAPPDATA\$id"
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$approved = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+if ((Test-Path $app) -or (Test-Path $data)) { throw 'razzia est déjà installé ici : essai refusé.' }
+
+function Assert([string]$Quoi, [bool]$Vrai) {
+  if (-not $Vrai) { throw "ÉCHEC : $Quoi" }
+  Write-Output "ok : $Quoi"
+}
+function Wait-For([string]$Quoi, [scriptblock]$Condition) {
+  for ($i = 0; $i -lt 150 -and -not (& $Condition); $i++) { Start-Sleep -Milliseconds 200 }
+  Assert $Quoi (& $Condition)
+}
+function Get-Run { (Get-ItemProperty $run -ErrorAction SilentlyContinue).razzia }
+function Get-Raccourcis {
+  Get-ChildItem ([Environment]::GetFolderPath('Programs')), ([Environment]::GetFolderPath('Desktop')) -Recurse -Filter '*razzia*' -ErrorAction SilentlyContinue
+}
+function Install-Razzia {
+  $p = Start-Process $Installateur '/S' -PassThru -Wait
+  Assert 'installation silencieuse sans élévation' ($p.ExitCode -eq 0)
+}
+function Start-Razzia {
+  Start-Process "$app\razzia.exe" '--autostart'
+  Wait-For 'journal écrit' { Test-Path "$data\journaux\razzia.log" }
+  Wait-For 'démarrage avec Windows inscrit' { $null -ne (Get-Run) }
+  Assert 'la commande de démarrage vise le programme installé' ((Get-Run) -eq "`"$app\razzia.exe`" --autostart")
+  # Seconde exécution : crée le cache de l'interface, que la désinstallation doit retirer.
+  Start-Process "$app\razzia.exe"
+  Wait-For 'fenêtre ouverte' { Select-String "$data\journaux\razzia.log" -Pattern 'fenêtre prête' -Encoding utf8 -Quiet }
+}
+function Uninstall-Razzia([string]$Options) {
+  # _?= : le désinstallateur ne se recopie pas ailleurs, donc -Wait attend vraiment la fin.
+  $p = Start-Process "$app\uninstall.exe" "/S $Options _?=$app" -PassThru -Wait
+  Assert 'désinstallation silencieuse' ($p.ExitCode -eq 0)
+  Remove-Item "$app\uninstall.exe" -ErrorAction SilentlyContinue # conséquence de _?=
+  if ((Test-Path $app) -and -not (Get-ChildItem $app -Force)) { Remove-Item $app }
+  Assert 'programme supprimé' (-not (Test-Path $app))
+  Assert 'processus arrêté' (-not (Get-Process razzia -ErrorAction SilentlyContinue))
+  Assert 'démarrage avec Windows retiré' ($null -eq (Get-Run))
+  Assert 'réglage du Gestionnaire des tâches retiré' ($null -eq (Get-ItemProperty $approved -ErrorAction SilentlyContinue).razzia)
+  Assert 'raccourcis retirés' (-not (Get-Raccourcis))
+  $restes = @(reg.exe query 'HKCU\Software' /s /f razzia 2>$null | Select-String '^HKEY')
+  $restes | ForEach-Object { Write-Output "  registre : $_" }
+  # Traces tenues par l'Explorateur pour tout programme lancé, hors de portée d'un désinstallateur.
+  $restes = $restes | Where-Object { $_ -notmatch 'MuiCache|AppCompatFlags|FeatureUsage|UserAssist|\\Shell\\BagMRU' }
+  Assert 'aucune clé de registre restante' (-not $restes)
+}
+
+Install-Razzia
+Assert 'raccourci du menu Démarrer' ([bool](Get-Raccourcis))
+Assert 'inscrit dans les applications installées' (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\razzia')
+Assert "rien dans le démarrage avant le premier lancement" ($null -eq (Get-Run))
+Start-Razzia
+# Désactivé dans le Gestionnaire des tâches : la valeur doit partir aussi.
+if (-not (Test-Path $approved)) { $null = New-Item $approved -Force }
+Set-ItemProperty $approved razzia ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary
+# Faux fichiers à la place de la base et des sessions.
+$null = New-Item "$data\sessions\epic" -ItemType Directory -Force
+Set-Content "$data\razzia.db" 'essai'
+Set-Content "$data\sessions\epic\essai" 'essai'
+
+Write-Output '--- désinstallation en gardant les données'
+Uninstall-Razzia ''
+$gardes = (Get-ChildItem $data -Name | Sort-Object) -join ', '
+Assert "seules la base et les sessions restent ($gardes)" ($gardes -eq 'razzia.db, sessions')
+
+Write-Output '--- réinstallation, puis désinstallation avec effacement'
+Install-Razzia
+Start-Razzia
+Uninstall-Razzia '/DELETEAPPDATA'
+Assert 'données effacées' (-not (Test-Path $data))
+Write-Output 'Tout est propre.'
