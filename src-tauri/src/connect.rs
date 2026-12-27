@@ -1,10 +1,11 @@
 //! Relie l'enveloppe au moteur, à la recherche et aux boutiques.
 
-use razzia_contracts::api::{AppApi, Shell};
+use crate::paths;
+use razzia_contracts::api::{ApiError, AppApi, Shell};
+use razzia_core::{Config, Db, Engine};
 use std::sync::Arc;
 use tauri::AppHandle;
 
-#[cfg(not(feature = "demo"))]
 pub fn connect(app: &AppHandle, shell: Arc<dyn Shell>) -> Arc<dyn AppApi> {
     match engine(app, shell) {
         Ok(engine) => {
@@ -20,15 +21,7 @@ pub fn connect(app: &AppHandle, shell: Arc<dyn Shell>) -> Arc<dyn AppApi> {
     }
 }
 
-#[cfg(not(feature = "demo"))]
-fn engine(
-    app: &AppHandle,
-    shell: Arc<dyn Shell>,
-) -> Result<Arc<razzia_core::Engine>, razzia_contracts::api::ApiError> {
-    use crate::paths;
-    use razzia_contracts::api::ApiError;
-    use razzia_core::{Config, Db, Engine};
-
+fn engine(app: &AppHandle, shell: Arc<dyn Shell>) -> Result<Arc<Engine>, ApiError> {
     let data = paths::data_dir();
     std::fs::create_dir_all(&data).map_err(|_| ApiError::Storage)?;
     let db = Db::open(&data.join("razzia.db"))?;
@@ -38,18 +31,7 @@ fn engine(
     Ok(Arc::new(engine))
 }
 
-/// `RAZZIA_SCENARIO=action_required` montre l'icône d'alerte.
-#[cfg(feature = "demo")]
-pub fn connect(_: &AppHandle, shell: Arc<dyn Shell>) -> Arc<dyn AppApi> {
-    use razzia_fakes::{FakeApi, scenario::Scenario};
-    let wanted = std::env::var("RAZZIA_SCENARIO").unwrap_or_default();
-    let found = Scenario::ALL.into_iter().find(|(name, _)| *name == wanted);
-    let scenario = found.map_or(Scenario::Active, |(_, s)| s);
-    Arc::new(FakeApi::new(scenario, Some(shell)))
-}
-
 /// Base illisible : chaque commande rend la même erreur, et rien n'est tenté.
-#[cfg(not(feature = "demo"))]
 mod broken {
     use async_trait::async_trait;
     use razzia_contracts::{
