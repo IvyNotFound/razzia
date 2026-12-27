@@ -433,7 +433,7 @@ async fn a_dry_run_goes_to_the_button_and_never_clicks() {
 
 #[test]
 fn production_uses_the_shared_lock() {
-    assert_eq!(crate::Config::default().policy, CLICK_POLICY);
+    assert_eq!(crate::Config::new("1").policy, CLICK_POLICY);
 }
 
 /// Essai compilé pour `epic:a` seulement.

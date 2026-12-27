@@ -22,14 +22,17 @@ use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
 /// Ce que la production ne change jamais, et que les tests remplacent.
 pub struct Config {
     pub clock: Arc<dyn Clock>,
+    /// Version de l'application : un changement rend leurs tentatives aux offres en échec.
+    pub version: String,
     /// Invisible hors du crate : la production garde toujours [`CLICK_POLICY`].
     pub(crate) policy: ClickPolicy,
 }
 
-impl Default for Config {
-    fn default() -> Self {
+impl Config {
+    pub fn new(version: impl Into<String>) -> Self {
         Self {
             clock: Arc::new(SystemClock),
+            version: version.into(),
             policy: CLICK_POLICY,
         }
     }
@@ -120,6 +123,7 @@ impl Engine {
         let now = config.clock.now();
         tracing::info!(politique = %config.policy, "clic final");
         db.info("click_policy", &config.policy.to_string(), now)?;
+        db.started(&config.version, now)?;
         if let Some(open) = db.open_attempt()?
             && !open.clicked
         {

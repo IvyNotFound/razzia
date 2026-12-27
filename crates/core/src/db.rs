@@ -108,6 +108,7 @@ pub(crate) enum ClickCommit {
 /// Codes du journal relus par `core`. Les autres ne servent qu'à l'utilisateur.
 pub(crate) mod code {
     pub const FAILED: &str = "offer_failed";
+    pub const RETRIES_RESET: &str = "retries_reset";
     pub const SETTLE_FAILED: &str = "settle_failed";
     pub const MISSING: &str = "offer_missing";
     pub const TOLD_AVAILABLE: &str = "notified_available";
@@ -716,6 +717,69 @@ impl Db {
         Ok(self.conn().query_row(
             "SELECT count(*) FROM journal WHERE code = ?1 AND offer_id = ?2 AND at >= ?3",
             params![code, offer.offer.id.0, date(offer.detected_at)],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Échecs du cycle en cours, depuis la dernière remise à zéro.
+    pub(crate) fn failures(&self, offer: &StoredOffer) -> Result<i64> {
+        Ok(self.conn().query_row(
+            "SELECT count(*) FROM journal WHERE code = ?1 AND offer_id = ?2 AND at >= ?3
+               AND id > (SELECT coalesce(max(id), 0) FROM journal WHERE code = ?4 AND offer_id = ?2)",
+            params![
+                code::FAILED,
+                offer.offer.id.0,
+                date(offer.detected_at),
+                code::RETRIES_RESET
+            ],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Note la version lancée. Si elle a changé, les offres en échec retrouvent leurs tentatives :
+    /// la panne venait peut-être de razzia. Jamais une offre déjà cliquée, même dans un cycle passé.
+    pub(crate) fn started(&self, version: &str, now: DateTime<Utc>) -> Result<()> {
+        if self.setting("version")?.as_deref() == Some(version) {
+            return Ok(());
+        }
+        self.write(|tx| {
+            let ids: Vec<String> = tx
+                .prepare(
+                    "SELECT o.offer_id FROM offer o
+                     WHERE o.account_id = ?1 AND o.state = 'failed'
+                       AND (o.ends_at IS NULL OR o.ends_at > ?2)
+                       AND NOT EXISTS (SELECT 1 FROM attempt a WHERE a.offer_id = o.offer_id
+                         AND a.click_committed_at IS NOT NULL)",
+                )?
+                .query_map([&self.account.0, &date(now)], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            for id in ids {
+                let id = OfferId(id);
+                self.log(
+                    tx,
+                    now,
+                    "info",
+                    code::RETRIES_RESET,
+                    Some(&id),
+                    Some(version),
+                )?;
+            }
+            self.log(tx, now, "info", "version_started", None, Some(version))?;
+            tx.execute(
+                "INSERT INTO setting (key, value) VALUES ('version', ?1)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                [version],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Un clic final a-t-il été enregistré pour cette offre, quel que soit le cycle ?
+    pub(crate) fn ever_clicked(&self, id: &OfferId) -> Result<bool> {
+        Ok(self.conn().query_row(
+            "SELECT EXISTS (SELECT 1 FROM attempt
+             WHERE offer_id = ?1 AND click_committed_at IS NOT NULL)",
+            [&id.0],
             |r| r.get(0),
         )?)
     }

@@ -257,6 +257,7 @@ pub struct World {
     pub shell: Arc<Recorder>,
     pub clock: Arc<TestClock>,
     pub policy: ClickPolicy,
+    pub version: &'static str,
 }
 
 impl World {
@@ -274,6 +275,7 @@ impl World {
                 jump: Mutex::new(TimeDelta::zero()),
             }),
             policy: ClickPolicy::Tous,
+            version: "1",
         }
     }
 
@@ -310,6 +312,7 @@ impl World {
         let config = Config {
             clock: self.clock.clone(),
             policy: self.policy,
+            version: self.version.into(),
         };
         let engine = Engine::new(
             db,
