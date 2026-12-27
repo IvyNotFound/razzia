@@ -90,6 +90,18 @@ pub fn is_epic_withdrawal_waiver(title: &str, body: &str) -> bool {
         && fingerprint(body) == EPIC_WAIVER_FINGERPRINT
 }
 
+/// Empreinte de la mention affichée sous le bouton final d'Epic, relevée le 2026-12-27 : cliquer
+/// revient à affirmer avoir plus de 18 ans, et la phrase renvoie au CLUF.
+const EPIC_ORDER_NOTICE_FINGERPRINT: u64 = 0x4546_f6e3_7019_0edc;
+
+/// Seule mention légale sous laquelle le bouton final peut être cliqué. Elle engage
+/// l'utilisateur : un mot de différence, et c'est à lui de décider ([`ActionReason::AcceptTerms`]).
+///
+/// [`ActionReason::AcceptTerms`]: crate::offer::ActionReason::AcceptTerms
+pub fn is_epic_order_notice(text: &str) -> bool {
+    fingerprint(text) == EPIC_ORDER_NOTICE_FINGERPRINT
+}
+
 /// FNV-1a sur le texte, espaces normalisés. Détecte un changement, ne protège pas d'un faussaire :
 /// la page vient déjà de la boutique.
 fn fingerprint(text: &str) -> u64 {
@@ -271,6 +283,18 @@ mod tests {
             "Vous acceptez d'être débité de 8,99 €",
         ] {
             assert!(!is_epic_withdrawal_waiver(EPIC_WAIVER_TITLE, body));
+        }
+    }
+
+    /// Le texte exact n'est pas dans le dépôt : seul son relevé sur la vraie page le confirme.
+    #[test]
+    fn another_order_notice_is_never_accepted() {
+        for text in [
+            "",
+            "En cliquant, vous affirmez avoir plus de 18 ans.",
+            "En cliquant, vous acceptez d'être débité de 8,99 €.",
+        ] {
+            assert!(!is_epic_order_notice(text));
         }
     }
 

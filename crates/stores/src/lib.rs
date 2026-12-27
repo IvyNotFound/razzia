@@ -27,7 +27,7 @@ use std::{path::PathBuf, sync::Arc};
 pub fn all(app: &tauri::AppHandle, profiles: PathBuf) -> Vec<Arc<dyn Store>> {
     let browser: Arc<dyn tab::Browser> = Arc::new(webview::Webviews::new(app.clone(), profiles));
     vec![
-        Arc::new(shop::Shop::new(browser.clone(), epic::Epic(&epic::SITE))),
+        Arc::new(shop::Shop::new(browser.clone(), epic::Epic::new())),
         Arc::new(shop::Shop::new(browser.clone(), gog::Gog)),
         Arc::new(steam::Steam(browser)),
     ]

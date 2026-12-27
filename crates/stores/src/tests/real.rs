@@ -165,7 +165,10 @@ fn order_args(title: &str) -> Value {
 
 /// Total rendu au garde pour une page de commande.
 async fn order(lab: &Lab, path: &str, title: &str, body: &str) -> (epic::Order, Option<String>) {
-    let page = publish(path, &format!("{body}{FINAL}"));
+    read_order(lab, publish(path, &format!("{body}{FINAL}")), title).await
+}
+
+async fn read_order(lab: &Lab, page: Url, title: &str) -> (epic::Order, Option<String>) {
     let tab = lab.tab(page).await;
     let order: epic::Order = tab
         .read("commande", order_args(title), epic::ORDER_JS, |_| true)
@@ -518,6 +521,232 @@ fn shadow(before: &str, script: &str, mode: &str) -> String {
     )
 }
 
+/// La mention, avec son lien vers le CLUF comme sur la vraie page.
+fn linked_notice() -> String {
+    super::epic::NOTICE.replace("CLUF", "<a href=x>CLUF</a>")
+}
+
+/// Forme de la vraie commande, relevée le 2026-12-27. Pseudo, identifiants et adresse inventés.
+/// `name` : style du nom de compte.
+fn real_order(title: &str, name: &str) -> String {
+    format!(
+        "<header style='display:flex'><div><span>P</span></div><p style='{name}'>pseudo42</p></header>
+         <main><h1>{title}</h1><div><span>0,00&nbsp;€</span></div><p>Ce jeu est gratuit.</p>
+         <div>{FINAL}</div><p><span>{notice}</span></p></main>
+         <input type=hidden value=a1b2c3d4e5f6>
+         <div role=region aria-label='Notifications (F8)' style='width:90px;height:9px'><ol></ol></div>
+         <div style='visibility:hidden;opacity:0'><div style='display:none'><h2>Encore une étape</h2>
+         <p>Remplissez l'enquête de sécurité ci-dessous</p><button>TRY AGAIN</button>
+         <p>a1b2c3d4-0000</p><p>203.0.113.7</p></div></div>",
+        notice = linked_notice(),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_shape_of_the_real_order_is_accepted() {
+    let lab = Lab::new("vraie-forme");
+    for (i, (title, name)) in [
+        ("Bunnyhop", ""),
+        // `innerText` rend le nom tel que le style l'affiche, pas tel qu'il est écrit.
+        ("Bunnyhop", "text-transform:capitalize"),
+        ("Bunnyhop", "text-transform:uppercase"),
+        ("Messager des morts", ""),
+        ("Monument Valley 3", "text-transform:capitalize"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let page = publish(&format!("/vraie{i}/purchase"), &real_order(title, name));
+        let (seen, total) = read_order(&lab, page, title).await;
+        assert!(
+            total.as_deref().is_some_and(is_exactly_zero),
+            "{title}, {name} : {seen:?}"
+        );
+        let seen = serde_json::to_value(seen).unwrap();
+        assert_eq!(seen["titled"], json!(true));
+        assert_eq!(seen["notices"], json!([super::epic::NOTICE]));
+    }
+    let page = publish("/fauxtitre/purchase", &real_order("Messager des morts", ""));
+    let (seen, _) = read_order(&lab, page, "Courier of the Dead").await;
+    assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(false));
+    lab.done().await;
+}
+
+/// Mentions relevées telles qu'affichées, et aucune tolérance pour le nombre d'une autre phrase.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_notice_is_read_whole_and_excuses_nothing_else() {
+    let lab = Lab::new("mention");
+    let notice = super::epic::NOTICE;
+    for (i, (extra, notices, explained)) in [
+        (format!("<p>{notice}</p>"), json!([notice]), true),
+        (
+            format!("<p>{}</p>", notice.replace("18", "16")),
+            json!([notice.replace("18", "16")]),
+            true,
+        ),
+        (
+            format!("<p>{notice}</p><p>{notice}</p>"),
+            json!([notice, notice]),
+            true,
+        ),
+        ("<p>Aide</p>".into(), json!([]), true),
+        (
+            format!("<p>{notice} Puis 8,99 €.</p>"),
+            json!([format!("{notice} Puis 8,99 €.")]),
+            false,
+        ),
+        ("<p>Vous avez 18 ans</p>".into(), json!([]), false),
+        (
+            "<p>Ce texte assez long pour ressembler à une mention parle seulement de 12 jours.</p>"
+                .into(),
+            json!([]),
+            false,
+        ),
+        (
+            format!("<p style='opacity:0'>{notice}</p>"),
+            json!([""]),
+            true,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let body = format!("<p>Jeu</p><p>0,00 €</p>{extra}");
+        let (seen, _) = order(&lab, &format!("/l{i}/purchase"), "Jeu", &body).await;
+        let seen = serde_json::to_value(seen).unwrap();
+        assert_eq!(seen["notices"], notices, "{extra}");
+        assert_eq!(
+            seen["unknown"] == json!({}),
+            explained,
+            "{extra} : {}",
+            seen["unknown"]
+        );
+    }
+    lab.done().await;
+}
+
+/// Le relevé que l'on exécute sur la vraie page est exactement le script du connecteur.
+#[test]
+fn releve_file_is_up_to_date() {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/releve-epic.js");
+    let wanted = epic::diagnostic_js();
+    if std::env::var_os("RAZZIA_RELEVE").is_some() {
+        std::fs::write(&file, &wanted).unwrap();
+    }
+    let found = std::fs::read_to_string(file).unwrap_or_default();
+    assert!(
+        found.replace("\r\n", "\n") == wanted,
+        "relancer avec RAZZIA_RELEVE=1"
+    );
+    assert!(!wanted.contains(".click("));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn releve_follows_the_page_and_masks_everything() {
+    let lab = Lab::new("releve");
+    let late = "<script>setTimeout(() => document.querySelector('main').insertAdjacentHTML('afterbegin', '<p>Secret 57</p><p>moi42@exemple.test reste 8</p>'), 1500)</script>";
+    let page = publish(
+        "/releve/purchase",
+        &format!("{}{late}", real_order("Bunnyhop", "")),
+    );
+    let page = lab
+        .browser
+        .open(&SITE, &lab.account, page, View::Hidden)
+        .await
+        .unwrap();
+    let tab = Tab::new(page, &SITE, Duration::from_secs(15));
+    let seen: Value = tab
+        .fetch("relevé", Value::Null, &epic::diagnostic_js())
+        .await
+        .unwrap();
+    let states = seen["etats"].as_array().unwrap();
+    assert_eq!(states.len(), 2, "{seen:#}");
+    assert_eq!(states[0]["state"]["unexplained"], json!([]));
+    assert_eq!(states[1]["state"]["order"]["amounts"], json!(["0,00 €"]));
+    let odd = &states[1]["state"]["unexplained"];
+    assert_eq!(odd[0]["form"], json!("Xxxxxx 99"));
+    assert_eq!(odd[0]["rule"], json!("texte <p> nombre"));
+    assert_eq!(odd[1]["form"], json!("<e-mail> xxxxx 9"));
+    let first = &states[0]["state"]["order"]["notices"][0];
+    let fnv = super::epic::NOTICE
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+        });
+    assert_eq!(first["empreinte"], json!(format!("{fnv:016x}")));
+    // Durées et empreinte sont des nombres quelconques : seul le reste peut trahir un texte.
+    let mut seen = seen.clone();
+    seen["depuis"].take();
+    for state in seen["etats"].as_array_mut().unwrap() {
+        state["ms"].take();
+        for notice in state["state"]["order"]["notices"].as_array_mut().unwrap() {
+            notice["empreinte"].take();
+        }
+    }
+    let told = seen.to_string();
+    for secret in ["seudo", "42", "Secret", "57", "moi", "203", "a1b2"] {
+        assert!(!told.contains(secret), "{secret}");
+    }
+    assert_eq!(value(&tab, CLICKS).await, json!(0));
+    tab.close().await;
+    lab.done().await;
+}
+
+/// Le journal nomme la source, la balise et la raison, sans rien citer de la page.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_says_where_and_why_without_quoting() {
+    let lab = Lab::new("journal");
+    for (i, (extra, reason)) in [
+        ("<p>Quelconque <b>12</b></p>", "texte <p> nombre"),
+        (
+            "<p>Quelconque</p><p><i>Quelconque</i><i>12</i></p>",
+            "texte <p> nom, plusieurs textes",
+        ),
+        ("<p>Aide</p><p>Paiement12</p>", "texte <p> nom, libellé"),
+        ("<h2>Quelconque12</h2>", "texte <h2> nom, devise voisine"),
+        ("<p>Dix Euros secrets</p>", "texte <p> devise euros"),
+        ("<p>Aide</p><p>TRY AGAIN</p>", "texte <p> devise try"),
+        ("<p>Aide</p><s>secret 9</s>", "texte barré <s>"),
+        (
+            "<style>.a::after{content:'secret 9'}</style><i class=a></i>",
+            "css ::after <i>",
+        ),
+        ("<input value='secret 9'>", "champ <input>"),
+        (
+            "<details><summary>Voir</summary>secret 9</details>",
+            "replié <details>",
+        ),
+        (
+            "<img alt='secret €' width=9 height=9>",
+            "attribut alt <img>",
+        ),
+        ("<canvas width=9 height=9></canvas>", "dessin <canvas>"),
+        (
+            "<x-secret style='display:block'>secret 9</x-secret>",
+            "texte <composant> nombre",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let body = format!("<p>Jeu</p><p>0,00 €</p>{extra}");
+        let (seen, _) = order(&lab, &format!("/j{i}/purchase"), "Jeu", &body).await;
+        let seen = serde_json::to_value(seen).unwrap();
+        assert_eq!(
+            seen["unknown"][reason],
+            json!(1),
+            "{extra} : {}",
+            seen["unknown"]
+        );
+        let told = seen["unknown"].to_string().to_lowercase();
+        assert!(
+            !told.contains("secret") && !told.contains("quelconque"),
+            "{told}"
+        );
+    }
+    lab.done().await;
+}
+
 /// « Tout accepter » d'un bandeau n'est pas un texte à accepter : l'un se réessaie, l'autre non.
 #[tokio::test(flavor = "multi_thread")]
 async fn cookie_buttons_and_terms_are_counted_apart() {
@@ -621,7 +850,10 @@ async fn the_epic_click_happens_once_and_only_on_the_same_order() {
     let lab = Lab::new("clic-epic");
     let page = publish(
         "/clic/purchase?offers=1-aaaa-bbbb",
-        &format!("<p>Jeu</p><p id=prix>0,00 €</p>{FINAL}"),
+        &format!(
+            "<p>Jeu</p><p id=prix>0,00 €</p><p id=mention>{}</p><p>{FINAL}</p>",
+            super::epic::NOTICE
+        ),
     );
     let changes = [
         "prix.textContent = '8,99 €'",
@@ -630,6 +862,8 @@ async fn the_epic_click_happens_once_and_only_on_the_same_order() {
         "document.body.insertAdjacentHTML('beforeend', '<button>Tout accepter</button>')",
         "document.querySelector('button').disabled = true",
         "history.replaceState(null, '', '?offers=1-aaaa-cccc')",
+        "mention.textContent = mention.textContent.replace('18', '16')",
+        "mention.remove()",
     ];
     for change in changes {
         let tab = lab.tab(page.clone()).await;
@@ -738,7 +972,7 @@ async fn the_cookie_banner_is_only_ever_refused() {
     .enumerate()
     {
         let tab = lab.tab(publish(&format!("/c{i}"), &body)).await;
-        let out = epic::Epic(&SITE).clear_cookies(&tab).await;
+        let out = super::epic::epic(&SITE).clear_cookies(&tab).await;
         assert_eq!(out.is_ok(), cleared, "{body}");
         assert_eq!(value(&tab, CLICKS).await, json!(0), "accepté : {body}");
         tab.close().await;
@@ -1210,10 +1444,11 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
          ok.onclick = () => {{ localStorage.accepts = Number(localStorage.accepts ?? 0) + 1; document.body.textContent = 'Merci'; }}; }}, {delay});"
     ));
     let order = format!(
-        "<!doctype html><html lang=fr><meta charset=utf-8><body><p>Jeu</p><p>0,00 €</p>{}<p><button id=f>Ajouter à la bibliothèque</button></p>
+        "<!doctype html><html lang=fr><meta charset=utf-8><body><p>Jeu</p><p>0,00 €</p>{}<p><button id=f>Ajouter à la bibliothèque</button></p><p>{}</p>
          <script type=application/json>{texts}</script>
          <script>f.onclick = () => {{ localStorage.clicks = Number(localStorage.clicks ?? 0) + 1; f.disabled = true; {show} }};</script></body>",
-        path.extra
+        path.extra,
+        linked_notice(),
     );
     let key = format!("/purchase?offers=1-aaaa-{id}");
     PAGES
@@ -1230,7 +1465,7 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
     };
     *guard.offer.lock().unwrap() = Some(game.clone());
     let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
-    let shop = Shop::new(browser, epic::Epic(&SITE));
+    let shop = Shop::new(browser, super::epic::epic(&SITE));
     let out = shop.claim(&lab.account, &game, &guard).await;
 
     let tab = lab.tab(publish("/bilan", "x")).await;

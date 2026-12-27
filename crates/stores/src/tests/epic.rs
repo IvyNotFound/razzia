@@ -9,6 +9,17 @@ const REF: &str = "aaaa-bbbb";
 pub(super) const TITLE: &str = "Informations sur le droit de rétractation";
 pub(super) const BODY: &str = "En sélectionnant « J'accepte », vous donnez votre consentement à la livraison immédiate ou l'accès au contenu numérique ou à l'abonnement que vous achetez. Ce faisant, vous perdrez votre droit de résiliation de 14 jours accordé par la loi, dès que la livraison ou l'accès se produit. Cela n'affecte aucun droit contractuel exprès que vous pourriez autrement avoir.";
 
+/// Mention inventée : le texte réel n'est connu que par son empreinte.
+pub(super) const NOTICE: &str = "En choisissant ce bouton, vous affirmez avoir plus de 18 ans et avoir lu le CLUF de cette boutique imaginaire.";
+
+/// Le connecteur, avec la mention des tests à la place de la vraie.
+pub(super) fn epic(site: &'static Site) -> Epic {
+    Epic {
+        site,
+        is_notice: |text| text == NOTICE,
+    }
+}
+
 fn content() -> String {
     format!(r#"{BODY} <a href="https://www.epicgames.com/x" target="_blank">En savoir plus</a>"#)
 }
@@ -64,11 +75,15 @@ fn order(changes: Value) -> Value {
     edit(
         json!({
             "offers": [format!("1-{REF}")], "titled": true,
-            "amounts": ["0,00 €"], "unknown": {}, "frames": 0, "cookies": 0, "asks": 0,
+            "amounts": ["0,00 €"], "unknown": {}, "notices": [NOTICE], "frames": 0, "cookies": 0, "asks": 0,
             "buttons": 1, "enabled": true, "boxes": 0,
         }),
         changes,
     )
+}
+
+fn listed(offer: &str, title: &str) -> Value {
+    json!({ "sandbox": "aaaa", "offer": offer, "title": title })
 }
 
 fn game() -> Offer {
@@ -78,9 +93,10 @@ fn game() -> Offer {
 }
 
 fn bench() -> Bench<Epic> {
-    let b = Bench::new(Epic(&SITE));
+    let b = Bench::new(epic(&SITE));
     b.value(SESSION_JS, json!({ "nav": "true", "root": true }));
     b.value(PRODUCT_JS, product(json!({})));
+    b.value(CATALOG_JS, listed("bbbb", "Jeu"));
     b.value(ORDER_JS, order(json!({})));
     b.value(WAIVER_JS, json!({ "title": TITLE, "content": content() }));
     b.value(COOKIES_JS, json!({ "asked": false, "refusable": false }));
@@ -492,4 +508,67 @@ fn the_window_shape_quotes_nothing() {
         shape("Débit de 8,99 € pour pseudo42"),
         "2 boutons dont 1 d'acceptation, 0 cases, 1 titres, 4 lignes, renonciation non reconnue"
     );
+}
+
+/// Titre exigé sur la page de commande, tel qu'il a été transmis au script.
+fn expected_title(b: &Bench<Epic>) -> String {
+    let world = b.world.lock().unwrap();
+    let js = world.evals.iter().find(|js| js.contains(ORDER_JS)).unwrap();
+    let args = js.split("const ARGS = ").nth(1).unwrap();
+    let args = args.split(";\n").next().unwrap();
+    let args: Value = serde_json::from_str(args).unwrap();
+    args["title"].as_str().unwrap().to_owned()
+}
+
+/// Epic traduit certains titres sur la commande, mais pas sur la page produit.
+#[tokio::test(start_paused = true)]
+async fn the_order_title_comes_from_the_catalogue_for_the_exact_offer() {
+    let b = bench();
+    b.value(CATALOG_JS, listed("bbbb", " Messager  des morts "));
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(expected_title(&b), "Messager des morts");
+    let out = b.shop.inspect(&AccountId::default(), &game()).await;
+    let Ok(Confirmation::Confirmed(seen)) = out else {
+        panic!("{out:?}");
+    };
+    assert_eq!(seen.title, "Messager des morts");
+
+    // Autre offre, réponse vide ou panne : le titre de la page produit reste exigé.
+    for reply in [
+        Reply::Value(listed("cccc", "Autre jeu")),
+        Reply::Value(edit(
+            listed("bbbb", "Autre jeu"),
+            json!({ "sandbox": "zzzz" }),
+        )),
+        Reply::Value(listed("bbbb", " ")),
+        Reply::Value(json!({ "sandbox": null, "offer": null, "title": null })),
+        Reply::Offline,
+    ] {
+        let b = bench();
+        b.set(CATALOG_JS, [reply]);
+        assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+        assert_eq!(expected_title(&b), "Jeu");
+    }
+}
+
+/// La mention sous le bouton engage l'utilisateur : la même, ou c'est à lui de décider.
+#[tokio::test(start_paused = true)]
+async fn only_the_known_notice_lets_the_claim_go_on() {
+    let changed = NOTICE.replace("plus de 18", "plus de 16");
+    for notices in [json!([changed]), json!([NOTICE, NOTICE]), json!([""])] {
+        let b = bench();
+        b.value(ORDER_JS, order(json!({ "notices": notices })));
+        let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
+        assert_eq!(b.claim(&game()).await, terms, "{notices}");
+        assert!(b.guard.proofs.lock().unwrap().is_empty());
+        assert_eq!(b.count(CLICK_JS), 0);
+    }
+    let b = bench();
+    b.value(ORDER_JS, order(json!({ "notices": [] })));
+    let out = b.claim(&game()).await;
+    assert!(matches!(out, Err(StoreError::StoreChanged { what }) if what.contains("mention")));
+    assert!(b.guard.proofs.lock().unwrap().is_empty());
+
+    // En production, c'est l'empreinte des contrats qui décide.
+    assert!(!(Epic::new().is_notice)(NOTICE));
 }
