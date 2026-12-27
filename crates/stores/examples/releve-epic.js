@@ -21,6 +21,8 @@ const mask = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
     .replace(/[^\P{N}0-9]/gu, 'N')
     .replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, c => '<U+' + c.codePointAt(0).toString(16) + '>')
     .replace(/@/g, '<e-mail>');
+// Même calcul que `proof::fingerprint`.
+const fnv = s => new TextEncoder().encode(s).reduce((h, b) => BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n), 0xcbf29ce484222325n).toString(16).padStart(16, '0');
 const look = ARGS => {
 
 const isCookie = e => !!e.closest('[id^="onetrust-"], [id*="cookie" i], [class*="cookie" i]');
@@ -71,6 +73,12 @@ const known = (line, i) => {
     return copyright.test(line) || (alone.has(line.toLowerCase()) && (email.test(line) || (account.test(line) && !wording.test(line))));
 };
 
+// Mention légale qui engage l'utilisateur (âge, CLUF). Son texte est rendu entier, pour être
+// comparé mot pour mot ; son nombre n'est toléré ici que parce que cette comparaison est exigée.
+const isNotice = line => line.length >= 60 && /\bans\b|\bâge|CLUF|licence|affirm|certif/i.test(line);
+const notices = lines.filter(isNotice).map(line =>
+    every.some(e => clean(e.innerText ?? '') === line && shown(e, 0)) ? line.slice(0, 2000) : '');
+
 // Raison d'un refus pour le journal : balise, forme et condition manquante, jamais le texte. Le mot
 // d'une devise vient de la liste ci-dessus.
 const tag = e => !e ? '?' : e.localName.includes('-') ? 'composant' : e.localName;
@@ -93,6 +101,7 @@ const odd = (why, sample = '') => { unknown[why] = (unknown[why] ?? 0) + 1; samp
 if (/[\p{Cf}\p{Co}\p{Cn}]/u.test(page)) odd('invisible');
 lines.forEach((line, i) => {
     if (!digit.test(line) && !money.test(line)) return;
+    if (isNotice(line) && !money.test(line)) return;
     const mine = private.test(lines[i - 1] ?? '') && lines[i - 1] !== title && /[1-9]/.test(line);
     if (amount.test(line) && !mine) amounts.push(line.slice(0, 40));
     else if (!known(line, i)) odd(why(line, i), line);
@@ -133,6 +142,7 @@ const order = {
     titled: lines.includes(title),
     amounts,
     unknown,
+    notices,
     frames: every.filter(e => e.matches('iframe, frame, object, embed') && shown(e, 0) && !/^https:\/\/(?:[a-z0-9-]+\.)*hcaptcha\.com\//.test(e.src ?? '')).length,
     buttons: finals.length,
     enabled: finals.length === 1 && !finals[0].disabled,
@@ -142,7 +152,7 @@ const order = {
 };
 
 return {
-    order: { ...order, offers: order.offers.length },
+    order: { ...order, offers: order.offers.length, notices: order.notices.map(n => ({ caracteres: [...n].length, empreinte: fnv(n), forme: mask(n) })) },
     unexplained: samples.map(([rule, sample]) => {
         const i = lines.indexOf(sample);
         const e = every.findLast(e => clean(e.innerText ?? '') === sample);

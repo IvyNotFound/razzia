@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    epic::{self, Epic},
+    epic::Epic,
     gog::{self, Gog},
     webview::{Look, is_google_refusal, profile_dir},
 };
@@ -193,7 +193,7 @@ async fn background_calls_stay_hidden(connector: impl Connector, host: &str) {
 #[tokio::test(start_paused = true)]
 async fn only_login_and_open_for_user_show_a_window() {
     background_calls_stay_hidden(Gog, "www.gog.com").await;
-    background_calls_stay_hidden(Epic(&epic::SITE), "store.epicgames.com").await;
+    background_calls_stay_hidden(Epic::new(), "store.epicgames.com").await;
 }
 
 #[test]
