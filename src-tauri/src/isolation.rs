@@ -8,11 +8,16 @@ use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
     net::TcpListener,
-    sync::{Arc, mpsc},
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+        mpsc,
+    },
     time::{Duration, Instant},
 };
 use tauri::{
-    Builder, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Builder, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     ipc::{CallbackFn, InvokeBody},
     test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
     webview::InvokeRequest,
@@ -210,7 +215,7 @@ fn hostile_server() -> (u16, mpsc::Receiver<Value>) {
     (port, rx)
 }
 
-fn eval(window: &WebviewWindow, js: &str) -> Value {
+pub fn eval(window: &WebviewWindow, js: &str) -> Value {
     let (tx, rx) = mpsc::channel();
     window
         .eval_with_callback(js, move |v| drop(tx.send(v)))
@@ -219,29 +224,53 @@ fn eval(window: &WebviewWindow, js: &str) -> Value {
     serde_json::from_str(&text).unwrap_or(Value::Null)
 }
 
-/// Vrai WebView2, fenêtres cachées, profil jetable, aucun accès à Internet.
-#[test]
-fn a_remote_page_in_webview2_gets_nothing() {
-    let profile = std::env::temp_dir().join(format!("razzia-isolation-{}", std::process::id()));
+/// Lance une vraie application Tauri et exécute `checks` à côté de sa boucle principale.
+/// Profil jetable, aucun accès à Internet.
+pub fn with_app(api: Arc<dyn AppApi>, checks: impl FnOnce(&AppHandle, &Path) + Send + 'static) {
+    static RUN: AtomicU32 = AtomicU32::new(0);
+    let id = RUN.fetch_add(1, Ordering::Relaxed);
+    let profile = std::env::temp_dir().join(format!("razzia-test-{}-{id}", std::process::id()));
     let app = commands::register(Builder::default().any_thread())
-        .manage(app_api())
+        .manage(api)
         .build(tauri::generate_context!())
         .unwrap();
     let handle = app.handle().clone();
     let directory = profile.clone();
     let checks = std::thread::spawn(move || {
         // Quoi qu'il arrive, la boucle principale doit s'arrêter.
-        struct Stop(tauri::AppHandle);
+        struct Stop(AppHandle);
         impl Drop for Stop {
             fn drop(&mut self) {
                 self.0.exit(0);
             }
         }
         let _stop = Stop(handle.clone());
+        checks(&handle, &directory);
+    });
+    app.run_return(|_, event| {
+        if let RunEvent::ExitRequested {
+            api, code: None, ..
+        } = event
+        {
+            api.prevent_exit();
+        }
+    });
+    let result = checks.join();
+    let _ = std::fs::remove_dir_all(profile);
+    if let Err(panic) = result {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+/// Vrai WebView2, fenêtres cachées.
+#[test]
+fn a_remote_page_in_webview2_gets_nothing() {
+    with_app(app_api(), |handle, directory| {
         let open = |label: &str, url| {
-            WebviewWindowBuilder::new(&handle, label, url)
+            WebviewWindowBuilder::new(handle, label, url)
                 .visible(false)
-                .data_directory(directory.clone())
+                .focused(false)
+                .data_directory(directory.to_owned())
                 .build()
                 .unwrap()
         };
@@ -286,15 +315,4 @@ fn a_remote_page_in_webview2_gets_nothing() {
             }
         }
     });
-    let code = app.run_return(|_, event| {
-        if let RunEvent::ExitRequested {
-            api, code: None, ..
-        } = event
-        {
-            api.prevent_exit();
-        }
-    });
-    checks.join().unwrap();
-    assert_eq!(code, 0);
-    let _ = std::fs::remove_dir_all(profile);
 }

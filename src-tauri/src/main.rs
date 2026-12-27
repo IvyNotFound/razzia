@@ -10,6 +10,8 @@ mod events;
 mod isolation;
 mod logs;
 mod paths;
+#[cfg(test)]
+mod screens;
 mod shell;
 mod toast;
 mod tray;
