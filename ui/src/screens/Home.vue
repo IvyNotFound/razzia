@@ -178,7 +178,7 @@ async function act(offer: OfferView): Promise<void> {
 
 .focus {
   display: grid;
-  grid-template-columns: clamp(12rem, 19vw, 24rem) minmax(0, 1fr);
+  grid-template-columns: clamp(12rem, min(19vw, 31vh), 24rem) minmax(0, 1fr);
   gap: clamp(1.6rem, 2.6vw, 3.6rem);
   align-items: center;
   animation: arrive 0.22s ease-out;
@@ -204,7 +204,7 @@ async function act(offer: OfferView): Promise<void> {
 .mark.check .icon, .mark.spin .icon { color: var(--accent); }
 
 .slots { display: flex; gap: 1rem; margin-bottom: 1.8rem; }
-.slots i { width: clamp(6rem, 9vw, 11rem); aspect-ratio: 4 / 5; border: 1.5px dashed var(--lift-2); border-radius: 10px; }
+.slots i { width: clamp(6rem, 9vw, 11rem); aspect-ratio: 4 / 5; border: 1.5px dashed var(--cover-2); border-radius: 10px; }
 .empty p { margin-top: 0.7rem; }
 
 @media (min-width: 1700px) {
