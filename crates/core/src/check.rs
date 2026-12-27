@@ -13,7 +13,8 @@ use std::{
     time::Duration,
 };
 
-/// Une offre en échec est retentée trois fois au plus, à raison d'une par contrôle.
+/// Une offre en échec est retentée trois fois au plus, à raison d'une par contrôle. Au-delà, un
+/// contrôle manuel la retente une fois, et une nouvelle version remet le compte à zéro.
 const MAX_RETRIES: i64 = 3;
 /// Sans date de fin, une offre est finie après autant d'absences de suite dans la recherche.
 const MISSING_REPORTS: i64 = 2;
@@ -49,6 +50,8 @@ struct Visit<'a> {
     mode: StoreMode,
     /// Les échecs ne sont retentés qu'aux contrôles complets, pas aux reprises rapprochées.
     retry_failed: bool,
+    /// Demandé par l'utilisateur.
+    manual: bool,
     session: Option<Session>,
 }
 
@@ -89,7 +92,8 @@ impl Engine {
         let now = self.clock.now();
         let mut s = self.state();
         s.running = Some(Running {
-            manual: std::mem::take(&mut s.manual),
+            // Seul un contrôle complet répond à la demande : sinon elle reste en attente.
+            manual: job == Job::Full && std::mem::take(&mut s.manual),
         });
         match job {
             Job::Full => {
@@ -278,6 +282,7 @@ impl Engine {
             store,
             mode: self.mode(store),
             retry_failed: job == Job::Full,
+            manual: self.state().running.is_some_and(|r| r.manual),
             session: None,
         };
         for known in self.db.offers()? {
@@ -339,11 +344,7 @@ impl Engine {
                 Session::Down => return Ok(Step::StoreDown),
                 Session::Off { .. } | Session::Blocked(_) => return Ok(Step::Next),
             },
-            OfferState::Failed
-                if !visit.retry_failed || self.db.count(code::FAILED, &known)? > MAX_RETRIES =>
-            {
-                return Ok(Step::Next);
-            }
+            OfferState::Failed if !self.may_retry(visit, &known)? => return Ok(Step::Next),
             _ => {}
         }
 
@@ -433,6 +434,14 @@ impl Engine {
             }
         }
         Ok(Step::Next)
+    }
+
+    fn may_retry(&self, visit: &Visit<'_>, known: &StoredOffer) -> Result<bool> {
+        if !visit.retry_failed {
+            return Ok(false);
+        }
+        Ok(self.db.failures(known)? <= MAX_RETRIES
+            || (visit.manual && !self.db.ever_clicked(&known.offer.id)?))
     }
 
     /// Offre confirmée que razzia n'ajoutera pas lui-même : demander ou signaler.

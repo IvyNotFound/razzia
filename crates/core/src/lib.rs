@@ -6,7 +6,7 @@
 //! # use razzia_core::{Config, Db, Engine};
 //! # fn f(discovery: Arc<dyn Discovery>, stores: Vec<Arc<dyn Store>>, shell: Arc<dyn Shell>) -> Result<(), ApiError> {
 //! let db = Db::open(Path::new("razzia.db"))?;
-//! let engine = Arc::new(Engine::new(db, discovery, stores, shell, Config::default())?);
+//! let engine = Arc::new(Engine::new(db, discovery, stores, shell, Config::new("1.0.0"))?);
 //! // Une tâche exécute `engine.run()` ; les commandes utilisent `engine` comme `AppApi`.
 //! # Ok(()) }
 //! ```
