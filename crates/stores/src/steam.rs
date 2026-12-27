@@ -22,6 +22,9 @@ pub(crate) static SITE: Site = Site {
 
 const HOME: &str = "https://store.steampowered.com/";
 const POSTPONED: StoreError = StoreError::Internal("connexion à Steam non proposée");
+/// Sans compte, la boutique ne dit rien. `core` ne montre pas cette réponse comme une panne
+/// quand l'utilisateur ferme la fenêtre du jeu.
+const NO_ACCOUNT: StoreError = StoreError::Action(ActionReason::SessionExpired);
 
 pub(crate) struct Steam(pub Arc<dyn Browser>);
 
@@ -45,11 +48,11 @@ impl Store for Steam {
     }
 
     async fn inspect(&self, _: &AccountId, _: &Offer) -> Result<Confirmation, StoreError> {
-        Err(POSTPONED)
+        Err(NO_ACCOUNT)
     }
 
     async fn owns(&self, _: &AccountId, _: &Offer) -> Result<Ownership, StoreError> {
-        Err(POSTPONED)
+        Err(NO_ACCOUNT)
     }
 
     async fn claim(
@@ -58,7 +61,7 @@ impl Store for Steam {
         _: &Offer,
         _: &dyn ClaimGuard,
     ) -> Result<ClaimOutcome, StoreError> {
-        Err(POSTPONED)
+        Err(NO_ACCOUNT)
     }
 
     async fn open_for_user(

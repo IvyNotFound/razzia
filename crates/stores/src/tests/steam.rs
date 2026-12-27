@@ -17,9 +17,13 @@ async fn no_operation_opens_a_page_or_asks_the_guard() {
     let session = steam.session(&account).await;
     assert_eq!(session, Ok(SessionStatus::Disconnected));
     assert!(steam.login(&account).await.is_err());
-    assert!(steam.owns(&account, &offer).await.is_err());
-    assert!(steam.inspect(&account, &offer).await.is_err());
-    assert!(steam.claim(&account, &offer, &guard).await.is_err());
+    let unknown = StoreError::Action(ActionReason::SessionExpired);
+    let owned = steam.owns(&account, &offer).await;
+    assert_eq!(owned, Err(unknown.clone()));
+    let seen = steam.inspect(&account, &offer).await;
+    assert_eq!(seen, Err(unknown.clone()));
+    let claimed = steam.claim(&account, &offer, &guard).await;
+    assert_eq!(claimed, Err(unknown));
     assert!(guard.proofs.lock().unwrap().is_empty());
     assert_eq!(world.lock().unwrap().opened, 0);
 }
