@@ -674,6 +674,15 @@ async fn releve_follows_the_page_and_masks_everything() {
             (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
         });
     assert_eq!(first["empreinte"], json!(format!("{fnv:016x}")));
+    // Durées et empreinte sont des nombres quelconques : seul le reste peut trahir un texte.
+    let mut seen = seen.clone();
+    seen["depuis"].take();
+    for state in seen["etats"].as_array_mut().unwrap() {
+        state["ms"].take();
+        for notice in state["state"]["order"]["notices"].as_array_mut().unwrap() {
+            notice["empreinte"].take();
+        }
+    }
     let told = seen.to_string();
     for secret in ["seudo", "42", "Secret", "57", "moi", "203", "a1b2"] {
         assert!(!told.contains(secret), "{secret}");
