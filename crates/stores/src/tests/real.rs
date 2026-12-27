@@ -526,7 +526,11 @@ async fn a_hidden_window_goes_nowhere_else() {
     publish("/nav-b", "<p>b</p>");
     let popup = value(&tab, "return window.open('/nav-b') === null;").await;
     assert_eq!(popup, json!(true));
-    wait(500).await;
+    wait(1000).await;
+    assert_eq!(
+        value(&tab, "return location.pathname;").await,
+        json!("/nav-a")
+    );
     assert_eq!(windows("/nav-"), [false]);
 
     tab.goto(url("/nav-b")).await.unwrap();
@@ -556,6 +560,21 @@ async fn nothing_is_downloaded() {
     let _ = std::fs::remove_file(target);
     assert!(!written);
     tab.close().await;
+    lab.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn closing_waits_for_the_real_destruction() {
+    let lab = Lab::new("fermeture");
+    let page = publish("/fermeture", "x");
+    let open = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
+    let mut page = open.await.unwrap();
+    page.close().await;
+    // `page` existe encore : c'est bien `close` qui a détruit la fenêtre, pas l'abandon.
+    let gone = tokio::time::timeout(Duration::from_millis(50), page.closed()).await;
+    assert!(gone.is_ok());
+    assert!(windows("/fermeture").is_empty());
+    drop(page);
     lab.done().await;
 }
 

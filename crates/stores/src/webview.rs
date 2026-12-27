@@ -187,8 +187,8 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
         .on_new_window(move |url, _| {
             // Jamais de fenêtre fille : en créer une depuis ce gestionnaire peut figer toute
             // l'application. La page demandée s'ouvre à la place de celle-ci, hors du fil
-            // principal, et seulement si l'utilisateur est devant.
-            if on_popup.view != View::Hidden && on_popup.site.allows(&url) {
+            // principal, si l'utilisateur est devant. `on_navigation` la vérifie.
+            if on_popup.view != View::Hidden {
                 let (app, label) = (popup_app.clone(), popup_label.clone());
                 tauri::async_runtime::spawn(async move {
                     if let Some(window) = app.get_webview_window(&label) {
