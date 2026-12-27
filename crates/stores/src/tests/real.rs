@@ -4,15 +4,17 @@
 //! Les pages viennent de `https://fixture.localhost`, servi par l'application : les scripts des
 //! connecteurs s'y exécutent tels quels, dans un vrai document.
 
+use super::TestGuard;
 use crate::{
     epic, gog,
+    shop::Shop,
     tab::{Browser, Site, Tab, View},
     webview::{ALIVE, FAULTS, Fault, Webviews},
 };
 use razzia_contracts::{
     money::is_exactly_zero,
     offer::{AccountId, StoreId},
-    store::{FinalClickPermit, StoreError},
+    store::{ClaimOutcome, FinalClickPermit, Refusal, Store, StoreError},
 };
 use serde_json::{Value, json};
 use std::{
@@ -50,7 +52,10 @@ fn app() -> AppHandle {
                 .any_thread()
                 .register_uri_scheme_protocol("fixture", |_, request| {
                     let pages = PAGES.lock().unwrap();
-                    let page = pages.as_ref().and_then(|p| p.get(request.uri().path()));
+                    let exact = request.uri().path_and_query().map_or("", |p| p.as_str());
+                    let page = pages
+                        .as_ref()
+                        .and_then(|p| p.get(exact).or_else(|| p.get(request.uri().path())));
                     Response::builder()
                         .status(if page.is_some() { 200 } else { 404 })
                         .header("Content-Type", "text/html; charset=utf-8")
@@ -178,8 +183,9 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
     let accepted = [
         "<p>Jeu</p><p>0,00&nbsp;€</p>",
         "<p>Jeu</p><p>Total</p><p>0,00 €</p>",
-        "<p>Jeu</p><p>0,00 €</p><p>© 2004-2026, Epic Games, Inc.</p>",
-        "<p>Jeu</p><p>0,00 €</p><p>Joueur123</p><p>joueur42@exemple.test</p>",
+        "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p>© 2004-2026, Epic Games, Inc.</p>",
+        "<p>Joueur123</p><p>joueur42@exemple.test</p><p>Jeu</p><p>0,00 €</p>",
+        "<p>Jeu</p><p>0,00 €</p><p>Conditions commerciales</p>",
         "<p>Jeu</p><p>0,00 €</p><div style='width:9px;height:9px'></div><div><img width=9 height=9></div>",
         "<p>Jeu</p><p>0,00 €</p><input type=hidden value=42>",
         "<p>Jeu</p><p>0,00 €</p><p style='display:none'>8,99 €</p>",
@@ -342,16 +348,93 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
                 "{z}<iframe src='https://hcaptcha.com.autre.localhost/' width=300 height=50></iframe>"
             ),
         ),
+        // Libellé et montant collés par la lecture, qui passaient pour un nom de compte.
+        (
+            "sous-total collé",
+            format!("{z}<p><span>Sous-total</span><span>12 €</span></p>"),
+        ),
+        (
+            "abonnement collé",
+            format!("{z}<p><span>Abonnement</span><span>12</span> <span>€</span></p>"),
+        ),
+        (
+            "livraison collée",
+            format!("{z}<p><b>Livraison</b><b>5 EUR</b></p>"),
+        ),
+        (
+            "libellé inconnu collé",
+            format!("{z}<p><span>Quelconque</span><span>12</span></p>"),
+        ),
+        (
+            "libellé inconnu, € dessous",
+            format!("{z}<p>Aide</p><p>Quelconque12</p><p>€</p>"),
+        ),
+        ("nom voisin d'une devise", format!("{z}<p>Quelconque12</p>")),
+        (
+            "paiement puis €",
+            format!("{z}<div>Paiement12</div><div>€</div>"),
+        ),
+        ("libellé seul", format!("{z}<p>Aide</p><p>Paiement12</p>")),
+        ("fausse adresse", format!("{z}<p>1@8,99 EUR</p>")),
+        (
+            "fausse adresse sans devise",
+            format!("{z}<p>Aide</p><p>1@8.99</p>"),
+        ),
+        (
+            "adresse dans une phrase",
+            format!("{z}<p>Aide</p><p>reste 12 pour a@exemple.test</p>"),
+        ),
+        (
+            "copyright et devise",
+            format!("{z}<p>Aide</p><p>© 2026 €</p>"),
+        ),
+        (
+            "copyright et montant",
+            format!("{z}<p>Aide</p><p>© 2026 Epic, 8,99</p>"),
+        ),
+        (
+            "année hors copyright",
+            format!("{z}<p>Aide</p><p>soit 2026 ©</p>"),
+        ),
+        (
+            "devise sans chiffre",
+            format!("{z}<p>Huit euros par mois</p>"),
+        ),
+        ("symbole seul", format!("{z}<p>par mois : €</p>")),
+        (
+            "puce",
+            format!("{z}<style>li::marker{{content:'8,99 €'}}</style><ul><li>a</li></ul>"),
+        ),
+        (
+            "liste numérotée",
+            format!("{z}<ol start=9><li>€ par mois</li></ol>"),
+        ),
+        (
+            "détail replié",
+            format!("{z}<details><summary>Voir</summary>8,99 €</details>"),
+        ),
+        (
+            "image décrite",
+            format!("{z}<img alt='8,99 €' width=90 height=20>"),
+        ),
+        ("O pour zéro", format!("{z}<p>1O,OO €</p>")),
         ("aucun montant", "<p>Jeu</p><p>Gratuit</p>".into()),
     ];
-    for (i, (name, body)) in refused.iter().enumerate() {
-        let path = format!("/ko{i}/purchase?offers=1-aaaa-bbbb");
-        let (seen, total) = order(&lab, &path, "Jeu", body).await;
-        let zero = total.as_deref().is_some_and(is_exactly_zero);
-        assert!(!zero, "{name} accepté : {seen:?}");
-        let told = serde_json::to_string(&seen).unwrap();
-        assert!(!told.contains("carte") && !(name == &"solde" && told.contains("8,99")));
-    }
+    // Quatre pages à la fois : la liste est longue.
+    let turn = |start: usize| {
+        let (lab, refused) = (&lab, &refused);
+        async move {
+            for (i, (name, body)) in refused.iter().enumerate().skip(start).step_by(4) {
+                let path = format!("/ko{i}/purchase?offers=1-aaaa-bbbb");
+                let (seen, total) = order(lab, &path, "Jeu", body).await;
+                let zero = total.as_deref().is_some_and(is_exactly_zero);
+                assert!(!zero, "{name} accepté : {seen:?}");
+                let told = serde_json::to_string(&seen).unwrap();
+                assert!(!told.contains("carte") && !(name == &"solde" && told.contains("8,99")));
+            }
+        }
+    };
+    tokio::join!(turn(0), turn(1), turn(2), turn(3));
     lab.done().await;
 }
 
@@ -426,6 +509,21 @@ async fn titles_that_look_private_are_still_found() {
         let path = format!("/u{i}/purchase");
         let (seen, _) = order(&lab, &path, "Autre", &body).await;
         assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(false));
+    }
+    // Un titre qui ressemble à un montant ne prouve plus rien.
+    for (i, (title, body)) in [
+        ("1999", "<p>1999</p><p>0,00 €</p><p>Total</p><p>1999</p>"),
+        ("1999", "<p>1999</p><p>8,99 €</p><p>0,00 €</p>"),
+        ("Jeu 8,99", "<p>Jeu 8,99</p><p>0,00 €</p>"),
+        ("12 EUR", "<p>12 EUR</p><p>0,00 €</p>"),
+        ("100 $", "<p>100 $</p><p>0,00 €</p>"),
+        ("1999", "<p>1999</p><p>8,99 zł</p>"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let (_, total) = order(&lab, &format!("/v{i}/purchase"), title, body).await;
+        assert!(!total.as_deref().is_some_and(is_exactly_zero), "{body}");
     }
     lab.done().await;
 }
@@ -531,7 +629,7 @@ async fn only_the_known_waiver_is_recognised_and_accepted() {
     let tab = lab.tab(publish("/cookies", &cookies)).await;
     assert_eq!(
         value(&tab, epic::DIALOG_JS).await,
-        json!({ "dialog": null })
+        json!({ "dialog": null, "windows": 0 })
     );
     tab.close().await;
     lab.done().await;
@@ -552,7 +650,7 @@ async fn the_cookie_banner_is_only_ever_refused() {
     .enumerate()
     {
         let tab = lab.tab(publish(&format!("/c{i}"), &body)).await;
-        let out = epic::Epic.clear_cookies(&tab).await;
+        let out = epic::Epic(&SITE).clear_cookies(&tab).await;
         assert_eq!(out.is_ok(), cleared, "{body}");
         assert_eq!(value(&tab, CLICKS).await, json!(0), "accepté : {body}");
         tab.close().await;
@@ -981,4 +1079,145 @@ async fn a_refusal_that_cannot_be_answered_closes_the_window() {
     assert!(windows("/panne-refus").is_empty());
     drop(page);
     lab.done().await;
+}
+
+// --- Parcours Epic complet, sur des pages locales qui comptent les gestes ---
+
+struct Path {
+    name: &'static str,
+    /// Ajouté à la page de commande.
+    extra: &'static str,
+    /// Délai avant la renonciation, ou aucune.
+    waiver_after: Option<u32>,
+    dry_run: bool,
+}
+
+/// Rend le résultat, puis les clics et les acceptations comptés par la page.
+async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
+    let lab = Lab::new(path.name);
+    // Références en lettres et chiffres seulement, uniques par test.
+    let id = path.name.replace('-', "");
+    let slug = format!("jeu-{}", path.name);
+    let product = json!({
+        "pageContent": { "title": "Jeu", "offerType": "BASE_GAME", "sandboxId": "aaaa", "offerId": id },
+        "purchase": { "timeline": [{
+            "type": "AVAILABLE", "purchaseStateEffectiveDate": "2026-01-01T00:00:00Z",
+            "offer": { "sandboxId": "aaaa", "offerId": id },
+            "price": { "type": "CLAIM", "rawPrice": 0, "currencyCode": "EUR", "currencyDecimals": 2 },
+            "discount": { "originalPriceDisplay": "13,49 €", "discountEndDate": super::later().to_rfc3339() },
+        }] },
+    });
+    publish(&format!("/fr/p/{slug}"), &format!(
+        "<egs-navigation isloggedin=true></egs-navigation><main><button class=sidebarBuyButton>Obtenir</button></main>
+         <script>window.__reactRouterDataRouter = {{ state: {{ loaderData: {{ root: {{ isAuthenticated: true }}, 'routes/pdp/pdp': {{ productPage: {product} }} }} }} }};</script>"
+    ));
+    let texts =
+        json!({ "eu.waiver.title": super::epic::TITLE, "eu.waiver.content": super::epic::BODY });
+    let window = waiver(
+        super::epic::BODY,
+        "<button>Annuler</button><button id=ok>J'accepte</button>",
+    );
+    let show = path.waiver_after.map_or(String::new(), |delay| format!(
+        "setTimeout(() => {{ document.body.insertAdjacentHTML('beforeend', `{window}`);
+         ok.onclick = () => {{ localStorage.accepts = Number(localStorage.accepts ?? 0) + 1; document.body.textContent = 'Merci'; }}; }}, {delay});"
+    ));
+    let order = format!(
+        "<!doctype html><html lang=fr><meta charset=utf-8><body><p>Jeu</p><p>0,00 €</p>{}<p><button id=f>Ajouter à la bibliothèque</button></p>
+         <script type=application/json>{texts}</script>
+         <script>f.onclick = () => {{ localStorage.clicks = Number(localStorage.clicks ?? 0) + 1; f.disabled = true; {show} }};</script></body>",
+        path.extra
+    );
+    let key = format!("/purchase?offers=1-aaaa-{id}");
+    PAGES
+        .lock()
+        .unwrap()
+        .get_or_insert_default()
+        .insert(key, order);
+
+    let mut game = super::offer(StoreId::Epic, &slug);
+    game.claim_ref = Some(format!("aaaa-{id}"));
+    let guard = TestGuard {
+        dry_run: path.dry_run,
+        ..TestGuard::default()
+    };
+    *guard.offer.lock().unwrap() = Some(game.clone());
+    let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
+    let shop = Shop::new(browser, epic::Epic(&SITE));
+    let out = shop.claim(&lab.account, &game, &guard).await;
+
+    let tab = lab.tab(publish("/bilan", "x")).await;
+    let seen = value(
+        &tab,
+        "return [Number(localStorage.clicks ?? 0), Number(localStorage.accepts ?? 0)];",
+    )
+    .await;
+    tab.close().await;
+    lab.done().await;
+    (out, seen[0].as_u64().unwrap(), seen[1].as_u64().unwrap())
+}
+
+const CLICKED: Result<ClaimOutcome, StoreError> = Ok(ClaimOutcome::Clicked);
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_whole_epic_path_clicks_and_accepts_once() {
+    let path = Path {
+        name: "parcours",
+        extra: "",
+        waiver_after: Some(1500),
+        dry_run: false,
+    };
+    assert_eq!(walk(path).await, (CLICKED, 1, 1));
+}
+
+/// « merci » dans « commerciales », puis un vrai message déjà affiché avant le clic.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_word_on_the_page_shortens_the_wait_for_the_waiver() {
+    let extra = "<p>Conditions commerciales</p><p>Merci pour votre confiance</p><p>Merci !</p>";
+    let path = Path {
+        name: "attente",
+        extra,
+        waiver_after: Some(2500),
+        dry_run: false,
+    };
+    assert_eq!(walk(path).await, (CLICKED, 1, 1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
+    let extra = "<p><span>Sous-total</span><span>12 €</span></p>";
+    let path = Path {
+        name: "du",
+        extra,
+        waiver_after: Some(500),
+        dry_run: false,
+    };
+    let unreadable = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalUnreadable);
+    assert_eq!(
+        walk(path).await,
+        (Ok(ClaimOutcome::Stopped(unreadable)), 0, 0)
+    );
+    let path = Path {
+        name: "simulation",
+        extra: "",
+        waiver_after: Some(500),
+        dry_run: true,
+    };
+    assert_eq!(
+        walk(path).await,
+        (Ok(ClaimOutcome::Stopped(Refusal::DryRun)), 0, 0)
+    );
+}
+
+/// Sans renonciation, le connecteur attend jusqu'au délai, puis laisse `owns` conclure.
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_waiver_the_wait_goes_to_its_end() {
+    let start = std::time::Instant::now();
+    let path = Path {
+        name: "sans",
+        extra: "",
+        waiver_after: None,
+        dry_run: false,
+    };
+    assert_eq!(walk(path).await, (CLICKED, 1, 0));
+    assert!(start.elapsed() > Duration::from_secs(12));
 }

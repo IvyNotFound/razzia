@@ -182,6 +182,8 @@ impl<C: Connector> Store for Shop<C> {
             .hidden(account, self.connector.claim_url(offer)?)
             .await?;
         let out = self.connector.claim(&tab, offer, guard).await;
+        // Résultats et erreurs sont des constantes : aucun contenu de page.
+        tracing::info!(store = self.id().as_str(), "tentative d'ajout : {out:?}");
         tab.close().await;
         out
     }
