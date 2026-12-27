@@ -110,10 +110,10 @@ jobs:
       - name: Construire
         run: ./scripts/installateur.ps1
       - name: Cycle de vie et budgets
-        run: ./scripts/budgets.ps1 -SansDurees
+        run: ./scripts/budgets.ps1 -SansDurees -Garder "$env:RUNNER_TEMP\donnees"
       # Machine jetable : c'est ici que l'installation est essayée pour de vrai.
       - name: Installer, lancer, désinstaller
-        run: ./scripts/essai-installateur.ps1 -Installateur (Get-Item target/release/bundle/nsis/*-setup.exe).FullName
+        run: ./scripts/essai-installateur.ps1 -Installateur (Get-Item target/release/bundle/nsis/*-setup.exe).FullName -Donnees "$env:RUNNER_TEMP\donnees"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installateur
