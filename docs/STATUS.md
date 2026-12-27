@@ -61,7 +61,8 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatiq
 | 2026-12-27 | GOG : la preuve « annonce et bandeau concordants » remplace le total à 0, illisible sur cette boutique |
 | 2026-12-27 | Epic : accepter automatiquement la renonciation au droit de rétractation, si le total est à 0 et le texte reconnu mot pour mot |
 | 2026-12-27 | Direction visuelle B, accent vert `#62d2a8` |
-| 2026-12-27 | Icône : raton laveur endormi sur sa manette, `docs/design/icone` |
+| 2026-12-27 | Icône : raton laveur sans contour, endormi sur sa manette, fond vert et écharpe corail ; 23 poses dans `docs/design/mascotte` |
+| 2026-12-27 | Steam : détection et notification seulement pour l'instant, ajout automatique reporté |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
@@ -81,3 +82,12 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatiq
 - Aucun ajout réel sans accord explicite ; le premier de chaque boutique se fait avec l'auteur.
 - Aucun contournement de captcha ou d'anti-bot.
 - Les pages des boutiques n'ont pas accès à l'IPC de Tauri.
+
+## Après la v1
+
+- **Humble Bundle** (abonnement mensuel), décidé par l'auteur le 2026-12-27. Rien n'est testé : commencer par un prototype.
+  1. Semi-automatique : prévenir, montrer les jeux non récupérés, ouvrir la page d'activation avec la clé prête à coller.
+  2. Automatique ensuite, boutique par boutique (Steam, GOG, Blizzard), si les tests sont bons.
+  - Ne jamais toucher à l'abonnement, au paiement ni à la pause d'un mois. Ne pas révéler la clé d'un jeu déjà possédé. Clés chiffrées localement, jamais dans les journaux ni git.
+- **Steam** : ajout automatique, reporté.
+- **Epic** : lire dans la session le catalogue filtré à -100 %, pour ne plus dépendre de GamerPower.

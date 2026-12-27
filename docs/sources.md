@@ -133,3 +133,12 @@ Fait avec l'accord de l'auteur, en un seul clic, après les six vérifications d
 - La page de commande contient ce texte **avant** le clic, sous les clés `eu.waiver.title` et `eu.waiver.content` (`prototype/sondes/epic-renonciation.js`). Le connecteur le vérifie donc avant de cliquer, puis vérifie que la fenêtre affichée est bien celle-là. Retirer le lien « En savoir plus » avant la comparaison.
 - L'empreinte porte sur la version française : ouvrir Epic en `/fr/`.
 - L'enchaînement complet clic, puis « J'accepte » automatique, n'est pas encore testé.
+
+## Steam : API JSON du magasin (2026-12-27)
+
+Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documentation officielle connue.
+
+- `api.steampowered.com/IStoreQueryService/Query/v1` liste les promotions gratuites (`only_free_items`, `min_discount_percent: 1`). Un filtre non reconnu est ignoré sans erreur : au-delà de 100 résultats, la source est déclarée en panne.
+- `api.steampowered.com/IStoreBrowseService/GetItems/v1` confirme : `is_free_to_keep`, `free_to_keep_ends` (UTC), `packageid`, prix final et d'origine.
+- `type: 0` désigne un jeu, `4` un DLC. `is_free` et `is_free_temporarily` sont trompeurs : vrais pour un jeu vendu 5,99 €.
+- Pas encore observé : un vrai jeu à conserver, ni un week-end gratuit.

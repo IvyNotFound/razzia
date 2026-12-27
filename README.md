@@ -1,4 +1,4 @@
-<img src="docs/design/icone/razzia-texte-1024.png" alt="razzia : un raton laveur endormi sur sa manette" width="220">
+<img src="docs/design/icone/razzia-1024.png" alt="razzia : un raton laveur endormi sur sa manette" width="220">
 
 # razzia
 

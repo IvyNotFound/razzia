@@ -1,0 +1,135 @@
+{
+  "response": {
+    "store_items": [
+      {
+        "item_type": 0,
+        "id": 222621,
+        "success": 1,
+        "visible": true,
+        "name": "The Holiday Express",
+        "appid": 222621,
+        "type": 4,
+        "is_free": true,
+        "is_free_temporarily": true,
+        "assets": {
+          "asset_url_format": "steam/apps/222621/${FILENAME}?t=1796406978",
+          "header": "header.jpg"
+        },
+        "purchase_options": [
+          {
+            "packageid": 1998885,
+            "purchase_option_name": "Train Simulator: The Holiday Express Limited Free Promotional Package - Dec 2026",
+            "final_price_in_cents": "0",
+            "original_price_in_cents": "699",
+            "formatted_final_price": "0,00€",
+            "formatted_original_price": "6,99€",
+            "discount_pct": 100,
+            "is_free_to_keep": true,
+            "free_to_keep_ends": 1799085600
+          },
+          {
+            "packageid": 55820,
+            "purchase_option_name": "Train Simulator: The Holiday Express",
+            "final_price_in_cents": "699",
+            "formatted_final_price": "6,99€"
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 24010,
+        "success": 1,
+        "visible": true,
+        "name": "Train Simulator Classic",
+        "appid": 24010,
+        "type": 0,
+        "is_free": true,
+        "is_free_temporarily": true,
+        "assets": {
+          "asset_url_format": "steam/apps/24010/${FILENAME}?t=1797530043",
+          "header": "1323454fa36647dd6ee09f1f05c1e6e0d1d09d92/header.jpg"
+        },
+        "purchase_options": [
+          {
+            "packageid": 1300437,
+            "purchase_option_name": "Train Simulator Classic",
+            "final_price_in_cents": "599",
+            "original_price_in_cents": "2999",
+            "formatted_final_price": "5,99€",
+            "formatted_original_price": "29,99€",
+            "discount_pct": 80
+          },
+          {
+            "packageid": 1046865,
+            "purchase_option_name": "Train Simulator Classic: Rail Subscription (1 Month)",
+            "final_price_in_cents": "769",
+            "original_price_in_cents": "1099",
+            "formatted_final_price": "7,69€",
+            "formatted_original_price": "10,99€",
+            "discount_pct": 30
+          },
+          {
+            "packageid": 1046867,
+            "purchase_option_name": "Train Simulator Classic: Rail Subscription (3 Month)",
+            "final_price_in_cents": "2099",
+            "original_price_in_cents": "2999",
+            "formatted_final_price": "20,99€",
+            "formatted_original_price": "29,99€",
+            "discount_pct": 30
+          },
+          {
+            "packageid": 1046868,
+            "purchase_option_name": "Train Simulator Classic: Rail Subscription (6 Months)",
+            "final_price_in_cents": "3849",
+            "original_price_in_cents": "5499",
+            "formatted_final_price": "38,49€",
+            "formatted_original_price": "54,99€",
+            "discount_pct": 30
+          },
+          {
+            "bundleid": 64798,
+            "purchase_option_name": "Train Simulator Classic: Buchan Line Starter Bundle",
+            "final_price_in_cents": "2398",
+            "original_price_in_cents": "5998",
+            "formatted_final_price": "23,98€",
+            "formatted_original_price": "59,98€",
+            "discount_pct": 60
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 440,
+        "success": 1,
+        "visible": true,
+        "name": "Team Fortress 2",
+        "appid": 440,
+        "type": 0,
+        "is_free": true,
+        "assets": {
+          "asset_url_format": "steam/apps/440/${FILENAME}?t=1757348372",
+          "header": "header.jpg"
+        },
+        "purchase_options": [
+          {
+            "packageid": 469,
+            "purchase_option_name": "The Orange Box",
+            "final_price_in_cents": "389",
+            "original_price_in_cents": "1949",
+            "formatted_final_price": "3,89€",
+            "formatted_original_price": "19,49€",
+            "discount_pct": 80
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 1,
+        "success": 15,
+        "visible": false,
+        "name": "",
+        "appid": 0
+      }
+    ]
+  }
+}
