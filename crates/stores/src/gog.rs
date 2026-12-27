@@ -94,7 +94,7 @@ pub(crate) const BANNER_JS: &str = concat!(
 pub(crate) const CLICK_JS: &str = concat!(
     banner!(),
     r#"
-if (JSON.stringify(banner) !== JSON.stringify(ARGS.banner) || buttons.length !== 1 || buttons[0].disabled) return false;
+if (!same(banner, ARGS.banner) || buttons.length !== 1 || buttons[0].disabled) return false;
 buttons[0].click();
 return true;"#
 );

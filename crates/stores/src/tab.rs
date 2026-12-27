@@ -132,6 +132,9 @@ const shown = (e, min) => {{
         && e.checkVisibility({{ opacityProperty: true, visibilityProperty: true }});
 }};
 const text = e => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+// `serde_json` trie les champs, pas la page : l'ordre ne doit pas compter.
+const sorted = (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v;
+const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 const out = {{
     protocol: location.protocol,
     host: location.host,

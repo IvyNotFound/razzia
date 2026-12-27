@@ -4,6 +4,7 @@
 mod common;
 mod epic;
 mod gog;
+mod real;
 mod steam;
 
 use crate::{

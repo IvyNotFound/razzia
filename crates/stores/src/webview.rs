@@ -117,6 +117,8 @@ fn builder<'a>(
         .data_directory(shared.profile.clone())
         .additional_browser_args(BROWSER_ARGS)
         .general_autofill_enabled(false)
+        // Les tests servent leurs pages par un protocole de l'application, en https.
+        .use_https_scheme(cfg!(test))
         .on_navigation(move |url| {
             if is_google_refusal(url) {
                 nav.google_refused.store(true, Ordering::Relaxed);

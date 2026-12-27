@@ -6,8 +6,8 @@ const SLUG: &str = "jeu-1a2b3c";
 const REF: &str = "aaaa-bbbb";
 
 /// Texte public d'Epic, relevé sur la page de commande le 2026-12-27.
-const TITLE: &str = "Informations sur le droit de rétractation";
-const BODY: &str = "En sélectionnant « J'accepte », vous donnez votre consentement à la livraison immédiate ou l'accès au contenu numérique ou à l'abonnement que vous achetez. Ce faisant, vous perdrez votre droit de résiliation de 14 jours accordé par la loi, dès que la livraison ou l'accès se produit. Cela n'affecte aucun droit contractuel exprès que vous pourriez autrement avoir.";
+pub(super) const TITLE: &str = "Informations sur le droit de rétractation";
+pub(super) const BODY: &str = "En sélectionnant « J'accepte », vous donnez votre consentement à la livraison immédiate ou l'accès au contenu numérique ou à l'abonnement que vous achetez. Ce faisant, vous perdrez votre droit de résiliation de 14 jours accordé par la loi, dès que la livraison ou l'accès se produit. Cela n'affecte aucun droit contractuel exprès que vous pourriez autrement avoir.";
 
 fn content() -> String {
     format!(r#"{BODY} <a href="https://www.epicgames.com/x" target="_blank">En savoir plus</a>"#)

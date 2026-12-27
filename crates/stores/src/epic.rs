@@ -163,7 +163,7 @@ pub(crate) const ORDER_JS: &str = concat!(order!(), "return order;");
 pub(crate) const CLICK_JS: &str = concat!(
     order!(),
     r#"
-if (JSON.stringify(order) !== JSON.stringify(ARGS.order) || !order.enabled) return false;
+if (!same(order, ARGS.order) || !order.enabled) return false;
 finals[0].click();
 return true;"#
 );
@@ -205,7 +205,7 @@ pub(crate) const DIALOG_JS: &str = concat!(dialog!(), "return { dialog };");
 pub(crate) const ACCEPT_JS: &str = concat!(
     dialog!(),
     r#"
-if (!dialog || JSON.stringify(dialog) !== JSON.stringify(ARGS.dialog) || accepts.length !== 1 || accepts[0].disabled) return false;
+if (!dialog || !same(dialog, ARGS.dialog) || accepts.length !== 1 || accepts[0].disabled) return false;
 accepts[0].click();
 return true;"#
 );
@@ -395,7 +395,7 @@ impl Order {
     /// Texte brut à soumettre au garde. Un seul montant non nul sur la page suffit à refuser, et
     /// c'est lui qui est rendu. Au 2026-12-27, la page n'affiche qu'un montant, sans libellé
     /// « Total » : à défaut de libellé, ce montant unique fait foi.
-    fn total(&self) -> Option<String> {
+    pub fn total(&self) -> Option<String> {
         if self.hidden != 0 || self.frames != 0 {
             return None;
         }
@@ -522,7 +522,7 @@ impl Epic {
     }
 
     /// Écarte le bandeau de cookies en refusant, jamais en acceptant.
-    async fn clear_cookies(&self, tab: &Tab) -> Result<(), StoreError> {
+    pub async fn clear_cookies(&self, tab: &Tab) -> Result<(), StoreError> {
         let what = "bandeau de cookies";
         let look = |refuse| (json!({ "refuse": refuse }), COOKIES_JS);
         let (args, js) = look(false);
@@ -710,4 +710,13 @@ impl Connector for Epic {
         self.finish(tab, &clicked).await?;
         Ok(ClaimOutcome::Clicked)
     }
+}
+
+/// Pour les tests qui lisent la fenêtre dans un vrai document.
+#[cfg(test)]
+pub(crate) fn is_waiver(reply: &Value) -> bool {
+    serde_json::from_value::<DialogReply>(reply.clone())
+        .ok()
+        .and_then(|r| r.dialog)
+        .is_some_and(|d| d.is_waiver())
 }
