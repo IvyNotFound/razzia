@@ -186,6 +186,9 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
         "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p>© 2004-2026, Epic Games, Inc.</p>",
         "<p>Joueur123</p><p>joueur42@exemple.test</p><p>Jeu</p><p>0,00 €</p>",
         "<p>Jeu</p><p>0,00 €</p><p>Conditions commerciales</p>",
+        // Le bouton de la vraie page, seul ou à côté du bouton final.
+        "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p><button>TRY AGAIN</button></p><p>Fin</p>",
+        "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p><button>TRY AGAIN</button> <span>Aide</span></p>",
         // Une devise en lettres est un mot entier.
         "<p>Europe</p><p>Joueur123</p><p>Jeu</p><p>0,00 €</p><p>Union européenne</p><p>Eurogamer, dollarama</p>",
         "<p>Jeu</p><p>0,00 €</p><div style='width:9px;height:9px'></div><div><img width=9 height=9></div>",
@@ -415,6 +418,57 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
         (
             "autre titre avec Euro",
             format!("{z}<p>Euro Truck Simulator 2</p>"),
+        ),
+        // « TRY » reste la livre turque hors du bouton exact.
+        (
+            "TRY devant",
+            format!("{z}<p>Aide</p><p><button>TRY 49</button></p>"),
+        ),
+        (
+            "TRY derrière",
+            format!("{z}<p>Aide</p><p><button>49 TRY</button></p>"),
+        ),
+        (
+            "TRY seul",
+            format!("{z}<p>Aide</p><p><button>TRY</button></p>"),
+        ),
+        (
+            "bouton et nombre",
+            format!("{z}<p>Aide</p><p><button>TRY AGAIN 12</button></p>"),
+        ),
+        (
+            "bouton suivi d'un nombre",
+            format!("{z}<p>Aide</p><p><button>TRY AGAIN</button> 12</p>"),
+        ),
+        (
+            "bouton suivi d'une devise",
+            format!("{z}<p>Aide</p><p><button>TRY AGAIN</button> TRY</p>"),
+        ),
+        (
+            "TRY AGAIN hors d'un bouton",
+            format!("{z}<p>Aide</p><p>TRY AGAIN</p>"),
+        ),
+        (
+            "TRY AGAIN en faux bouton",
+            format!("{z}<p>Aide</p><p role=button>TRY AGAIN</p>"),
+        ),
+        (
+            "TRY AGAIN dans et hors d'un bouton",
+            format!("{z}<p>Aide</p><p><button>TRY AGAIN</button></p><p>Aide</p><p>TRY AGAIN</p>"),
+        ),
+        (
+            "bouton caché, texte affiché",
+            format!(
+                "{z}<p>Aide</p><button style='display:none'>TRY AGAIN</button><p>TRY AGAIN</p>"
+            ),
+        ),
+        (
+            "bouton sous un montant dû",
+            format!("{z}<p>Aide</p><p>8,99 €</p><p><button>TRY AGAIN</button></p>"),
+        ),
+        (
+            "bouton voisin d'un nombre",
+            format!("{z}<p>Aide</p><p><button>TRY AGAIN</button></p><p>Joueur123</p>"),
         ),
         ("symbole seul", format!("{z}<p>par mois : €</p>")),
         (

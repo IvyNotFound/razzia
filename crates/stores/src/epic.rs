@@ -144,7 +144,15 @@ for (const root of roots) {
     while (walk.nextNode()) alone.add(clean(walk.currentNode.data));
 }
 const near = (i, test) => [lines[i - 1], lines[i + 1]].some(l => l !== undefined && test(l));
+// Seule exception à `TRY`, la livre turque : le bouton « TRY AGAIN » de la vraie page. Écrit une
+// fois de plus que de boutons, le texte vient d'ailleurs et redevient une devise.
+const RETRY = 'TRY AGAIN';
+const retries = every.filter(e => e.localName === 'button' && text(e) === RETRY && shown(e, 0)).length;
+const onlyRetries = page.split(RETRY).length - 1 === retries;
+const isRetry = (line, i) => onlyRetries && line.includes(RETRY)
+    && [line.replaceAll(RETRY, ' '), lines[i - 1] ?? '', lines[i + 1] ?? ''].every(l => !digit.test(l) && !money.test(l));
 const known = (line, i) => {
+    if (isRetry(line, i)) return true;
     if (wording.test(lines[i - 1] ?? '')) return false;
     if (isTitle(line)) return true;
     if (money.test(line) || near(i, l => money.test(l) && !isTitle(l))) return false;
