@@ -1,5 +1,7 @@
 //! Tous les appels directs à Windows, et le seul `unsafe` de l'application.
+//! Le lint exige une justification `SAFETY` sur chaque bloc.
 #![allow(unsafe_code)]
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 pub mod instance;
 pub mod registry;
@@ -19,6 +21,7 @@ use windows::{
 
 /// Ouvre une adresse dans le navigateur. L'appelant l'a déjà validée.
 pub fn open_url(url: &str) {
+    // SAFETY: les chaînes vivent jusqu'à la fin de l'instruction, les autres pointeurs sont nuls.
     unsafe {
         ShellExecuteW(
             None,
@@ -33,11 +36,13 @@ pub fn open_url(url: &str) {
 
 /// Relie la fenêtre au raccourci du menu Démarrer posé par l'installateur.
 pub fn set_app_id(id: &str) {
+    // SAFETY: la chaîne vit jusqu'à la fin de l'instruction, Windows la copie.
     let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(id)) };
 }
 
 /// Côté d'une icône de la zone de notification, à l'échelle de l'écran qui porte la barre.
 pub fn tray_icon_size() -> i32 {
+    // SAFETY: aucun pointeur transmis, sauf un nom de classe constant. Un `hwnd` périmé donne 0.
     unsafe {
         let dpi = FindWindowW(w!("Shell_TrayWnd"), None)
             .map_or_else(|_| GetDpiForSystem(), |bar| GetDpiForWindow(bar));
@@ -48,5 +53,6 @@ pub fn tray_icon_size() -> i32 {
 /// Rend à Windows les pages dont l'application n'a plus besoin, surtout la DLL de WebView2,
 /// qui reste chargée après la fermeture. Ce qui sert encore revient tout seul.
 pub fn trim_memory() {
+    // SAFETY: pseudo-handle du processus courant ; les deux maximums demandent seulement de vider.
     let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
 }

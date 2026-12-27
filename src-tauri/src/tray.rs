@@ -177,7 +177,8 @@ impl Look {
 const SIZES: [i32; 6] = [16, 20, 24, 32, 40, 48];
 type Set = [Image<'static>; 6];
 
-/// Le nom est celui du thème de la barre des tâches. Dessinées par `scripts/icones.mjs`.
+/// Le nom est celui du thème de la barre des tâches. Pour les
+/// remplacer, copier de nouveaux PNG sous les mêmes noms dans `icons/tray/`.
 const DARK: Set = [
     include_image!("icons/tray/dark-16.png"),
     include_image!("icons/tray/dark-20.png"),

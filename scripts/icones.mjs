@@ -1,4 +1,6 @@
-// Dessine toutes les icônes : `node scripts/icones.mjs`. Aucune dépendance.
+// Dessine les icônes provisoires : `node scripts/icones.mjs`. Aucune dépendance.
+// Remplaçables par simple copie : icons/icon.ico (application), icons/tray/{dark,light}-N.png
+// (zone de notification) et icons/tray/{dark,light}-alert-N.png (action requise).
 // Un aimant, calé sur la grille de pixels à chaque taille au lieu d'être réduit d'une grande image.
 import fs from "node:fs";
 import path from "node:path";
@@ -7,9 +9,9 @@ import zlib from "node:zlib";
 const OUT = path.join(import.meta.dirname, "../src-tauri/icons");
 const SAMPLES = 8;
 
-const AMBRE = [232, 163, 61];
+const ACCENT = [98, 210, 168];
 const CRAIE = [244, 241, 234];
-const FOND = [23, 24, 26];
+const FOND = [30, 31, 33];
 
 // [largeur, épaisseur des branches, haut, bas, longueur du pôle, fente]
 const TRAY = {
@@ -85,7 +87,7 @@ function tray(n, ink, badge) {
 const app = (n) =>
   raster(n, (x, y) => {
     if (!roundedSquare(n, x, y)) return null;
-    return [FOND, AMBRE, CRAIE][magnet(n, APP[n], x, y)];
+    return [FOND, ACCENT, CRAIE][magnet(n, APP[n], x, y)];
   });
 
 function png(n, px) {

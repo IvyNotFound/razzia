@@ -17,7 +17,9 @@ use windows::{
 /// `false` : une autre instance tourne déjà, il faut quitter.
 pub fn acquire() -> bool {
     // Windows ferme le mutex à la fin du processus, même après un crash.
+    // SAFETY: nom constant terminé par un zéro, aucun attribut de sécurité transmis.
     let created = unsafe { CreateMutexW(None, false, w!("Local\\io.github.ivynotfound.razzia")) };
+    // SAFETY: lit une valeur propre au fil courant, juste après l'appel qui la fixe.
     if created.is_ok() && unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
         return true;
     }
@@ -30,7 +32,10 @@ pub fn acquire() -> bool {
 fn ask_first_instance_to_open() {
     // La première instance peut être encore en train de démarrer.
     for _ in 0..60 {
+        // SAFETY: classe constante terminée par un zéro ; Windows ne garde aucun pointeur.
         if let Ok(hwnd) = unsafe { FindWindowW(signals::CLASS, None) } {
+            // SAFETY: `pid` vit pendant l'appel ; un `hwnd` périmé donne une erreur, pas un accès invalide.
+            // Le message ne transporte aucun pointeur.
             unsafe {
                 let mut pid = 0;
                 GetWindowThreadProcessId(hwnd, Some(&mut pid));

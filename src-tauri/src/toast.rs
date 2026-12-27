@@ -229,4 +229,26 @@ mod tests {
                 .contains(r#"silent="true""#)
         );
     }
+
+    /// Affiche une vraie notification, sous le nom de PowerShell :
+    /// `cargo test -p razzia windows_accepts -- --ignored`.
+    #[test]
+    #[ignore = "visible à l'écran"]
+    fn windows_accepts_the_notification() {
+        let count = || {
+            let history = ToastNotificationManager::History().unwrap();
+            history.GetHistoryWithId(&app_id()).unwrap().Size().unwrap()
+        };
+        let before = count();
+        show(&Notice::Acquired {
+            titles: vec!["Essai de razzia".into()],
+        })
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        assert_eq!(count(), before + 1);
+        SHOWN.lock().unwrap().drain(..).for_each(|t| {
+            let notifier = ToastNotificationManager::CreateToastNotifierWithId(&app_id());
+            notifier.unwrap().Hide(&t).unwrap();
+        });
+    }
 }

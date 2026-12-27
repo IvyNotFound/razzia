@@ -31,6 +31,9 @@ pub const OPEN: u32 = WM_APP + 1;
 
 /// À appeler sur le fil principal : la boucle de Tauri distribue les messages de la fenêtre.
 pub fn start() -> Result<()> {
+    // SAFETY: les noms sont constants, les trois fonctions rappelées ont la signature attendue et
+    // n'utilisent aucun contexte, et `resume` n'est jamais libéré. Les autres pointeurs sont locaux
+    // et ne servent que pendant l'appel.
     unsafe {
         let module = GetModuleHandleW(None)?;
         RegisterClassW(&WNDCLASSW {
@@ -81,6 +84,7 @@ unsafe extern "system" fn on_message(
     match message {
         OPEN => events::open(None),
         WM_SETTINGCHANGE | WM_DISPLAYCHANGE => events::send(Event::Appearance),
+        // SAFETY: paramètres reçus de Windows, rendus tels quels.
         _ => return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
     LRESULT(0)
@@ -161,6 +165,7 @@ mod tests {
         let network = std::iter::repeat_with(|| events.blocking_recv())
             .find(|e| matches!(e, Some(Event::Network(_))));
         assert!(network.is_some());
+        // SAFETY: `on_power` ignore ses pointeurs.
         unsafe { on_power(std::ptr::null(), PBT_APMRESUMEAUTOMATIC, std::ptr::null()) };
         let event = events.blocking_recv();
         assert!(matches!(event, Some(Event::Resumed)), "{event:?}");

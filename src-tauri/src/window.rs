@@ -12,7 +12,7 @@ use tauri::{
 
 /// Seule fenêtre à qui `capabilities/main.json` ouvre les commandes.
 pub const LABEL: &str = "main";
-const BACKGROUND: Color = Color(20, 20, 20, 255);
+const BACKGROUND: Color = Color(30, 31, 33, 255);
 
 /// Pages que les notifications savent ouvrir. L'interface lit `location.hash`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

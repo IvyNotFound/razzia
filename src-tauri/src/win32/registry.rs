@@ -14,6 +14,7 @@ use windows::{
 pub fn dword(key: &str, name: &str) -> Option<u32> {
     let mut value = 0u32;
     let mut size = size_of::<u32>() as u32;
+    // SAFETY: `value` et `size` vivent pendant l'appel, et `size` est la taille exacte de `value`.
     let status = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
@@ -30,6 +31,7 @@ pub fn dword(key: &str, name: &str) -> Option<u32> {
 
 pub fn string(key: &str, name: &str) -> Option<String> {
     let (key, name) = (HSTRING::from(key), HSTRING::from(name));
+    // SAFETY: Windows écrit au plus `size` octets, et le tampon en contient au moins autant.
     let read = |buffer: Option<*mut u16>, size: &mut u32| unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
@@ -51,6 +53,7 @@ pub fn string(key: &str, name: &str) -> Option<String> {
 
 pub fn set_string(key: &str, name: &str, value: &str) -> Result<()> {
     let wide: Vec<u16> = value.encode_utf16().chain([0]).collect();
+    // SAFETY: `wide` vit pendant l'appel, se termine par un zéro, et sa taille exacte est donnée.
     unsafe {
         RegSetKeyValueW(
             HKEY_CURRENT_USER,
@@ -66,6 +69,7 @@ pub fn set_string(key: &str, name: &str, value: &str) -> Result<()> {
 
 /// Déjà absente : c'est un succès.
 pub fn delete(key: &str, name: &str) -> Result<()> {
+    // SAFETY: les deux chaînes vivent jusqu'à la fin de l'instruction.
     let status =
         unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(key), &HSTRING::from(name)) };
     if status == ERROR_FILE_NOT_FOUND {
@@ -77,5 +81,6 @@ pub fn delete(key: &str, name: &str) -> Result<()> {
 #[cfg(test)]
 pub fn delete_tree(key: &str) -> Result<()> {
     use windows::Win32::System::Registry::RegDeleteTreeW;
+    // SAFETY: la chaîne vit jusqu'à la fin de l'instruction.
     unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(key)) }.ok()
 }
