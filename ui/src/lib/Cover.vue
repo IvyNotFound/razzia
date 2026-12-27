@@ -3,20 +3,31 @@ import { computed, ref, watch } from "vue";
 import type { OfferId, OfferKind } from "../contract/contract";
 import { motif, MOTIF_VIEW } from "./motif";
 
-const props = defineProps<{ id: OfferId; url: string | null; kind?: OfferKind }>();
+/** `whole` : une image en largeur est montrée entière au lieu d'être rognée. */
+const props = defineProps<{ id: OfferId; url: string | null; kind?: OfferKind; whole?: boolean }>();
 const broken = ref(false);
-watch(() => props.url, () => (broken.value = false));
+const wide = ref(false);
+watch(
+  () => props.url,
+  () => (broken.value = wide.value = false),
+);
+function measure(event: Event): void {
+  const image = event.target as HTMLImageElement;
+  wide.value = image.naturalWidth > image.naturalHeight * 1.15;
+}
 const shapes = computed(() => motif(props.id));
 </script>
 
 <template>
-  <span class="cover" aria-hidden="true">
+  <span class="cover" :class="{ wide: wide && whole }" aria-hidden="true">
     <img
       v-if="url && !broken"
       :src="url"
       alt=""
+      loading="lazy"
       decoding="async"
       referrerpolicy="no-referrer"
+      @load="measure"
       @error="broken = true"
     />
     <svg v-else-if="kind === 'mystery'" :viewBox="MOTIF_VIEW" preserveAspectRatio="xMidYMid slice">
@@ -33,8 +44,9 @@ const shapes = computed(() => motif(props.id));
 </template>
 
 <style scoped>
-.cover { display: block; overflow: hidden; background: var(--cover-0); }
+.cover { display: block; flex: none; overflow: hidden; aspect-ratio: 4 / 5; border-radius: 10px; background: var(--cover-0); }
 .cover > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wide > img { object-fit: contain; }
 .t1 { fill: var(--cover-1); }
 .t2 { fill: var(--cover-2); }
 .t3 { fill: var(--cover-3); }

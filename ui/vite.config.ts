@@ -1,8 +1,12 @@
 import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
+
+process.env.TZ ??= "Europe/Paris";
 
 export default defineConfig({
   plugins: [vue()],
   server: { port: 5183, strictPort: true },
-  build: { target: "edge120", cssCodeSplit: false },
+  // Un seul fichier JS et un seul CSS, sans rien d'écrit dans la page : la CSP est stricte.
+  build: { target: "edge120", cssCodeSplit: false, assetsInlineLimit: 0, modulePreload: false },
+  test: { environment: "happy-dom", include: ["test/**/*.test.ts"] },
 });

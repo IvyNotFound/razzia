@@ -1,0 +1,219 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from "vue";
+import type { AppSnapshot, OfferView, StoreId } from "../contract/contract";
+import Cover from "../lib/Cover.vue";
+import Icon from "../lib/Icon.vue";
+import { expiredStores, failureText, needsUser, statusText, STORES, taskText, titleOf } from "../lib/text";
+import { moment, remaining } from "../lib/time";
+import { app, login, openOffer } from "../store";
+
+const props = defineProps<{ snapshot: AppSnapshot }>();
+
+const end = (offer: OfferView): number => (offer.ends_at ? Date.parse(offer.ends_at) : Infinity);
+const tasks = computed(() =>
+  props.snapshot.current.filter((o) => needsUser(o, props.snapshot)).sort((a, b) => end(a) - end(b) || 0),
+);
+const first = computed(() => tasks.value[0]);
+const next = computed(() => tasks.value.slice(1));
+const failed = computed(() => props.snapshot.current.filter((o) => o.state === "failed"));
+const shelf = computed(() =>
+  props.snapshot.current.filter((o) => o.state !== "failed" && !needsUser(o, props.snapshot)),
+);
+const empty = computed(() => props.snapshot.current.length + props.snapshot.upcoming.length === 0);
+
+const list = new Intl.ListFormat("fr-FR");
+const names = (stores: StoreId[]): string => list.format(stores.map((store) => STORES[store].name));
+const notices = computed(() => {
+  const { accounts, failing_stores: failing, phase } = props.snapshot;
+  const found: { text: string; link?: string }[] = [];
+  if (failing.length > 0 && phase !== "offline")
+    found.push({
+      text:
+        failing.length === 1
+          ? `${names(failing)} n’a pas répondu au dernier contrôle. Ses offres peuvent manquer ici, razzia réessaiera au prochain.`
+          : `${names(failing)} n’ont pas répondu au dernier contrôle. Leurs offres peuvent manquer ici, razzia réessaiera au prochain.`,
+    });
+  const expired = expiredStores(props.snapshot).filter(
+    (store) => !tasks.value.some((o) => o.store === store && o.action === "session_expired"),
+  );
+  if (expired.length > 0)
+    found.push({
+      text: `${names(expired)} ${expired.length > 1 ? "ont" : "a"} fermé votre session. razzia n’y ajoute plus rien en attendant.`,
+      link: "Se reconnecter",
+    });
+  if (accounts.every((a) => a.state === "disconnected"))
+    found.push({ text: "Aucune boutique n’est connectée. razzia repère les offres, mais ne peut rien ajouter.", link: "Connecter une boutique" });
+  return found;
+});
+
+const waiting = (offer: OfferView): boolean =>
+  app.pending.has(offer.action === "session_expired" ? `login:${offer.store}` : `open:${offer.id}`);
+
+const root = ref<HTMLElement>();
+async function act(offer: OfferView): Promise<void> {
+  if (waiting(offer)) return;
+  await (offer.action === "session_expired" ? login(offer.store) : openOffer(offer.id));
+  await nextTick();
+  // Le bouton utilisé a pu disparaître : le clavier reprend sur l'action suivante.
+  if (document.activeElement === document.body) (root.value?.querySelector("button") ?? root.value)?.focus();
+}
+</script>
+
+<template>
+  <div ref="root" class="home" tabindex="-1">
+    <h1 class="sr">Accueil</h1>
+
+    <ul v-if="notices.length" class="notices">
+      <li v-for="notice in notices" :key="notice.text">
+        <Icon name="alert" />
+        <p class="prose">{{ notice.text }} <a v-if="notice.link" href="#/comptes">{{ notice.link }}</a></p>
+      </li>
+    </ul>
+
+    <section v-if="first" :key="first.id" class="focus" aria-labelledby="todo">
+      <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" whole />
+      <div>
+        <p class="dim name">{{ titleOf(first) }}</p>
+        <h2 id="todo" class="screen-title">{{ taskText(first).what }}</h2>
+        <p class="todo">{{ taskText(first).todo }}</p>
+        <button class="go" type="button" :aria-disabled="waiting(first)" @click="act(first)">
+          <template v-if="waiting(first)">Fenêtre ouverte</template>
+          <template v-else>{{ taskText(first).button }}<Icon name="open" /></template>
+        </button>
+        <p v-if="first.ends_at" class="dim">
+          Encore {{ remaining(first.ends_at, app.now) }}, jusqu’à {{ moment(first.ends_at, app.now) }}
+        </p>
+        <p v-else class="dim">Date de fin inconnue</p>
+      </div>
+    </section>
+
+    <section v-if="next.length" class="rows aside">
+      <h2 class="section-title">Ensuite</h2>
+      <ul>
+        <li v-for="offer in next" :key="offer.id">
+          <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
+          <div class="text">
+            <h3 class="item-title">{{ titleOf(offer) }}</h3>
+            <p class="dim small">{{ taskText(offer).what }}</p>
+          </div>
+          <span class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
+          <button class="quiet" type="button" :aria-disabled="waiting(offer)" @click="act(offer)">
+            {{ waiting(offer) ? "Fenêtre ouverte" : taskText(offer).button
+            }}<span class="sr"> pour {{ titleOf(offer) }}</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="failed.length" class="rows failed">
+      <h2 class="section-title">Non ajoutés</h2>
+      <ul>
+        <li v-for="offer in failed" :key="offer.id">
+          <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
+          <div v-if="offer.failure" class="text">
+            <h3 class="item-title">{{ titleOf(offer) }}</h3>
+            <p class="small prose">{{ failureText(offer.failure, offer.store).what }}.</p>
+            <p class="dim small prose">{{ failureText(offer.failure, offer.store).todo }}</p>
+          </div>
+          <span class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
+          <button
+            v-if="offer.failure && failureText(offer.failure, offer.store).open"
+            class="quiet"
+            type="button"
+            :aria-disabled="waiting(offer)"
+            @click="act(offer)"
+          >
+            {{ waiting(offer) ? "Fenêtre ouverte" : `Ouvrir ${STORES[offer.store].name}`
+            }}<span class="sr"> pour {{ titleOf(offer) }}</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="shelf.length" class="shelf">
+      <h2 class="section-title">En cours</h2>
+      <ul :style="{ '--n': shelf.length }">
+        <li v-for="offer in shelf" :key="offer.id">
+          <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" whole />
+          <h3 class="item-title" :title="titleOf(offer)">{{ titleOf(offer) }}</h3>
+          <p class="dim small">
+            {{ STORES[offer.store].name }}, {{ offer.ends_at ? `encore ${remaining(offer.ends_at, app.now)}` : "fin inconnue" }}
+          </p>
+          <p class="mark small" :class="statusText(offer, snapshot).icon">
+            <Icon :name="statusText(offer, snapshot).icon" />{{ statusText(offer, snapshot).text }}
+          </p>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="snapshot.upcoming.length" class="rows upcoming" :class="{ aside: shelf.length }">
+      <h2 class="section-title">À venir</h2>
+      <ul>
+        <li v-for="offer in snapshot.upcoming" :key="offer.id">
+          <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
+          <div class="text">
+            <h3 class="item-title">{{ titleOf(offer) }}</h3>
+            <p class="dim small">
+              {{ STORES[offer.store].name }}{{ offer.starts_at ? `, dès ${moment(offer.starts_at, app.now)}` : ", date inconnue" }}
+            </p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="empty" class="empty">
+      <div class="slots" aria-hidden="true"><i /><i /><i /></div>
+      <h2 class="screen-title">Aucun jeu offert en ce moment</h2>
+      <p class="dim prose">Dès qu’un jeu payant devient gratuit à conserver sur Epic, GOG ou Steam, il apparaît ici.</p>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem clamp(2rem, 4vw, 5rem); align-items: start; outline: none; }
+
+.notices { display: grid; gap: 0.6rem; }
+.notices li { display: flex; gap: 0.7rem; }
+.notices .icon { margin-top: 0.17em; }
+
+.focus {
+  display: grid;
+  grid-template-columns: clamp(12rem, 19vw, 24rem) minmax(0, 1fr);
+  gap: clamp(1.6rem, 2.6vw, 3.6rem);
+  align-items: center;
+  animation: arrive 0.22s ease-out;
+}
+@keyframes arrive { from { opacity: 0; translate: 0 10px; } }
+.name { overflow-wrap: anywhere; }
+.focus h2 { margin: 0.35rem 0 0.7rem; }
+.todo { max-width: 44ch; font-size: 1.07rem; text-wrap: pretty; }
+.go { margin: 1.4rem 0 1rem; }
+
+.rows li { display: flex; align-items: center; gap: 1rem; padding: 0.42rem 0; }
+.thumb { width: 2.9rem; border-radius: 6px; }
+.text { flex: 1; min-width: 0; }
+.rows .quiet { min-width: 8.6rem; }
+.left { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.failed { max-width: 62rem; }
+.failed li { padding: 0.7rem 0; }
+
+.shelf ul { display: grid; max-width: calc(var(--n) * clamp(14.5rem, 17vw, 22rem)); grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1.6rem clamp(1rem, 1.6vw, 2rem); }
+.shelf h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 0.8rem; font-size: 1.14rem; }
+.mark { display: flex; align-items: baseline; gap: 0.45rem; margin-top: 0.45rem; }
+.mark .icon { position: relative; top: 0.17em; }
+.mark.check .icon, .mark.spin .icon { color: var(--accent); }
+
+.slots { display: flex; gap: 1rem; margin-bottom: 1.8rem; }
+.slots i { width: clamp(6rem, 9vw, 11rem); aspect-ratio: 4 / 5; border: 1.5px dashed var(--lift-2); border-radius: 10px; }
+.empty p { margin-top: 0.7rem; }
+
+@media (min-width: 1700px) {
+  .home { grid-template-columns: minmax(0, 1fr) 25rem; }
+  .home:has(.aside .quiet) { grid-template-columns: minmax(0, 1fr) 33rem; }
+  .home > * { grid-column: 1 / -1; }
+  .focus:has(+ .aside), .shelf:has(+ .aside) { grid-column: 1; }
+  .aside { grid-column: 2; }
+  .thumb { width: 3.8rem; border-radius: 8px; }
+  .rows li { padding: 0.6rem 0; }
+}
+</style>
