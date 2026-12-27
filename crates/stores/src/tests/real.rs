@@ -421,6 +421,10 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
         ),
         // « TRY » reste la livre turque hors du bouton exact.
         (
+            "bouton voisin du prix",
+            format!("{z}<p><button>TRY AGAIN</button></p>"),
+        ),
+        (
             "TRY devant",
             format!("{z}<p>Aide</p><p><button>TRY 49</button></p>"),
         ),
