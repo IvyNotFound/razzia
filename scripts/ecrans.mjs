@@ -112,6 +112,7 @@ const invoke = (page, command, args = {}) =>
 
 async function commands(page) {
   const offer = await page.js("window.__TAURI_INTERNALS__.invoke('get_snapshot').then(s => s.current[0].id)");
+  const steam = await page.js("window.__TAURI_INTERNALS__.invoke('get_snapshot').then(s => s.current.find(o => o.store === 'steam').id)");
   const settings = await page.js("window.__TAURI_INTERNALS__.invoke('get_snapshot').then(s => s.settings)");
   const pause = await page.js("document.body.innerText");
 
@@ -129,6 +130,7 @@ async function commands(page) {
     ["login", { store: "epic" }],
     ["save_settings", { settings }],
     ["open_offer", { offer }],
+    ["mark_owned", { offer: steam }],
   ]) {
     const answer = await invoke(page, command, args);
     check(`${command} répond`, answer === "ok", answer);
