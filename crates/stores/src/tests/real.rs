@@ -202,7 +202,7 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
             "barré par le style",
             format!("{z}<p style='text-decoration:line-through'>13,49 €</p>"),
         ),
-        ("seul et barré", "<p>Jeu</p><s>0,00 €</s>".into()),
+        ("seul et barré", "<p>Jeu</p><p><s>0,00 €</s></p>".into()),
         (
             "barré transparent",
             format!("{z}<p style='text-decoration:line-through transparent'>8,99 €</p>"),
@@ -359,6 +359,32 @@ fn shadow(before: &str, script: &str, mode: &str) -> String {
     format!(
         "{before}<div id=h></div><script>const a=h.attachShadow({{mode:'{mode}'}});{script}</script>"
     )
+}
+
+/// « Tout accepter » d'un bandeau n'est pas un texte à accepter : l'un se réessaie, l'autre non.
+#[tokio::test(flavor = "multi_thread")]
+async fn cookie_buttons_and_terms_are_counted_apart() {
+    let lab = Lab::new("boutons");
+    let banner = |attribute: &str| format!("<div {attribute}><button>Tout accepter</button></div>");
+    for (i, (extra, cookies, asks)) in [
+        (banner("id=onetrust-banner-sdk"), 1, 0),
+        (banner("class=CookieBanner"), 1, 0),
+        (banner("class=conditions"), 0, 1),
+        (String::new(), 0, 0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let body = format!("<p>Jeu</p><p>0,00 €</p>{extra}");
+        let (seen, _) = order(&lab, &format!("/b{i}/purchase"), "Jeu", &body).await;
+        let seen = serde_json::to_value(seen).unwrap();
+        assert_eq!(
+            (&seen["cookies"], &seen["asks"]),
+            (&json!(cookies), &json!(asks)),
+            "{extra}"
+        );
+    }
+    lab.done().await;
 }
 
 /// La lecture d'un composant fermé ajoute puis retire un élément : la page doit rester intacte.
