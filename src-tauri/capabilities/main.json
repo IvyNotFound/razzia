@@ -12,6 +12,7 @@
     "allow-login",
     "allow-logout",
     "allow-open-offer",
+    "allow-mark-owned",
     "allow-save-settings",
     "core:event:allow-listen",
     "core:event:allow-unlisten"

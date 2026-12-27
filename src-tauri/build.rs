@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "login",
     "logout",
     "open_offer",
+    "mark_owned",
     "save_settings",
 ];
 

@@ -1,5 +1,5 @@
 // Parcourt l'interface dans la vraie fenêtre WebView2 du build release, sous la CSP livrée, avec
-// FakeApi : `node scripts/ecrans.mjs [dossier de captures]`. Données jetables, aucun accès aux boutiques.
+// FakeApi (sans droits administrateur, sinon WebView2 refuse le débogage) : `node scripts/ecrans.mjs [dossier de captures]`. Données jetables, aucun accès aux boutiques.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -99,6 +99,8 @@ async function open(scenario) {
     };
     return { js, screen, close };
   } catch (error) {
+    const log = path.join(data, "journaux/razzia.log");
+    console.log(fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "aucun journal");
     await close();
     throw error;
   }
