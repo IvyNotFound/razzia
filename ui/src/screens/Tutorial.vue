@@ -269,8 +269,6 @@ dd .icon { color: var(--accent); }
 
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin-top: 1.8rem; }
 .buttons .quiet { padding: 0.7rem 1.3rem; font-size: 1.07rem; }
-.plain { padding: 0.5rem 0.7rem; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--dim); }
-.plain:hover { color: var(--text); }
 
 @media (max-width: 700px) {
   .step.pictured, ol { grid-template-columns: minmax(0, 1fr); }

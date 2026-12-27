@@ -1,0 +1,64 @@
+//! `AppApi` exposée à la fenêtre locale. L'accès est décidé par `capabilities/main.json`,
+//! et vérifié dans `isolation.rs`.
+
+use razzia_contracts::{
+    api::{ApiError, AppApi, AppSnapshot, History, Settings},
+    offer::{OfferId, StoreId},
+};
+use std::sync::Arc;
+use tauri::{Builder, Runtime, State};
+
+type Api<'a> = State<'a, Arc<dyn AppApi>>;
+
+pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![
+        get_snapshot,
+        get_history,
+        check_now,
+        set_paused,
+        login,
+        logout,
+        open_offer,
+        save_settings,
+    ])
+}
+
+#[tauri::command]
+async fn get_snapshot(api: Api<'_>) -> Result<AppSnapshot, ApiError> {
+    api.get_snapshot().await
+}
+
+#[tauri::command]
+async fn get_history(api: Api<'_>) -> Result<History, ApiError> {
+    api.get_history().await
+}
+
+#[tauri::command]
+async fn check_now(api: Api<'_>) -> Result<(), ApiError> {
+    api.check_now().await
+}
+
+#[tauri::command]
+async fn set_paused(api: Api<'_>, paused: bool) -> Result<(), ApiError> {
+    api.set_paused(paused).await
+}
+
+#[tauri::command]
+async fn login(api: Api<'_>, store: StoreId) -> Result<(), ApiError> {
+    api.login(store).await
+}
+
+#[tauri::command]
+async fn logout(api: Api<'_>, store: StoreId) -> Result<(), ApiError> {
+    api.logout(store).await
+}
+
+#[tauri::command]
+async fn open_offer(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
+    api.open_offer(offer).await
+}
+
+#[tauri::command]
+async fn save_settings(api: Api<'_>, settings: Settings) -> Result<(), ApiError> {
+    api.save_settings(settings).await
+}

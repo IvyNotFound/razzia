@@ -30,6 +30,9 @@ pub enum StoreError {
     StoreChanged { what: &'static str },
     #[error("fermé par l'utilisateur")]
     ClosedByUser,
+    /// Renvoyé par [`Store::login`] : Google refuse parfois les webviews. Ne pas contourner.
+    #[error("connexion refusée par le fournisseur d'identité")]
+    LoginRefused,
     #[error("erreur interne : {0}")]
     Internal(&'static str),
 }

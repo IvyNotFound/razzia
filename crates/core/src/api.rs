@@ -25,6 +25,7 @@ fn api_error(e: StoreError) -> ApiError {
     match e {
         StoreError::Network => ApiError::Offline,
         StoreError::ClosedByUser => ApiError::ClosedByUser,
+        StoreError::LoginRefused => ApiError::LoginRefused,
         StoreError::StoreChanged { .. } => ApiError::StoreChanged,
         StoreError::Action(_) | StoreError::Internal(_) => ApiError::Internal,
     }
@@ -94,11 +95,16 @@ impl Engine {
         Ok(())
     }
 
+    /// Un contrôle complet part aussitôt : la connexion prouve que le réseau répond.
     fn connected(&self, store: StoreId) -> Result<(), DbError> {
-        self.db
-            .set_account(store, AccountState::Connected, self.clock.now())?;
+        let now = self.clock.now();
+        self.db.set_account(store, AccountState::Connected, now)?;
         self.release_expired_session(store)?;
-        self.state().known.insert(store);
+        {
+            let mut s = self.state();
+            s.full = true;
+            s.hold_until = s.hold_until.min(now);
+        }
         self.wake.notify_one();
         Ok(())
     }
@@ -252,6 +258,38 @@ impl AppApi for Engine {
         drop(window);
         self.publish();
         result
+    }
+
+    async fn mark_owned(&self, offer: OfferId) -> Result<(), ApiError> {
+        let load = || self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer);
+        let store = load()?.offer.store;
+        // Une tentative tient ce verrou du début à la fin. Une boutique peut ne pas avoir de
+        // connecteur : aucune tentative n'y est possible.
+        let _lock = match self.stores.get(&store) {
+            Some(slot) => Some(slot.lock.try_lock().map_err(|_| ApiError::Busy)?),
+            None => None,
+        };
+        let known = load()?;
+        let connected = self
+            .db
+            .account(store)?
+            .is_some_and(|(state, _)| state == AccountState::Connected);
+        match known.state {
+            // Interrompue par un arrêt brutal, pas encore reprise.
+            OfferState::Claiming => return Err(ApiError::Busy),
+            OfferState::Acquired | OfferState::AlreadyOwned => return Ok(()),
+            _ if known.offer.kind == OfferKind::Mystery
+                || (connected && self.mode(store) != StoreMode::Notify) =>
+            {
+                return Err(ApiError::Internal);
+            }
+            _ => {}
+        }
+        let now = self.clock.now();
+        self.db
+            .transition(&offer, Next::AlreadyOwned, Some("declared"), now)?;
+        self.publish();
+        Ok(())
     }
 
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {

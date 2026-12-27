@@ -18,7 +18,7 @@ export type ActionReason = "session_expired" | "captcha" | "two_factor" | "accep
 /**
  * L'interface traduit ces codes en « ce qui s'est passé, quoi faire ».
  */
-export type ApiError = "offline" | "busy" | "unknown_offer" | "invalid_settings" | "closed_by_user" | "store_changed" | "storage" | "internal";
+export type ApiError = "offline" | "busy" | "unknown_offer" | "invalid_settings" | "closed_by_user" | "login_refused" | "store_changed" | "storage" | "internal";
 
 export type AppSnapshot = { phase: Phase, last_check_at: string | null, next_check_at: string | null, 
 /**

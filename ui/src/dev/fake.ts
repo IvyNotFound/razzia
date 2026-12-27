@@ -121,6 +121,13 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       await wait();
       change(() => Object.assign(offer, { state: "acquired", action: null, failure: null }));
     }),
+    markOwned: command("mark_owned", (id: string) => {
+      const offer = snapshot.current.find((o) => o.id === id);
+      if (!offer) throw "unknown_offer" satisfies ApiError;
+      const connected = account(offer.store)?.state === "connected";
+      if (connected && snapshot.settings.modes[offer.store] !== "notify") throw "internal" satisfies ApiError;
+      change(() => Object.assign(offer, { state: "already_owned", action: null, failure: null }));
+    }),
     saveSettings: command("save_settings", (settings: AppSnapshot["settings"]) => change(() => (snapshot.settings = settings))),
   };
 }
