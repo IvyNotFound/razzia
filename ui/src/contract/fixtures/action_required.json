@@ -144,6 +144,22 @@
         "state": "action_required",
         "store": "epic",
         "title": "Petite Forge"
+      },
+      {
+        "action": "accept_terms",
+        "cover_url": null,
+        "ends_at": "2026-12-31T16:00:00Z",
+        "failure": null,
+        "id": "epic:le-dernier-tram",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "action_required",
+        "store": "epic",
+        "title": "Le Dernier Tram"
       }
     ],
     "dry_run": false,

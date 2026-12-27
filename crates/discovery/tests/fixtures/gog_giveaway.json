@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "endDate": "2026-12-28T16:00:59.000+02:00",
+    "product": {
+      "id": "1207659803",
+      "title": "Memoria",
+      "slug": "memoria",
+      "productType": "game",
+      "coverVertical": "https://images.gog-statics.com/7c75d563b0f0c7da743a8ca199b3401e185a37a2ad0902b30ba36177a8f02e2f.jpg",
+      "coverHorizontal": "https://images.gog-statics.com/8cd8ee0340dc6ef06126ad97dadeb91206fde33fadc1371f26fe917c1e76d3e3.png",
+      "price": {
+        "finalMoney": {
+          "amount": "1.99",
+          "currency": "EUR",
+          "discount": "18.00"
+        },
+        "baseMoney": {
+          "amount": "19.99",
+          "currency": "EUR"
+        }
+      }
+    }
+  }
+}

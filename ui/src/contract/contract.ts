@@ -13,7 +13,7 @@ export type AccountView = { store: StoreId, state: AccountState, checked_at: str
  */
 busy: boolean, };
 
-export type ActionReason = "session_expired" | "captcha" | "two_factor" | "check_possession" | "marketing_opt_out";
+export type ActionReason = "session_expired" | "captcha" | "two_factor" | "accept_terms" | "check_possession" | "marketing_opt_out";
 
 /**
  * L'interface traduit ces codes en « ce qui s'est passé, quoi faire ».
