@@ -11,7 +11,7 @@ use crate::{
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use razzia_contracts::{
-    money::Money,
+    money::{Money, is_exactly_zero},
     offer::{ActionReason, FailureReason, Offer, StoreId},
     proof::{FreeProof, is_epic_withdrawal_waiver},
     store::*,
@@ -86,13 +86,15 @@ macro_rules! order {
     () => {
         r#"
 const private = /wallet|solde|carte|card|paypal|visa|mastercard|paiement|payment|récompense|reward|@/i;
-const lines = document.body.innerText.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(l => l && !private.test(l));
+const priced = l => /\d/.test(l) && /[€$£]|EUR|USD|GBP/.test(l);
+const all = document.body.innerText.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const lines = all.filter(l => !private.test(l));
 const finals = [...document.querySelectorAll('button')].filter(b => text(b) === ARGS.button);
 const order = {
     offers: location.pathname.endsWith('/purchase') ? new URLSearchParams(location.search).getAll('offers') : [],
     titled: lines.includes(ARGS.title),
-    amounts: lines.filter(l => /\d/.test(l) && /[€$£]|EUR|USD|GBP/.test(l)).map(l => l.slice(0, 60)),
-    totals: lines.flatMap((l, i) => /^total\b/i.test(l) ? [(l.replace(/^total\s*:?\s*/i, '') || lines[i + 1] || '').slice(0, 60)] : []),
+    amounts: lines.filter(priced).map(l => l.slice(0, 60)),
+    unread: all.filter(l => private.test(l) && priced(l)).length,
     buttons: finals.length,
     enabled: finals.length === 1 && !finals[0].disabled,
     boxes: document.querySelectorAll('input[type=checkbox]').length,
@@ -150,7 +152,7 @@ accepts[0].click();
 return true;"#
 );
 
-const DONE_JS: &str = r#"return !location.pathname.endsWith('/purchase') || /merci|ajouté à votre bibliothèque/i.test(document.body.innerText);"#;
+pub(crate) const DONE_JS: &str = r#"return !location.pathname.endsWith('/purchase') || /merci|ajouté à votre bibliothèque/i.test(document.body.innerText);"#;
 
 #[derive(Deserialize)]
 struct Session {
@@ -320,24 +322,25 @@ pub(crate) struct Order {
     offers: Vec<String>,
     titled: bool,
     amounts: Vec<String>,
-    totals: Vec<String>,
+    /// Montants écartés sans être lus, car liés à un moyen de paiement.
+    unread: u32,
     buttons: u32,
     enabled: bool,
     boxes: u32,
 }
 
 impl Order {
-    /// Texte brut à soumettre au garde. Un seul total, et aucun autre montant à payer sur la
-    /// page : sinon c'est ce montant qui est rendu, et le garde refuse.
+    /// Texte brut à soumettre au garde. La page n'affiche qu'un montant, sans le mot « total » :
+    /// un seul montant non nul suffit donc à refuser, et c'est lui qui est rendu.
     fn total(&self) -> Option<String> {
-        let [total] = self.totals.as_slice() else {
+        if self.unread != 0 {
             return None;
-        };
-        let other = self
-            .amounts
+        }
+        self.amounts
             .iter()
-            .find(|a| a.chars().any(|c| ('1'..='9').contains(&c)));
-        Some(other.unwrap_or(total).clone())
+            .find(|a| !is_exactly_zero(a))
+            .or(self.amounts.first())
+            .cloned()
     }
 }
 
@@ -576,7 +579,7 @@ impl Connector for Epic {
         let args = json!({ "title": gift.title, "button": FINAL_BUTTON });
         let order: Order = tab
             .read("bouton de commande", args.clone(), ORDER_JS, |o: &Order| {
-                o.enabled && !o.totals.is_empty()
+                o.enabled && !o.amounts.is_empty()
             })
             .await?;
         if order.offers != [format!("1-{}", gift.claim_ref)] || !order.titled {

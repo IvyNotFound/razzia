@@ -5,6 +5,22 @@ use razzia_contracts::money::Money;
 const SLUG: &str = "jeu-1a2b3c";
 const REF: &str = "aaaa-bbbb";
 
+/// Texte public d'Epic, relevé sur la page de commande le 2026-12-27.
+const TITLE: &str = "Informations sur le droit de rétractation";
+const BODY: &str = "En sélectionnant « J'accepte », vous donnez votre consentement à la livraison immédiate ou l'accès au contenu numérique ou à l'abonnement que vous achetez. Ce faisant, vous perdrez votre droit de résiliation de 14 jours accordé par la loi, dès que la livraison ou l'accès se produit. Cela n'affecte aucun droit contractuel exprès que vous pourriez autrement avoir.";
+
+fn content() -> String {
+    format!(r#"{BODY} <a href="https://www.epicgames.com/x" target="_blank">En savoir plus</a>"#)
+}
+
+/// Fenêtre affichée après le clic. Sa forme exacte n'a pas encore été relevée.
+fn dialog(body: &str) -> Value {
+    json!({ "dialog": {
+        "accepts": 1, "boxes": 0, "buttons": ["Annuler", "J'accepte"],
+        "text": format!("{TITLE}\n\n{body} En savoir plus\n\nAnnuler\nJ'accepte"),
+    }})
+}
+
 fn edit(mut v: Value, changes: Value) -> Value {
     for (key, value) in changes.as_object().unwrap() {
         v[key] = value.clone();
@@ -48,7 +64,7 @@ fn order(changes: Value) -> Value {
     edit(
         json!({
             "offers": [format!("1-{REF}")], "titled": true,
-            "amounts": ["0,00 €", "0,00 €"], "totals": ["0,00 €"],
+            "amounts": ["0,00 €"], "unread": 0,
             "buttons": 1, "enabled": true, "boxes": 0,
         }),
         changes,
@@ -66,10 +82,11 @@ fn bench() -> Bench<Epic> {
     b.value(SESSION_JS, json!({ "nav": "true", "root": true }));
     b.value(PRODUCT_JS, product(json!({})));
     b.value(ORDER_JS, order(json!({})));
-    b.value(WAIVER_JS, json!({ "title": "Autre", "content": "Autre" }));
+    b.value(WAIVER_JS, json!({ "title": TITLE, "content": content() }));
     b.value(CLICK_JS, json!(true));
     b.value(DIALOG_JS, json!({ "dialog": null }));
     b.value(ACCEPT_JS, json!(true));
+    b.value(DONE_JS, json!(false));
     *b.guard.offer.lock().unwrap() = Some(game());
     b
 }
@@ -196,11 +213,12 @@ async fn ownership_is_read_on_the_product_button() {
     assert_eq!(b.count(CLICK_JS), 0);
 }
 
-/// Le texte réel n'est pas dans le dépôt : ici, tout texte est donc inconnu.
 #[tokio::test(start_paused = true)]
 async fn unknown_terms_stop_before_the_guard() {
     let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
     let b = bench();
+    let more = format!("{} Vous serez débité.", content());
+    b.value(WAIVER_JS, json!({ "title": TITLE, "content": more }));
     assert_eq!(b.claim(&game()).await, terms);
     b.value(WAIVER_JS, json!({ "title": null, "content": null }));
     assert_eq!(b.claim(&game()).await, terms);
@@ -227,7 +245,7 @@ async fn the_order_must_be_for_the_confirmed_offer() {
         assert_eq!(b.claim(&game()).await, mismatch, "{page}");
         assert_eq!(b.count(CLICK_JS), 0);
     }
-    for page in [json!({ "enabled": false }), json!({ "totals": [] })] {
+    for page in [json!({ "enabled": false }), json!({ "amounts": [] })] {
         let b = bench();
         b.value(ORDER_JS, order(page.clone()));
         let out = b.claim(&game()).await;
@@ -295,4 +313,87 @@ async fn disconnected_needs_two_signs() {
         let out = b.shop.session(&account).await;
         assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_zero_order_is_clicked_once_then_the_known_waiver_accepted() {
+    let b = bench();
+    b.set(
+        DIALOG_JS,
+        [
+            Reply::Value(json!({ "dialog": null })),
+            Reply::Value(dialog(BODY)),
+        ],
+    );
+    b.set(
+        DONE_JS,
+        [Reply::Value(json!(false)), Reply::Value(json!(true))],
+    );
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(b.count(CLICK_JS), 1);
+    assert_eq!(b.count(ACCEPT_JS), 1);
+    let order = format!("https://store.epicgames.com/purchase?offers=1-{REF}");
+    assert_eq!(b.visited().last(), Some(&order));
+}
+
+#[tokio::test(start_paused = true)]
+async fn another_window_after_the_click_is_never_accepted() {
+    let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
+    let with = |changes| json!({ "dialog": edit(dialog(BODY)["dialog"].clone(), changes) });
+    for window in [
+        dialog("Vous acceptez d'être débité de 8,99 €."),
+        dialog(&format!("{BODY} Et de recevoir des offres.")),
+        with(json!({ "boxes": 1 })),
+        with(json!({ "accepts": 2 })),
+        with(json!({ "buttons": ["J'accepte"] })),
+        with(json!({ "text": "" })),
+    ] {
+        let b = bench();
+        b.value(DIALOG_JS, window.clone());
+        assert_eq!(b.claim(&game()).await, terms, "{window}");
+        assert_eq!(b.count(CLICK_JS), 1);
+        assert_eq!(b.count(ACCEPT_JS), 0, "{window}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_captcha_after_the_click_stops_there() {
+    let b = bench();
+    let captcha = page("store.epicgames.com", json!({ "captcha": true }));
+    b.set(DIALOG_JS, [captcha]);
+    let out = b.claim(&game()).await;
+    assert_eq!(out, Err(StoreError::Action(ActionReason::Captcha)));
+    assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 0));
+}
+
+#[tokio::test(start_paused = true)]
+async fn anything_but_a_zero_total_is_refused() {
+    let (paid, unreadable) = (FailureReason::TotalNotZero, FailureReason::TotalUnreadable);
+    for (page, reason) in [
+        (json!({ "amounts": ["4,49 €"] }), paid),
+        (json!({ "amounts": ["0,00 €", "4,49 €"] }), paid),
+        (json!({ "amounts": ["0,00 €", "0,00 €/mois 1"] }), paid),
+        (json!({ "amounts": ["O,OO €"] }), unreadable),
+        (json!({ "unread": 1 }), unreadable),
+    ] {
+        let b = bench();
+        b.value(ORDER_JS, order(page.clone()));
+        assert_eq!(b.claim(&game()).await, stopped(reason), "{page}");
+        assert_eq!(b.count(CLICK_JS), 0, "{page}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refusal_or_a_changed_order_never_goes_further() {
+    let mut b = bench();
+    b.guard.dry_run = true;
+    let out = b.claim(&game()).await;
+    assert_eq!(out, Ok(ClaimOutcome::Stopped(Refusal::DryRun)));
+    assert_eq!(b.count(CLICK_JS), 0);
+
+    let b = bench();
+    b.value(CLICK_JS, json!(false));
+    let out = b.claim(&game()).await;
+    assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
+    assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 0));
 }
