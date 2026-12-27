@@ -1,0 +1,18 @@
+<script setup lang="ts">
+const PATHS = {
+  check: "M3.5 8.5l3 3 6-7",
+  clock: "M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM8 5v3.2l2 1.4",
+  refresh: "M13.2 8A5.2 5.2 0 1 1 11.4 4M11.6 1.6V4.4H8.8",
+  open: "M9.2 3h3.8v3.8M13 3L7.6 8.4M11 9.6V13H3V5h3.4",
+  alert: "M8 2.4L14.2 13H1.8zM8 6.4v3M8 11.1v.2",
+} as const;
+defineProps<{ name: keyof typeof PATHS }>();
+</script>
+
+<template>
+  <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path :d="PATHS[name]" /></svg>
+</template>
+
+<style scoped>
+.icon { flex: none; width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.5; }
+</style>
