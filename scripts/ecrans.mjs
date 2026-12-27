@@ -79,8 +79,12 @@ async function open(scenario) {
     await send("Page.addScriptToEvaluateOnNewDocument", {
       source: "window.__csp = []; addEventListener('securitypolicyviolation', e => __csp.push(e.violatedDirective + ' ' + e.blockedURI));",
     });
+    // Affichage normal d'abord, tel que l'utilisateur le voit : recharger une page encore vide annulerait
+    // son ouverture.
+    const shown = () => js("location.host === 'tauri.localhost' && document.readyState === 'complete' && !!document.querySelector('main h1')").catch(() => false);
+    await until("première ouverture", shown);
     await send("Page.reload");
-    await until("premier écran", () => js("!!window.__csp && !!document.querySelector('main h1')").catch(() => false));
+    await until("premier écran", () => js("!!window.__csp").catch(() => false).then((ok) => ok && shown()));
 
     const screen = async (name) => {
       await sleep(300); // animations d'entrée
