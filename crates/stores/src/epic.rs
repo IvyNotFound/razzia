@@ -132,7 +132,6 @@ const wording = /^(?:sous|total|prix|montant|reste|pay|paiement|somme|solde|cart
 const account = /^\p{L}{4,}[\p{L}\p{N}_-]*$/u;
 const email = /^[a-z0-9][a-z0-9._+-]*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
 const copyright = /^(?:copyright\s*)?©\s*(?:19|20)\d\d(?:\s*[-–]\s*(?:19|20)\d\d)?(?![\p{N}.]|,\p{N})\P{N}*$/iu;
-const zero = /^0(?:[.,](?:00|--))?\s?(?:€|EUR)$/;
 // Une ligne faite de plusieurs éléments collés n'est pas un nom : `Sous-total` et `12` se
 // lisent « Sous-total12 ». Chaque texte de la page est donc aussi relevé séparément.
 const alone = new Set();
@@ -143,7 +142,7 @@ for (const root of roots) {
 const near = (i, test) => [lines[i - 1], lines[i + 1]].some(l => l !== undefined && test(l));
 const known = (line, i) => {
     if (money.test(line) || wording.test(lines[i - 1] ?? '')) return false;
-    if (line === title) return !/\d[.,]\d/.test(line) && !near(i, l => money.test(l) && !zero.test(l));
+    if (line === title) return !/\d[.,]\d/.test(line);
     if (near(i, l => money.test(l))) return false;
     return copyright.test(line) || (alone.has(line) && (email.test(line) || (account.test(line) && !wording.test(line))));
 };
@@ -183,7 +182,6 @@ for (const e of every) {
     }
     if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
         && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd('champ');
-    if (e.localName === 'ol' && shown(e, 0) && money.test(e.textContent)) odd('pseudo');
     if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd('replie');
     if (e.localName === 'img' && money.test(e.alt)) odd('dessin');
     if (e.localName === 'canvas' && shown(e, 0)) odd('dessin');

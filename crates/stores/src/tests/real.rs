@@ -363,7 +363,7 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
         ),
         (
             "libellé inconnu collé",
-            format!("{z}<p><span>Quelconque</span><span>12</span></p>"),
+            format!("{z}<p>Aide</p><p><span>Quelconque</span><span>12</span></p>"),
         ),
         (
             "libellé inconnu, € dessous",
@@ -1172,7 +1172,8 @@ async fn the_whole_epic_path_clicks_and_accepts_once() {
 /// « merci » dans « commerciales », puis un vrai message déjà affiché avant le clic.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_word_on_the_page_shortens_the_wait_for_the_waiver() {
-    let extra = "<p>Conditions commerciales</p><p>Merci pour votre confiance</p><p>Merci !</p>";
+    let extra = "<p>Conditions commerciales</p><p>Merci pour votre confiance</p><p>Merci !</p>
+        <script>addEventListener('click', () => document.body.insertAdjacentHTML('beforeend', '<p>Offres commerciales</p>'))</script>";
     let path = Path {
         name: "attente",
         extra,
