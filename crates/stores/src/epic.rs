@@ -167,7 +167,6 @@ for (const e of every) {
     }
     if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
         && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd('champ');
-    if (e.localName === 'text' && digit.test(e.textContent)) odd('dessin');
     if (e.localName === 'canvas' && shown(e, 0)) odd('dessin');
     if (opaque(e)) odd('ferme');
 }
