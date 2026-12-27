@@ -1,13 +1,14 @@
 // Parcourt l'interface dans la vraie fenêtre WebView2 du build release, sous la CSP livrée, avec
-// FakeApi (sans droits administrateur, sinon WebView2 refuse le débogage) : `node scripts/ecrans.mjs [dossier de captures]`. Données jetables, aucun accès aux boutiques.
-import { execFileSync, spawn } from "node:child_process";
+// FakeApi : `node scripts/ecrans.mjs [dossier de captures]`. Données jetables, aucun accès aux boutiques.
+// À lancer sur un vrai poste : sur la machine de CI, WebView2 n'ouvre pas son port de débogage.
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const EXE = process.env.RAZZIA_EXE ?? path.join(import.meta.dirname, "../target/release/razzia.exe");
+const EXE = path.join(import.meta.dirname, "../target/release/razzia.exe");
 const SHOTS = process.argv[2];
 const SCENARIOS = ["active", "action_required", "failures", "checking", "claiming", "paused", "offline", "empty", "crowded", "onboarding"];
 const failures = [];
@@ -101,8 +102,6 @@ async function open(scenario) {
   } catch (error) {
     const log = path.join(data, "journaux/razzia.log");
     console.log(fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "aucun journal");
-    const list = `Get-CimInstance Win32_Process -Filter "ParentProcessId = ${child.pid}" | ForEach-Object CommandLine`;
-    console.log(execFileSync("powershell", ["-NoProfile", "-Command", list], { encoding: "utf8" }));
     await close();
     throw error;
   }

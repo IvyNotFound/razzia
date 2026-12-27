@@ -111,14 +111,6 @@ jobs:
         run: ./scripts/installateur.ps1
       - name: Cycle de vie et budgets
         run: ./scripts/budgets.ps1 -SansDurees
-      - name: Écrans dans la vraie fenêtre
-        # La machine de CI est administratrice, et WebView2 refuse le débogage à un programme
-        # d'intégrité élevée : la copie d'essai tourne au niveau d'un utilisateur normal.
-        run: |
-          Copy-Item target/release/razzia.exe target/release/razzia-essai.exe
-          icacls target\release\razzia-essai.exe /setintegritylevel medium
-          $env:RAZZIA_EXE = "$PWD\target\release\razzia-essai.exe"
-          node scripts/ecrans.mjs
       # Machine jetable : c'est ici que l'installation est essayée pour de vrai.
       - name: Installer, lancer, désinstaller
         run: ./scripts/essai-installateur.ps1 -Installateur (Get-Item target/release/bundle/nsis/*-setup.exe).FullName
