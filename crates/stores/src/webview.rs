@@ -5,7 +5,7 @@
 
 use crate::{
     filter,
-    tab::{Browser, Page, Site, View},
+    tab::{Browser, Page, Site, View, without_fragment},
 };
 use async_trait::async_trait;
 use razzia_contracts::{offer::AccountId, store::StoreError};
@@ -96,7 +96,8 @@ struct Shared {
 impl Shared {
     fn allows_request(&self, url: &str) -> bool {
         let refused = self.refused.lock().unwrap_or_else(|e| e.into_inner());
-        self.site.allows_request(url) && !refused.contains(url)
+        let known = Url::parse(url).is_ok_and(|url| refused.contains(&without_fragment(&url)));
+        self.site.allows_request(url) && !known
     }
 }
 
@@ -146,7 +147,7 @@ fn builder<'a>(
             let ok = url.as_str() == "about:blank" || site.allows(url);
             if !ok {
                 let mut refused = nav.refused.lock().unwrap_or_else(|e| e.into_inner());
-                refused.insert(url.as_str().to_owned());
+                refused.insert(without_fragment(url));
                 tracing::debug!(
                     store = site.store.as_str(),
                     host = url.host_str(),
@@ -168,6 +169,20 @@ fn blank() -> Url {
 pub(crate) static ALIVE: Mutex<Vec<(PathBuf, std::sync::Weak<dyn Send + Sync>)>> =
     Mutex::new(Vec::new());
 
+/// Pannes provoquées par les tests, par profil.
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fault {
+    /// Le filtre ne s'installe pas.
+    Install,
+    /// La réponse 403 ne peut pas être créée.
+    Refusal,
+}
+
+#[cfg(test)]
+pub(crate) static FAULTS: Mutex<std::collections::BTreeMap<PathBuf, Fault>> =
+    Mutex::new(std::collections::BTreeMap::new());
+
 /// Vrai si le filtre est en place. Sans lui, la fenêtre ne doit rien charger.
 fn guard_requests(window: &WebviewWindow, shared: &Arc<Shared>) -> bool {
     let (tx, rx) = mpsc::channel();
@@ -178,8 +193,30 @@ fn guard_requests(window: &WebviewWindow, shared: &Arc<Shared>) -> bool {
         let entry = (shared.profile.clone(), Arc::downgrade(&probe));
         ALIVE.lock().unwrap_or_else(|e| e.into_inner()).push(entry);
     }
+    #[cfg(test)]
+    let fault = FAULTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&shared.profile)
+        .copied();
+    let doomed = window.clone();
     let asked = window.with_webview(move |webview| {
-        let done = filter::install(&webview, move |url| shared.allows_request(url));
+        #[cfg(test)]
+        if fault == Some(Fault::Install) {
+            let _ = tx.send(false);
+            return;
+        }
+        let refusal = filter::refusal(&webview);
+        #[cfg(test)]
+        let refusal = move || match fault {
+            Some(Fault::Refusal) => Err(windows::Win32::Foundation::E_FAIL.into()),
+            _ => refusal(),
+        };
+        let allows = move |url: &str| shared.allows_request(url);
+        // Un refus impossible à répondre laisserait partir la requête : la fenêtre se ferme.
+        let done = filter::install(&webview, allows, refusal, move || {
+            let _ = doomed.destroy();
+        });
         let _ = tx.send(done.is_ok());
     });
     asked.is_ok() && rx.recv_timeout(FILTER_TIMEOUT) == Ok(true)

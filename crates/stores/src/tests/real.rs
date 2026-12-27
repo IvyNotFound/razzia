@@ -7,9 +7,10 @@
 use crate::{
     epic, gog,
     tab::{Browser, Site, Tab, View},
-    webview::{ALIVE, Webviews},
+    webview::{ALIVE, FAULTS, Fault, Webviews},
 };
 use razzia_contracts::{
+    money::is_exactly_zero,
     offer::{AccountId, StoreId},
     store::{FinalClickPermit, StoreError},
 };
@@ -170,87 +171,250 @@ async fn order(lab: &Lab, path: &str, title: &str, body: &str) -> (epic::Order, 
     (order, total)
 }
 
+/// Règle inversée : un seul montant, nul, et rien d'inexpliqué.
 #[tokio::test(flavor = "multi_thread")]
-async fn every_amount_of_the_epic_order_counts() {
+async fn only_a_fully_explained_zero_order_is_accepted() {
     let lab = Lab::new("montants");
-    let zero = Some("0,00 €");
-    let due = Some("8,99 €");
-    let cases: &[(&str, Option<&str>)] = &[
-        ("<p>Jeu</p><p>0,00&nbsp;€</p>", zero),
-        ("<p>Jeu</p><p>Total</p><p>0,00 €</p>", zero),
-        ("<p>Jeu</p><p>Total : 0,00 €</p><p>0,00 €</p>", zero),
-        // L'ancien prix est reconnu à son style, et à rien d'autre.
-        ("<p>Jeu</p><s>13,49 €</s><p>0,00 €</p>", zero),
-        (
-            "<p>Jeu</p><p style='text-decoration:line-through'><b>13,49 €</b></p><p>0,00 €</p>",
-            zero,
-        ),
-        ("<p>Jeu</p><p>Prix 8,99 €</p><p>0,00 €</p>", due),
-        ("<p>Jeu</p><s>au lieu de 8,99 €</s><p>0,00 €</p>", due),
-        ("<p>Jeu</p><p>Total</p><p>8,99 €</p>", due),
-        (
-            "<p>Jeu</p><p>0,00 €</p><p>En continuant, vous souscrivez un abonnement mensuel renouvelé à 8,99 €</p>",
-            due,
-        ),
-        (
-            "<p>Jeu</p><p>0,00 €</p><p><span>8</span><span>,99</span> <span>€</span></p>",
-            due,
-        ),
-        (
-            "<p>Jeu</p><p>0,00 €</p><p>8,99<br>€</p>",
-            due.map(|_| "8,99 €"),
-        ),
-        (
-            "<p>Jeu</p><p>0,00 €</p><p>puis $8.99 par mois</p>",
-            Some("$8.99"),
-        ),
-        (
-            "<p>Jeu</p><p>0,00 €</p><p>puis 8,99 euros</p>",
-            Some("8,99 euros"),
-        ),
-        (
-            "<p>Jeu</p><p>0,00 €</p><p>1 299,00 €</p>",
-            Some("1 299,00 €"),
-        ),
-        // Moyen de paiement : jamais lu, et suffisant pour refuser.
-        (
-            "<p>Jeu</p><p>Montant prélevé sur votre carte : 8,99 €</p><p>Total</p><p>0,00 €</p>",
-            None,
-        ),
-        (
-            "<p>Jeu</p><p>Total</p><p>8,99 € (carte)</p><p>0,00 €</p>",
-            None,
-        ),
-        (
-            "<p>Jeu</p><p>0,00 €</p><iframe src='/vide' width=300 height=200></iframe>",
-            None,
-        ),
-        (
-            "<p>Jeu</p><p>Total</p><p>0,00 €</p><p>Total</p><p>0,00 €</p>",
-            None,
-        ),
-        ("<p>Jeu</p><p>Gratuit</p>", None),
+    let accepted = [
+        "<p>Jeu</p><p>0,00&nbsp;€</p>",
+        "<p>Jeu</p><p>Total</p><p>0,00 €</p>",
+        "<p>Jeu</p><p>0,00 €</p><p>© 2004-2026, Epic Games, Inc.</p>",
+        "<p>Jeu</p><p>0,00 €</p><p>Joueur123</p><p>joueur42@exemple.test</p>",
+        "<p>Jeu</p><p>0,00 €</p><div style='width:9px;height:9px'></div><div><img width=9 height=9></div>",
+        "<p>Jeu</p><p>0,00 €</p><input type=hidden value=42>",
+        "<p>Jeu</p><p>0,00 €</p><p style='display:none'>8,99 €</p>",
     ];
-    for (i, (body, expected)) in cases.iter().enumerate() {
-        let path = format!("/{i}/purchase?offers=1-aaaa-bbbb");
+    for (i, body) in accepted.iter().enumerate() {
+        let path = format!("/ok{i}/purchase?offers=1-aaaa-bbbb");
         let (seen, total) = order(&lab, &path, "Jeu", body).await;
-        assert_eq!(total.as_deref(), *expected, "{body}");
-        let told = serde_json::to_string(&seen).unwrap();
-        assert!(!told.contains("carte"), "ligne privée sortie de la page");
+        let total = total.unwrap_or_else(|| panic!("{body} : {seen:?}"));
+        assert!(is_exactly_zero(&total), "{body} : {total}");
     }
-    // Un montant caché dans un composant de la page compte aussi.
-    let shadow = "<p>Jeu</p><p>0,00 €</p><div id=h></div><script>h.attachShadow({mode:'open'}).innerHTML='<p>8,99 €</p>'</script>";
-    let (_, total) = order(&lab, "/ombre/purchase?offers=1-aaaa-bbbb", "Jeu", shadow).await;
-    assert_eq!(total.as_deref(), due);
+
+    let z = "<p>Jeu</p><p>0,00 €</p>";
+    let refused = [
+        // Second montant, barré ou non.
+        ("second", format!("{z}<p>8,99 €</p>")),
+        ("second nul", format!("{z}<p>0,00 €</p>")),
+        ("dans une phrase", format!("{z}<p>puis 8,99 € par mois</p>")),
+        ("barré", format!("{z}<s>13,49 €</s>")),
+        (
+            "barré par le style",
+            format!("{z}<p style='text-decoration:line-through'>13,49 €</p>"),
+        ),
+        ("seul et barré", "<p>Jeu</p><p><s>0,00 €</s></p>".into()),
+        (
+            "barré transparent",
+            format!("{z}<p style='text-decoration:line-through transparent'>8,99 €</p>"),
+        ),
+        (
+            "barré caché, dû visible",
+            format!("{z}<p>8,99 €</p><s style='display:none'>8,99 €</s>"),
+        ),
+        (
+            "barré hérité non affiché",
+            format!(
+                "{z}<div style='text-decoration:line-through'><span style='display:inline-block'>8,99 €</span></div>"
+            ),
+        ),
+        ("négatif", format!("{z}<p>-13,49 €</p>")),
+        // « Total » suivi d'un chiffre non reconnu.
+        ("total sans devise", format!("{z}<p>Total 8,99</p>")),
+        (
+            "total puis ligne sans devise",
+            format!("{z}<p>Total</p><p>8,99</p>"),
+        ),
+        ("total à régler", format!("{z}<p>Total à régler : 8,99</p>")),
+        ("total collé", format!("{z}<p>Total8</p>")),
+        // Devise inconnue ou placée devant.
+        ("zloty", format!("{z}<p>49,99 zł</p>")),
+        ("couronne", format!("{z}<p>99 kr</p>")),
+        ("code devant", format!("{z}<p>EUR 8,99</p>")),
+        ("dollar", format!("{z}<p>$8.99</p>")),
+        ("euros en lettres", format!("{z}<p>8,99 euros</p>")),
+        (
+            "moyen de paiement",
+            format!("{z}<p>Prélevé sur votre carte : 8,99 €</p>"),
+        ),
+        ("solde", format!("{z}<p>Solde du compte</p><p>8,99 €</p>")),
+        // Nombre collé au prix, coupé, ou en exposant.
+        ("0€99", "<p>Jeu</p><p>0€99</p>".into()),
+        ("exposant", "<p>Jeu</p><p>0 €<sup>99</sup></p>".into()),
+        ("exposant Unicode", "<p>Jeu</p><p>0 €⁹⁹</p>".into()),
+        (
+            "blocs 12 et ,00 €",
+            "<p>Jeu</p><div style=display:flex><div>12</div><div>,00 €</div></div>".into(),
+        ),
+        (
+            "blocs 1 et 0,00 €",
+            "<p>Jeu</p><div style=display:flex><div>1</div><div>0,00 €</div></div>".into(),
+        ),
+        (
+            "à la suite 1 et 0,00 €",
+            "<p>Jeu</p><p><span>1</span><span>0,00 €</span></p>".into(),
+        ),
+        (
+            "blocs 8,99 et €",
+            format!("{z}<div style=display:flex><div>8,99</div><div>€</div></div>"),
+        ),
+        ("€ puis 8,99", format!("{z}<div>€</div><div>8,99</div>")),
+        // Caractères invisibles ou rares.
+        ("largeur nulle", format!("{z}<p>8,99&#8203;€</p>")),
+        (
+            "largeur nulle dans le zéro",
+            "<p>Jeu</p><p>0,00&#8203; €</p>".into(),
+        ),
+        ("invisible sans chiffre", format!("{z}<p>a&#8203;b</p>")),
+        ("espace fine", format!("{z}<p>1&#8201;299,00 €</p>")),
+        ("chiffres arabes", format!("{z}<p>٨٫٩٩</p>")),
+        // Hors du texte ordinaire.
+        (
+            "pseudo-élément",
+            format!("{z}<style>.a::after{{content:'8,99 €'}}</style><p class=a></p>"),
+        ),
+        (
+            "compteur",
+            format!(
+                "{z}<style>.a::after{{counter-increment:n 8;content:counter(n)}}</style><p class=a></p>"
+            ),
+        ),
+        ("champ", format!("{z}<input value='8,99'>")),
+        ("exemple de champ", format!("{z}<input placeholder='8,99'>")),
+        ("zone de texte", format!("{z}<textarea>8,99</textarea>")),
+        (
+            "dessin",
+            format!("{z}<svg width=200 height=40><text y=20>8,99 €</text></svg>"),
+        ),
+        (
+            "canevas",
+            format!("{z}<canvas width=90 height=20></canvas>"),
+        ),
+        // Composants et cadres.
+        (
+            "composant",
+            shadow(z, "a.innerHTML='<p>8,99 €</p>'", "open"),
+        ),
+        (
+            "composant imbriqué",
+            shadow(
+                z,
+                "a.innerHTML='<div id=k></div>';a.getElementById('k').attachShadow({mode:'open'}).innerHTML='<p>8,99 €</p>'",
+                "open",
+            ),
+        ),
+        (
+            "composant fermé",
+            shadow(z, "a.innerHTML='<p>8,99 €</p>'", "closed"),
+        ),
+        (
+            "composant fermé avec repli",
+            shadow(
+                z,
+                "h.textContent='repli';a.innerHTML='<p>8,99 €</p>'",
+                "closed",
+            ),
+        ),
+        (
+            "élément personnalisé fermé",
+            format!(
+                "{z}<x-prix></x-prix><script>customElements.define('x-prix',class extends HTMLElement{{connectedCallback(){{this.style.display='block';this.attachShadow({{mode:'closed'}}).innerHTML='<p>8,99 €</p>'}}}})</script>"
+            ),
+        ),
+        (
+            "cadre",
+            format!("{z}<iframe src='/vide' width=300 height=200></iframe>"),
+        ),
+        (
+            "cadre écrit",
+            format!("{z}<iframe srcdoc='8,99 €'></iframe>"),
+        ),
+        (
+            "cadre dans un composant",
+            shadow(
+                z,
+                "a.innerHTML='<iframe width=300 height=200></iframe>'",
+                "open",
+            ),
+        ),
+        (
+            "faux captcha",
+            format!(
+                "{z}<iframe src='https://hcaptcha.com.autre.localhost/' width=300 height=50></iframe>"
+            ),
+        ),
+        ("aucun montant", "<p>Jeu</p><p>Gratuit</p>".into()),
+    ];
+    for (i, (name, body)) in refused.iter().enumerate() {
+        let path = format!("/ko{i}/purchase?offers=1-aaaa-bbbb");
+        let (seen, total) = order(&lab, &path, "Jeu", body).await;
+        let zero = total.as_deref().is_some_and(is_exactly_zero);
+        assert!(!zero, "{name} accepté : {seen:?}");
+        let told = serde_json::to_string(&seen).unwrap();
+        assert!(!told.contains("carte") && !(name == &"solde" && told.contains("8,99")));
+    }
+    lab.done().await;
+}
+
+fn shadow(before: &str, script: &str, mode: &str) -> String {
+    format!(
+        "{before}<div id=h></div><script>const a=h.attachShadow({{mode:'{mode}'}});{script}</script>"
+    )
+}
+
+/// « Tout accepter » d'un bandeau n'est pas un texte à accepter : l'un se réessaie, l'autre non.
+#[tokio::test(flavor = "multi_thread")]
+async fn cookie_buttons_and_terms_are_counted_apart() {
+    let lab = Lab::new("boutons");
+    let banner = |attribute: &str| format!("<div {attribute}><button>Tout accepter</button></div>");
+    for (i, (extra, cookies, asks)) in [
+        (banner("id=onetrust-banner-sdk"), 1, 0),
+        (banner("class=CookieBanner"), 1, 0),
+        (banner("class=conditions"), 0, 1),
+        (String::new(), 0, 0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let body = format!("<p>Jeu</p><p>0,00 €</p>{extra}");
+        let (seen, _) = order(&lab, &format!("/b{i}/purchase"), "Jeu", &body).await;
+        let seen = serde_json::to_value(seen).unwrap();
+        assert_eq!(
+            (&seen["cookies"], &seen["asks"]),
+            (&json!(cookies), &json!(asks)),
+            "{extra}"
+        );
+    }
+    lab.done().await;
+}
+
+/// La lecture d'un composant fermé ajoute puis retire un élément : la page doit rester intacte.
+#[tokio::test(flavor = "multi_thread")]
+async fn reading_an_order_leaves_the_page_untouched() {
+    let lab = Lab::new("intact");
+    let body = format!(
+        "<p>Jeu</p><p>0,00 €</p><div style='height:9px'></div><section style='height:9px'></section>{FINAL}"
+    );
+    let tab = lab.tab(publish("/intact/purchase", &body)).await;
+    let html = "return document.documentElement.outerHTML;";
+    let before = value(&tab, html).await;
+    value_with(&tab, &order_args("Jeu"), epic::ORDER_JS).await;
+    assert_eq!(value(&tab, html).await, before);
+    tab.close().await;
     lab.done().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn titles_that_look_private_are_still_found() {
     let lab = Lab::new("titres");
-    for (i, title) in ["Wildcard", "Card Shark", "Discarded", "Cartel Tycoon"]
-        .iter()
-        .enumerate()
+    for (i, title) in [
+        "Wildcard",
+        "Card Shark",
+        "Discarded",
+        "Cartel Tycoon",
+        "Monument Valley 3",
+    ]
+    .iter()
+    .enumerate()
     {
         let body = format!("<h1>{title}</h1><p>0,00 €</p>");
         let path = format!("/t{i}/purchase?offers=1-aaaa-bbbb");
@@ -711,5 +875,110 @@ async fn cart_requests_are_cut_and_everything_is_released_on_close() {
     wait(1000).await;
     assert!(windows("/panier-").is_empty());
     assert_eq!(lab.alive(), 0);
+    lab.done().await;
+}
+
+/// Tout ce qu'une page peut envoyer sans passer par un document.
+#[tokio::test(flavor = "multi_thread")]
+async fn background_requests_are_refused_too() {
+    let lab = Lab::new("ressources");
+    let (port, hits) = stranger();
+    let b = format!("http://127.0.0.1:{port}/fond");
+    let tab = lab.tab(publish("/ressources", "<p>x</p>")).await;
+    for js in [
+        format!("navigator.sendBeacon('{b}-beacon', 'x')"),
+        format!("new EventSource('{b}-sse')"),
+        format!(
+            "document.head.insertAdjacentHTML('beforeend', `<link rel=prefetch href='{b}-prefetch'><link rel=stylesheet href='{b}-css'><link rel=preload as=image href='{b}-preload'>`)"
+        ),
+        format!(
+            "const a = document.createElement('a'); a.href = '#z'; a.ping = '{b}-ping'; document.body.append(a); a.click()"
+        ),
+        format!(
+            "new SharedWorker(URL.createObjectURL(new Blob([`fetch('{b}-shared', {{ mode: 'no-cors' }})`])))"
+        ),
+        format!(
+            "document.body.insertAdjacentHTML('beforeend', `<object data='{b}-objet'></object><embed src='{b}-embed'><video src='{b}-video'></video><script src='{b}-script'></script>`)"
+        ),
+        format!("fetch('{b}-keepalive', {{ mode: 'no-cors', keepalive: true }}).catch(() => 0)"),
+        format!("const x = new XMLHttpRequest(); x.open('POST', '{b}-xhr'); x.send('x')"),
+    ] {
+        value(&tab, &format!("{js}; return 1;")).await;
+        wait(250).await;
+    }
+    wait(1000).await;
+    let seen: Vec<_> = hits
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|h| h.contains("/fond"))
+        .cloned()
+        .collect();
+    assert!(seen.is_empty(), "{seen:?}");
+    tab.close().await;
+    lab.done().await;
+}
+
+/// Une navigation refusée le reste quand son adresse porte un fragment, que le serveur ne voit pas.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_address_is_recognised_without_its_fragment() {
+    let lab = Lab::new("fragment");
+    let tab = lab.tab(publish("/fragment", "<p>x</p>")).await;
+    // Hôte étranger en https : seule la liste des navigations refusées peut l'arrêter.
+    let status = |u: &str| {
+        format!(
+            "return (await fetch('{u}', {{ mode: 'no-cors' }}).then(r => r.type, () => 'erreur'));"
+        )
+    };
+    let target = "https://autre.localhost/page?x=1";
+    let before: String = tab
+        .fetch("essai", Value::Null, &status(target))
+        .await
+        .unwrap();
+    assert_eq!(before, "erreur", "cet hôte n'existe pas");
+    value(
+        &tab,
+        &format!("location.href = '{target}#ancre'; return 1;"),
+    )
+    .await;
+    wait(800).await;
+    // La réponse 403 vient du filtre, pas du réseau.
+    let after: String = tab
+        .fetch("essai", Value::Null, &status(target))
+        .await
+        .unwrap();
+    assert_eq!(after, "opaque");
+    tab.close().await;
+    lab.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_window_without_its_filter_never_opens() {
+    let lab = Lab::new("panne-pose");
+    FAULTS.lock().unwrap().insert(lab.profile(), Fault::Install);
+    let page = publish("/panne-pose", "x");
+    let out = lab
+        .browser
+        .open(&SITE, &lab.account, page, View::Hidden)
+        .await;
+    assert!(matches!(out.err(), Some(StoreError::Internal(_))));
+    wait(1000).await;
+    assert!(windows("/panne-pose").is_empty());
+    assert_eq!(lab.alive(), 0, "fenêtre vide laissée ouverte");
+    lab.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_that_cannot_be_answered_closes_the_window() {
+    let lab = Lab::new("panne-refus");
+    FAULTS.lock().unwrap().insert(lab.profile(), Fault::Refusal);
+    let page = publish("/panne-refus", "x");
+    let open = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
+    let page = open.await.unwrap();
+    page.eval("fetch('/cart/x'); 1".into()).await;
+    let gone = tokio::time::timeout(Duration::from_secs(3), page.closed()).await;
+    assert!(gone.is_ok());
+    assert!(windows("/panne-refus").is_empty());
+    drop(page);
     lab.done().await;
 }

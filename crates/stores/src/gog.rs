@@ -253,8 +253,13 @@ impl Gog {
     }
 
     async fn toggles(&self, tab: &Tab) -> Result<Vec<Toggle>, StoreError> {
-        tab.read_steady("abonnements GOG", TOGGLES_JS, |t: &Vec<Toggle>| distinct(t))
-            .await
+        tab.read_steady(
+            "abonnements GOG",
+            Value::Null,
+            TOGGLES_JS,
+            |t: &Vec<Toggle>| distinct(t),
+        )
+        .await
     }
 
     /// L'annonce, puis le bandeau. À lire sur la page d'accueil.
