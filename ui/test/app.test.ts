@@ -199,7 +199,7 @@ test("À propos : lien actif vers GamerPower", async () => {
 test("tutoriel : sept étapes, rien ne s'ouvre sans clic", async () => {
   const api = await open("onboarding");
   const steps: [string, string, string][] = [
-    ["1 sur 7", "Bonjour", "Commencer"],
+    ["1 sur 7", "moi c’est razzia", "Commencer"],
     ["2 sur 7", "aucun moyen de paiement", "Continuer"],
     ["3 sur 7", "vous désabonne aussitôt", "Plus tard"],
     ["4 sur 7", "droit de rétractation", "Plus tard"],
@@ -322,6 +322,37 @@ test("jaquette en erreur : le dessin la remplace", async () => {
   await settle();
   expect(all(".shelf img")).toHaveLength(0);
   expect(all(".shelf .cover svg")).toHaveLength(before);
+});
+
+test("le raton : un par écran, et il rit si on le chatouille", async () => {
+  await open("active");
+  expect(all("img.mascot")).toHaveLength(1);
+  for (let i = 0; i < 5; i++) {
+    expect(all("img.mascot")[0]!.className).toContain("dort");
+    all("img.mascot")[0]!.click();
+    await settle();
+  }
+  expect(all("img.mascot")[0]!.className).toContain("rigole");
+  expect(all("img.mascot")[0]!.getAttribute("alt")).toBe("");
+  stop();
+  for (const [scenario, options, route, pose] of [
+    ["action_required", {}, "accueil", "presse"],
+    ["active", { mode: { gog: "notify" } }, "accueil", "a_toi"],
+    ["failures", {}, "accueil", "desole"],
+    ["checking", {}, "accueil", "patiente"],
+    ["claiming", {}, "accueil", "ajout"],
+    ["paused", {}, "accueil", "pause"],
+    ["offline", {}, "accueil", "debranche"],
+    ["empty", {}, "accueil", "perdu"],
+    ["active", {}, "historique", "collection"],
+    ["empty", {}, "historique", "perdu"],
+    ["active", {}, "reglages", "reflechit"],
+  ] as const) {
+    await open(scenario, options, route);
+    expect(all("img.mascot").map((i) => i.className.split(" ").find((c) => !["mascot", "pose", "big"].includes(c)))).toEqual([pose]);
+    stop();
+  }
+  await open("active");
 });
 
 test("ni v-html, ni style écrit dans un gabarit", () => {

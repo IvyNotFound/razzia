@@ -2,13 +2,16 @@
 import { computed } from "vue";
 import type { AppSnapshot } from "../contract/contract";
 import Icon from "../lib/Icon.vue";
+import { panelPose } from "../lib/mascot";
 import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
 import { route, ROUTES } from "../router";
 import { app, checkNow, history, setPaused } from "../store";
+import Mascot from "./Mascot.vue";
 import Simulation from "./Simulation.vue";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 const state = computed(() => headline(props.snapshot, app.now));
+const pose = computed(() => panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null));
 const paused = computed(() => props.snapshot.phase === "paused");
 const working = computed(() => ["checking", "claiming"].includes(props.snapshot.phase) || app.pending.has("check"));
 const blocked = computed(() => working.value || props.snapshot.phase === "offline");
@@ -35,6 +38,7 @@ const notes = computed(() => {
   <header class="side">
     <p class="brand">razzia</p>
     <Simulation v-if="snapshot.dry_run" />
+    <Mascot v-if="pose" class="pose" :pose="pose" />
     <div class="status">
       <div role="status">
         <p class="lead-title">{{ state.title }}</p>
@@ -64,7 +68,10 @@ const notes = computed(() => {
 </template>
 
 <style scoped>
-.status { margin-block: auto; }
+/* Le raton prend la place qui reste, et s'efface plutôt que de pousser le texte. */
+.pose { flex: 0 1 auto; width: auto; max-width: 100%; height: clamp(9rem, 24vh, 15rem); min-height: 0; margin-top: auto; }
+.pose + .status { margin-top: -0.4rem; }
+.status { flex: none; margin-block: auto; }
 .detail { margin-top: 0.9rem; text-wrap: balance; }
 .more { margin-top: 0.25rem; text-wrap: balance; }
 .controls { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1.3rem; }

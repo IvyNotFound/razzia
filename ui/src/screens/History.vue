@@ -5,6 +5,7 @@ import Cover from "../lib/Cover.vue";
 import { followFocus } from "../lib/focus";
 import { apiErrorText, money, STORES, total } from "../lib/text";
 import { date, month } from "../lib/time";
+import Mascot from "../parts/Mascot.vue";
 import { app, history, loadHistory } from "../store";
 
 const months = computed(() => {
@@ -22,6 +23,7 @@ const count = computed(() => history.value?.items.length ?? 0);
 
 <template>
   <section v-if="app.historyError && !history" role="alert">
+    <Mascot class="big" pose="desole" />
     <h1 class="screen-title">L’historique ne s’affiche pas</h1>
     <p class="prose gap">{{ apiErrorText(app.historyError).what }}. {{ apiErrorText(app.historyError).todo }}</p>
     <button class="quiet" type="button" @click="followFocus(loadHistory)">Réessayer</button>
@@ -34,6 +36,7 @@ const count = computed(() => history.value?.items.length ?? 0);
   </section>
 
   <section v-else-if="count === 0">
+    <Mascot class="big" pose="perdu" />
     <h1 class="screen-title">Aucun jeu récupéré pour l’instant</h1>
     <p class="dim prose gap">Chaque jeu que razzia ajoute à votre compte s’inscrit ici, avec sa date et le prix que vous n’avez pas payé.</p>
   </section>

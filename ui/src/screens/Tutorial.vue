@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from "vue";
 import type { ApiError, AppSnapshot, StoreId } from "../contract/contract";
+import type { Pose } from "../lib/mascot";
 import Icon from "../lib/Icon.vue";
 import { useSettings } from "../lib/settings";
 import { apiErrorText, modeOf, MODES, STORES } from "../lib/text";
+import Mascot from "../parts/Mascot.vue";
 import Problem from "../parts/Problem.vue";
 import Simulation from "../parts/Simulation.vue";
 import Tray from "../parts/Tray.vue";
@@ -11,12 +13,10 @@ import { app, checkNow, login } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
-/** Déposer `<nom>.webp` dans `assets/tutoriel` suffit ; sans image, l'étape reste complète. */
 const files = import.meta.glob<string>("../assets/tutoriel/*.webp", { eager: true, query: "?url", import: "default" });
-const picture = (name: string): string | undefined => files[`../assets/tutoriel/${name}.webp`];
 
 const STEPS = ["bienvenue", "principe", "gog", "epic", "steam", "horloge", "pret"] as const;
-const PRINCIPLES = [
+const PRINCIPLES: { name: Pose; what: string; how: string }[] = [
   { name: "recherche", what: "Il cherche", how: "Il fait régulièrement le tour des boutiques pour vous." },
   { name: "verification", what: "Il vérifie", how: "Le prix doit être de 0\u00a0€. Au moindre doute, il s’arrête." },
   { name: "ajout", what: "Il ajoute", how: "Le jeu rejoint votre compte, et il est à vous pour de bon." },
@@ -33,7 +33,6 @@ const replay = props.snapshot.settings.onboarding_done;
 const saved = replay ? 0 : Number(localStorage.getItem(KEY));
 const index = ref(STEPS[saved] ? saved : 0);
 const step = computed(() => STEPS[index.value] ?? "bienvenue");
-const image = computed(() => picture(step.value) ?? (step.value === "pret" ? picture("bienvenue") : undefined));
 
 const main = ref<HTMLElement>();
 async function go(to: number): Promise<void> {
@@ -60,6 +59,20 @@ async function leave(search: boolean): Promise<void> {
 
 const account = (store: StoreId) => props.snapshot.accounts.find((a) => a.store === store);
 const connected = (store: StoreId): boolean => account(store)?.state === "connected";
+/** Le raton et ce qu'il dit à cette étape. */
+const scene = computed(() => {
+  const scenes: Record<(typeof STEPS)[number], [pose: string, says: string] | null> = {
+    bienvenue: ["bienvenue", "Bonjour, moi c’est razzia !"],
+    principe: null,
+    gog: connected("gog") ? ["refuse_pub", "Et la pub, à la poubelle !"] : ["cache_yeux", "Votre mot de passe ? Je ne regarde pas !"],
+    epic: connected("epic") ? ["pret", "Super, c’est ouvert !"] : ["connecte", "Il me manque encore cette clé."],
+    steam: ["previent", "Je sonne, vous cliquez."],
+    horloge: ["horloge", "Je suis juste là, en bas."],
+    pret: ["pret", "On y va ?"],
+  };
+  const found = scenes[step.value];
+  return found && { src: files[`../assets/tutoriel/${found[0]}.webp`], says: found[1] };
+});
 const busy = (store: StoreId): boolean => account(store)?.busy === true || app.pending.has(`login:${store}`);
 
 // Gardé par boutique : la réponse peut arriver alors qu'on est déjà plus loin.
@@ -99,14 +112,17 @@ function recap(store: StoreId): string {
 
     <main ref="main" tabindex="-1" aria-labelledby="step-title">
       <Problem />
-      <div :key="step" class="step" :class="[step, { pictured: image || step === 'horloge' }]">
-        <Tray v-if="step === 'horloge'" class="picture" />
-        <img v-else-if="image" class="picture" :src="image" width="640" height="640" alt="" />
+      <div :key="step" class="step" :class="[step, { pictured: scene }]">
+        <div v-if="scene" class="scene">
+          <p class="bubble">{{ scene.says }}</p>
+          <img :key="scene.src" :src="scene.src" width="640" height="640" alt="" />
+          <Tray v-if="step === 'horloge'" />
+        </div>
 
         <section>
           <template v-if="step === 'bienvenue'">
-            <h1 id="step-title" class="lead-title">Bonjour, moi c’est razzia</h1>
-            <p class="pitch">Des jeux payants sont souvent offerts pendant quelques jours. Je les attrape pour vous, même quand vous n’y pensez pas.</p>
+            <h1 id="step-title" class="lead-title">Les jeux offerts, sans y penser</h1>
+            <p class="pitch">Des jeux payants sont souvent offerts pendant quelques jours. razzia les attrape pour vous et les ajoute à vos comptes.</p>
             <Simulation v-if="snapshot.dry_run" />
           </template>
 
@@ -114,9 +130,8 @@ function recap(store: StoreId): string {
             <h1 id="step-title" class="lead-title">Comment ça marche</h1>
             <ol>
               <li v-for="(item, i) in PRINCIPLES" :key="item.name">
-                <img v-if="picture(item.name)" :src="picture(item.name)" width="640" height="640" alt="" />
-                <span v-else class="number" aria-hidden="true">{{ i + 1 }}</span>
-                <h2 class="item-title">{{ item.what }}</h2>
+                <Mascot :pose="item.name" />
+                <h2 class="item-title">{{ i + 1 }}. {{ item.what }}</h2>
                 <p class="dim">{{ item.how }}</p>
               </li>
             </ol>
@@ -219,8 +234,11 @@ main { display: flex; flex-direction: column; justify-content: safe center; gap:
 .step.pictured { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .step:not(.pictured) section { width: min(46rem, 100%); margin: 0 auto; }
 @keyframes arrive { from { opacity: 0; translate: 14px 0; } }
-img { height: auto; border-radius: 17%; }
-.picture { width: 100%; max-width: 27rem; justify-self: end; }
+.scene { display: grid; justify-items: center; width: min(100%, 25rem); justify-self: end; }
+.scene img { width: 100%; height: auto; max-height: 52vh; object-fit: contain; animation: arrive 0.24s ease-out; }
+.bubble { position: relative; margin-bottom: 1rem; padding: 0.7rem 1.1rem; border-radius: 1.1rem; background: #f6ead2; color: #26304a; font-weight: 600; text-align: center; text-wrap: balance; }
+.bubble::after { content: ""; position: absolute; top: calc(100% - 1px); left: 50%; border: 0.55rem solid transparent; border-top-color: #f6ead2; border-bottom: 0; }
+.horloge .scene img { width: 62%; margin-bottom: -0.5rem; }
 
 .pitch { max-width: 42ch; margin-top: 1rem; font-size: 1.2rem; text-wrap: pretty; }
 .prose { margin-top: 0.9rem; }
@@ -233,8 +251,7 @@ strong { font-weight: 600; }
 .simulation { max-width: 30rem; margin-top: 1.3rem; }
 
 ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem; margin: 1.6rem 0 1.4rem; padding: 0; list-style: none; }
-ol img { width: 100%; max-width: 13rem; margin-bottom: 0.9rem; }
-.number { display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: 0.9rem; border-radius: 34%; background: var(--accent); color: var(--on-accent); font: 700 1.4rem var(--display); }
+ol .mascot { width: 100%; max-width: 13rem; height: auto; margin-bottom: 0.7rem; }
 ol h2 { font-size: 1.2rem; }
 ol p { margin-top: 0.25rem; text-wrap: pretty; }
 
@@ -257,6 +274,6 @@ dd .icon { color: var(--accent); }
 
 @media (max-width: 700px) {
   .step.pictured, ol { grid-template-columns: minmax(0, 1fr); }
-  .picture { max-width: 14rem; justify-self: start; }
+  .scene { width: 13rem; justify-self: start; }
 }
 </style>

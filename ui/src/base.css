@@ -82,6 +82,8 @@ main:focus-visible { outline: none; }
   padding: 1.8rem clamp(1.8rem, 3.6vw, 6rem);
 }
 
+.big { width: clamp(11rem, 17vw, 17rem); height: auto; margin-bottom: 1.4rem; }
+
 .brand { font: 700 1.15rem/1.45 var(--display); }
 .lead-title {
   font: 600 clamp(1.9rem, 1.45rem + 0.95vw, 3rem)/1.12 var(--display);

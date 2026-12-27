@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { followFocus } from "../lib/focus";
 import { apiErrorText } from "../lib/text";
+import Mascot from "../parts/Mascot.vue";
 import { app, load } from "../store";
 
 const error = computed(() => app.loadError && apiErrorText(app.loadError));
@@ -12,6 +13,7 @@ const error = computed(() => app.loadError && apiErrorText(app.loadError));
     <header class="side"><p class="brand">razzia</p></header>
     <main v-if="error" class="stage" tabindex="-1" role="alert">
       <div>
+        <Mascot class="big" pose="desole" />
         <h1 class="screen-title">{{ error.what }}</h1>
         <p class="prose todo">{{ error.todo }}</p>
         <button class="go" type="button" @click="followFocus(load)">Réessayer</button>

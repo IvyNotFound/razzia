@@ -3,8 +3,10 @@ import { computed } from "vue";
 import type { AppSnapshot, OfferView, StoreId } from "../contract/contract";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
+import { statePose } from "../lib/mascot";
 import { expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { moment, past, remaining } from "../lib/time";
+import Mascot from "../parts/Mascot.vue";
 import { app, login, openOffer } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
@@ -38,6 +40,13 @@ const empty = computed(() => {
     what: "Aucun jeu offert en ce moment",
     todo: "Dès qu’un jeu payant devient gratuit à conserver sur une boutique suivie, il apparaît ici.",
   };
+});
+
+// Rien à montrer : il cherche encore, ou il revient bredouille.
+const emptyPose = computed(() => {
+  const pose = statePose(props.snapshot, app.now);
+  if (pose !== "dort") return pose;
+  return props.snapshot.last_check_at === null ? "patiente" : "perdu";
 });
 
 const list = new Intl.ListFormat("fr-FR");
@@ -183,7 +192,7 @@ function act(offer: OfferView): void {
     </section>
 
     <section v-if="empty" class="empty">
-      <div class="slots" aria-hidden="true"><i /><i /><i /></div>
+      <Mascot class="big" :pose="emptyPose" />
       <h2 class="screen-title">{{ empty.what }}</h2>
       <p class="dim prose">{{ empty.todo }}</p>
     </section>
@@ -224,8 +233,6 @@ function act(offer: OfferView): void {
 .mark .icon { position: relative; top: 0.17em; }
 .mark.check .icon, .mark.spin .icon { color: var(--accent); }
 
-.slots { display: flex; gap: 1rem; margin-bottom: 1.8rem; }
-.slots i { width: clamp(6rem, 9vw, 11rem); aspect-ratio: 4 / 5; border: 1.5px dashed var(--cover-2); border-radius: 10px; }
 .empty p { margin-top: 0.7rem; }
 
 @media (min-width: 1700px) {
