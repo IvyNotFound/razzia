@@ -15,8 +15,8 @@ fn content() -> String {
 
 /// Fenêtre affichée après le clic. Sa forme exacte n'a pas encore été relevée.
 fn dialog(body: &str) -> Value {
-    json!({ "dialog": {
-        "accepts": 1, "boxes": 0, "buttons": ["Annuler", "J'accepte"],
+    json!({ "windows": 1, "dialog": {
+        "accepts": 1, "boxes": 0, "titles": 1, "buttons": ["Annuler", "J'accepte"],
         "text": format!("{TITLE}\n\n{body} En savoir plus\n\nAnnuler\nJ'accepte"),
     }})
 }
@@ -78,16 +78,16 @@ fn game() -> Offer {
 }
 
 fn bench() -> Bench<Epic> {
-    let b = Bench::new(Epic);
+    let b = Bench::new(Epic(&SITE));
     b.value(SESSION_JS, json!({ "nav": "true", "root": true }));
     b.value(PRODUCT_JS, product(json!({})));
     b.value(ORDER_JS, order(json!({})));
     b.value(WAIVER_JS, json!({ "title": TITLE, "content": content() }));
     b.value(COOKIES_JS, json!({ "asked": false, "refusable": false }));
     b.value(CLICK_JS, json!(true));
-    b.value(DIALOG_JS, json!({ "dialog": null }));
+    b.value(DIALOG_JS, json!({ "dialog": null, "windows": 0 }));
     b.value(ACCEPT_JS, json!(true));
-    b.value(DONE_JS, json!(false));
+    b.value(DONE_JS, json!(0));
     *b.guard.offer.lock().unwrap() = Some(game());
     b
 }
@@ -320,13 +320,17 @@ async fn a_zero_order_is_clicked_once_then_the_known_waiver_accepted() {
     b.set(
         DIALOG_JS,
         [
-            Reply::Value(json!({ "dialog": null })),
+            Reply::Value(json!({ "dialog": null, "windows": 0 })),
             Reply::Value(dialog(BODY)),
         ],
     );
     b.set(
         DONE_JS,
-        [Reply::Value(json!(false)), Reply::Value(json!(true))],
+        [
+            Reply::Value(json!(0)),
+            Reply::Value(json!(0)),
+            Reply::Value(json!(1)),
+        ],
     );
     assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
     assert_eq!(b.count(CLICK_JS), 1);
@@ -338,7 +342,8 @@ async fn a_zero_order_is_clicked_once_then_the_known_waiver_accepted() {
 #[tokio::test(start_paused = true)]
 async fn another_window_after_the_click_is_never_accepted() {
     let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
-    let with = |changes| json!({ "dialog": edit(dialog(BODY)["dialog"].clone(), changes) });
+    let with =
+        |changes| json!({ "windows": 1, "dialog": edit(dialog(BODY)["dialog"].clone(), changes) });
     for window in [
         dialog("Vous acceptez d'être débité de 8,99 €."),
         dialog(&format!("{BODY} Et de recevoir des offres.")),
@@ -473,4 +478,18 @@ async fn the_order_is_read_once_it_stops_changing() {
     let refused = stopped(FailureReason::TotalNotZero);
     assert_eq!(b.claim(&game()).await, refused);
     assert_eq!(b.guard.proofs.lock().unwrap().len(), 1);
+}
+
+/// Le journal décrit la fenêtre par des nombres, sans en citer un mot.
+#[test]
+fn the_window_shape_quotes_nothing() {
+    let shape = |body| shape(&dialog(body)).unwrap();
+    assert_eq!(
+        shape(BODY),
+        "2 boutons dont 1 d'acceptation, 0 cases, 1 titres, 4 lignes, renonciation reconnue"
+    );
+    assert_eq!(
+        shape("Débit de 8,99 € pour pseudo42"),
+        "2 boutons dont 1 d'acceptation, 0 cases, 1 titres, 4 lignes, renonciation non reconnue"
+    );
 }

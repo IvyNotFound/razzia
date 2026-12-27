@@ -1,4 +1,5 @@
-//! Essai réel, en lecture et en simulation. Ne clique jamais : son garde refuse toujours.
+//! Essai réel, en lecture et en simulation. Ne clique jamais, quel que soit le réglage de
+//! l'application : son garde refuse toujours et ne délivre aucun permis.
 //!
 //! cargo run -p razzia-stores --example essai -- <dossier de profils> <boutique> <action> [référence]
 //!
@@ -14,8 +15,6 @@ use tauri::{
     Manager, RunEvent,
     test::{mock_context, noop_assets},
 };
-
-const _: () = assert!(razzia_contracts::DRY_RUN, "l'essai suppose la simulation");
 
 /// Applique la vraie règle de gratuité, puis refuse dans tous les cas.
 struct AlwaysRefuse(Offer);

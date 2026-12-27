@@ -39,7 +39,6 @@ pub(crate) static SITE: Site = Site {
     blocked: &["cart"],
 };
 
-const HOME: &str = "https://store.epicgames.com/fr/";
 const LOGIN: &str =
     "https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fstore.epicgames.com%2Ffr%2F";
 
@@ -51,6 +50,8 @@ const CANCEL: &str = "Annuler";
 const LEARN_MORE: &str = "En savoir plus";
 /// La renonciation s'affiche juste après le clic.
 const WAIVER_WAIT: Duration = Duration::from_secs(12);
+/// Temps laissé à l'acceptation pour partir.
+const AFTER_ACCEPT: Duration = Duration::from_secs(8);
 const WAIVER_POLL: Duration = Duration::from_millis(400);
 
 /// Deux indices indépendants : s'ils se contredisent, la page est en train de changer.
@@ -104,10 +105,11 @@ return { asked, refusable: refuse.length === 1 };"#
 
 /// Relevé de la commande, partagé par la lecture et par la revérification avant le clic.
 ///
-/// La règle est inversée : tout chiffre affiché doit être expliqué, sinon la commande est refusée.
-/// Sont expliqués le montant, seul sur sa ligne, le titre du jeu, une adresse e-mail, un nom de
-/// compte et une année de copyright. Le reste est seulement compté dans `unknown` : son texte ne
-/// sort pas de la page. Un prix barré, une devise inconnue ou un second montant en font partie.
+/// La règle est inversée : tout chiffre et toute devise affichés doivent être expliqués, sinon la
+/// commande est refusée. Sont expliqués le montant, seul sur sa ligne, et, loin de toute devise :
+/// le titre exact du jeu, une adresse e-mail ou un nom de compte seuls sur leur ligne, l'année
+/// d'une ligne de copyright. Le reste est seulement compté dans `unknown`, par motif : son texte
+/// ne sort pas de la page.
 macro_rules! order {
     () => {
         concat!(
@@ -125,12 +127,25 @@ const title = clean(ARGS.title);
 
 const private = /wallet|solde|carte|card|paypal|visa|mastercard|paiement|payment|prélev|débit|récompense|reward|@/i;
 const amount = /^(?:[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*(?:--)?\s?(?:\p{Sc}|[A-Z]{3})|(?:\p{Sc}|[A-Z]{3})\s?[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*)$/u;
+const money = /\p{Sc}|(?<!\p{L})(?:EUR|USD|GBP|CHF|CAD|AUD|NZD|PLN|SEK|NOK|DKK|CZK|HUF|RON|BGN|TRY|JPY|CNY|KRW|BRL|MXN|kr|zł|kč|ft|lei|лв)(?!\p{L})|euro|dollar|centime/iu;
+const wording = /^(?:sous|total|prix|montant|reste|pay|paiement|somme|solde|carte|livraison|abonnement|frais|taxe|tva|remise|achat|facture|commande|mensu|annu|price|amount|due|fee|tax|sub)/i;
 const account = /^\p{L}{4,}[\p{L}\p{N}_-]*$/u;
-const wording = /^(?:total|prix|montant|reste|payer|somme|solde|carte|euro|dollar|price|amount)/i;
-const known = (word, line) => !digit.test(word)
-    || (word.includes('@') && /^[^\p{Sc}]+$/u.test(word))
-    || (account.test(word) && !wording.test(word))
-    || (line.includes('©') && /^(?:19|20)\d\d(?:[-–](?:19|20)\d\d)?[.,]?$/.test(word));
+const email = /^[a-z0-9][a-z0-9._+-]*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
+const copyright = /^(?:copyright\s*)?©\s*(?:19|20)\d\d(?:\s*[-–]\s*(?:19|20)\d\d)?(?![\p{N}.]|,\p{N})\P{N}*$/iu;
+// Une ligne faite de plusieurs éléments collés n'est pas un nom : `Sous-total` et `12` se
+// lisent « Sous-total12 ». Chaque texte de la page est donc aussi relevé séparément.
+const alone = new Set();
+for (const root of roots) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) alone.add(clean(walk.currentNode.data));
+}
+const near = (i, test) => [lines[i - 1], lines[i + 1]].some(l => l !== undefined && test(l));
+const known = (line, i) => {
+    if (money.test(line) || wording.test(lines[i - 1] ?? '')) return false;
+    if (line === title) return !/\d[.,]\d/.test(line);
+    if (near(i, l => money.test(l))) return false;
+    return copyright.test(line) || (alone.has(line) && (email.test(line) || (account.test(line) && !wording.test(line))));
+};
 
 const amounts = [];
 // Des nombres par motif, sans contenu : de quoi comprendre un refus sans lire la page.
@@ -138,10 +153,10 @@ const unknown = {};
 const odd = (why, n = 1) => { if (n) unknown[why] = (unknown[why] ?? 0) + n; };
 odd('invisible', /[\p{Cf}\p{Co}\p{Cn}]/u.test(page) ? 1 : 0);
 lines.forEach((line, i) => {
-    if (!digit.test(line) || (line === title && !/\p{Sc}/u.test(line))) return;
+    if (!digit.test(line) && !money.test(line)) return;
     const mine = private.test(lines[i - 1] ?? '') && lines[i - 1] !== title && /[1-9]/.test(line);
     if (amount.test(line) && !mine) amounts.push(line.slice(0, 40));
-    else odd('texte', line.split(' ').filter(word => !known(word, line)).length);
+    else if (!known(line, i)) odd('texte');
 });
 
 const opaque = e => {
@@ -161,12 +176,14 @@ const opaque = e => {
 for (const e of every) {
     const style = getComputedStyle(e);
     if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd('barre');
-    for (const side of ['::before', '::after']) {
+    for (const side of ['::before', '::after', '::marker']) {
         const content = getComputedStyle(e, side).content;
-        if (/counter|attr\(/.test(content) || digit.test(content) || /\p{Sc}/u.test(content)) odd('pseudo');
+        if (/counter|attr\(/.test(content) || digit.test(content.replace(/^url\(.*\)$/, '')) || money.test(content)) odd('pseudo');
     }
     if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
         && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd('champ');
+    if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd('replie');
+    if (e.localName === 'img' && money.test(e.alt)) odd('dessin');
     if (e.localName === 'canvas' && shown(e, 0)) odd('dessin');
     if (opaque(e)) odd('ferme');
 }
@@ -225,13 +242,19 @@ const dialog = accepts.length === 0 ? null : {
     text: box === document.body ? '' : (box?.innerText ?? ''),
     buttons: [...(box?.querySelectorAll('button') ?? [])].map(b => b.innerText.trim()).filter(Boolean),
     boxes: box?.querySelectorAll('input').length ?? 0,
+    titles: box?.querySelectorAll('h1, h2, h3, [role=heading]').length ?? 0,
 };
 "#
         )
     };
 }
 
-pub(crate) const DIALOG_JS: &str = concat!(dialog!(), "return { dialog };");
+pub(crate) const DIALOG_JS: &str = concat!(
+    dialog!(),
+    r#"
+const windows = [...document.querySelectorAll('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]')].filter(e => shown(e, 4) && !isCookie(e)).length;
+return { dialog, windows };"#
+);
 
 pub(crate) const ACCEPT_JS: &str = concat!(
     dialog!(),
@@ -241,7 +264,11 @@ accepts[0].click();
 return true;"#
 );
 
-pub(crate) const DONE_JS: &str = r#"return !location.pathname.endsWith('/purchase') || /merci|ajouté à votre bibliothèque/i.test(document.body.innerText);"#;
+/// Nombre de messages de fin affichés, chacun seul sur sa ligne. Un mot trouvé dans une phrase ne
+/// compte pas, et un message déjà présent avant le clic non plus : c'est à l'appelant de comparer.
+pub(crate) const DONE_JS: &str = r#"
+const ends = ['Merci', 'Merci !', 'Merci pour votre commande', 'Merci pour votre commande !', 'Merci pour votre achat', 'Merci pour votre achat !', 'Ajouté à votre bibliothèque'];
+return document.body.innerText.split('\n').filter(l => ends.includes(l.replace(/\s+/g, ' ').trim())).length;"#;
 
 #[derive(Deserialize)]
 struct Session {
@@ -486,14 +513,34 @@ pub(crate) struct Dialog {
     text: String,
     buttons: Vec<String>,
     boxes: u32,
+    titles: u32,
 }
 
 #[derive(Deserialize)]
 struct DialogReply {
     dialog: Option<Dialog>,
+    /// Fenêtres affichées, même sans bouton d'acceptation.
+    windows: u32,
 }
 
 impl Dialog {
+    /// Description pour le journal : des nombres, jamais un texte de la page.
+    fn shape(&self) -> String {
+        format!(
+            "{} boutons dont {} d'acceptation, {} cases, {} titres, {} lignes, renonciation {}",
+            self.buttons.len(),
+            self.accepts,
+            self.boxes,
+            self.titles,
+            self.text.lines().filter(|l| !l.trim().is_empty()).count(),
+            if self.is_waiver() {
+                "reconnue"
+            } else {
+                "non reconnue"
+            }
+        )
+    }
+
     /// La fenêtre ne contient que la renonciation : un titre, le texte, deux boutons.
     fn is_waiver(&self) -> bool {
         let accept = |b: &str| matches!(b, "J'accepte" | "J’accepte");
@@ -522,25 +569,32 @@ fn url(raw: &'static str) -> Url {
     Url::parse(raw).expect("adresse constante")
 }
 
-fn product_url(offer: &Offer) -> Result<Url, StoreError> {
-    if !is_slug(&offer.product_ref) {
-        return Err(StoreError::Internal("référence Epic invalide"));
-    }
-    let mut page = url(HOME);
-    page.set_path(&format!("/fr/p/{}", offer.product_ref));
-    Ok(page)
-}
-
-fn order_url(claim_ref: &str) -> Url {
-    let mut page = url("https://store.epicgames.com/purchase");
-    page.query_pairs_mut()
-        .append_pair("offers", &format!("1-{claim_ref}"));
-    page
-}
-
-pub(crate) struct Epic;
+/// Le site est un paramètre pour que les tests jouent le parcours entier sur des pages locales.
+pub(crate) struct Epic(pub &'static Site);
 
 impl Epic {
+    fn page(&self, path: &str) -> Url {
+        let mut page = url("https://store.epicgames.com/");
+        page.set_host(Some(self.0.host)).expect("hôte constant");
+        page.set_path(path);
+        page
+    }
+
+    fn product_url(&self, offer: &Offer) -> Result<Url, StoreError> {
+        if is_slug(&offer.product_ref) {
+            Ok(self.page(&format!("/fr/p/{}", offer.product_ref)))
+        } else {
+            Err(StoreError::Internal("référence Epic invalide"))
+        }
+    }
+
+    fn order_url(&self, claim_ref: &str) -> Url {
+        let mut page = self.page("/purchase");
+        page.query_pairs_mut()
+            .append_pair("offers", &format!("1-{claim_ref}"));
+        page
+    }
+
     /// La page doit être celle du jeu demandé : un bouton ne vaut que pour son jeu.
     async fn product(&self, tab: &Tab, offer: &Offer) -> Result<Product, StoreError> {
         let product: Product = tab
@@ -598,17 +652,21 @@ impl Epic {
         Ok(())
     }
 
-    /// Après le clic : accepter la renonciation si c'est bien elle, et elle seule.
-    async fn finish(&self, tab: &Tab, clicked: &Clicked) -> Result<(), StoreError> {
-        let terms = StoreError::Action(ActionReason::AcceptTerms);
+    /// Après le clic : accepter la renonciation si c'est bien elle, et elle seule. `before` compte
+    /// les messages de fin déjà affichés avant le clic. Sans message nouveau et exact, attendre la
+    /// renonciation jusqu'au bout.
+    async fn finish(&self, tab: &Tab, clicked: &Clicked, before: u32) -> Result<(), StoreError> {
         let until = Instant::now() + WAIVER_WAIT;
+        let mut windows = 0;
         while Instant::now() < until {
             sleep(WAIVER_POLL).await;
-            let Some(dialog) = tab.after::<DialogReply>(clicked, DIALOG_JS).await? else {
+            let Some(reply) = tab.after::<DialogReply>(clicked, DIALOG_JS).await? else {
                 continue;
             };
-            let Some(dialog) = dialog.dialog else {
-                if tab.after::<bool>(clicked, DONE_JS).await? == Some(true) {
+            windows = windows.max(reply.windows);
+            let Some(dialog) = reply.dialog else {
+                if finished(tab, clicked, before).await? {
+                    tracing::info!("commande Epic terminée sans renonciation");
                     return Ok(());
                 }
                 continue;
@@ -617,23 +675,32 @@ impl Epic {
             sleep(WAIVER_POLL).await;
             let steady = tab.after::<DialogReply>(clicked, DIALOG_JS).await?;
             let steady = steady.and_then(|d| d.dialog).unwrap_or(dialog);
-            if !steady.is_waiver()
-                || !tab
-                    .accept(clicked, json!({ "dialog": steady }), ACCEPT_JS)
-                    .await?
-            {
-                return Err(terms);
+            tracing::info!("fenêtre Epic après le clic : {}", steady.shape());
+            let args = json!({ "dialog": steady });
+            if !steady.is_waiver() || !tab.accept(clicked, args, ACCEPT_JS).await? {
+                return Err(StoreError::Action(ActionReason::AcceptTerms));
             }
-            return tab.after_click(clicked, DONE_JS).await;
+            tracing::info!("renonciation Epic acceptée");
+            let until = Instant::now() + AFTER_ACCEPT;
+            while Instant::now() < until && !finished(tab, clicked, before).await? {
+                sleep(WAIVER_POLL).await;
+            }
+            return Ok(());
         }
+        tracing::warn!("aucune renonciation Epic après le clic, {windows} autres fenêtres");
         Ok(())
     }
+}
+
+async fn finished(tab: &Tab, clicked: &Clicked, before: u32) -> Result<bool, StoreError> {
+    let now = tab.after::<u32>(clicked, DONE_JS).await?;
+    Ok(now.is_some_and(|now| now > before))
 }
 
 #[async_trait]
 impl Connector for Epic {
     fn site(&self) -> &'static Site {
-        &SITE
+        self.0
     }
 
     fn login_url(&self) -> Url {
@@ -641,19 +708,19 @@ impl Connector for Epic {
     }
 
     fn home_url(&self) -> Url {
-        url(HOME)
+        self.page("/fr/")
     }
 
     fn owns_url(&self, offer: &Offer) -> Result<Url, StoreError> {
-        product_url(offer)
+        self.product_url(offer)
     }
 
     fn inspect_url(&self, offer: &Offer) -> Result<Url, StoreError> {
-        product_url(offer)
+        self.product_url(offer)
     }
 
     fn claim_url(&self, offer: &Offer) -> Result<Url, StoreError> {
-        product_url(offer)
+        self.product_url(offer)
     }
 
     fn user_url(
@@ -663,8 +730,8 @@ impl Connector for Epic {
     ) -> Result<Url, StoreError> {
         match (offer, reason) {
             (_, Some(ActionReason::SessionExpired)) => Ok(url(LOGIN)),
-            (Some(offer), _) => product_url(offer),
-            (None, _) => Ok(url(HOME)),
+            (Some(offer), _) => self.product_url(offer),
+            (None, _) => Ok(self.page("/fr/")),
         }
     }
 
@@ -734,23 +801,43 @@ impl Connector for Epic {
             return refuse(FailureReason::ProofMismatch);
         }
 
-        tab.goto(order_url(&gift.claim_ref)).await?;
+        tab.goto(self.order_url(&gift.claim_ref)).await?;
         let args = json!({ "title": gift.title, "button": FINAL_BUTTON });
         let order = self.order(tab, &args).await?;
-        if order.offers != [format!("1-{}", gift.claim_ref)] || !order.titled {
+        let same_offer = order.offers == [format!("1-{}", gift.claim_ref)];
+        if !same_offer || !order.titled {
+            tracing::warn!(
+                offre = same_offer,
+                titre = order.titled,
+                "commande Epic d'un autre jeu"
+            );
             return refuse(FailureReason::ProofMismatch);
         }
         // Une case à cocher est un consentement que personne n'a validé.
         let terms = StoreError::Action(ActionReason::AcceptTerms);
         if order.boxes != 0 || order.asks != 0 {
+            tracing::warn!(
+                cases = order.boxes,
+                boutons = order.asks,
+                "commande Epic avec un texte à accepter"
+            );
             return Err(terms);
         }
         let waiver: Waiver = tab
             .read("texte de renonciation", Value::Null, WAIVER_JS, |_| true)
             .await?;
         if !waiver.recognised() {
+            tracing::warn!(
+                titre = waiver.title.is_some(),
+                texte = waiver.content.is_some(),
+                "renonciation Epic non reconnue avant le clic"
+            );
             return Err(terms);
         }
+
+        let before: u32 = tab
+            .read("page de commande", Value::Null, DONE_JS, |_| true)
+            .await?;
 
         let proof = FreeProof::Total { raw: order.total() };
         let permit = match guard.authorize_final_click(&proof).await {
@@ -760,16 +847,25 @@ impl Connector for Epic {
         let mut args = args;
         args["order"] = json!(order);
         let clicked = tab.final_click(args, CLICK_JS, permit).await?;
-        self.finish(tab, &clicked).await?;
+        self.finish(tab, &clicked, before).await?;
         Ok(ClaimOutcome::Clicked)
     }
 }
 
 /// Pour les tests qui lisent la fenêtre dans un vrai document.
 #[cfg(test)]
-pub(crate) fn is_waiver(reply: &Value) -> bool {
+fn dialog_of(reply: &Value) -> Option<Dialog> {
     serde_json::from_value::<DialogReply>(reply.clone())
-        .ok()
-        .and_then(|r| r.dialog)
-        .is_some_and(|d| d.is_waiver())
+        .ok()?
+        .dialog
+}
+
+#[cfg(test)]
+pub(crate) fn is_waiver(reply: &Value) -> bool {
+    dialog_of(reply).is_some_and(|d| d.is_waiver())
+}
+
+#[cfg(test)]
+pub(crate) fn shape(reply: &Value) -> Option<String> {
+    Some(dialog_of(reply)?.shape())
 }
