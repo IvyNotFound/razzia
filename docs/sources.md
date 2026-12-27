@@ -142,3 +142,9 @@ Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documen
 - `api.steampowered.com/IStoreBrowseService/GetItems/v1` confirme : `is_free_to_keep`, `free_to_keep_ends` (UTC), `packageid`, prix final et d'origine.
 - `type: 0` désigne un jeu, `4` un DLC. `is_free` et `is_free_temporarily` sont trompeurs : vrais pour un jeu vendu 5,99 €.
 - Pas encore observé : un vrai jeu à conserver, ni un week-end gratuit.
+
+## Commande Epic : vraie page, application installée (2026-12-27)
+
+- Sous le bouton final, une mention légale dit que l'utilisateur affirme avoir plus de 18 ans, avec un lien vers le CLUF. 204 caractères, empreinte FNV-1a `4546f6e370190edc`, identique sur deux offres. L'auteur accepte que razzia la confirme pour lui.
+- Le titre est traduit sur la commande (« Messager des morts »), alors que la page produit et GamerPower donnent le titre anglais.
+- Un écran de défi est présent mais invisible (`visibility: hidden`). Il contient l'adresse IP de l'utilisateur : ne jamais journaliser le texte de cette page.

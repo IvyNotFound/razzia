@@ -63,6 +63,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatiq
 | 2026-12-27 | Direction visuelle B, accent vert `#62d2a8` |
 | 2026-12-27 | Icône : raton laveur sans contour, endormi sur sa manette, fond vert et écharpe corail ; 23 poses dans `docs/design/mascotte` |
 | 2026-12-27 | Steam : détection et notification seulement pour l'instant, ajout automatique reporté |
+| 2026-12-28 | Epic : au clic final, razzia confirme pour l'auteur qu'il a plus de 18 ans et accepte le CLUF, si la mention est exactement celle relevée |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
