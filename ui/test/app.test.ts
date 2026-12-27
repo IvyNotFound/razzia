@@ -91,14 +91,19 @@ test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
   await press("Ouvrir Epic");
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
   expect(text()).toContain("5 jeux attendent");
-  expect(all("#todo")[0]!.textContent).toBe("Steam a fermé votre session");
-  expect(document.activeElement?.textContent).toContain("Se reconnecter");
+  expect(all("#todo")[0]!.textContent).toBe("Gratuit sur Steam, à vous de l’ajouter");
+  expect(document.activeElement?.textContent).toContain("Ouvrir Steam");
 });
 
-test("session expirée : le bouton reconnecte la boutique", async () => {
+test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () => {
+  await open("active", { account: { epic: "expired" } });
+  expect(text()).toContain("Epic a fermé votre session");
+  stop();
   const api = await open("action_required");
-  await press("Se reconnecter");
-  expect(api.calls).toEqual(["login steam"]);
+  expect(text()).not.toContain("Se reconnecter");
+  api.openOffer = async () => {};
+  await press("Ouvrir Steam");
+  expect(text()).toContain("razzia ne voit pas votre bibliothèque Steam");
 });
 
 test("compte absent : le jeu menacé passe en action, pas en « à jour »", async () => {
@@ -190,22 +195,54 @@ test("À propos : lien actif vers GamerPower", async () => {
   expect(all('a[href="https://www.gamerpower.com/"]')).toHaveLength(1);
 });
 
-test("premier lancement : Steam en notification seule, tout est facultatif", async () => {
+test("premier lancement : une boutique à la fois, rien ne s'ouvre sans clic", async () => {
   const api = await open("onboarding");
-  expect(text()).toContain("interdisent l’automatisation");
-  expect(text()).toContain("vous en désabonne aussitôt");
   expect(all("nav")).toHaveLength(0);
-  await press("Continuer sans compte");
+  await press("Commencer");
+  expect(text()).toContain("vraie boutique Epic va s’ouvrir. razzia ne voit jamais votre mot de passe");
+  expect(text()).toContain("renonciation au droit de rétractation");
+  await press("Plus tard");
+  expect(text()).toContain("vous en désabonne aussitôt");
+  await press("Plus tard");
+  expect(text()).toContain("vous l’ajoutez vous-même");
+  expect(text()).not.toContain("Se connecter");
+  await press("Continuer");
+  expect(text()).toContain("Plus tard, depuis l’écran Comptes");
+  expect(api.calls).toEqual([]);
+  await press("Ouvrir razzia");
   expect(api.snapshot().settings).toMatchObject({ onboarding_done: true, modes: { epic: "auto", gog: "auto", steam: "notify" } });
   expect(text()).toContain("Aucune boutique n’est connectée");
 });
 
-test("premier lancement : le mode choisi survit à une connexion", async () => {
+test("premier lancement : connexion, puis récapitulatif", async () => {
   const api = await open("onboarding");
-  (all('input[value="auto"]')[0] as HTMLInputElement).click();
-  await press("Se connecter à Epic");
   await press("Commencer");
-  expect(api.snapshot().settings.modes.steam).toBe("auto");
+  await press("Se connecter");
+  expect(api.calls).toEqual(["login epic"]);
+  expect(text()).toContain("Epic est connecté");
+  await press("Continuer");
+  await press("Retour");
+  expect(text()).toContain("Epic est connecté");
+});
+
+test("premier lancement : « Plus tard » reste possible fenêtre ouverte", async () => {
+  await open("onboarding", { account: { epic: "busy" } });
+  await press("Commencer");
+  expect(text()).toContain("Fenêtre ouverte");
+  await press("Plus tard");
+  expect(text()).toContain("Connecter GOG");
+});
+
+test("Steam : ni connexion ni mode automatique, nulle part", async () => {
+  const api = await open("active", { mode: { steam: "auto" }, account: { steam: "expired" } }, "comptes");
+  expect(all(".accounts li")[2]!.querySelectorAll("button")).toHaveLength(0);
+  expect(text()).not.toContain("Steam à reconnecter");
+  await go("reglages");
+  expect(all('input[name="mode-steam"]').map((i) => (i as HTMLInputElement).value)).toEqual(["notify", "off"]);
+  expect((all('input[name="mode-steam"]')[0] as HTMLInputElement).checked).toBe(true);
+  all("#autostart")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings.modes.steam).toBe("notify");
 });
 
 test("simulation : annoncée partout", async () => {

@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import type { StoreId, StoreMode } from "../contract/contract";
 import Icon from "../lib/Icon.vue";
-import { MODES, STORES } from "../lib/text";
+import { MODES, modesFor, STORES } from "../lib/text";
 
 const model = defineModel<StoreMode>({ required: true });
 defineProps<{ store: StoreId }>();
-const values = Object.keys(MODES) as StoreMode[];
 </script>
 
 <template>
   <fieldset class="modes">
     <legend class="sr">Mode pour {{ STORES[store].name }}</legend>
-    <label v-for="value in values" :key="value" :class="{ on: model === value }">
+    <label v-for="value in modesFor(store)" :key="value" :class="{ on: model === value }">
       <input v-model="model" class="sr" type="radio" :name="`mode-${store}`" :value="value" />
       <Icon v-if="model === value" name="check" />{{ MODES[value] }}
     </label>

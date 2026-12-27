@@ -1,6 +1,7 @@
 import { computed, reactive, shallowRef, watch } from "vue";
 import { type Api, toApiError } from "./api";
 import { followFocus } from "./lib/focus";
+import { canLogin } from "./lib/text";
 import type { ApiError, AppSnapshot, History, Settings } from "./contract/contract";
 
 export const snapshot = shallowRef<AppSnapshot | null>(null);
@@ -10,7 +11,7 @@ export const app = reactive({
   loadError: null as ApiError | null,
   historyError: null as ApiError | null,
   /** Dernière commande refusée, affichée en haut de l'écran. */
-  problem: null as ApiError | "unchanged" | null,
+  problem: null as ApiError | "unchanged" | "unseen" | null,
   /** Commandes en cours : `check`, `pause`, `login:epic`, `open:<offre>`. */
   pending: new Set<string>(),
 });
@@ -102,6 +103,6 @@ export const openOffer = (id: string) =>
     await api.openOffer(id);
     const after = find(await api.getSnapshot());
     // Fenêtre refermée sans effet visible : le dire plutôt que de laisser l'écran inchangé.
-    if (before && after && before.state === after.state && before.action === after.action) app.problem = "unchanged";
+    if (before && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store) ? "unchanged" : "unseen";
   });
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));

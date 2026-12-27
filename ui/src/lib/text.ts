@@ -6,6 +6,7 @@ import type {
   FailureReason,
   Money,
   OfferView,
+  Settings,
   StoreId,
   StoreMode,
 } from "../contract/contract";
@@ -22,6 +23,12 @@ export const MODES: Record<StoreMode, string> = {
   notify: "Notification seule",
   off: "Désactivée",
 };
+
+/** Steam interdit l'automatisation : ni connexion ni ajout automatique en v1. */
+export const canLogin = (store: StoreId): boolean => store !== "steam";
+export const modesFor = (store: StoreId): StoreMode[] => (canLogin(store) ? ["auto", "notify", "off"] : ["notify", "off"]);
+export const modeOf = ({ modes }: Settings, store: StoreId): StoreMode =>
+  modes[store] === "auto" && !canLogin(store) ? "notify" : modes[store];
 
 export const money = ({ minor, currency }: Money): string =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency }).format(minor / 100);
@@ -204,7 +211,7 @@ export function statusText(offer: OfferView, snapshot: AppSnapshot): { icon: Sta
     case "detected":
       return { icon: "clock", text: "Gratuité à vérifier" };
     case "confirmed": {
-      if (snapshot.settings.modes[offer.store] === "off") return { icon: "clock", text: `${name} est désactivé` };
+      if (modeOf(snapshot.settings, offer.store) === "off") return { icon: "clock", text: `${name} est désactivé` };
       if (snapshot.dry_run) return { icon: "clock", text: "Prêt, pas d’ajout en simulation" };
       if (snapshot.phase === "paused") return { icon: "clock", text: "Ajout après la reprise" };
       if (snapshot.phase === "offline") return { icon: "clock", text: "Ajout au retour d’internet" };
@@ -227,26 +234,27 @@ export function statusText(offer: OfferView, snapshot: AppSnapshot): { icon: Sta
 
 /** Mode « notification seule » : le jeu est confirmé, l'utilisateur l'ajoute lui-même. */
 export const isManual = (offer: OfferView, snapshot: AppSnapshot): boolean =>
-  offer.state === "confirmed" && snapshot.settings.modes[offer.store] === "notify";
+  (offer.state === "confirmed" && modeOf(snapshot.settings, offer.store) === "notify") ||
+  (offer.action === "session_expired" && !canLogin(offer.store));
 
 /** Sans connexion, un jeu confirmé en mode automatique ne sera jamais ajouté. */
 function lacksAccount(offer: OfferView, snapshot: AppSnapshot): boolean {
   const account = snapshot.accounts.find((a) => a.store === offer.store)?.state;
   return (
     offer.state === "confirmed" &&
-    snapshot.settings.modes[offer.store] === "auto" &&
+    modeOf(snapshot.settings, offer.store) === "auto" &&
     (account === "disconnected" || account === "expired")
   );
 }
 
 export const needsLogin = (offer: OfferView, snapshot: AppSnapshot): boolean =>
-  offer.action === "session_expired" || lacksAccount(offer, snapshot);
+  (offer.action === "session_expired" && canLogin(offer.store)) || lacksAccount(offer, snapshot);
 
 export const needsUser = (offer: OfferView, snapshot: AppSnapshot): boolean =>
   offer.action !== null || isManual(offer, snapshot) || lacksAccount(offer, snapshot);
 
 export function taskText(offer: OfferView, snapshot: AppSnapshot): Message & { button: string } {
-  if (offer.action) return actionText(offer.action, offer.store, snapshot.settings.modes[offer.store]);
+  if (offer.action && !isManual(offer, snapshot)) return actionText(offer.action, offer.store, modeOf(snapshot.settings, offer.store));
   const { name } = STORES[offer.store];
   if (lacksAccount(offer, snapshot))
     return {
@@ -270,13 +278,16 @@ function nextCheck(snapshot: AppSnapshot, now: number): string {
 
 /** Boutiques suivies dont la session est fermée. */
 export const expiredStores = ({ accounts, settings }: AppSnapshot): StoreId[] =>
-  accounts.filter((a) => a.state === "expired" && settings.modes[a.store] !== "off").map((a) => a.store);
+  accounts.filter((a) => canLogin(a.store) && a.state === "expired" && settings.modes[a.store] !== "off").map((a) => a.store);
+
+export const noAccount = ({ accounts }: AppSnapshot): boolean =>
+  accounts.every((a) => !canLogin(a.store) || a.state === "disconnected");
 
 function accountsTitle(snapshot: AppSnapshot): string | null {
   const expired = expiredStores(snapshot);
   if (expired.length > 1) return `${expired.length} boutiques à reconnecter`;
   if (expired[0]) return `${STORES[expired[0]].name} est à reconnecter`;
-  return snapshot.accounts.every((a) => a.state === "disconnected") ? "Aucune boutique connectée" : null;
+  return noAccount(snapshot) ? "Aucune boutique connectée" : null;
 }
 
 function tasksTitle(snapshot: AppSnapshot): string | null {

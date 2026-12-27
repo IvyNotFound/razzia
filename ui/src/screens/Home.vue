@@ -3,7 +3,7 @@ import { computed } from "vue";
 import type { AppSnapshot, OfferView, StoreId } from "../contract/contract";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
-import { expiredStores, failureText, needsLogin, needsUser, statusText, STORES, taskText, titleOf } from "../lib/text";
+import { expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { moment, past, remaining } from "../lib/time";
 import { app, login, openOffer } from "../store";
 
@@ -43,7 +43,7 @@ const empty = computed(() => {
 const list = new Intl.ListFormat("fr-FR");
 const names = (stores: StoreId[]): string => list.format(stores.map((store) => STORES[store].name));
 const notices = computed(() => {
-  const { accounts, failing_stores: failing, phase } = props.snapshot;
+  const { failing_stores: failing, phase } = props.snapshot;
   const found: { text: string; link?: string }[] = [];
   if (failing.length > 0 && phase !== "offline")
     found.push({
@@ -58,13 +58,13 @@ const notices = computed(() => {
   for (const store of expired)
     found.push({
       text: `${STORES[store].name} a fermé votre session. ${
-        props.snapshot.settings.modes[store] === "auto"
+        modeOf(props.snapshot.settings, store) === "auto"
           ? "razzia n’y ajoute plus rien en attendant."
           : "razzia ne sait plus quels jeux vous y avez déjà."
       }`,
       link: "Se reconnecter",
     });
-  if (accounts.every((a) => a.state === "disconnected") && !tasks.value.some((o) => needsLogin(o, props.snapshot)))
+  if (noAccount(props.snapshot) && !tasks.value.some((o) => needsLogin(o, props.snapshot)))
     found.push({ text: "Aucune boutique n’est connectée. razzia repère les offres, mais ne peut rien ajouter.", link: "Connecter une boutique" });
   return found;
 });

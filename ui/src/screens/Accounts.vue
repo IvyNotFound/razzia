@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from "vue";
 import type { AccountView, AppSnapshot, StoreId } from "../contract/contract";
-import { accountText, MODES, STORES } from "../lib/text";
+import { accountText, canLogin, MODES, STORES } from "../lib/text";
 import { past } from "../lib/time";
 import { app, login, logout } from "../store";
 
@@ -33,7 +33,17 @@ function confirm(): void {
     <li v-for="account in snapshot.accounts" :key="account.store">
       <h2 class="screen-title">{{ STORES[account.store].name }}</h2>
       <div class="text">
-        <template v-if="busy(account)">
+        <template v-if="!canLogin(account.store)">
+          <p>Sans connexion</p>
+          <p class="dim small">
+            {{
+              snapshot.settings.modes[account.store] === "off"
+                ? `${STORES[account.store].name} est désactivé dans les réglages.`
+                : "razzia vous prévient quand un jeu est offert, vous l’ajoutez vous-même."
+            }}
+          </p>
+        </template>
+        <template v-else-if="busy(account)">
           <p>Fenêtre de connexion ouverte</p>
           <p class="dim small">Terminez dans la fenêtre {{ STORES[account.store].from }}, ou fermez-la pour annuler.</p>
         </template>
@@ -48,7 +58,7 @@ function confirm(): void {
           </p>
         </template>
       </div>
-      <div class="buttons">
+      <div v-if="canLogin(account.store)" class="buttons">
         <button
           v-if="account.state !== 'connected'"
           :class="account.state === 'expired' && snapshot.settings.modes[account.store] !== 'off' && !busy(account) ? 'go' : 'quiet'"

@@ -1,82 +1,174 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import type { AccountView, AppSnapshot, StoreId } from "../contract/contract";
+import { computed, nextTick, ref } from "vue";
+import raccoon from "../assets/raton.webp";
+import type { AppSnapshot, StoreId } from "../contract/contract";
 import Icon from "../lib/Icon.vue";
-import { STORES } from "../lib/text";
-import ModePicker from "../parts/ModePicker.vue";
+import { modeOf, STORES } from "../lib/text";
 import Problem from "../parts/Problem.vue";
 import Simulation from "../parts/Simulation.vue";
 import { app, login, saveSettings } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
-const NOTES: Record<StoreId, string> = {
-  epic: "Chaque jeu offert est ajouté à votre compte. razzia accepte pour vous la renonciation au droit de rétractation, seulement sur les jeux à 0 €. Si Epic demande une vérification anti-robot, il vous prévient.",
-  gog: "Réclamer un cadeau abonne votre compte au marketing de GOG. razzia vous en désabonne aussitôt.",
-  steam: "Les conditions de Steam interdisent l’automatisation. Vous choisissez ce que razzia fait :",
+const STEPS = ["welcome", "epic", "gog", "steam", "end"] as const;
+const STORE_IDS = Object.keys(STORES) as StoreId[];
+const index = ref(0);
+const step = computed(() => STEPS[index.value] ?? "end");
+const main = ref<HTMLElement>();
+
+const TEXTS = {
+  epic: {
+    what: "razzia ajoute à votre compte chaque jeu offert par Epic.",
+    note: "Il accepte pour vous la renonciation au droit de rétractation, seulement sur les jeux à 0\u00a0€. Si Epic demande une vérification anti-robot, il vous prévient.",
+  },
+  gog: {
+    what: "razzia ajoute à votre compte chaque jeu offert par GOG.",
+    note: "Réclamer un cadeau vous abonne au marketing de GOG. razzia vous en désabonne aussitôt.",
+  },
 };
 
-const steam = ref(props.snapshot.settings.modes.steam);
-const none = computed(() => props.snapshot.accounts.every((a) => a.state !== "connected"));
-const busy = (account: AccountView): boolean => account.busy || app.pending.has(`login:${account.store}`);
+const account = (store: StoreId) => props.snapshot.accounts.find((a) => a.store === store);
+const connected = (store: StoreId): boolean => account(store)?.state === "connected";
+const busy = (store: StoreId): boolean => account(store)?.busy === true || app.pending.has(`login:${store}`);
+
+async function go(by: 1 | -1): Promise<void> {
+  index.value += by;
+  app.problem = null;
+  await nextTick();
+  scrollTo(0, 0);
+  main.value?.focus({ preventScroll: true });
+}
+
+function recap(store: StoreId): string {
+  if (store === "steam") return "razzia vous prévient, vous ajoutez le jeu";
+  return connected(store) ? "Connecté, ajout automatique" : "Plus tard, depuis l’écran Comptes";
+}
 
 function finish(): void {
   const { settings } = props.snapshot;
-  void saveSettings({ ...settings, modes: { ...settings.modes, steam: steam.value }, onboarding_done: true });
+  const modes = { ...settings.modes, steam: modeOf(settings, "steam") };
+  void saveSettings({ ...settings, modes, onboarding_done: true });
 }
 </script>
 
 <template>
-  <div class="split">
+  <main v-if="step === 'welcome'" ref="main" class="hello" tabindex="-1">
+    <img :src="raccoon" width="640" height="640" alt="" />
+    <div>
+      <h1 class="lead-title">Bienvenue dans razzia</h1>
+      <p class="pitch">
+        Des jeux payants sont parfois offerts pendant quelques jours. razzia les repère et les ajoute à vos comptes, sans jamais
+        rien acheter.
+      </p>
+      <Simulation v-if="snapshot.dry_run" />
+      <button class="go" type="button" @click="go(1)">Commencer</button>
+    </div>
+  </main>
+
+  <div v-else class="split">
     <header class="side">
       <p class="brand">razzia</p>
       <Simulation v-if="snapshot.dry_run" />
-      <div class="welcome">
-        <h1 class="lead-title">Les jeux offerts, sans y penser</h1>
-        <p class="dim">
-          Connectez les boutiques que vous utilisez, elles sont toutes facultatives. razzia y ajoute les jeux payants devenus
-          gratuits, et n’achète jamais rien.
-        </p>
-      </div>
-      <p class="dim small">Vous vous connectez sur la vraie page de chaque boutique. razzia ne voit ni votre mot de passe ni vos codes.</p>
+      <ol aria-label="Étapes">
+        <li v-for="(store, i) in STORE_IDS" :key="store" :aria-current="step === store ? 'step' : undefined">
+          <span class="lead-title">{{ STORES[store].name }}</span>
+          <span v-if="index > i + 1 || connected(store)" class="dim small">
+            {{ store === "steam" ? "Notification seule" : connected(store) ? "Connecté" : "Plus tard" }}
+          </span>
+        </li>
+      </ol>
+      <img class="mascot" :src="raccoon" width="640" height="640" alt="" />
     </header>
 
-    <main class="stage" tabindex="-1">
+    <main ref="main" class="stage" tabindex="-1">
       <Problem />
-      <ul>
-        <li v-for="account in snapshot.accounts" :key="account.store">
-          <div>
-            <h2 class="screen-title">{{ STORES[account.store].name }}</h2>
-            <p class="note">{{ NOTES[account.store] }}</p>
-            <ModePicker v-if="account.store === 'steam'" v-model="steam" store="steam" />
+
+      <section v-if="step === 'epic' || step === 'gog'" :key="step" class="step">
+        <h1 class="screen-title">{{ connected(step) ? `${STORES[step].name} est connecté` : `Connecter ${STORES[step].name}` }}</h1>
+        <p class="pitch">{{ TEXTS[step].what }}</p>
+        <p class="dim prose">{{ TEXTS[step].note }}</p>
+        <p v-if="!connected(step)" class="promise prose">
+          Une fenêtre de la vraie boutique {{ STORES[step].name }} va s’ouvrir. razzia ne voit jamais votre mot de passe.
+        </p>
+        <div class="buttons">
+          <button v-if="connected(step)" key="next" class="go" type="button" @click="go(1)">Continuer</button>
+          <template v-else>
+            <button class="go" type="button" :aria-disabled="busy(step)" @click="busy(step) || login(step)">
+              <template v-if="busy(step)">Fenêtre ouverte</template>
+              <template v-else>Se connecter<Icon name="open" /></template>
+            </button>
+            <button class="quiet" type="button" @click="go(1)">Plus tard</button>
+          </template>
+          <button class="back" type="button" @click="go(-1)">Retour</button>
+        </div>
+      </section>
+
+      <section v-else-if="step === 'steam'" key="steam" class="step">
+        <h1 class="screen-title">Steam, sans connexion</h1>
+        <p class="pitch">razzia vous prévient quand un jeu est offert sur Steam, et vous l’ajoutez vous-même.</p>
+        <p class="dim prose">Les conditions de Steam interdisent l’automatisation. Il n’y a rien à connecter.</p>
+        <div class="buttons">
+          <button class="go" type="button" @click="go(1)">Continuer</button>
+          <button class="back" type="button" @click="go(-1)">Retour</button>
+        </div>
+      </section>
+
+      <section v-else key="end" class="step">
+        <h1 class="screen-title">Tout est prêt</h1>
+        <dl>
+          <div v-for="store in STORE_IDS" :key="store">
+            <dt>{{ STORES[store].name }}</dt>
+            <dd><Icon v-if="store === 'steam' || connected(store)" name="check" />{{ recap(store) }}</dd>
           </div>
-          <p v-if="account.state === 'connected'" class="connected"><Icon name="check" />Connecté</p>
-          <button v-else class="quiet" type="button" :aria-disabled="busy(account)" @click="busy(account) || login(account.store)">
-            {{ busy(account) ? "Fenêtre ouverte" : "Se connecter" }}<span class="sr"> à {{ STORES[account.store].name }}</span>
-          </button>
-        </li>
-      </ul>
-      <div class="end">
-        <button class="go" type="button" :aria-disabled="app.pending.has('settings')" @click="finish">
-          {{ none ? "Continuer sans compte" : "Commencer" }}
-        </button>
-        <p class="dim small">Tout se change plus tard, dans Comptes et Réglages.</p>
-      </div>
+        </dl>
+        <p class="dim prose">razzia reste ensuite près de l’horloge de Windows. Tout se change dans Comptes et Réglages.</p>
+        <div class="buttons">
+          <button class="go" type="button" :aria-disabled="app.pending.has('settings')" @click="finish">Ouvrir razzia</button>
+          <button class="back" type="button" @click="go(-1)">Retour</button>
+        </div>
+      </section>
     </main>
   </div>
 </template>
 
 <style scoped>
-.welcome { margin-block: auto; }
-.welcome p { margin-top: 0.9rem; text-wrap: pretty; }
-.side > .small { text-wrap: pretty; padding-bottom: 0.5rem; }
-ul { max-width: 54rem; }
-li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem 2rem; align-items: start; padding: 1.4rem 0; border-top: 1px solid var(--line); }
-li:first-child { border-top: 0; padding-top: 0; }
-.note { max-width: 56ch; margin-top: 0.3rem; text-wrap: pretty; }
-.modes { margin-top: 0.8rem; }
-li .quiet { min-width: 9rem; }
-.connected { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; }
-.connected .icon { color: var(--accent); }
-.end { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; }
+.hello {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 2rem clamp(2.4rem, 5vw, 6rem);
+  min-height: 100vh;
+  padding: 2rem;
+}
+.hello img { width: clamp(16rem, 30vw, 28rem); height: auto; border-radius: 17%; }
+.hello div { width: min(29rem, 100%); }
+.pitch { max-width: 40ch; margin-top: 0.9rem; font-size: 1.2rem; text-wrap: pretty; }
+.hello .go { margin-top: 1.8rem; }
+.hello .simulation { margin-top: 1.4rem; }
+
+ol { display: grid; gap: 1.1rem; margin: auto 0; padding: 0; list-style: none; }
+ol li { display: grid; color: var(--dim); }
+ol li .lead-title { opacity: 0.8; }
+ol li[aria-current] { color: var(--text); }
+ol li[aria-current] .lead-title { opacity: 1; }
+.mascot { width: 5.4rem; height: auto; border-radius: 17%; }
+
+.step { max-width: 46rem; animation: arrive 0.22s ease-out; }
+@keyframes arrive { from { opacity: 0; translate: 0 10px; } }
+.step .prose { margin-top: 0.8rem; }
+.promise { padding-left: 1rem; border-left: 2px solid var(--accent); }
+.step .promise { margin-top: 1.5rem; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin-top: 1.8rem; }
+.buttons .quiet { padding: 0.7rem 1.3rem; font-size: 1.07rem; }
+.back { margin-left: 0.4rem; padding: 0.5rem 0.7rem; border: 0; border-radius: 8px; background: none; color: var(--dim); }
+.back:hover { color: var(--text); }
+
+dl { max-width: 38rem; margin: 1.4rem 0; }
+dl div { display: grid; grid-template-columns: 7rem 1fr; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+dl div:last-child { border-bottom: 1px solid var(--line); }
+dt { font-weight: 600; }
+dd { display: flex; align-items: center; gap: 0.5rem; }
+dd .icon { color: var(--accent); }
 </style>

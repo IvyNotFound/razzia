@@ -92,8 +92,10 @@ test("« à jour » seulement quand tout va bien", () => {
   snapshot.failing_stores = ["gog"];
   expect(title()).toBe("Dernier contrôle incomplet");
   snapshot.accounts[2]!.state = "expired";
-  expect(title()).toBe("Steam est à reconnecter");
-  snapshot.settings.modes.steam = "off";
+  expect(title()).toBe("Dernier contrôle incomplet");
+  snapshot.accounts[0]!.state = "expired";
+  expect(title()).toBe("Epic est à reconnecter");
+  snapshot.settings.modes.epic = "off";
   expect(title()).toBe("Dernier contrôle incomplet");
   for (const account of snapshot.accounts) account.state = "disconnected";
   expect(title()).toBe("Aucune boutique connectée");

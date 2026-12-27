@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, toRaw, watch } from "vue";
 import type { AppSnapshot, Settings, StoreId } from "../contract/contract";
-import { STORES } from "../lib/text";
+import { modeOf, STORES } from "../lib/text";
 import ModePicker from "../parts/ModePicker.vue";
 import { saveSettings } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
-const copy = (settings: Settings): Settings => structuredClone(toRaw(settings));
+function copy(settings: Settings): Settings {
+  const clone = structuredClone(toRaw(settings));
+  clone.modes.steam = modeOf(clone, "steam");
+  return clone;
+}
 const draft = ref(copy(props.snapshot.settings));
 const outcome = ref<"" | "saved" | "refused">("");
 let waiting = 0;
@@ -63,7 +67,7 @@ const intervals = computed(() => {
       <li v-for="store in STORE_IDS" :key="store">
         <div>
           <p>{{ STORES[store].name }}</p>
-          <p v-if="store === 'steam'" class="dim small">Ses conditions interdisent l’automatisation.</p>
+          <p v-if="store === 'steam'" class="dim small">Vous ajoutez les jeux vous-même.</p>
         </div>
         <ModePicker v-model="draft.modes[store]" :store="store" @update:model-value="save" />
       </li>

@@ -11,6 +11,11 @@ const text = computed(() => {
       what: "razzia n’a pas vu de changement",
       todo: "Si vous venez de terminer sur la page, il le verra au prochain contrôle. Sinon, rouvrez-la.",
     };
+  if (app.problem === "unseen")
+    return {
+      what: "razzia ne voit pas votre bibliothèque Steam",
+      todo: "Si vous avez ajouté le jeu, vous n’avez plus rien à faire.",
+    };
   return app.problem && apiErrorText(app.problem);
 });
 const close = () => followFocus(() => void (app.problem = null));
