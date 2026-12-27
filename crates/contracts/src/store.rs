@@ -158,7 +158,8 @@ pub struct SourceFailure {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DiscoveryReport {
-    /// Dédoublonnées par [`Offer::id`], en cours et à venir.
+    /// Dédoublonnées par [`Offer::id`], en cours et à venir. `ends_at` peut manquer : l'offre est
+    /// alors finie quand elle disparaît de deux rapports de suite sans panne de ses sources.
     pub offers: Vec<Offer>,
     /// Une source en panne n'empêche pas les autres d'aboutir.
     pub failures: Vec<SourceFailure>,
@@ -167,7 +168,9 @@ pub struct DiscoveryReport {
 /// Implémenté par `razzia-discovery`, en HTTP seulement.
 #[async_trait]
 pub trait Discovery: Send + Sync {
-    async fn discover(&self, now: DateTime<Utc>) -> DiscoveryReport;
+    /// `stores` : boutiques actives. Une boutique absente de la liste n'est pas contactée, et
+    /// GamerPower n'est pas interrogé si la liste est vide.
+    async fn discover(&self, now: DateTime<Utc>, stores: &[StoreId]) -> DiscoveryReport;
 
     /// GamerPower ne confirme jamais : seule la réponse de la boutique compte.
     async fn confirm(&self, offer: &Offer, now: DateTime<Utc>) -> Result<Confirmation, StoreError>;

@@ -11,8 +11,8 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 | Lane | Brief | Vague | État |
 |---|---|---|---|
 | core | [core.md](lanes/core.md) | 1 | lancée |
-| discovery | [discovery.md](lanes/discovery.md) | 1 | lancée |
-| ui | [ui.md](lanes/ui.md) | 1 | lancée, s'arrête sur 2 directions visuelles à choisir |
+| discovery | [discovery.md](lanes/discovery.md) | 1 | relue, dernières corrections avant fusion |
+| ui | [ui.md](lanes/ui.md) | 1 | direction B choisie (grandes jaquettes 4:5, une action à la fois), écrans en cours |
 | system | [system.md](lanes/system.md) | 1 | lancée |
 | stores | à écrire | 2 : GOG, puis Steam, puis Epic | attend le cycle des offres de core |
 | review | à écrire | avant chaque fusion touchant stores, sessions ou IPC, et avant la livraison | |
@@ -60,6 +60,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), « J'accepte » automatiq
 | 2026-12-27 | Verdict validé : Epic et GOG automatiques, Steam en notification seule par défaut |
 | 2026-12-27 | GOG : la preuve « annonce et bandeau concordants » remplace le total à 0, illisible sur cette boutique |
 | 2026-12-27 | Epic : accepter automatiquement la renonciation au droit de rétractation, si le total est à 0 et le texte reconnu mot pour mot |
+| 2026-12-27 | Direction visuelle B, accent vert `#62d2a8` |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
