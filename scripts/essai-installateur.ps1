@@ -43,7 +43,7 @@ function Lock-Session([int]$Secondes) {
   $code = "`$f = [IO.File]::Open('$data\sessions\epic\Cookies', 'Open', 'ReadWrite', 'None'); New-Item '$env:TEMP\razzia-verrou' -Force; Start-Sleep $Secondes; `$f.Close()"
   Remove-Item "$env:TEMP\razzia-verrou" -ErrorAction SilentlyContinue
   $p = Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))) -PassThru -WindowStyle Hidden
-  Wait-For "fichier de session verrouillé pour $Secondes s" { Test-Path "$env:TEMP\razzia-verrou" }
+  Wait-For "fichier de session verrouillé pour $Secondes s" { Test-Path "$env:TEMP\razzia-verrou" } | Out-Host
   $p
 }
 function Uninstall-Razzia([string]$Options, [int]$Code = 0) {
