@@ -1,0 +1,15 @@
+# build
+target/
+node_modules/
+dist/
+# secrets, sessions et données locales : jamais dans git
+.env*
+*.sqlite*
+*.db
+*.db-*
+profiles/
+sessions/
+EBWebView/
+*.har
+*.log
+captures-privees/
