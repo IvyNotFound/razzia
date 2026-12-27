@@ -1,7 +1,7 @@
 //! Instance unique : la seconde exécution demande à la première d'ouvrir sa fenêtre.
-#![allow(unsafe_code)]
 
-use crate::{autostart, signals};
+use super::signals;
+use crate::autostart;
 use std::time::Duration;
 use windows::{
     Win32::{

@@ -25,13 +25,13 @@ function Get-Raccourcis {
 }
 function Install-Razzia {
   $p = Start-Process $Installateur '/S' -PassThru -Wait
-  Assert 'installation silencieuse sans élévation' ($p.ExitCode -eq 0)
+  Assert 'installation silencieuse' ($p.ExitCode -eq 0)
 }
 function Start-Razzia {
-  Start-Process "$app\razzia.exe" '--autostart'
+  Start-Process "$app\razzia.exe" '--hidden'
   Wait-For 'journal écrit' { Test-Path "$data\journaux\razzia.log" }
   Wait-For 'démarrage avec Windows inscrit' { $null -ne (Get-Run) }
-  Assert 'la commande de démarrage vise le programme installé' ((Get-Run) -eq "`"$app\razzia.exe`" --autostart")
+  Assert 'la commande de démarrage vise le programme installé' ((Get-Run) -eq "`"$app\razzia.exe`" --hidden")
   # Seconde exécution : crée le cache de l'interface, que la désinstallation doit retirer.
   Start-Process "$app\razzia.exe"
   Wait-For 'fenêtre ouverte' { Select-String "$data\journaux\razzia.log" -Pattern 'fenêtre prête' -Encoding utf8 -Quiet }
@@ -53,6 +53,10 @@ function Uninstall-Razzia([string]$Options) {
   $restes = $restes | Where-Object { $_ -notmatch 'MuiCache|AppCompatFlags|FeatureUsage|UserAssist|\\Shell\\BagMRU' }
   Assert 'aucune clé de registre restante' (-not $restes)
 }
+
+# La machine de CI est administratrice : on lit donc le niveau demandé dans le manifeste.
+$octets = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($Installateur))
+Assert "l'installateur ne demande pas de droits administrateur" ($octets -match 'requestedExecutionLevel level="(asInvoker)"')
 
 Install-Razzia
 Assert 'raccourci du menu Démarrer' ([bool](Get-Raccourcis))

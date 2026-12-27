@@ -1,11 +1,11 @@
 //! Démarrage avec Windows, pour l'utilisateur courant et sans droits administrateur.
 
-use crate::registry;
+use crate::win32::registry;
 use std::path::Path;
 use windows::core::Result;
 
 /// Passé par Windows à l'ouverture de session.
-pub const ARG: &str = "--autostart";
+pub const ARG: &str = "--hidden";
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// Où le Gestionnaire des tâches note qu'un programme est désactivé.
@@ -55,7 +55,7 @@ mod tests {
         let root = format!(r"Software\razzia-test-{}", std::process::id());
         let (run, approved) = (format!(r"{root}\Run"), format!(r"{root}\Approved"));
         let exe = Path::new(r"C:\Chez Zoé\razzia\razzia.exe");
-        let command = r#""C:\Chez Zoé\razzia\razzia.exe" --autostart"#;
+        let command = r#""C:\Chez Zoé\razzia\razzia.exe" --hidden"#;
 
         apply(&run, &approved, exe, true).unwrap();
         assert_eq!(registry::string(&run, NAME).as_deref(), Some(command));

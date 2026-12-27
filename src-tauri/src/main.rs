@@ -5,16 +5,14 @@
 mod autostart;
 mod commands;
 mod events;
-mod instance;
 #[cfg(test)]
 mod isolation;
 mod logs;
 mod paths;
-mod registry;
 mod shell;
-mod signals;
 mod toast;
 mod tray;
+mod win32;
 mod window;
 
 use razzia_contracts::api::{AppApi, Shell, SystemSignal};
@@ -22,7 +20,7 @@ use std::{
     sync::{Arc, Once, mpsc},
     time::Duration,
 };
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 /// En attendant `razzia-core` : c'est la seule ligne à remplacer.
 fn connect(shell: Arc<dyn Shell>) -> Arc<dyn AppApi> {
@@ -38,7 +36,7 @@ fn scenario() -> razzia_fakes::scenario::Scenario {
 }
 
 fn main() {
-    if !instance::acquire() {
+    if !win32::instance::acquire() {
         return;
     }
     logs::init();
@@ -47,14 +45,27 @@ fn main() {
     let app = commands::register(tauri::Builder::default())
         .setup(|app| {
             let app = app.handle();
-            toast::init();
+            win32::set_app_id(paths::IDENTIFIER);
             let events = events::channel();
             tray::create(app)?;
             let api = connect(Arc::new(shell::WindowsShell::new(app.clone())));
             app.manage(api.clone());
-            signals::start()?;
+            win32::signals::start()?;
             tauri::async_runtime::spawn(events::run(app.clone(), api, events));
+            // Lancé à la main, il faut montrer quelque chose. Lancé par Windows, rester discret.
+            if !std::env::args().any(|a| a == autostart::ARG) {
+                events::open(None);
+            }
             Ok(())
+        })
+        .on_window_event(|_, event| {
+            if let WindowEvent::Destroyed = event {
+                tauri::async_runtime::spawn(async {
+                    // Le temps que WebView2 finisse de s'arrêter.
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    win32::trim_memory();
+                });
+            }
         })
         .build(tauri::generate_context!())
         .expect("démarrage de Tauri");

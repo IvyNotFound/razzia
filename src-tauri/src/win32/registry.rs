@@ -1,5 +1,4 @@
 //! Lecture et écriture dans `HKEY_CURRENT_USER`, jamais ailleurs.
-#![allow(unsafe_code)]
 
 use windows::{
     Win32::{

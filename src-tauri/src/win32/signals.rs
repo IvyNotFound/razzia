@@ -1,6 +1,5 @@
 //! Ce que Windows nous dit, sans jamais l'interroger : apparence, veille, réseau, seconde instance.
 //! La fin de session passe par `RunEvent::Exit`, que Tauri émet sur `WM_ENDSESSION`.
-#![allow(unsafe_code)]
 
 use crate::events::{self, Event};
 use razzia_contracts::api::SystemSignal;

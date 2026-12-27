@@ -1,7 +1,6 @@
 //! La fenêtre n'existe que quand l'utilisateur la regarde. La fermer la détruit, et WebView2 avec.
-#![allow(unsafe_code)]
 
-use crate::paths;
+use crate::{paths, win32};
 use std::{
     sync::Mutex,
     time::{Duration, Instant},
@@ -9,10 +8,6 @@ use std::{
 use tauri::{
     AppHandle, Manager, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     webview::{Color, NewWindowResponse, PageLoadEvent},
-};
-use windows::{
-    Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
-    core::{HSTRING, w},
 };
 
 /// Seule fenêtre à qui `capabilities/main.json` ouvre les commandes.
@@ -118,8 +113,7 @@ fn open_in_browser(url: &Url) {
         tracing::warn!(host = url.host_str(), "lien externe refusé");
         return;
     }
-    let url = HSTRING::from(url.as_str());
-    unsafe { ShellExecuteW(None, w!("open"), &url, None, None, SW_SHOWNORMAL) };
+    win32::open_url(url.as_str());
 }
 
 #[cfg(test)]

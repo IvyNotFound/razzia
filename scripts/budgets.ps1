@@ -3,7 +3,9 @@
 param(
   [string]$Exe = "$PSScriptRoot/../target/release/razzia.exe",
   [int]$SecondesCpu = 30,
-  [string]$Rapport
+  [string]$Rapport,
+  # Machine de CI, lente et partagée : les durées d'ouverture sont affichées sans être jugées.
+  [switch]$SansDurees
 )
 $ErrorActionPreference = 'Stop'
 if (Get-Process razzia -ErrorAction SilentlyContinue) { throw 'razzia tourne déjà : la quitter avant de mesurer.' }
@@ -59,7 +61,7 @@ function Add-Memoire([string]$Moment, $Cible) {
   Add-Mesure "Mémoire $Moment, dont privée" ([math]::Round($prive / 1MB, 1)) $null 'Mo'
 }
 
-$app = Start-Process -FilePath $Exe -PassThru
+$app = Start-Process -FilePath $Exe -ArgumentList '--hidden' -PassThru
 try {
   $null = Wait-For 'journal' 15 { Test-Path $log }
   Start-Sleep -Seconds 4
@@ -79,8 +81,9 @@ try {
     $fin = Wait-For 'fin de WebView2' 30 { (Get-WebView2) -eq 0 }
   }
   $temps = Get-Ready
-  Add-Mesure 'Ouverture à froid' $temps[0] 500 'ms'
-  Add-Mesure 'Ouverture ensuite' $temps[1] 500 'ms'
+  $max = if ($SansDurees) { $null } else { 500 }
+  Add-Mesure 'Ouverture à froid' $temps[0] $max 'ms'
+  Add-Mesure 'Ouverture ensuite' $temps[1] $max 'ms'
   Add-Mesure 'Réouverture immédiate' $temps[2] $null 'ms'
   Add-Mesure 'Arrêt de WebView2 après fermeture' $fin $null 's'
   Add-Mesure 'Fenêtres visibles après fermeture' (Get-Visible).Count 0 ''

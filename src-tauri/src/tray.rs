@@ -1,9 +1,8 @@
 //! Icône et menu de la zone de notification.
-#![allow(unsafe_code)]
 
 use crate::{
     events::{self, Event},
-    registry,
+    win32::{self, registry},
 };
 use razzia_contracts::{
     api::{AccountState, AppSnapshot, Phase, StoreMode},
@@ -16,13 +15,6 @@ use tauri::{
     include_image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
-};
-use windows::{
-    Win32::UI::{
-        HiDpi::{GetDpiForSystem, GetDpiForWindow, GetSystemMetricsForDpi},
-        WindowsAndMessaging::{FindWindowW, SM_CXSMICON},
-    },
-    core::w,
 };
 
 struct Tray {
@@ -162,13 +154,8 @@ struct Look {
 impl Look {
     fn current(alert: bool) -> Self {
         let personalize = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
-        let size = unsafe {
-            let dpi = FindWindowW(w!("Shell_TrayWnd"), None)
-                .map_or_else(|_| GetDpiForSystem(), |bar| GetDpiForWindow(bar));
-            GetSystemMetricsForDpi(SM_CXSMICON, dpi)
-        };
         Self {
-            size,
+            size: win32::tray_icon_size(),
             light: registry::dword(personalize, "SystemUsesLightTheme") == Some(1),
             alert,
         }

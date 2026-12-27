@@ -1,5 +1,4 @@
 //! Notifications Windows : textes, affichage, et page ouverte au clic.
-#![allow(unsafe_code)]
 
 use crate::{events, paths, window::Page};
 use razzia_contracts::{
@@ -11,7 +10,6 @@ use windows::{
     Data::Xml::Dom::XmlDocument,
     Foundation::TypedEventHandler,
     UI::Notifications::{ToastNotification, ToastNotificationManager},
-    Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID,
     core::{HSTRING, IInspectable, Ref, Result, h},
 };
 
@@ -25,12 +23,6 @@ fn app_id() -> HSTRING {
     } else {
         r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe".into()
     }
-}
-
-/// Relie la fenêtre au raccourci du menu Démarrer posé par l'installateur.
-pub fn init() {
-    let id = HSTRING::from(paths::IDENTIFIER);
-    let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&id) };
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -110,6 +102,11 @@ fn describe_action(store: &str, title: Option<&str>, reason: ActionReason) -> Te
             "code de sécurité demandé",
             "Reconnectez-vous et saisissez le code sur la page de la boutique.".into(),
             Page::Accounts,
+        ),
+        ActionReason::AcceptTerms => (
+            "conditions à lire",
+            format!("La boutique demande votre accord avant d'ajouter {game}."),
+            Page::Home,
         ),
         ActionReason::CheckPossession => (
             "ajout à vérifier",

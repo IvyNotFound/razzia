@@ -2,8 +2,8 @@
 //! instance, réseau, veille. Un seul consommateur, donc jamais deux ouvertures simultanées.
 
 use crate::{
-    signals::{self, Level},
     tray,
+    win32::signals::{self, Level},
     window::{self, Page},
 };
 use razzia_contracts::api::{AppApi, Phase, SystemSignal};
