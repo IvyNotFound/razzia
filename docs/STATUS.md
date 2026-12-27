@@ -65,6 +65,9 @@ Ajout réel sur Epic et Steam, captcha Epic au clic, session après redémarrage
 
 - Un seul endroit conclut « gratuit » : `FreeProof::verify`. Un seul délivre un clic final : le garde de `core`, après écriture en base.
 - La base interdit deux tentatives ouvertes et deux clics finals pour la même offre et le même cycle (`crates/contracts/schema/001_init.sql`).
+- Fenêtre au lancement : jamais au démarrage de Windows (argument `--hidden`), toujours sur un lancement manuel.
+- Interface : routage par hash, `#/accueil`, `#/historique`, `#/comptes`, `#/reglages`. CSP sans `'unsafe-inline'`. Liens externes en `<a href>` : l'enveloppe n'ouvre que GamerPower.com.
+- `system` appelle Windows par la caisse `windows` plutôt que par trois plugins Tauri ; tout `unsafe` reste dans un seul module.
 - `DRY_RUN = true` bloque tout clic final tant que le leader ne l'a pas levé.
 - Les types TypeScript et les états d'écran fictifs sont générés par `cargo test -p razzia-contracts -p razzia-fakes`.
 

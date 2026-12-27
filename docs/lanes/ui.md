@@ -27,6 +27,8 @@ Fais deux maquettes navigables de l'**accueil** seulement, vraiment différentes
 - L'écran de l'utilisateur fait 5120×1440 : belle en petit (900×640) comme en large, sans étirer les lignes de texte.
 - États vides, chargement et erreur tous dessinés. Chaque `ActionReason`, `FailureReason` et `ApiError` a un texte français qui dit ce qui s'est passé et quoi faire ; un `switch` exhaustif le garantit à la compilation.
 - Dates affichées en heure locale. Jaquette absente ou en erreur : repli dessiné. Titre externe : jamais de `v-html`.
+- Routage par hash : `#/accueil`, `#/historique`, `#/comptes`, `#/reglages`. Un clic sur une notification change `location.hash`, fenêtre ouverte ou non.
+- CSP sans `'unsafe-inline'` : pas d'attribut `style=""` statique, les liaisons `:style` de Vue passent. Liens externes en `<a href>` normal ; l'enveloppe n'ouvre que GamerPower.com.
 - Premier affichage rapide : un seul bundle léger, aucun travail avant le premier rendu.
 
 ## Critères d'acceptation

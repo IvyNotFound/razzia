@@ -8,7 +8,7 @@
 
 ## À livrer
 
-1. **Cycle de vie** : aucune fenêtre au démarrage. Fermer la fenêtre la **détruit** ; plus aucun processus WebView2 au repos. Instance unique : une seconde exécution ouvre la fenêtre.
+1. **Cycle de vie** : aucune fenêtre au démarrage de Windows (argument `--hidden`) ; un lancement manuel ouvre la fenêtre. Fermer la fenêtre la **détruit** ; plus aucun processus WebView2 au repos. Instance unique : une seconde exécution ouvre la fenêtre.
 2. **Zone de notification** : ouvrir, vérifier maintenant, mettre en pause, quitter. L'icône change quand une action est requise. Icônes propres à toutes les tailles, clair et sombre.
 3. **Isolation** : les commandes n'acceptent que la fenêtre locale `main`. Déclare le manifeste ACL de l'application et une capacité limitée à cette fenêtre, sans `remote`. Écris un test ou un script qui prouve qu'une page distante ne peut rien appeler. CSP stricte.
 4. **Notifications Windows** : une groupée pour les jeux acquis, une par action requise ; un clic ouvre la bonne page. Textes courts, en français.
