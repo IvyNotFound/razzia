@@ -1,3 +1,5 @@
+<img src="docs/design/icone/razzia-texte-1024.png" alt="razzia : un raton laveur endormi sur sa manette" width="220">
+
 # razzia
 
 Application Windows 11 légère (Rust, Tauri 2) qui repère les jeux payants devenus temporairement gratuits **à conserver** sur Epic Games, GOG et Steam, et les ajoute à votre compte.
