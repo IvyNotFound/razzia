@@ -27,7 +27,8 @@ fn engine(app: &AppHandle, shell: Arc<dyn Shell>) -> Result<Arc<Engine>, ApiErro
     let db = Db::open(&data.join("razzia.db"))?;
     let discovery = razzia_discovery::HttpDiscovery::new().map_err(|_| ApiError::Internal)?;
     let stores = razzia_stores::all(app, data.join("sessions"));
-    let engine = Engine::new(db, Arc::new(discovery), stores, shell, Config::default())?;
+    let config = Config::new(env!("CARGO_PKG_VERSION"));
+    let engine = Engine::new(db, Arc::new(discovery), stores, shell, config)?;
     Ok(Arc::new(engine))
 }
 
