@@ -2,7 +2,7 @@
 
 Mis à jour le 2026-12-27.
 
-**Phase : vague 1 en cours.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
+**Phase : corrections de stores, puis assemblage dans `src-tauri/src/main.rs`.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
 
 ## Reprendre le projet comme leader
 
@@ -12,10 +12,10 @@ Le leader découpe, relit et intègre ; il possède `crates/contracts`, `crates/
 |---|---|---|---|
 | core | [core.md](lanes/core.md) | 1 | **terminée et fusionnée** |
 | discovery | [discovery.md](lanes/discovery.md) | 1 | **terminée et fusionnée** |
-| ui | [ui.md](lanes/ui.md) | 1 | direction B choisie (grandes jaquettes 4:5, une action à la fois), écrans en cours |
-| system | [system.md](lanes/system.md) | 1 | lancée |
-| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | lancée |
-| review | à écrire | avant chaque fusion touchant stores, sessions ou IPC, et avant la livraison | |
+| ui | [ui.md](lanes/ui.md) | 1 | **terminée et fusionnée** |
+| system | [system.md](lanes/system.md) | 1 | **terminée et fusionnée**, encore sur `FakeApi` |
+| stores | [stores.md](lanes/stores.md) | 2 : GOG, puis Steam, puis Epic | corrections de la première relecture en cours |
+| review | brief dans la session | avant fusion de stores et avant livraison | première relecture faite : 4 blocages sur stores, 1 sur system (corrigé) |
 
 **Solliciter l'auteur seulement pour :** la direction visuelle, le premier ajout réel de chaque boutique (avec lui devant l'écran), et toute remise en cause des règles non négociables.
 
