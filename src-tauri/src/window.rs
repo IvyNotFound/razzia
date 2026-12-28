@@ -1,12 +1,15 @@
 //! La fenêtre n'existe que quand l'utilisateur la regarde. La fermer la détruit, et WebView2 avec.
 
-use crate::{paths, win32};
+use crate::{
+    paths,
+    win32::{self, frame},
+};
 use std::{
     sync::Mutex,
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Manager, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Manager, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
     webview::{Color, NewWindowResponse, PageLoadEvent},
 };
 
@@ -64,13 +67,8 @@ fn reveal(window: &WebviewWindow, page: Option<Page>) -> tauri::Result<()> {
 fn create(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<()> {
     let url = format!("index.html{}", page.unwrap_or(Page::Home).hash());
     let asked = Mutex::new(Some(asked));
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
-        .title("razzia")
-        .inner_size(1080.0, 720.0)
-        .min_inner_size(900.0, 640.0)
+    let window = local(app, url)
         .center()
-        .theme(Some(Theme::Dark))
-        .background_color(BACKGROUND)
         .data_directory(paths::interface_dir())
         .general_autofill_enabled(false)
         .on_navigation(|url| {
@@ -92,11 +90,30 @@ fn create(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<
             }
         })
         .build()?;
-    if let Err(error) = win32::paint_frame(window.hwnd()?) {
-        // Le cadre garde alors les couleurs de Windows.
+    dress(&window)?;
+    window.set_focus()
+}
+
+/// La fenêtre locale, telle que les tests l'ouvrent aussi, cachée. Sans décorations, l'ombre garde
+/// les coins arrondis, et Windows l'ancrage et le redimensionnement : l'interface dessine la barre.
+pub fn local(app: &AppHandle, url: String) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
+    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
+        .title("razzia")
+        .decorations(false)
+        .shadow(true)
+        .inner_size(1080.0, 720.0)
+        .min_inner_size(900.0, 640.0)
+        .theme(Some(Theme::Dark))
+        .background_color(BACKGROUND)
+}
+
+/// Ce que Tauri ne sait pas régler.
+pub fn dress(window: &WebviewWindow) -> tauri::Result<()> {
+    if let Err(error) = frame::paint_border(window.hwnd()?) {
+        // Le contour garde alors la couleur de Windows.
         tracing::warn!(%error, "cadre de la fenêtre");
     }
-    window.set_focus()
+    frame::watch_bar(window)
 }
 
 fn is_local(url: &Url) -> bool {

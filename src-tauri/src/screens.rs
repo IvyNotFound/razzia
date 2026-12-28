@@ -3,8 +3,8 @@
 
 use crate::{
     isolation::{eval, with_app},
-    win32,
-    window::LABEL,
+    win32::frame,
+    window::{self, LABEL},
 };
 use razzia_contracts::api::{AppApi, AppSnapshot, Notice, SNAPSHOT_EVENT, Shell};
 use razzia_fakes::{FakeApi, scenario::Scenario};
@@ -14,7 +14,7 @@ use std::{
     sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 /// L'événement `snapshot` seulement : ni notification ni démarrage automatique.
 #[derive(Default)]
@@ -40,18 +40,17 @@ struct Page(WebviewWindow);
 
 impl Page {
     fn open(app: &AppHandle, profile: &Path) -> Self {
-        let url = WebviewUrl::App("index.html".into());
-        let window = WebviewWindowBuilder::new(app, LABEL, url)
+        // La même que la vraie, cachée.
+        let window = window::local(app, "index.html".into())
             .visible(false)
             .focused(false)
-            .inner_size(1080.0, 720.0)
             .data_directory(profile.to_owned())
             .initialization_script(WATCH)
             .build()
             .unwrap();
         let page = Self(window);
-        // La même fonction que la vraie fenêtre, sur une fenêtre cachée.
-        win32::paint_frame(page.0.hwnd().unwrap()).unwrap();
+        frame::paint_border(page.0.hwnd().unwrap()).unwrap();
+        frame::watch_bar(&page.0).unwrap();
         page.until("premier écran", "!!document.querySelector('main h1')");
         page
     }
@@ -193,6 +192,14 @@ fn walk_active(page: Page) {
     }
     page.check("accueil après les commandes");
 
+    // Sans l'afficher : réduire ou agrandir ne se vérifie qu'en CI (`essai-fenetre.ps1`).
+    let bar = page.js("[...document.querySelectorAll('.bar button')].map(b => b.ariaLabel)");
+    assert_eq!(bar, json!(["Réduire", "Agrandir", "Fermer"]));
+    assert_eq!(
+        page.invoke("plugin:window|is_maximized", json!({ "label": LABEL })),
+        "ok"
+    );
+
     page.js("fetch('https://example.com').catch(() => {}); 0");
     page.until("blocage par la CSP", "window.__bad.length > 0");
     let blocked = page.js("window.__bad[0]");
@@ -200,4 +207,13 @@ fn walk_active(page: Page) {
         blocked.as_str().unwrap().starts_with("CSP connect-src"),
         "{blocked}"
     );
+
+    // Le bouton de l'interface détruit la fenêtre, pas l'application.
+    let app = page.0.app_handle().clone();
+    page.js("document.querySelector('.bar button:last-child').click(); 0");
+    let end = Instant::now() + Duration::from_secs(10);
+    while app.get_webview_window(LABEL).is_some() {
+        assert!(Instant::now() < end, "fenêtre encore là après « Fermer »");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
