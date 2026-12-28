@@ -281,5 +281,6 @@ pub(crate) fn offer(store: StoreId, product_ref: &str) -> Offer {
         starts_at: None,
         ends_at: Some(later()),
         sources: vec![],
+        base_game: None,
     }
 }

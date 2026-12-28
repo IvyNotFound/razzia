@@ -6,5 +6,6 @@ mod client;
 mod crash;
 mod cycle;
 mod details;
+mod dlc;
 mod retry;
 mod system;

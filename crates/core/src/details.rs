@@ -3,7 +3,7 @@
 
 use crate::{
     db::{CachedDetails, DbError, Sheet},
-    engine::Engine,
+    engine::{Engine, wanted},
 };
 use chrono::TimeDelta;
 use razzia_contracts::{api::*, offer::*, store::StoreError};
@@ -122,10 +122,9 @@ impl Engine {
     /// Boutiques actives seulement. Offres en cours et à venir d'abord, puis l'historique, du plus récent au plus ancien.
     fn next_missing(&self) -> Result<Option<Offer>, DbError> {
         let now = self.clock.now();
+        let settings = self.state().settings.clone();
         let (current, past): (Vec<_>, Vec<_>) = (self.db.offers()?.into_iter())
-            .filter(|o| {
-                o.offer.kind == OfferKind::Game && self.mode(o.offer.store) != StoreMode::Off
-            })
+            .filter(|o| o.offer.kind != OfferKind::Mystery && wanted(&settings, &o.offer))
             .partition(|o| {
                 o.state != OfferState::Expired && o.offer.ends_at.is_none_or(|end| now < end)
             });
