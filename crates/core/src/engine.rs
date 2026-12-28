@@ -1,4 +1,4 @@
-//! État partagé, boucle principale et instantané pour l'interface.
+//! Shared state, main loop and snapshot for the UI.
 
 use crate::{
     clock::{Clock, SystemClock},
@@ -22,17 +22,17 @@ use std::{
 };
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
 
-/// Ce que la production ne change jamais, et que les tests remplacent.
+/// What production never changes, and what tests replace.
 pub struct Config {
     pub clock: Arc<dyn Clock>,
-    /// Version de l'application : un changement rend leurs tentatives aux offres en échec.
+    /// Application version: a change gives failed offers their retries back.
     pub version: String,
-    /// Langue de Windows, étiquette BCP 47, pour les fiches des jeux. Le réglage de l'utilisateur
-    /// passe avant ; vide, c'est l'anglais.
+    /// Windows language, BCP 47 tag, for the game details. The user's setting comes first; empty
+    /// means English.
     pub language: String,
-    /// `None` : ce programme ne se met pas à jour, et rien n'est cherché.
+    /// `None`: this program does not update itself, and nothing is searched for.
     pub updater: Option<Arc<dyn Updater>>,
-    /// Invisible hors du crate : la production garde toujours [`CLICK_POLICY`].
+    /// Invisible outside the crate: production always keeps [`CLICK_POLICY`].
     pub(crate) policy: ClickPolicy,
 }
 
@@ -48,7 +48,7 @@ impl Config {
     }
 }
 
-/// Moteur de razzia. Partagé par `Arc` entre les commandes ([`AppApi`]) et [`Engine::run`].
+/// Engine of razzia. Shared through `Arc` between the commands ([`AppApi`]) and [`Engine::run`].
 pub struct Engine {
     pub(crate) db: Db,
     pub(crate) discovery: Arc<dyn Discovery>,
@@ -64,17 +64,17 @@ pub struct Engine {
     pub(crate) wake: Notify,
     pub(crate) updater: Option<Arc<dyn Updater>>,
     pub(crate) version: String,
-    /// Réveille la recherche de mise à jour, comme `wake` les contrôles.
+    /// Wakes the update search, as `wake` does for the checks.
     pub(crate) update_wake: Notify,
     pub(crate) stop: watch::Sender<bool>,
-    /// Tenu pendant l'envoi : les instantanés arrivent dans l'ordre.
+    /// Held while sending: snapshots arrive in order.
     published: Mutex<Option<AppSnapshot>>,
     looping: AsyncMutex<()>,
 }
 
 pub(crate) struct Slot {
     pub store: Arc<dyn Store>,
-    /// Un seul usage de la boutique à la fois : contrôle ou fenêtre de l'utilisateur.
+    /// One use of the store at a time: a check or a user window.
     pub lock: AsyncMutex<()>,
 }
 
@@ -84,7 +84,7 @@ pub(crate) struct State {
     pub online: bool,
     pub running: Option<Running>,
     pub claiming: bool,
-    /// Demandes en attente de la boucle.
+    /// Requests waiting for the loop.
     pub manual: bool,
     pub full: bool,
     pub known: BTreeSet<StoreId>,
@@ -92,14 +92,14 @@ pub(crate) struct State {
     pub last_full: Option<DateTime<Utc>>,
     pub last_check_at: Option<DateTime<Utc>>,
     pub retry_at: Option<DateTime<Utc>>,
-    /// Fiches encore à charger avant le prochain contrôle.
+    /// Details still to load before the next check.
     pub sheets_left: u32,
     pub failures: u32,
     pub failing: BTreeSet<StoreId>,
-    /// Boutiques avec une fenêtre ouverte pour l'utilisateur, et parmi elles les connexions.
+    /// Stores with a window open for the user, and among them the logins.
     pub windows: BTreeSet<StoreId>,
     pub logins: BTreeSet<StoreId>,
-    /// Boutiques sautées par un contrôle parce que leur fenêtre était ouverte.
+    /// Stores skipped by a check because their window was open.
     pub deferred: BTreeSet<StoreId>,
     pub update: UpdateState,
 }
@@ -131,8 +131,8 @@ impl State {
 }
 
 impl Engine {
-    /// Ouvre l'état existant. Une tentative interrompue avant son clic est close ici ; une
-    /// tentative cliquée est reprise au premier contrôle, une fois le réseau disponible.
+    /// Opens the existing state. An attempt interrupted before its click is closed here; a clicked
+    /// attempt is resumed at the first check, once the network is available.
     pub fn new(
         db: Db,
         discovery: Arc<dyn Discovery>,
@@ -141,10 +141,10 @@ impl Engine {
         config: Config,
     ) -> Result<Self, ApiError> {
         let now = config.clock.now();
-        tracing::info!(politique = %config.policy, "clic final");
+        tracing::info!(policy = %config.policy, "final click");
         db.info("click_policy", &config.policy.to_string(), now)?;
         if db.started(&config.version, now)? {
-            // La nouvelle version peut réussir là où l'ancienne échouait : ne pas attendre.
+            // The new version may succeed where the old one failed: do not wait.
             db.set_last_full(None)?;
         }
         if let Some(open) = db.open_attempt()?
@@ -152,7 +152,7 @@ impl Engine {
         {
             db.finish_attempt(open.id, "interrupted", Next::Confirmed, false, None, now)?;
         }
-        // Clic dont l'effet reste à lire : sa boutique est reprise même sans contrôle complet.
+        // Click whose effect is still to be read: its store is resumed even without a full check.
         let known = match db.open_attempt()? {
             Some(open) => (db.offer(&open.offer_id)?.into_iter())
                 .map(|o| o.offer.store)
@@ -207,8 +207,8 @@ impl Engine {
         })
     }
 
-    /// Boucle principale, à lancer une fois. Se termine après [`SystemSignal::Shutdown`].
-    /// Au repos, elle dort jusqu'à la prochaine échéance ou un signal.
+    /// Main loop, to be started once. Ends after [`SystemSignal::Shutdown`]. At rest, it sleeps
+    /// until the next deadline or a signal.
     pub async fn run(&self) {
         let Ok(_only) = self.looping.try_lock() else {
             return;
@@ -227,7 +227,7 @@ impl Engine {
             let next = match self.db.offers() {
                 Ok(offers) => self.plan(now, &offers).next(),
                 Err(e) => {
-                    tracing::error!("planification sans les offres annoncées : {e}");
+                    tracing::error!("scheduling without the announced offers: {e}");
                     self.plan(now, &[]).next()
                 }
             };
@@ -238,7 +238,7 @@ impl Engine {
                     tokio::select! {
                         () = self.wake.notified() => {}
                         () = tokio::time::sleep(wait.max(Duration::from_millis(1))) => {}
-                        // Abandonnée dès qu'un contrôle est dû : jamais pendant un ajout.
+                        // Dropped as soon as a check is due: never during a claim.
                         () = self.load_next_sheet(), if self.state().sheets_left > 0 => {}
                     }
                 }
@@ -259,13 +259,14 @@ impl Engine {
         self.state().settings.modes.get(store)
     }
 
-    /// Vrai quand le contrôle en cours doit s'arrêter à la prochaine étape.
+    /// True when the running check must stop at the next step.
     pub(crate) fn cancelled(&self) -> bool {
         let s = self.state();
         self.stopping() || !s.online || (s.paused && !s.running.is_some_and(|r| r.manual))
     }
 
-    /// Conditions d'un ajout hors preuve de gratuité. Relu par le garde juste avant le clic.
+    /// Conditions of a claim other than the proof that it is free. Read again by the guard just
+    /// before the click.
     pub(crate) fn may_claim(&self, offer: &Offer) -> bool {
         let s = self.state();
         !self.stopping()
@@ -273,7 +274,7 @@ impl Engine {
             && wanted(&s.settings, offer)
             && s.online
             && !s.paused
-            // Avant la fin du premier lancement, l'utilisateur n'a pas encore choisi ses modes.
+            // Before the first run is over, the user has not chosen their modes yet.
             && s.settings.onboarding_done
             && s.settings.modes.get(offer.store) == StoreMode::Auto
     }
@@ -360,13 +361,13 @@ impl Engine {
         })
     }
 
-    /// Prévient l'interface si quelque chose a changé. `Shell::snapshot_changed` ne doit pas
-    /// rappeler le moteur de façon synchrone.
+    /// Notifies the UI if something changed. `Shell::snapshot_changed` must not call the engine
+    /// back synchronously.
     pub(crate) fn publish(&self) {
         self.send(false);
     }
 
-    /// Même si l'instantané est identique : l'historique a changé, et il n'en fait pas partie.
+    /// Even if the snapshot is identical: the history changed, and is not part of it.
     pub(crate) fn publish_anyway(&self) {
         self.send(true);
     }
@@ -379,24 +380,24 @@ impl Engine {
                 *last = Some(snapshot);
             }
             Ok(_) => {}
-            Err(e) => tracing::error!("instantané indisponible : {e}"),
+            Err(e) => tracing::error!("snapshot unavailable: {e}"),
         }
     }
 }
 
-/// L'utilisateur veut voir cette offre : boutique active, et DLC seulement s'il les a inclus.
+/// The user wants to see this offer: active store, and DLC only if they included them.
 pub(crate) fn wanted(settings: &Settings, offer: &Offer) -> bool {
     let dlc = settings.include_dlc && offer.store.offers_dlc();
     settings.modes.get(offer.store) != StoreMode::Off && (offer.kind != OfferKind::Dlc || dlc)
 }
 
-/// Reste affichée après la fin de l'offre : possession ou marketing encore à régler.
+/// Stays visible after the offer ends: ownership or marketing still to be settled.
 fn outlives_its_offer(o: &StoredOffer) -> bool {
     (o.state == OfferState::ActionRequired && o.clicked) || marketing_left(o)
 }
 
-/// Jeu acquis, mais `settle` a échoué. L'état en base reste `acquired`, et l'interface montre
-/// l'action à faire.
+/// Acquired game, but `settle` failed. The stored state stays `acquired`, and the UI shows the
+/// action to take.
 pub(crate) fn marketing_left(o: &StoredOffer) -> bool {
     o.state == OfferState::Acquired && o.unsettled.is_some()
 }

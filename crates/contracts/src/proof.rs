@@ -5,13 +5,13 @@ use crate::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// Ce que le connecteur a lu sur la page juste avant le clic final.
+/// What the connector read on the page just before the final click.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FreeProof {
-    /// Epic et Steam : total affiché, texte brut.
+    /// Epic and Steam: displayed total, raw text.
     Total { raw: Option<String> },
-    /// GOG n'affiche aucun total à 0 : annonce de l'API et bandeau de la page doivent concorder.
+    /// GOG shows no total of 0: the API announcement and the page banner must agree.
     GogGiveaway {
         announced_product_id: String,
         announced_title: String,
@@ -25,7 +25,7 @@ pub enum FreeProof {
 }
 
 impl FreeProof {
-    /// Seule fonction autorisée à conclure « c'est gratuit ». Toute hésitation est un refus.
+    /// The only function allowed to conclude "it is free". Any hesitation is a refusal.
     pub fn verify(&self, offer: &Offer, now: DateTime<Utc>) -> Result<(), FailureReason> {
         if !offer.is_live(now) {
             return Err(FailureReason::Unavailable);
@@ -73,14 +73,14 @@ impl FreeProof {
     }
 }
 
-/// Titre français de la renonciation affichée par Epic après le clic final.
+/// French title of the waiver Epic shows after the final click.
 const EPIC_WAIVER_TITLE: &str = "Informations sur le droit de rétractation";
-/// Empreinte du texte que l'auteur a accepté le 2026-12-27, sans son lien « En savoir plus ».
-/// Il porte sur la perte du délai de 14 jours, et sur rien d'autre.
+/// Fingerprint of the text the author accepted on 2026-12-27, without its "En savoir plus" link. It
+/// covers the loss of the 14-day withdrawal period, and nothing else.
 const EPIC_WAIVER_FINGERPRINT: u64 = 0xb34a_c5a8_4d5a_5e8e;
 
-/// Seul texte que l'application a le droit d'accepter à la place de l'utilisateur, et
-/// uniquement après un total vérifié à 0. Un mot de différence : [`ActionReason::AcceptTerms`].
+/// The only text the application may accept on the user's behalf, and only after a total verified
+/// to be 0. One word of difference: [`ActionReason::AcceptTerms`].
 ///
 /// [`ActionReason::AcceptTerms`]: crate::offer::ActionReason::AcceptTerms
 pub fn is_epic_withdrawal_waiver(title: &str, body: &str) -> bool {
@@ -90,20 +90,20 @@ pub fn is_epic_withdrawal_waiver(title: &str, body: &str) -> bool {
         && fingerprint(body) == EPIC_WAIVER_FINGERPRINT
 }
 
-/// Empreinte de la mention affichée sous le bouton final d'Epic, relevée le 2026-12-27 : cliquer
-/// revient à affirmer avoir plus de 18 ans, et la phrase renvoie au CLUF.
+/// Fingerprint of the notice shown under Epic's final button, recorded on 2026-12-27: clicking
+/// amounts to stating that one is over 18, and the sentence refers to the EULA.
 const EPIC_ORDER_NOTICE_FINGERPRINT: u64 = 0x4546_f6e3_7019_0edc;
 
-/// Seule mention légale sous laquelle le bouton final peut être cliqué. Elle engage
-/// l'utilisateur : un mot de différence, et c'est à lui de décider ([`ActionReason::AcceptTerms`]).
+/// The only legal notice under which the final button may be clicked. It binds the user: one word
+/// of difference, and the decision is theirs ([`ActionReason::AcceptTerms`]).
 ///
 /// [`ActionReason::AcceptTerms`]: crate::offer::ActionReason::AcceptTerms
 pub fn is_epic_order_notice(text: &str) -> bool {
     fingerprint(text) == EPIC_ORDER_NOTICE_FINGERPRINT
 }
 
-/// FNV-1a sur le texte, espaces normalisés. Détecte un changement, ne protège pas d'un faussaire :
-/// la page vient déjà de la boutique.
+/// FNV-1a over the text, with whitespace normalized. Detects a change, does not protect against a
+/// forger: the page already comes from the store.
 fn fingerprint(text: &str) -> u64 {
     let words: Vec<_> = text.split_whitespace().collect();
     words.join(" ").bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
@@ -126,7 +126,7 @@ mod tests {
             id: OfferId::new(store, "42"),
             store,
             kind: OfferKind::Game,
-            title: "Jeu".into(),
+            title: "Game".into(),
             product_ref: "42".into(),
             claim_ref: None,
             page_url: "https://example.test/".into(),
@@ -148,12 +148,12 @@ mod tests {
     fn giveaway(edit: impl FnOnce(&mut FreeProof)) -> FreeProof {
         let mut p = FreeProof::GogGiveaway {
             announced_product_id: "42".into(),
-            announced_title: "Jeu".into(),
-            announced_slug: "jeu".into(),
+            announced_title: "Game".into(),
+            announced_slug: "game".into(),
             ends_at: now() + TimeDelta::hours(1),
             giveaway_count: 1,
-            banner_title: "Jeu".into(),
-            banner_slug: "jeu".into(),
+            banner_title: "Game".into(),
+            banner_slug: "game".into(),
             banner_has_payment_link: false,
         };
         edit(&mut p);
@@ -217,12 +217,12 @@ mod tests {
             },
             |p| {
                 if let FreeProof::GogGiveaway { banner_title, .. } = p {
-                    *banner_title = "Autre".into()
+                    *banner_title = "Other".into()
                 }
             },
             |p| {
                 if let FreeProof::GogGiveaway { banner_slug, .. } = p {
-                    *banner_slug = "autre".into()
+                    *banner_slug = "other".into()
                 }
             },
             |p| {
@@ -255,25 +255,16 @@ mod tests {
             assert_eq!(
                 giveaway(edit).verify(&gog, now()),
                 Err(FailureReason::ProofMismatch),
-                "cas {i}"
+                "case {i}"
             );
         }
     }
 
     #[test]
     fn fingerprint_ignores_spacing_only() {
-        assert_eq!(
-            fingerprint("  Un  texte\u{a0}court "),
-            0xe218_f52b_2257_96cb
-        );
-        assert_eq!(
-            fingerprint("Un texte court"),
-            fingerprint("Un\ntexte  court")
-        );
-        assert_ne!(
-            fingerprint("Un texte court"),
-            fingerprint("Un texte court.")
-        );
+        assert_eq!(fingerprint("  A  short\u{a0}text "), 0x6901_5f3b_1e60_a5b1);
+        assert_eq!(fingerprint("A short text"), fingerprint("A\nshort  text"));
+        assert_ne!(fingerprint("A short text"), fingerprint("A short text."));
     }
 
     #[test]
@@ -287,7 +278,7 @@ mod tests {
         }
     }
 
-    /// Le texte exact n'est pas dans le dépôt : seul son relevé sur la vraie page le confirme.
+    /// The exact text is not in the repository: only a reading of the real page confirms it.
     #[test]
     fn another_order_notice_is_never_accepted() {
         for text in [

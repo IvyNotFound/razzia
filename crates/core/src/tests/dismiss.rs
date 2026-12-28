@@ -1,4 +1,4 @@
-//! « Ne plus afficher » : l'offre se tait jusqu'à sa fin, et revient telle quelle si on l'annule.
+//! "Don't show again": the offer stays silent until it ends, and comes back as it was if undone.
 
 use super::bench::*;
 use crate::{Clock, db::Next};
@@ -15,7 +15,7 @@ fn epic() -> (World, Offer) {
     (world, offer)
 }
 
-/// Clic fait, réponse perdue, jeu introuvable : « ajout à vérifier ».
+/// Click made, answer lost, game not found: "claim to check".
 fn uncertain() -> (World, Offer) {
     let (world, offer) = epic();
     world.epic.fake.edit(|s| s.click_grants = false);
@@ -45,7 +45,7 @@ impl Bench {
             .any(|o| o.id == offer.id)
     }
 
-    /// Lignes de l'offre et de ses tentatives, colonne `dismissed_at` à part.
+    /// Rows of the offer and its attempts, with the `dismissed_at` column apart.
     fn rows(&self) -> Vec<String> {
         let conn = self.engine.db.conn();
         let mut out = vec![];
@@ -69,7 +69,7 @@ impl Bench {
 async fn a_dismissed_offer_is_left_alone_until_its_end() {
     for error in [
         StoreError::Action(CAPTCHA),
-        StoreError::StoreChanged { what: "bouton" },
+        StoreError::StoreChanged { what: "button" },
     ] {
         let (world, offer) = stopped_by(error);
         let b = world.start();
@@ -84,7 +84,7 @@ async fn a_dismissed_offer_is_left_alone_until_its_end() {
         b.engine.check_now().await.unwrap();
         b.next_check().await;
         assert_eq!((b.epic.fake.calls(), b.shell.notices()), (calls, notices));
-        // Seconde fois sans effet, et connue de l'historique ni avant ni après.
+        // The second time has no effect, and the history knows it neither before nor after.
         b.dismiss(&offer).await.unwrap();
         b.publish([]);
         minutes(11 * 24 * 60).await;
@@ -94,18 +94,18 @@ async fn a_dismissed_offer_is_left_alone_until_its_end() {
     }
 }
 
-/// Tous les états permis, clic enregistré compris : pas une valeur ne change.
+/// Every allowed state, recorded click included: not one value changes.
 #[tokio::test(start_paused = true)]
 async fn restoring_gives_back_the_exact_offer() {
-    for (case, clicks) in [("clic", 1), ("captcha", 0), ("échec", 0), ("notifier", 0)] {
+    for (case, clicks) in [("click", 1), ("captcha", 0), ("failure", 0), ("notify", 0)] {
         let (world, offer) = match case {
-            "clic" => uncertain(),
+            "click" => uncertain(),
             "captcha" => stopped_by(StoreError::Action(CAPTCHA)),
-            "échec" => stopped_by(StoreError::StoreChanged { what: "bouton" }),
+            "failure" => stopped_by(StoreError::StoreChanged { what: "button" }),
             _ => epic(),
         };
         let b = world.start_with(|s| {
-            if case == "notifier" {
+            if case == "notify" {
                 s.modes.epic = StoreMode::Notify;
             }
         });
@@ -120,7 +120,7 @@ async fn restoring_gives_back_the_exact_offer() {
         }
         assert_eq!(b.restore(&offer).await, Err(ApiError::Internal));
         assert_eq!(b.clicks(), clicks);
-        if case != "échec" {
+        if case != "failure" {
             b.next_check().await;
             b.next_check().await;
             assert_eq!(b.clicks(), clicks, "{case}");
@@ -159,8 +159,8 @@ fn a_dismissal_survives_a_restart() {
     });
 }
 
-/// Seule exception : la possession, lue une dernière fois à la fin de l'offre, ou vue par
-/// l'utilisateur. Le jeu entre dans l'historique sans être annoncé.
+/// Only exception: ownership, read one last time when the offer ends, or seen by the user. The game
+/// enters the history without being announced.
 #[tokio::test(start_paused = true)]
 async fn a_possession_seen_later_enters_the_history() {
     for owned in [true, false] {
@@ -202,7 +202,7 @@ async fn a_possession_seen_later_enters_the_history() {
 
 #[tokio::test(start_paused = true)]
 async fn the_same_game_offered_later_comes_back() {
-    // Fin vue par razzia, ou manquée parce qu'il ne tournait pas ; clic déjà fait ou non.
+    // End seen by razzia, or missed because it was not running; click already made or not.
     for seen in [true, false] {
         for clicked in [true, false] {
             let (world, offer) = if clicked {
@@ -217,7 +217,7 @@ async fn the_same_game_offered_later_comes_back() {
                 ends_at: offer.ends_at.map(|e| e + TimeDelta::days(30)),
                 ..offer.clone()
             };
-            // Prolongée avant sa fin : c'est la même période.
+            // Extended before its end: it is the same period.
             let longer = Offer {
                 ends_at: offer.ends_at.map(|e| e + TimeDelta::hours(1)),
                 ..offer.clone()
@@ -240,7 +240,7 @@ async fn the_same_game_offered_later_comes_back() {
     }
 }
 
-/// Une source instable perd l'offre puis la retrouve : toujours la même période.
+/// An unstable source loses the offer then finds it again: still the same period.
 #[tokio::test(start_paused = true)]
 async fn an_unstable_source_does_not_bring_it_back() {
     let world = World::new();
@@ -249,20 +249,20 @@ async fn an_unstable_source_does_not_bring_it_back() {
     let now = world.clock.now();
     db.record_discovered(&offer, now).unwrap();
     db.dismiss(&offer.id, now).unwrap();
-    db.transition(&offer.id, Next::Expired, Some("disparue"), now)
+    db.transition(&offer.id, Next::Expired, Some("gone"), now)
         .unwrap();
     db.record_discovered(&offer, now).unwrap();
     let known = db.offer(&offer.id).unwrap().unwrap();
     assert!(known.dismissed && known.state == OfferState::Expired);
 
-    // Sans date de fin, sa disparition était la seule fin possible.
+    // Without an end date, its disappearance was the only possible end.
     let undated = Offer {
         ends_at: None,
         ..world.offer(StoreId::Epic, "b")
     };
     db.record_discovered(&undated, now).unwrap();
     db.dismiss(&undated.id, now).unwrap();
-    db.transition(&undated.id, Next::Expired, Some("disparue"), now)
+    db.transition(&undated.id, Next::Expired, Some("gone"), now)
         .unwrap();
     db.record_discovered(&undated, now).unwrap();
     let known = db.offer(&undated.id).unwrap().unwrap();
@@ -271,7 +271,7 @@ async fn an_unstable_source_does_not_bring_it_back() {
 
 #[tokio::test(start_paused = true)]
 async fn only_what_waits_for_the_user_can_be_dismissed() {
-    // Acquis, déjà possédé, mystère, inconnue.
+    // Acquired, already owned, mystery, unknown.
     let (world, offer) = epic();
     let owned = world.offer(StoreId::Gog, "7");
     let mystery = Offer {
@@ -284,21 +284,21 @@ async fn only_what_waits_for_the_user_can_be_dismissed() {
     world.publish([offer.clone(), owned.clone(), mystery.clone()]);
     let b = world.start();
     b.first_check().await;
-    let unknown = b.offer(StoreId::Epic, "absente");
+    let unknown = b.offer(StoreId::Epic, "missing");
     for refused in [&offer, &owned, &mystery] {
         assert_eq!(b.dismiss(refused).await, Err(ApiError::Internal));
         assert_eq!(b.restore(refused).await, Err(ApiError::Internal));
     }
     assert_eq!(b.dismiss(&unknown).await, Err(ApiError::UnknownOffer));
     assert_eq!(b.restore(&unknown).await, Err(ApiError::UnknownOffer));
-    // Razzia va l'ajouter lui-même.
+    // Razzia is going to add it by itself.
     b.engine
         .db
         .record_discovered(&unknown, b.clock.now())
         .unwrap();
     assert_eq!(b.dismiss(&unknown).await, Err(ApiError::Internal));
 
-    // Pendant une tentative.
+    // During an attempt.
     let (world, offer) = epic();
     world.epic.hang_at(Some(Point::BeforePermit));
     let b = world.start();
@@ -306,7 +306,7 @@ async fn only_what_waits_for_the_user_can_be_dismissed() {
     assert_eq!(b.dismiss(&offer).await, Err(ApiError::Busy));
 }
 
-/// Une connexion ne réveille pas une offre écartée pour session expirée ; rétablie, elle repart.
+/// A login does not wake an offer dismissed for an expired session; once restored, it starts again.
 #[tokio::test(start_paused = true)]
 async fn a_login_leaves_a_dismissed_offer_alone() {
     let expired = StoreError::Action(ActionReason::SessionExpired);
@@ -325,14 +325,15 @@ async fn a_login_leaves_a_dismissed_offer_alone() {
     assert_eq!(b.state(&offer), state(OfferState::Acquired));
 }
 
-/// Abonnement GOG à retirer : le jeu reste acquis et dans l'historique, sans plus rien demander.
+/// GOG subscription to remove: the game stays acquired and in the history, without asking for
+/// anything more.
 #[tokio::test(start_paused = true)]
 async fn a_marketing_reminder_can_be_dismissed() {
     let (world, offer) = epic();
     world
         .epic
         .fake
-        .edit(|s| s.settle = Err(StoreError::StoreChanged { what: "réglage" }));
+        .edit(|s| s.settle = Err(StoreError::StoreChanged { what: "setting" }));
     let b = world.start();
     b.first_check().await;
     let shown = b.snapshot().await.current;
@@ -347,7 +348,7 @@ async fn a_marketing_reminder_can_be_dismissed() {
     assert_eq!(b.snapshot().await.current, shown);
 }
 
-/// Écartée avant même d'avoir été annoncée, puis rétablie : toujours aucune annonce.
+/// Dismissed before it was even announced, then restored: still no announcement.
 #[tokio::test(start_paused = true)]
 async fn an_offer_dismissed_early_is_never_announced() {
     let (world, offer) = epic();
@@ -371,7 +372,7 @@ async fn an_offer_dismissed_early_is_never_announced() {
     };
     assert_eq!(b.dismiss(&mystery).await, Err(ApiError::Internal));
     b.dismiss(&offer).await.unwrap();
-    // Dernier rempart : la base refuse une tentative sur une offre écartée.
+    // Last line of defence: the database refuses an attempt on a dismissed offer.
     b.engine.db.record_confirmed(&offer, now).unwrap();
     assert!(b.engine.db.begin_attempt(&offer.id, now).is_err());
     b.restore(&offer).await.unwrap();

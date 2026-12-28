@@ -1,4 +1,4 @@
-//! Cycle des offres, base, planificateur. Lane `core`.
+//! Offer lifecycle, database, scheduler. Lane `core`.
 //!
 //! ```no_run
 //! # use std::{path::Path, sync::Arc};
@@ -7,7 +7,7 @@
 //! # fn f(discovery: Arc<dyn Discovery>, stores: Vec<Arc<dyn Store>>, shell: Arc<dyn Shell>) -> Result<(), ApiError> {
 //! let db = Db::open(Path::new("razzia.db"))?;
 //! let engine = Arc::new(Engine::new(db, discovery, stores, shell, Config::new("1.0.0"))?);
-//! // Une tâche exécute `engine.run()` ; les commandes utilisent `engine` comme `AppApi`.
+//! // One task runs `engine.run()`; the commands use `engine` as `AppApi`.
 //! # Ok(()) }
 //! ```
 

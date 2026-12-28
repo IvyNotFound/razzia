@@ -1,38 +1,38 @@
-//! Qui a droit au clic final. Décidé à la compilation, jamais à l'exécution.
+//! Who may make the final click. Decided at compile time, never at run time.
 
 use crate::offer::OfferId;
 use std::fmt;
 
-/// Politique du clic final, appliquée par le garde de `razzia-core` et par lui seul.
+/// Final click policy, applied by the guard of `razzia-core` and by nothing else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClickPolicy {
-    /// Simulation : aucun clic final.
-    Aucun,
-    /// Cette offre exacte, un seul clic en tout, tous cycles confondus. Simulation pour le reste.
-    /// Texte statique et non [`OfferId`] : la valeur vient du binaire, pas de l'exécution.
-    Seulement(&'static str),
-    /// Toutes les offres prouvées gratuites.
-    Tous,
+    /// Simulation: no final click.
+    Never,
+    /// This exact offer, one click in total, across all cycles. Simulation for the rest. A static
+    /// text and not an [`OfferId`]: the value comes from the binary, not from the run.
+    Only(&'static str),
+    /// Every offer proven free.
+    All,
 }
 
-/// Politique de production : ouverte par l'auteur le 2026-12-28, après un ajout réel prouvé sur GOG
-/// (prototype) et sur Epic (application). Pour l'essai d'un seul jeu, compiler avec
-/// `RAZZIA_ESSAI=<boutique>:<référence>` ; une valeur vide ou mal formée arrête la compilation.
-pub const CLICK_POLICY: ClickPolicy = ClickPolicy::Tous.with_trial(option_env!("RAZZIA_ESSAI"));
+/// Production policy: opened by the author on 2026-12-28, after a real proven claim on GOG
+/// (prototype) and on Epic (application). To try a single game, compile with
+/// `RAZZIA_TRIAL=<store>:<reference>`; an empty or malformed value stops the compilation.
+pub const CLICK_POLICY: ClickPolicy = ClickPolicy::All.with_trial(option_env!("RAZZIA_TRIAL"));
 
 impl ClickPolicy {
-    /// L'offre peut-elle être cliquée ? `Seulement` exige en plus qu'elle ne l'ait jamais été.
+    /// May the offer be clicked? `Only` also requires that it was never clicked before.
     pub fn allows(self, offer: &OfferId, clicked_before: bool) -> bool {
         match self {
-            ClickPolicy::Aucun => false,
-            ClickPolicy::Seulement(id) => offer.0 == id && !clicked_before,
-            ClickPolicy::Tous => true,
+            ClickPolicy::Never => false,
+            ClickPolicy::Only(id) => offer.0 == id && !clicked_before,
+            ClickPolicy::All => true,
         }
     }
 
-    /// Ce que l'interface annonce : la simulation, sauf si toutes les offres sont permises.
+    /// What the UI announces: the simulation, unless every offer is allowed.
     pub const fn dry_run(self) -> bool {
-        !matches!(self, ClickPolicy::Tous)
+        !matches!(self, ClickPolicy::All)
     }
 
     const fn with_trial(self, trial: Option<&'static str>) -> Self {
@@ -41,9 +41,9 @@ impl ClickPolicy {
             Some(id) => {
                 assert!(
                     is_offer_id(id.as_bytes()),
-                    "RAZZIA_ESSAI doit valoir <boutique>:<référence>, par exemple epic:mon-jeu"
+                    "RAZZIA_TRIAL must be <store>:<reference>, for example epic:my-game"
                 );
-                ClickPolicy::Seulement(id)
+                ClickPolicy::Only(id)
             }
         }
     }
@@ -52,14 +52,14 @@ impl ClickPolicy {
 impl fmt::Display for ClickPolicy {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ClickPolicy::Aucun => f.write_str("aucun"),
-            ClickPolicy::Seulement(id) => write!(f, "seulement {id}"),
-            ClickPolicy::Tous => f.write_str("tous"),
+            ClickPolicy::Never => f.write_str("none"),
+            ClickPolicy::Only(id) => write!(f, "only {id}"),
+            ClickPolicy::All => f.write_str("all"),
         }
     }
 }
 
-/// `epic:<slug>`, `gog:<nombre>` ou `steam:<nombre>`, rien autour.
+/// `epic:<slug>`, `gog:<number>` or `steam:<number>`, with nothing around.
 const fn is_offer_id(id: &[u8]) -> bool {
     match id {
         [b'e', b'p', b'i', b'c', b':', slug @ ..] => is_reference(slug, false),
@@ -79,7 +79,7 @@ pub(crate) const fn is_reference(text: &[u8], digits_only: bool) -> bool {
         }
         i += 1;
     }
-    // Comme la recherche : une seule écriture par numéro, sans zéro initial.
+    // Like the search: a single spelling per number, without a leading zero.
     !text.is_empty() && !(digits_only && text[0] == b'0')
 }
 
@@ -90,24 +90,24 @@ mod tests {
 
     #[test]
     fn the_shipped_policy_is_open_and_the_variable_only_narrows_it() {
-        assert_eq!(ClickPolicy::Aucun.with_trial(None), ClickPolicy::Aucun);
+        assert_eq!(ClickPolicy::Never.with_trial(None), ClickPolicy::Never);
         assert_eq!(
-            ClickPolicy::Tous.with_trial(Some("epic:a")),
-            ClickPolicy::Seulement("epic:a")
+            ClickPolicy::All.with_trial(Some("epic:a")),
+            ClickPolicy::Only("epic:a")
         );
-        // La constante livrée, quand les tests sont compilés sans la variable.
-        if option_env!("RAZZIA_ESSAI").is_none() {
-            assert_eq!(CLICK_POLICY, ClickPolicy::Tous);
+        // The shipped constant, when the tests are compiled without the variable.
+        if option_env!("RAZZIA_TRIAL").is_none() {
+            assert_eq!(CLICK_POLICY, ClickPolicy::All);
         }
-        assert!(!ClickPolicy::Aucun.allows(&OfferId::new(StoreId::Epic, "a"), false));
+        assert!(!ClickPolicy::Never.allows(&OfferId::new(StoreId::Epic, "a"), false));
     }
 
     #[test]
     fn a_well_formed_trial_names_one_offer() {
         for id in ["epic:bunnyhop-a179fb", "gog:1207659803", "steam:440"] {
-            let policy = ClickPolicy::Aucun.with_trial(Some(id));
-            assert_eq!(policy, ClickPolicy::Seulement(id));
-            assert_eq!(policy.to_string(), format!("seulement {id}"));
+            let policy = ClickPolicy::Never.with_trial(Some(id));
+            assert_eq!(policy, ClickPolicy::Only(id));
+            assert_eq!(policy.to_string(), format!("only {id}"));
         }
     }
 
@@ -127,26 +127,26 @@ mod tests {
             "epic:a:b",
             "epic:*",
             "epic:é",
-            "gog:jeu",
+            "gog:game",
             "gog:042",
             "steam:",
-            "itch:jeu",
-            "tous",
+            "itch:game",
+            "all",
         ] {
             assert!(!is_offer_id(id.as_bytes()), "{id:?}");
         }
     }
 
     #[test]
-    #[should_panic(expected = "RAZZIA_ESSAI")]
+    #[should_panic(expected = "RAZZIA_TRIAL")]
     fn a_malformed_trial_stops_the_compilation() {
-        // Évaluée dans une constante, cette panique est une erreur de compilation.
-        let _ = ClickPolicy::Aucun.with_trial(Some(""));
+        // Evaluated in a constant, this panic is a compilation error.
+        let _ = ClickPolicy::Never.with_trial(Some(""));
     }
 
     #[test]
     fn a_trial_allows_one_exact_offer_once() {
-        let policy = ClickPolicy::Seulement("epic:a");
+        let policy = ClickPolicy::Only("epic:a");
         assert!(policy.allows(&OfferId::new(StoreId::Epic, "a"), false));
         assert!(!policy.allows(&OfferId::new(StoreId::Epic, "a"), true));
         for (store, reference) in [
@@ -162,8 +162,8 @@ mod tests {
 
     #[test]
     fn only_the_open_policy_ends_the_simulation() {
-        assert!(ClickPolicy::Aucun.dry_run());
-        assert!(ClickPolicy::Seulement("epic:a").dry_run());
-        assert!(!ClickPolicy::Tous.dry_run());
+        assert!(ClickPolicy::Never.dry_run());
+        assert!(ClickPolicy::Only("epic:a").dry_run());
+        assert!(!ClickPolicy::All.dry_run());
     }
 }

@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 
-/// Heure murale, injectable pour les tests. Les attentes passent par `tokio::time`.
+/// Wall clock, replaceable in tests. Waits go through `tokio::time`.
 pub trait Clock: Send + Sync {
     fn now(&self) -> DateTime<Utc>;
 }

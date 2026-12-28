@@ -1,4 +1,4 @@
-//! Fiches des jeux : une demande au plus, puis la base.
+//! Game details: one request at most, then the database.
 
 use super::bench::*;
 use crate::{Clock, Db};
@@ -12,7 +12,7 @@ use razzia_fakes::details::{empty, full};
 use std::time::Duration;
 use tokio::time::Instant;
 
-/// Une offre Epic connue, réseau présent. Sans boucle : seul l'utilisateur demande.
+/// One known Epic offer, network up. No loop: only the user makes requests.
 async fn bench(edit: impl FnOnce(&mut Settings)) -> (Bench, Offer) {
     let world = World::new();
     let offer = world.offer(StoreId::Epic, "a");
@@ -44,7 +44,7 @@ impl Bench {
         *self.discovery.inner.details_delay.lock().unwrap() = Duration::from_secs(seconds);
     }
 
-    /// Langues demandées, dans l'ordre.
+    /// Requested languages, in order.
     fn asked(&self) -> Vec<String> {
         let asked = self.discovery.inner.details_asked.lock().unwrap();
         asked.iter().map(|(_, language)| language.clone()).collect()
@@ -78,7 +78,7 @@ async fn clicking_again_waits_for_the_same_request() {
     let (one, two) = tokio::join!(b.details(&other), b.details(&other));
     assert_eq!((one, two), (Err(ApiError::Offline), Err(ApiError::Offline)));
     assert_eq!(b.asked().len(), 2);
-    // L'échec n'est pas gardé.
+    // The failure is not kept.
     b.answer(Ok(full(&other.id, "b", "fr")));
     assert!(b.details(&other).await.is_ok());
 }
@@ -96,7 +96,7 @@ async fn a_closed_window_hands_its_request_over() {
 async fn each_language_has_its_own_details() {
     let (b, offer) = bench(|_| ()).await;
     b.details(&offer).await.unwrap();
-    // Le réglage passe avant Windows. Une étiquette douteuse ne part jamais dans une adresse.
+    // The setting comes before Windows. A dubious tag never goes into an address.
     for language in ["de", "x&y=1"] {
         let settings = settings(|s| s.language = Some(language.into()));
         b.engine.save_settings(settings).await.unwrap();
@@ -112,7 +112,7 @@ async fn each_language_has_its_own_details() {
     world.publish([offer.clone()]);
     let b = world.start();
     b.first_check().await;
-    // Celle-ci vient de l'arrière-plan.
+    // This one comes from the background.
     assert_eq!(b.asked(), ["en"]);
 }
 
@@ -125,8 +125,8 @@ async fn details_are_refreshed_after_thirty_days() {
     assert_eq!(b.asked().len(), 1);
 
     b.clock.jump(TimeDelta::days(1));
-    // En panne, muette ou sans réseau : l'ancienne fiche reste, sans longue attente.
-    b.answer(Err(StoreError::StoreChanged { what: "titre" }));
+    // Failing, silent or offline: the old details stay, without a long wait.
+    b.answer(Err(StoreError::StoreChanged { what: "title" }));
     assert_eq!(b.details(&offer).await, Ok(old.clone()));
     b.slow(3600);
     let start = Instant::now();
@@ -138,7 +138,7 @@ async fn details_are_refreshed_after_thirty_days() {
 
     b.engine.signal(SystemSignal::NetworkUp).await;
     b.slow(0);
-    let new = full(&offer.id, "Nouveau titre", "fr");
+    let new = full(&offer.id, "New title", "fr");
     b.answer(Ok(new.clone()));
     assert_eq!(b.details(&offer).await, Ok(new.clone()));
     assert_eq!(b.details(&offer).await, Ok(new));
@@ -166,7 +166,7 @@ async fn without_details_the_error_is_clear() {
     for (error, expected) in [
         (StoreError::Network, ApiError::Offline),
         (
-            StoreError::StoreChanged { what: "titre" },
+            StoreError::StoreChanged { what: "title" },
             ApiError::StoreChanged,
         ),
         (StoreError::Internal("x"), ApiError::Internal),
@@ -182,7 +182,7 @@ async fn without_details_the_error_is_clear() {
     let before = b.asked().len();
     b.engine.signal(SystemSignal::NetworkDown).await;
     assert_eq!(b.details(&offer).await, Err(ApiError::Offline));
-    let unknown = b.engine.get_details(OfferId("epic:inconnue".into())).await;
+    let unknown = b.engine.get_details(OfferId("epic:unknown".into())).await;
     assert_eq!(unknown, Err(ApiError::UnknownOffer));
     assert_eq!(b.asked().len(), before);
 }
@@ -227,7 +227,7 @@ async fn a_slow_request_never_delays_a_check_or_a_claim() {
     b.slow(3600);
     let engine = b.engine.clone();
     let id = offer.id.clone();
-    // Des demandes sans réponse pendant tout le contrôle.
+    // Unanswered requests during the whole check.
     let reader = tokio::spawn(async move {
         loop {
             let _ = engine.get_details(id.clone()).await;
@@ -239,7 +239,7 @@ async fn a_slow_request_never_delays_a_check_or_a_claim() {
     assert!(b.asked().len() > 1);
     reader.abort();
 
-    // Et l'inverse : un ajout figé tient la boutique, la fiche répond quand même.
+    // And the opposite: a frozen claim holds the store, the details still answer.
     let world = World::new();
     let offer = world.offer(StoreId::Epic, "a");
     world.publish([offer.clone()]);
@@ -252,7 +252,7 @@ async fn a_slow_request_never_delays_a_check_or_a_claim() {
 #[tokio::test(start_paused = true)]
 async fn an_inconsistent_answer_is_repaired() {
     let (b, offer) = bench(|_| ()).await;
-    let mut odd = full(&OfferId("epic:autre".into()), " ", "fr");
+    let mut odd = full(&OfferId("epic:other".into()), " ", "fr");
     odd.screenshots.extend(odd.screenshots.clone());
     b.answer(Ok(odd));
     let got = b.details(&offer).await.unwrap();
@@ -260,7 +260,7 @@ async fn an_inconsistent_answer_is_repaired() {
     assert_eq!(got.screenshots.len(), 6);
 }
 
-// --- Arrière-plan ---
+// --- Background ---
 
 impl Bench {
     fn asked_ids(&self) -> Vec<String> {
@@ -299,13 +299,13 @@ async fn genres_arrive_by_themselves_and_are_announced() {
     assert_eq!(b.asked_ids(), ["epic:a"]);
 }
 
-/// L'historique n'est pas dans l'instantané : il faut l'annoncer quand même.
+/// The history is not in the snapshot: it must be announced anyway.
 #[tokio::test(start_paused = true)]
 async fn genres_of_the_history_also_send_a_snapshot() {
     let world = World::new();
     let offer = world.offer(StoreId::Epic, "a");
     world.publish([offer.clone()]);
-    let nothing = Err(StoreError::StoreChanged { what: "titre" });
+    let nothing = Err(StoreError::StoreChanged { what: "title" });
     *world.discovery.inner.details.lock().unwrap() = Some(nothing);
     let b = world.start();
     b.first_check().await;
@@ -358,12 +358,12 @@ async fn missing_sheets_load_one_by_one_current_offers_first() {
         engine,
         world,
     };
-    // Contrôle à 30 s, puis une fiche toutes les cinq secondes.
+    // Check at 30 s, then one set of details every five seconds.
     tokio::time::sleep(Duration::from_secs(30 + 12)).await;
     assert_eq!(b.asked_ids().len(), 2);
     minutes(10).await;
     let first = b.asked_ids();
-    assert_eq!(first.len(), 20, "limite par contrôle");
+    assert_eq!(first.len(), 20, "limit per check");
     assert!(first.iter().all(|id| id.starts_with("gog:")));
     b.next_check().await;
     let all = b.asked_ids();
@@ -375,7 +375,7 @@ async fn missing_sheets_load_one_by_one_current_offers_first() {
 
 #[tokio::test(start_paused = true)]
 async fn a_failure_is_never_repeated_nor_blocks_the_others() {
-    let changed = StoreError::StoreChanged { what: "titre" };
+    let changed = StoreError::StoreChanged { what: "title" };
     for (error, per_check) in [(StoreError::Network, 1), (changed, 3)] {
         let world = World::new();
         let offers = ["a", "b", "c"].map(|r| world.offer(StoreId::Epic, r));
@@ -388,7 +388,7 @@ async fn a_failure_is_never_repeated_nor_blocks_the_others() {
             b.next_check().await;
         }
         assert_eq!(b.asked_ids(), ["epic:a", "epic:b", "epic:c"]);
-        // L'utilisateur, lui, peut toujours redemander.
+        // The user can still ask again.
         b.answer(Ok(with_genres(&offers[0], &[Genre::Action])));
         assert!(b.details(&offers[0]).await.is_ok());
     }
@@ -435,7 +435,7 @@ async fn a_failed_check_loads_nothing() {
     assert_eq!(b.asked().len(), 0);
 }
 
-/// Une fiche gardée sans codes reste affichée aussitôt, et n'est relue qu'une fois.
+/// Details stored without codes are still shown at once, and are read again only once.
 #[tokio::test(start_paused = true)]
 async fn a_sheet_kept_before_genres_is_read_again_once() {
     let world = World::new();
@@ -449,7 +449,7 @@ async fn a_sheet_kept_before_genres_is_read_again_once() {
         .unwrap();
     let sql = "UPDATE game_details SET details_json = json_remove(details_json, '$.genre_codes')";
     db.conn().execute(sql, []).unwrap();
-    // La boutique ne donne toujours aucun genre connu : ce n'est pas une raison de recommencer.
+    // The store still gives no known genre: that is no reason to start over.
     *world.discovery.inner.details.lock().unwrap() = Some(Ok(old.clone()));
     let engine = world.engine(db);
     assert_eq!(engine.get_details(offer.id.clone()).await, Ok(old));
@@ -495,8 +495,8 @@ async fn a_due_check_interrupts_the_background() {
     assert_eq!(b.searches(), searches + 1);
 }
 
-/// Fiches de Steam et de GOG gardées avant les bandes-annonces : affichées comme avant, genres
-/// compris, et relues une fois en arrière-plan. Celles d'Epic n'en ont jamais.
+/// Steam and GOG details stored before trailers existed: shown as before, genres included, and read
+/// again once in the background. Epic's never have one.
 #[tokio::test(start_paused = true)]
 async fn a_sheet_kept_before_trailers_is_read_again_once() {
     let world = World::new();
@@ -520,7 +520,7 @@ async fn a_sheet_kept_before_trailers_is_read_again_once() {
     }
     let sql = "UPDATE game_details SET details_json = json_remove(details_json, '$.trailer')";
     db.conn().execute(sql, []).unwrap();
-    // Plus aucune fiche chez la boutique : l'ancienne n'est pas perdue pour autant.
+    // The store no longer has any details: the old ones are not lost for all that.
     let nothing = empty(&long[1].id, "x");
     *world.discovery.inner.details.lock().unwrap() = Some(Ok(nothing));
     let engine = world.engine(db);
@@ -551,7 +551,7 @@ async fn a_sheet_kept_before_trailers_is_read_again_once() {
     assert_eq!(asked, ["gog:7", "steam:42"]);
     assert_eq!(b.details(&long[1]).await.unwrap(), before);
     assert!(codes(b.snapshot().await).all(|c| c == [Genre::Rpg]));
-    // Rien à refaire au prochain lancement.
+    // Nothing to do again at the next launch.
     let outdated =
         |s: &crate::db::Sheet| matches!(s, crate::db::Sheet::Known { outdated: true, .. });
     assert!(!b.engine.db.sheets().unwrap().values().any(outdated));

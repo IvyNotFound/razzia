@@ -16,12 +16,13 @@ pub enum StoreId {
 impl StoreId {
     pub const ALL: [StoreId; 3] = [StoreId::Epic, StoreId::Gog, StoreId::Steam];
 
-    /// Seules boutiques dont un DLC est accepté. Ailleurs, `core` l'ignore et la base le refuse.
+    /// The only stores where a DLC is accepted. Elsewhere, `core` ignores it and the database
+    /// refuses it.
     pub fn offers_dlc(self) -> bool {
         self == StoreId::Steam
     }
 
-    /// Valeur écrite en base et dans les identifiants.
+    /// Value written in the database and in identifiers.
     pub fn as_str(self) -> &'static str {
         match self {
             StoreId::Epic => "epic",
@@ -31,7 +32,7 @@ impl StoreId {
     }
 }
 
-/// La v1 n'utilise que [`AccountId::default`], mais tout est déjà indexé par compte.
+/// v1 only uses [`AccountId::default`], but everything is already indexed by account.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "contract.ts")]
 pub struct AccountId(pub String);
@@ -42,7 +43,7 @@ impl Default for AccountId {
     }
 }
 
-/// `<boutique>:<product_ref>`, stable d'un contrôle à l'autre : c'est la clé de dédoublonnage.
+/// `<store>:<product_ref>`, stable from one check to the next: this is the deduplication key.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "contract.ts")]
 pub struct OfferId(pub String);
@@ -64,26 +65,26 @@ impl fmt::Display for OfferId {
 #[ts(export, export_to = "contract.ts")]
 pub enum OfferKind {
     Game,
-    /// Emplacement « Mystery Game » d'Epic : affiché, jamais ajouté.
+    /// Epic's "Mystery Game" slot: shown, never added.
     Mystery,
-    /// Contenu additionnel, chez Steam seulement ([`StoreId::offers_dlc`]). Ignoré tant que
-    /// `Settings::include_dlc` est faux, et ajouté automatiquement seulement si le mode de la
-    /// boutique est `Auto`.
+    /// Additional content, at Steam only ([`StoreId::offers_dlc`]). Ignored while
+    /// `Settings::include_dlc` is false, and added automatically only if the store's mode is
+    /// `Auto`.
     Dlc,
 }
 
-/// Jeu qu'un DLC complète.
+/// Game that a DLC extends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "contract.ts")]
 pub struct BaseGame {
-    /// Référence chez la même boutique : `appid` pour Steam.
+    /// Reference at the same store: `appid` for Steam.
     pub product_ref: String,
     pub title: String,
-    /// `None` : la boutique ne permet pas de trancher.
+    /// `None`: the store does not let us decide.
     pub is_free: Option<bool>,
 }
 
-/// Genre commun à toutes les boutiques, pour filtrer. Les noms affichés viennent de l'interface.
+/// Genre common to all stores, for filtering. The displayed names come from the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "contract.ts")]
@@ -93,7 +94,7 @@ pub enum Genre {
     Rpg,
     Strategy,
     Simulation,
-    /// Réflexion.
+    /// Thinking games.
     Puzzle,
     Platformer,
     Shooter,
@@ -101,11 +102,12 @@ pub enum Genre {
     Sports,
     Horror,
     Casual,
-    /// Récit.
+    /// Story-driven.
     Narrative,
-    /// Jeu de combat, à un contre un le plus souvent.
+    /// Fighting game, most often one against one.
     Fighting,
-    /// Vrai genre sans valeur à lui (musique, cartes, quiz…). Un genre inconnu n'est pas rendu.
+    /// A real genre without a value of its own (music, cards, quiz…). An unknown genre is not
+    /// returned.
     Other,
 }
 
@@ -126,9 +128,9 @@ pub struct Offer {
     pub store: StoreId,
     pub kind: OfferKind,
     pub title: String,
-    /// Epic : slug de la page produit. GOG : identifiant du produit. Steam : `appid`.
+    /// Epic: slug of the product page. GOG: product identifier. Steam: `appid`.
     pub product_ref: String,
-    /// Ce qu'il faut pour l'ajout. Epic : `<sandboxId>-<offerId>`. Steam : `subid`. GOG : `None`.
+    /// What the claim needs. Epic: `<sandboxId>-<offerId>`. Steam: `subid`. GOG: `None`.
     pub claim_ref: Option<String>,
     pub page_url: String,
     pub cover_url: Option<String>,
@@ -136,7 +138,7 @@ pub struct Offer {
     pub starts_at: Option<DateTime<Utc>>,
     pub ends_at: Option<DateTime<Utc>>,
     pub sources: Vec<SourceId>,
-    /// Pour un DLC seulement, si la boutique le nomme.
+    /// For a DLC only, if the store names it.
     #[serde(default)]
     pub base_game: Option<BaseGame>,
 }
@@ -147,7 +149,7 @@ impl Offer {
     }
 }
 
-/// `Detected → Confirmed → Claiming → Acquired`, et les sorties.
+/// `Detected → Confirmed → Claiming → Acquired`, and the ways out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "contract.ts")]
@@ -155,7 +157,7 @@ pub enum OfferState {
     Detected,
     Confirmed,
     Claiming,
-    /// Possession relue auprès de la boutique. Un clic réussi ne suffit pas.
+    /// Ownership read back from the store. A successful click is not enough.
     Acquired,
     AlreadyOwned,
     ActionRequired,
@@ -175,7 +177,7 @@ impl OfferState {
                 next,
                 Claiming | AlreadyOwned | ActionRequired | Failed | Expired
             ),
-            // `Confirmed` : simulation terminée ou arrêt avant le clic final.
+            // `Confirmed`: simulation finished, or stopped before the final click.
             Claiming => matches!(
                 next,
                 Confirmed | Acquired | AlreadyOwned | ActionRequired | Failed | Expired
@@ -184,7 +186,7 @@ impl OfferState {
                 matches!(next, Confirmed | Acquired | AlreadyOwned | Failed | Expired)
             }
             Failed => matches!(next, Confirmed | AlreadyOwned | ActionRequired | Expired),
-            // La même offre peut revenir plus tard : nouveau cycle.
+            // The same offer may come back later: new cycle.
             Expired => matches!(next, Detected | AlreadyOwned),
             Acquired | AlreadyOwned => false,
         }
@@ -198,14 +200,14 @@ pub enum ActionReason {
     SessionExpired,
     Captcha,
     TwoFactor,
-    /// La boutique demande d'accepter un texte que l'application ne reconnaît pas.
+    /// The store asks to accept a text the application does not recognize.
     AcceptTerms,
-    /// La boutique affiche un refus après le clic final. La cause n'est pas connue avec certitude :
-    /// ne pas l'inventer. Jamais recliqué, et une possession prouvée l'emporte.
+    /// The store shows a refusal after the final click. The cause is not known for certain: do not
+    /// make one up. Never clicked again, and a proven ownership wins.
     StoreRefused,
-    /// Clic effectué mais possession non relue, par exemple après un crash.
+    /// Clicked but ownership not read back, for example after a crash.
     CheckPossession,
-    /// GOG : un abonnement marketing activé par l'ajout n'a pas pu être retiré.
+    /// GOG: a marketing subscription enabled by the claim could not be removed.
     MarketingOptOut,
 }
 
@@ -215,13 +217,13 @@ pub enum ActionReason {
 pub enum FailureReason {
     TotalUnreadable,
     TotalNotZero,
-    /// GOG : l'annonce, le bandeau et l'offre ne désignent pas le même cadeau.
+    /// GOG: the announcement, the banner and the offer do not name the same giveaway.
     ProofMismatch,
-    /// Gratuit le temps d'un week-end, démo, free-to-play permanent, DLC.
+    /// Free for a weekend, demo, permanent free-to-play, DLC.
     NotFreeToKeep,
     Unavailable,
     Network,
-    /// La page ne ressemble plus à ce que le connecteur attend.
+    /// The page no longer looks like what the connector expects.
     StoreChanged,
     Internal,
 }

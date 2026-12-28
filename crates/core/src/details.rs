@@ -1,5 +1,5 @@
-//! Fiches des jeux : lues en base, sinon demandées une seule fois. Aucun verrou de boutique et
-//! aucun état du moteur ne sont pris : une fiche ne retarde ni un contrôle ni un ajout.
+//! Game details: read from the database, otherwise requested only once. No store lock and no engine
+//! state are taken: details never delay a check or a claim.
 
 use crate::{
     db::{CachedDetails, DbError, Sheet},
@@ -15,34 +15,34 @@ use std::{
 use tokio::sync::OnceCell;
 
 const FRESH: TimeDelta = TimeDelta::days(30);
-/// Une boutique publie parfois la page après l'offre.
+/// A store sometimes publishes the page after the offer.
 const FRESH_ABSENCE: TimeDelta = TimeDelta::days(1);
-/// L'utilisateur regarde la fenêtre : mieux vaut une erreur qu'une attente sans fin.
+/// The user is looking at the window: an error is better than an endless wait.
 const TIMEOUT: Duration = Duration::from_secs(30);
-/// Avec une fiche ancienne à montrer, l'attente ne se justifie plus.
+/// With old details to show, waiting is no longer justified.
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_SCREENSHOTS: usize = 6;
 const FALLBACK_LANGUAGE: &str = "en";
 
-/// Chargement en arrière-plan : quelques fiches après chaque contrôle réussi, sans se presser.
+/// Background loading: a few details after each successful check, without hurry.
 pub(crate) const SHEETS_PER_CHECK: u32 = 20;
 const SHEET_PAUSE: Duration = Duration::from_secs(5);
 
 type Key = (OfferId, String);
 type Answer = Result<GameDetails, ApiError>;
 
-/// Demandes en cours. Les clics suivants attendent la même réponse, erreur comprise.
+/// Requests in progress. Later clicks wait for the same answer, error included.
 #[derive(Default)]
 pub(crate) struct Requests(Mutex<HashMap<Key, Arc<OnceCell<Answer>>>>);
 
 impl Requests {
-    /// Si l'appelant qui mène la demande disparaît, le suivant prend le relais.
+    /// If the caller leading the request goes away, the next one takes over.
     async fn once(&self, key: Key, ask: impl Future<Output = Answer>) -> Answer {
         let map = || self.0.lock().unwrap_or_else(|e| e.into_inner());
         let cell = map().entry(key.clone()).or_default().clone();
         let answer = cell.get_or_init(|| ask).await.clone();
         let mut map = map();
-        // Une nouvelle demande a pu prendre la place depuis.
+        // A new request may have taken the place since.
         if map.get(&key).is_some_and(|c| Arc::ptr_eq(c, &cell)) {
             map.remove(&key);
         }
@@ -50,11 +50,11 @@ impl Requests {
     }
 }
 
-/// Genres connus, gardés en mémoire : chaque instantané les relit.
+/// Known genres, kept in memory: every snapshot reads them.
 #[derive(Default)]
 pub(crate) struct Shelf {
     sheets: Mutex<HashMap<OfferId, Sheet>>,
-    /// Déjà demandées en arrière-plan depuis le lancement : un échec n'est jamais répété.
+    /// Already requested in the background since launch: a failure is never repeated.
     tried: Mutex<HashSet<OfferId>>,
 }
 
@@ -81,10 +81,10 @@ impl Shelf {
         }
     }
 
-    /// Vrai si les genres du jeu changent.
+    /// True if the game's genres change.
     fn put(&self, id: &OfferId, sheet: Sheet) -> bool {
         let before = self.genres(id);
-        // Une absence dans une langue n'efface pas les genres lus dans une autre.
+        // An absence in one language does not erase the genres read in another.
         if matches!(sheet, Sheet::Known { .. }) || before.is_empty() {
             self.sheets().insert(id.clone(), sheet);
         }
@@ -93,13 +93,13 @@ impl Shelf {
 }
 
 impl Engine {
-    /// Charge la fiche suivante, après une pause. Tout peut s'arrêter ici à n'importe quel moment.
+    /// Loads the next details, after a pause. Everything may stop here at any time.
     pub(crate) async fn load_next_sheet(&self) {
         let offer = match self.next_missing() {
             Ok(Some(offer)) => offer,
             Ok(None) => return self.state().sheets_left = 0,
             Err(e) => {
-                tracing::error!("fiches manquantes illisibles : {e}");
+                tracing::error!("missing details unreadable: {e}");
                 return self.state().sheets_left = 0;
             }
         };
@@ -113,13 +113,13 @@ impl Engine {
         self.shelf.tried().insert(offer.id);
         let mut s = self.state();
         s.sheets_left = match answer {
-            // Réseau coupé ou boutique muette : inutile d'insister avant le prochain contrôle.
+            // Network down or store silent: no point in insisting before the next check.
             Err(ApiError::Offline) => 0,
             _ => s.sheets_left.saturating_sub(1),
         };
     }
 
-    /// Boutiques actives seulement. Offres en cours et à venir d'abord, puis l'historique, du plus récent au plus ancien.
+    /// Active stores only. Current and upcoming offers first, then the history, most recent first.
     fn next_missing(&self) -> Result<Option<Offer>, DbError> {
         let now = self.clock.now();
         let settings = self.state().settings.clone();
@@ -152,7 +152,7 @@ impl Engine {
 
     pub(crate) async fn details(&self, id: OfferId) -> Answer {
         let offer = self.db.offer(&id)?.ok_or(ApiError::UnknownOffer)?.offer;
-        // Pas encore un jeu : la boutique n'a rien à en dire.
+        // Not a game yet: the store has nothing to say about it.
         if offer.kind == OfferKind::Mystery {
             return Ok(empty(&offer));
         }
@@ -165,7 +165,7 @@ impl Engine {
     }
 
     async fn ask(&self, offer: &Offer, language: &str) -> Answer {
-        // Une demande a pu aboutir entre la première lecture et celle-ci.
+        // A request may have completed between the first reading and this one.
         if let Some(fresh) = self.fresh(offer, language)? {
             return Ok(fresh);
         }
@@ -183,7 +183,8 @@ impl Engine {
             let call = self.discovery.details(offer, language);
             match tokio::time::timeout(limit, call).await {
                 Ok(Ok(mut found)) => {
-                    // Jeu retiré de la vente, par exemple : ce qu'on en savait reste utile.
+                    // Game withdrawn from sale, for example: what was known about it is still
+                    // useful.
                     if is_empty(&found)
                         && let Some(known) = old.and_then(|o| o.details)
                     {
@@ -198,11 +199,11 @@ impl Engine {
         } else {
             ApiError::Offline
         };
-        // Une fiche ancienne vaut mieux qu'une erreur.
+        // Old details are better than an error.
         match old {
             Some(old) => Ok(shown(offer, old)),
             None => {
-                tracing::warn!(jeu = %offer.id, "fiche indisponible : {error}");
+                tracing::warn!(game = %offer.id, "details unavailable: {error}");
                 Err(error)
             }
         }
@@ -215,7 +216,7 @@ impl Engine {
                 Some(_) => FRESH,
                 None => FRESH_ABSENCE,
             };
-            // Une date future vient d'une horloge corrigée depuis.
+            // A future date comes from a clock corrected since.
             (TimeDelta::zero()..limit).contains(&(now - c.fetched_at))
         });
         Ok(cached.map(|c| shown(offer, c)))
@@ -230,7 +231,7 @@ impl Engine {
         let kept = (!is_empty(&found)).then_some(&found);
         let now = self.clock.now();
         if let Err(e) = self.db.save_details(&offer.id, language, kept, now) {
-            tracing::error!("fiche non gardée : {e}");
+            tracing::error!("details not stored: {e}");
         }
         let sheet = match kept {
             Some(kept) => Sheet::Known {
@@ -255,7 +256,7 @@ impl Engine {
     }
 }
 
-/// L'étiquette finit dans une adresse : rien d'autre que des lettres, des chiffres et des tirets.
+/// The tag ends up in an address: nothing but letters, digits and dashes.
 fn is_tag(tag: &str) -> bool {
     (2..=35).contains(&tag.len()) && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
@@ -280,7 +281,7 @@ fn empty(offer: &Offer) -> GameDetails {
     }
 }
 
-/// Rien d'autre que le titre : c'est ainsi que la recherche dit qu'il n'y a pas de fiche.
+/// Nothing but the title: this is how the search says there are no details.
 fn is_empty(d: &GameDetails) -> bool {
     d.description.is_none()
         && d.developer.is_none()

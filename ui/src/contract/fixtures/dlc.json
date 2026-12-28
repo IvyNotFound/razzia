@@ -1,15 +1,15 @@
 {
   "details": {
-    "epic:cap-sur-orion": {
+    "epic:bound-for-orion": {
       "delay_ms": 0,
       "details": null,
       "error": "store_changed"
     },
-    "epic:les-jardins-de-brume": {
+    "epic:the-mist-gardens": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -19,19 +19,19 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "epic:les-jardins-de-brume",
+        "id": "epic:the-mist-gardens",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Les Jardins de Brume",
+        "title": "The Mist Gardens",
         "trailer": null
       },
       "error": null
@@ -55,16 +55,16 @@
         "title": "Memento Quest",
         "trailer": {
           "kind": "youtube",
-          "video_id": "fictif-0000"
+          "video_id": "fake-000000"
         }
       },
       "error": null
     },
-    "steam:pack-de-costumes": {
+    "steam:costume-pack": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -74,32 +74,32 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "steam:pack-de-costumes",
+        "id": "steam:costume-pack",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Pack de costumes",
+        "title": "Costume Pack",
         "trailer": {
           "kind": "stream",
-          "poster": "/fictif/bande-annonce.jpg",
-          "url": "/fictif/bande-annonce.m3u8"
+          "poster": "/fake/trailer.jpg",
+          "url": "/fake/trailer.m3u8"
         }
       },
       "error": null
     },
-    "steam:taupe-hiver": {
+    "steam:mole-winter": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -109,32 +109,32 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "steam:taupe-hiver",
+        "id": "steam:mole-winter",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Turbo Taupe : Hiver",
+        "title": "Turbo Mole: Winter",
         "trailer": {
           "kind": "stream",
-          "poster": "/fictif/bande-annonce.jpg",
-          "url": "/fictif/bande-annonce.m3u8"
+          "poster": "/fake/trailer.jpg",
+          "url": "/fake/trailer.m3u8"
         }
       },
       "error": null
     },
-    "steam:turbo-taupe---galeries-perdues": {
+    "steam:turbo-mole--lost-tunnels": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -144,23 +144,23 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "steam:turbo-taupe---galeries-perdues",
+        "id": "steam:turbo-mole--lost-tunnels",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Turbo Taupe : Galeries perdues",
+        "title": "Turbo Mole: Lost Tunnels",
         "trailer": {
           "kind": "stream",
-          "poster": "/fictif/bande-annonce.jpg",
-          "url": "/fictif/bande-annonce.m3u8"
+          "poster": "/fake/trailer.jpg",
+          "url": "/fake/trailer.m3u8"
         }
       },
       "error": null
@@ -177,14 +177,14 @@
           "adventure",
           "puzzle"
         ],
-        "id": "steam:pack-de-costumes",
+        "id": "steam:costume-pack",
         "kind": "dlc",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
         },
         "store": "steam",
-        "title": "Pack de costumes"
+        "title": "Costume Pack"
       },
       {
         "acquired_at": "2026-12-27T18:00:00Z",
@@ -195,33 +195,33 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:les-jardins-de-brume",
+        "id": "epic:the-mist-gardens",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
         },
         "store": "epic",
-        "title": "Les Jardins de Brume"
+        "title": "The Mist Gardens"
       },
       {
         "acquired_at": "2026-12-20T18:00:00Z",
         "base_game": {
           "is_free": false,
           "product_ref": "440",
-          "title": "Turbo Taupe"
+          "title": "Turbo Mole"
         },
         "cover_url": null,
         "declared": false,
         "genre_codes": [],
-        "id": "steam:taupe-hiver",
+        "id": "steam:mole-winter",
         "kind": "dlc",
         "original_price": {
           "currency": "EUR",
           "minor": 999
         },
         "store": "steam",
-        "title": "Turbo Taupe : Hiver"
+        "title": "Turbo Mole: Winter"
       },
       {
         "acquired_at": "2026-12-13T18:00:00Z",
@@ -229,14 +229,14 @@
         "cover_url": null,
         "declared": false,
         "genre_codes": [],
-        "id": "epic:cap-sur-orion",
+        "id": "epic:bound-for-orion",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 2499
         },
         "store": "epic",
-        "title": "Cap sur Orion"
+        "title": "Bound for Orion"
       }
     ],
     "saved": [
@@ -278,7 +278,7 @@
         "base_game": {
           "is_free": false,
           "product_ref": "440",
-          "title": "Turbo Taupe"
+          "title": "Turbo Mole"
         },
         "cover_url": null,
         "declared": false,
@@ -288,7 +288,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "steam:turbo-taupe---galeries-perdues",
+        "id": "steam:turbo-mole--lost-tunnels",
         "kind": "dlc",
         "original_price": {
           "currency": "EUR",
@@ -297,7 +297,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "confirmed",
         "store": "steam",
-        "title": "Turbo Taupe : Galeries perdues"
+        "title": "Turbo Mole: Lost Tunnels"
       },
       {
         "action": null,
@@ -310,7 +310,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "steam:pack-de-costumes",
+        "id": "steam:costume-pack",
         "kind": "dlc",
         "original_price": {
           "currency": "EUR",
@@ -319,7 +319,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "already_owned",
         "store": "steam",
-        "title": "Pack de costumes"
+        "title": "Costume Pack"
       },
       {
         "action": null,

@@ -1,15 +1,15 @@
 {
   "details": {
-    "epic:cap-sur-orion": {
+    "epic:bound-for-orion": {
       "delay_ms": 0,
       "details": null,
       "error": "store_changed"
     },
-    "epic:jeu-3": {
+    "epic:game-3": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -19,28 +19,28 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "epic:jeu-3",
+        "id": "epic:game-3",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 3",
+        "title": "Game 3",
         "trailer": null
       },
       "error": null
     },
-    "epic:jeu-6": {
+    "epic:game-6": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -50,28 +50,28 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "epic:jeu-6",
+        "id": "epic:game-6",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 6",
+        "title": "Game 6",
         "trailer": null
       },
       "error": null
     },
-    "epic:jeu-9": {
+    "epic:game-9": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -81,112 +81,19 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "epic:jeu-9",
+        "id": "epic:game-9",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 9",
-        "trailer": null
-      },
-      "error": null
-    },
-    "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-0": {
-      "delay_ms": 0,
-      "details": {
-        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
-        "genre_codes": [
-          "adventure",
-          "puzzle"
-        ],
-        "genres": [
-          "Aventure",
-          "Réflexion",
-          "Coopération"
-        ],
-        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-0",
-        "language": "fr",
-        "publisher": "Éditions Fictives",
-        "released": "2024-10-17",
-        "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
-        ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 0",
-        "trailer": null
-      },
-      "error": null
-    },
-    "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-12": {
-      "delay_ms": 0,
-      "details": {
-        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
-        "genre_codes": [
-          "adventure",
-          "puzzle"
-        ],
-        "genres": [
-          "Aventure",
-          "Réflexion",
-          "Coopération"
-        ],
-        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-12",
-        "language": "fr",
-        "publisher": "Éditions Fictives",
-        "released": "2024-10-17",
-        "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
-        ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 12",
-        "trailer": null
-      },
-      "error": null
-    },
-    "epic:les-jardins-de-brume": {
-      "delay_ms": 0,
-      "details": {
-        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
-        "genre_codes": [
-          "adventure",
-          "puzzle"
-        ],
-        "genres": [
-          "Aventure",
-          "Réflexion",
-          "Coopération"
-        ],
-        "id": "epic:les-jardins-de-brume",
-        "language": "fr",
-        "publisher": "Éditions Fictives",
-        "released": "2024-10-17",
-        "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
-        ],
-        "title": "Les Jardins de Brume",
+        "title": "Game 9",
         "trailer": null
       },
       "error": null
@@ -259,11 +166,11 @@
       },
       "error": null
     },
-    "gog:jeu-1": {
+    "epic:the-mist-gardens": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -273,31 +180,28 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "gog:jeu-1",
+        "id": "epic:the-mist-gardens",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 1",
-        "trailer": {
-          "kind": "youtube",
-          "video_id": "fictif-0000"
-        }
+        "title": "The Mist Gardens",
+        "trailer": null
       },
       "error": null
     },
-    "gog:jeu-10": {
+    "epic:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-0": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -307,31 +211,28 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "gog:jeu-10",
+        "id": "epic:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-0",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 10",
-        "trailer": {
-          "kind": "youtube",
-          "video_id": "fictif-0000"
-        }
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 0",
+        "trailer": null
       },
       "error": null
     },
-    "gog:jeu-13": {
+    "epic:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-12": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -341,31 +242,28 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "gog:jeu-13",
+        "id": "epic:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-12",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 13",
-        "trailer": {
-          "kind": "youtube",
-          "video_id": "fictif-0000"
-        }
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 12",
+        "trailer": null
       },
       "error": null
     },
-    "gog:jeu-7": {
+    "gog:game-1": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -375,31 +273,133 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "gog:jeu-7",
+        "id": "gog:game-1",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 7",
+        "title": "Game 1",
         "trailer": {
           "kind": "youtube",
-          "video_id": "fictif-0000"
+          "video_id": "fake-000000"
         }
       },
       "error": null
     },
-    "gog:le-phare": {
+    "gog:game-10": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Heron Workshop",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:game-10",
+        "language": "fr",
+        "publisher": "Fictional Editions",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
+        ],
+        "title": "Game 10",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fake-000000"
+        }
+      },
+      "error": null
+    },
+    "gog:game-13": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Heron Workshop",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:game-13",
+        "language": "fr",
+        "publisher": "Fictional Editions",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
+        ],
+        "title": "Game 13",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fake-000000"
+        }
+      },
+      "error": null
+    },
+    "gog:game-7": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Heron Workshop",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:game-7",
+        "language": "fr",
+        "publisher": "Fictional Editions",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
+        ],
+        "title": "Game 7",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fake-000000"
+        }
+      },
+      "error": null
+    },
+    "gog:the-lighthouse": {
       "delay_ms": 4000,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -409,31 +409,31 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "gog:le-phare",
+        "id": "gog:the-lighthouse",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Le Phare",
+        "title": "The Lighthouse",
         "trailer": {
           "kind": "youtube",
-          "video_id": "fictif-0000"
+          "video_id": "fake-000000"
         }
       },
       "error": null
     },
-    "gog:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-4": {
+    "gog:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-4": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -443,31 +443,31 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "gog:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-4",
+        "id": "gog:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-4",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 4",
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 4",
         "trailer": {
           "kind": "youtube",
-          "video_id": "fictif-0000"
+          "video_id": "fake-000000"
         }
       },
       "error": null
     },
-    "steam:jeu-11": {
+    "steam:game-11": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -477,32 +477,32 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "steam:jeu-11",
+        "id": "steam:game-11",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 11",
+        "title": "Game 11",
         "trailer": {
           "kind": "stream",
-          "poster": "/fictif/bande-annonce.jpg",
-          "url": "/fictif/bande-annonce.m3u8"
+          "poster": "/fake/trailer.jpg",
+          "url": "/fake/trailer.m3u8"
         }
       },
       "error": null
     },
-    "steam:jeu-2": {
+    "steam:game-2": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -512,32 +512,32 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "steam:jeu-2",
+        "id": "steam:game-2",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 2",
+        "title": "Game 2",
         "trailer": {
           "kind": "stream",
-          "poster": "/fictif/bande-annonce.jpg",
-          "url": "/fictif/bande-annonce.m3u8"
+          "poster": "/fake/trailer.jpg",
+          "url": "/fake/trailer.m3u8"
         }
       },
       "error": null
     },
-    "steam:jeu-5": {
+    "steam:game-5": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -547,32 +547,32 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "steam:jeu-5",
+        "id": "steam:game-5",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Jeu 5",
+        "title": "Game 5",
         "trailer": {
           "kind": "stream",
-          "poster": "/fictif/bande-annonce.jpg",
-          "url": "/fictif/bande-annonce.m3u8"
+          "poster": "/fake/trailer.jpg",
+          "url": "/fake/trailer.m3u8"
         }
       },
       "error": null
     },
-    "steam:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-8": {
+    "steam:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-8": {
       "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -582,23 +582,23 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "steam:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-8",
+        "id": "steam:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-8",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 8",
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 8",
         "trailer": {
           "kind": "stream",
-          "poster": "/fictif/bande-annonce.jpg",
-          "url": "/fictif/bande-annonce.m3u8"
+          "poster": "/fake/trailer.jpg",
+          "url": "/fake/trailer.m3u8"
         }
       },
       "error": null
@@ -615,14 +615,14 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:les-jardins-de-brume",
+        "id": "epic:the-mist-gardens",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
         },
         "store": "epic",
-        "title": "Les Jardins de Brume"
+        "title": "The Mist Gardens"
       },
       {
         "acquired_at": "2026-12-20T18:00:00Z",
@@ -630,14 +630,14 @@
         "cover_url": null,
         "declared": false,
         "genre_codes": [],
-        "id": "gog:le-phare",
+        "id": "gog:the-lighthouse",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 999
         },
         "store": "gog",
-        "title": "Le Phare"
+        "title": "The Lighthouse"
       },
       {
         "acquired_at": "2026-12-13T18:00:00Z",
@@ -645,14 +645,14 @@
         "cover_url": null,
         "declared": false,
         "genre_codes": [],
-        "id": "epic:cap-sur-orion",
+        "id": "epic:bound-for-orion",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 2499
         },
         "store": "epic",
-        "title": "Cap sur Orion"
+        "title": "Bound for Orion"
       }
     ],
     "saved": [
@@ -700,7 +700,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-0",
+        "id": "epic:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-0",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -709,7 +709,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "acquired",
         "store": "epic",
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 0"
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 0"
       },
       {
         "action": null,
@@ -722,7 +722,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "gog:jeu-1",
+        "id": "gog:game-1",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -731,7 +731,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "confirmed",
         "store": "gog",
-        "title": "Jeu 1"
+        "title": "Game 1"
       },
       {
         "action": null,
@@ -744,7 +744,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "steam:jeu-2",
+        "id": "steam:game-2",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -753,7 +753,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "already_owned",
         "store": "steam",
-        "title": "Jeu 2"
+        "title": "Game 2"
       },
       {
         "action": null,
@@ -766,7 +766,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:jeu-3",
+        "id": "epic:game-3",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -775,7 +775,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "acquired",
         "store": "epic",
-        "title": "Jeu 3"
+        "title": "Game 3"
       },
       {
         "action": null,
@@ -788,7 +788,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "gog:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-4",
+        "id": "gog:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-4",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -797,7 +797,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "confirmed",
         "store": "gog",
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 4"
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 4"
       },
       {
         "action": null,
@@ -810,7 +810,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "steam:jeu-5",
+        "id": "steam:game-5",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -819,7 +819,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "already_owned",
         "store": "steam",
-        "title": "Jeu 5"
+        "title": "Game 5"
       },
       {
         "action": null,
@@ -832,7 +832,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:jeu-6",
+        "id": "epic:game-6",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -841,7 +841,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "acquired",
         "store": "epic",
-        "title": "Jeu 6"
+        "title": "Game 6"
       },
       {
         "action": null,
@@ -854,7 +854,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "gog:jeu-7",
+        "id": "gog:game-7",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -863,7 +863,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "confirmed",
         "store": "gog",
-        "title": "Jeu 7"
+        "title": "Game 7"
       },
       {
         "action": null,
@@ -876,7 +876,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "steam:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-8",
+        "id": "steam:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-8",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -885,7 +885,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "already_owned",
         "store": "steam",
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 8"
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 8"
       },
       {
         "action": null,
@@ -898,7 +898,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:jeu-9",
+        "id": "epic:game-9",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -907,7 +907,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "acquired",
         "store": "epic",
-        "title": "Jeu 9"
+        "title": "Game 9"
       },
       {
         "action": null,
@@ -920,7 +920,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "gog:jeu-10",
+        "id": "gog:game-10",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -929,7 +929,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "confirmed",
         "store": "gog",
-        "title": "Jeu 10"
+        "title": "Game 10"
       },
       {
         "action": null,
@@ -942,7 +942,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "steam:jeu-11",
+        "id": "steam:game-11",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -951,7 +951,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "already_owned",
         "store": "steam",
-        "title": "Jeu 11"
+        "title": "Game 11"
       },
       {
         "action": null,
@@ -964,7 +964,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-12",
+        "id": "epic:the-never-ending-chronicles-of-the-forgotten-fortress--definitive-twentieth-anniversary-edition-12",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -973,7 +973,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "acquired",
         "store": "epic",
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 12"
+        "title": "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition 12"
       },
       {
         "action": null,
@@ -986,7 +986,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "gog:jeu-13",
+        "id": "gog:game-13",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -995,7 +995,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "confirmed",
         "store": "gog",
-        "title": "Jeu 13"
+        "title": "Game 13"
       }
     ],
     "dry_run": false,

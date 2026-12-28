@@ -1,6 +1,6 @@
-//! Mode réduit, quand le moteur ne démarre pas : base illisible, ou écrite par une version plus
-//! récente. Rien n'est contrôlé, ajouté ni écrit ; seule la mise à jour de razzia marche encore,
-//! puisqu'elle peut apporter la correction.
+//! Reduced mode, when the engine does not start: database unreadable, or written by a newer
+//! version. Nothing is checked, added or written; only the update of razzia still works, since it
+//! may bring the fix.
 
 use crate::{
     schedule::STARTUP_DELAY,
@@ -19,11 +19,11 @@ use std::sync::{
 use tokio::sync::Mutex;
 
 pub struct Rescue {
-    /// Pourquoi le moteur n'a pas démarré. Rendue par toutes les commandes, sauf la mise à jour.
+    /// Why the engine did not start. Returned by every command except the update.
     error: ApiError,
     updater: Option<Arc<dyn Updater>>,
     shell: Arc<dyn Shell>,
-    /// Version trouvée. Tenu pendant une recherche ou une installation : une seule à la fois.
+    /// Version found. Held during a search or an installation: one at a time.
     found: Mutex<Option<String>>,
     stopping: AtomicBool,
 }
@@ -39,8 +39,8 @@ impl Rescue {
         }
     }
 
-    /// Cherche au démarrage, puis chaque jour. Sans base, l'annonce revient à chaque lancement, et le
-    /// réglage qui coupe les recherches n'est pas connu.
+    /// Searches at startup, then every day. Without a database, the announcement comes back at each
+    /// launch, and the setting that turns searches off is unknown.
     pub async fn run(&self) {
         if self.updater.is_none() {
             return;
@@ -56,7 +56,7 @@ impl Rescue {
                     told = Some(version);
                 }
                 Ok(_) => {}
-                Err(e) => tracing::info!("recherche de mise à jour : {e}"),
+                Err(e) => tracing::info!("update search: {e}"),
             }
             tokio::time::sleep(UPDATE_INTERVAL).await;
         }

@@ -1,19 +1,19 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Montant en centimes. Jamais de flottant.
+/// Amount in cents. Never a float.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "contract.ts")]
 pub struct Money {
     pub minor: u32,
-    /// Code ISO 4217, par exemple `EUR`.
+    /// ISO 4217 code, for example `EUR`.
     pub currency: String,
 }
 
-/// Vrai seulement si le texte contient exactement un montant et que ce montant vaut 0.
+/// True only if the text contains exactly one amount and that amount is 0.
 ///
-/// Volontairement strict : au moindre doute, la réponse est `false` et l'ajout est abandonné.
-/// « Gratuit » seul ne suffit pas, il faut un montant chiffré.
+/// Strict on purpose: at the slightest doubt the answer is `false` and the claim is abandoned.
+/// "Free" alone is not enough, a numeric amount is required.
 pub fn is_exactly_zero(raw: &str) -> bool {
     let text: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
     let symbols = ["€", "$", "£", "EUR", "USD", "GBP"];
@@ -27,7 +27,7 @@ pub fn is_exactly_zero(raw: &str) -> bool {
         Some((w, c)) => (w, Some(c)),
         None => (amount, None),
     };
-    // Steam écrit « 0,--€ » pour zéro centime.
+    // Steam writes "0,--€" for zero cents.
     whole == "0" && cents.is_none_or(|c| c == "00" || c == "--")
 }
 

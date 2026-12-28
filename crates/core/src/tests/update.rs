@@ -1,4 +1,4 @@
-//! Mise à jour de razzia : recherches, annonce unique, et rien de coupé en chemin.
+//! Update of razzia: searches, a single announcement, and nothing cut along the way.
 
 use super::bench::*;
 use crate::{Clock, Db};
@@ -12,7 +12,7 @@ use std::{
 };
 use tokio::time::sleep;
 
-/// Programme de mise à jour fictif : note les appels, et échoue sur demande.
+/// Fake updater: records the calls, and fails on request.
 pub struct FakeUpdater {
     find: Mutex<Result<Option<String>, UpdateError>>,
     pub download: Mutex<Result<(), UpdateError>>,
@@ -66,7 +66,7 @@ impl Updater for FakeUpdater {
         *self.download.lock().unwrap()
     }
 
-    /// Le vrai ferme l'application. Celui-ci échoue toujours : la suite doit reprendre.
+    /// The real one closes the application. This one always fails: everything must resume.
     fn install(&self) -> UpdateError {
         self.calls.lock().unwrap().push("install");
         UpdateError::Internal
@@ -117,7 +117,7 @@ async fn a_search_at_startup_then_once_a_day() {
     minutes(5 * DAY).await;
     assert_eq!(updater.count("find"), 7);
     assert_eq!(b.shell.notices(), [told("2.0.0")]);
-    // Jamais installée sans demande.
+    // Never installed without a request.
     assert_eq!(
         (updater.count("download"), updater.count("install")),
         (0, 0)
@@ -163,7 +163,7 @@ async fn the_setting_only_stops_automatic_searches() {
     assert_eq!(updater.count("find"), 0);
     let found = b.engine.search_update().await;
     assert_eq!(found, Ok(Some("2.0.0".into())));
-    // Vue à l'écran : pas d'annonce ensuite, et la prochaine recherche attend un jour.
+    // Seen on screen: no announcement afterwards, and the next search waits a day.
     b.engine.save_settings(settings(|_| ())).await.unwrap();
     minutes(DAY - 1).await;
     assert_eq!(updater.count("find"), 1);
@@ -205,7 +205,7 @@ async fn a_failed_search_stays_quiet_and_waits_for_the_network() {
     );
     let asked = b.engine.search_update().await;
     assert_eq!(asked, Err(ApiError::Offline));
-    // Le réseau revient : inutile d'attendre demain.
+    // The network comes back: no need to wait until tomorrow.
     b.engine.signal(SystemSignal::NetworkDown).await;
     let offline = b.engine.search_update().await;
     assert_eq!(
@@ -216,12 +216,12 @@ async fn a_failed_search_stays_quiet_and_waits_for_the_network() {
     b.engine.signal(SystemSignal::NetworkUp).await;
     minutes(1).await;
     assert_eq!(updater.count("find"), 3);
-    // Un réseau instable ne relance pas une recherche réussie.
+    // An unstable network does not restart a successful search.
     b.engine.signal(SystemSignal::NetworkDown).await;
     b.engine.signal(SystemSignal::NetworkUp).await;
     minutes(60).await;
     assert_eq!(updater.count("find"), 3);
-    // Une panne n'efface pas la version trouvée ; une release retirée, si.
+    // A failure does not erase the version found; a withdrawn release does.
     updater.finds(Err(UpdateError::Internal));
     assert_eq!(b.engine.search_update().await, Err(ApiError::Internal));
     assert_eq!(b.update().await.available.as_deref(), Some("2.0.0"));
@@ -256,7 +256,7 @@ async fn nothing_starts_between_the_click_and_the_installation() {
     let offer = world.offer(StoreId::Epic, "a");
     let b = world.start();
     b.first_check().await;
-    // Un contrôle tombe en plein téléchargement.
+    // A check falls due in the middle of the download.
     b.publish([offer.clone()]);
     minutes(6 * 60 - 10).await;
     let searches = b.searches();
@@ -276,7 +276,7 @@ async fn nothing_starts_between_the_click_and_the_installation() {
         (updater.count("download"), updater.count("install")),
         (1, 1)
     );
-    // Installation ratée : tout reprend, le contrôle en retard d'abord.
+    // Failed installation: everything resumes, the late check first.
     b.first_check().await;
     assert_eq!(b.searches(), searches + 1);
     assert_eq!(b.state(&offer), state(OfferState::Acquired));
@@ -300,10 +300,10 @@ async fn a_failed_download_installs_nothing() {
         assert_eq!(b.engine.install_update().await, Err(expected));
         assert_eq!(b.update().await.stage, UpdateStage::Idle);
     }
-    // Un téléchargement figé rend la main aux contrôles.
+    // A frozen download gives way to the checks.
     updater.slow(100_000);
     assert_eq!(b.engine.install_update().await, Err(ApiError::Offline));
-    // Et un appel abandonné aussi.
+    // And so does an abandoned call.
     let gone = tokio::time::timeout(Duration::from_secs(5), b.engine.install_update()).await;
     assert!(gone.is_err());
     assert_eq!(b.update().await.stage, UpdateStage::Idle);
@@ -331,14 +331,14 @@ async fn an_update_waits_for_the_end_of_a_check_or_a_claim() {
         assert_eq!(updater.count("download"), 0);
     }
 
-    // Contrôle demandé, pas encore commencé.
+    // Check requested, not started yet.
     let (world, _updater) = world();
     let b = world.start();
     b.first_check().await;
     b.engine.check_now().await.unwrap();
     assert_eq!(b.engine.install_update().await, Err(ApiError::Busy));
 
-    // Fenêtre de boutique ouverte.
+    // Store window open.
     minutes(5).await;
     b.engine.state().windows.insert(StoreId::Gog);
     assert_eq!(b.engine.install_update().await, Err(ApiError::Busy));
@@ -346,8 +346,8 @@ async fn an_update_waits_for_the_end_of_a_check_or_a_claim() {
     assert_eq!(b.engine.install_update().await, Err(ApiError::Internal));
 }
 
-/// Clic enregistré, puis arrêt brutal : la preuve passe avant la mise à jour. Une fois la
-/// tentative close, « ajout à vérifier » ne bloque plus.
+/// Click recorded, then a crash: the proof comes before the update. Once the attempt is closed,
+/// "claim to check" no longer blocks.
 #[tokio::test(start_paused = true)]
 async fn an_unfinished_claim_blocks_but_a_doubtful_one_does_not() {
     let (world, updater) = world();
@@ -414,8 +414,8 @@ async fn nothing_is_announced_before_the_first_run_is_over() {
     assert_eq!(b.shell.notices(), [told("2.0.0")]);
 }
 
-/// La boucle avait déjà choisi un contrôle quand l'utilisateur a cliqué : il ne commence pas, et
-/// sa demande n'est pas perdue.
+/// The loop had already chosen a check when the user clicked: it does not start, and its request is
+/// not lost.
 #[tokio::test(start_paused = true)]
 async fn a_check_chosen_just_before_the_click_does_not_start() {
     let (world, _updater) = world();
@@ -427,7 +427,7 @@ async fn a_check_chosen_just_before_the_click_does_not_start() {
     assert!(engine.state().full && engine.state().running.is_none());
 }
 
-/// La base se casse pendant que razzia tourne : la mise à jour reste possible.
+/// The database breaks while razzia runs: the update is still possible.
 #[tokio::test(start_paused = true)]
 async fn a_base_broken_along_the_way_does_not_block_the_update() {
     let (world, updater) = world();

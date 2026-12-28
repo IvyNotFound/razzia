@@ -46,7 +46,7 @@ pub fn updater<R: Runtime>(app: &AppHandle<R>) -> Option<GithubUpdater<R>> {
 }
 
 fn wanted(policy: ClickPolicy, installed: bool, key: &str) -> bool {
-    policy == ClickPolicy::Tous && installed && !key.is_empty()
+    policy == ClickPolicy::All && installed && !key.is_empty()
 }
 
 impl<R: Runtime> GithubUpdater<R> {
@@ -463,10 +463,10 @@ mod tests {
 
     #[test]
     fn some_programs_never_update_themselves() {
-        assert!(wanted(ClickPolicy::Tous, true, KEY));
-        assert!(!wanted(ClickPolicy::Seulement("steam:1"), true, KEY));
-        assert!(!wanted(ClickPolicy::Tous, false, KEY));
-        assert!(!wanted(ClickPolicy::Tous, true, ""));
+        assert!(wanted(ClickPolicy::All, true, KEY));
+        assert!(!wanted(ClickPolicy::Only("steam:1"), true, KEY));
+        assert!(!wanted(ClickPolicy::All, false, KEY));
+        assert!(!wanted(ClickPolicy::All, true, ""));
     }
 
     #[test]

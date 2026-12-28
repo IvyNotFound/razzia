@@ -8,18 +8,18 @@ use razzia_contracts::{
 };
 use std::{sync::Mutex, time::Duration};
 
-/// Renvoie ce qu'on lui donne, et confirme tout sauf consigne contraire.
+/// Returns what it is given, and confirms everything unless told otherwise.
 #[derive(Default)]
 pub struct FakeDiscovery {
     pub report: Mutex<DiscoveryReport>,
     pub confirmation: Mutex<Option<Result<Confirmation, StoreError>>>,
-    /// Boutiques demandées à chaque appel de `discover`.
+    /// Stores requested by each call to `discover`.
     pub asked: Mutex<Vec<Vec<StoreId>>>,
-    /// Réponse de `details`. `None` : fiche complète fictive.
+    /// Answer of `details`. `None`: full fake details.
     pub details: Mutex<Option<Result<GameDetails, StoreError>>>,
-    /// Durée de `details`.
+    /// Duration of `details`.
     pub details_delay: Mutex<Duration>,
-    /// Offre et langue de chaque appel de `details`.
+    /// Offer and language of each call to `details`.
     pub details_asked: Mutex<Vec<(OfferId, String)>>,
 }
 

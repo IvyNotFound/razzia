@@ -7,13 +7,13 @@ use chrono::{TimeDelta, Utc};
 use razzia_contracts::{api::*, offer::*};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// `AppApi` en mémoire, pour l'interface et la lane `system`.
+/// In-memory `AppApi`, for the UI and the `system` lane.
 pub struct FakeApi {
     snapshot: Mutex<AppSnapshot>,
     history: Mutex<History>,
-    /// État d'avant « Je l'ai ajouté ».
+    /// State before "I added it".
     declared: Mutex<Vec<OfferView>>,
-    /// Offres écartées, avec leur place.
+    /// Dismissed offers, with their position.
     dismissed: Mutex<Vec<(usize, OfferView)>>,
     shell: Option<Arc<dyn Shell>>,
 }
@@ -203,7 +203,7 @@ impl AppApi for FakeApi {
         found
     }
 
-    /// Voir [`details::CASES`] : le jeu choisit la fiche.
+    /// See [`details::CASES`]: the game selects the details.
     async fn get_details(&self, offer: OfferId) -> Result<GameDetails, ApiError> {
         let title = {
             let s = self.state();
@@ -246,7 +246,7 @@ impl AppApi for FakeApi {
         Ok(found)
     }
 
-    /// N'installe rien : l'interface doit savoir montrer un refus.
+    /// Installs nothing: the UI must be able to show a refusal.
     async fn install_update(&self) -> Result<(), ApiError> {
         match self.state().phase {
             Phase::Checking | Phase::Claiming => Err(ApiError::Busy),
@@ -296,7 +296,7 @@ mod tests {
                 Case::Empty => assert_eq!(answer.unwrap().description, None),
             }
         }
-        let unknown = api.get_details(OfferId("epic:inconnue".into())).await;
+        let unknown = api.get_details(OfferId("epic:unknown".into())).await;
         assert_eq!(unknown, Err(ApiError::UnknownOffer));
     }
 
@@ -304,7 +304,7 @@ mod tests {
     async fn a_declaration_counts_until_it_is_undone() {
         let api = FakeApi::new(Scenario::ActionRequired, None);
         let before = (api.get_snapshot().await, api.get_history().await);
-        let id = OfferId("steam:turbo-taupe".into());
+        let id = OfferId("steam:turbo-mole".into());
         api.change(|s| s.accounts[2].state = AccountState::Disconnected);
         let expired = api.get_snapshot().await;
         assert_eq!(api.unmark_owned(id.clone()).await, Err(ApiError::Internal));
@@ -337,7 +337,7 @@ mod tests {
         assert_eq!(twice, Err(ApiError::Internal));
 
         let api = FakeApi::new(Scenario::Active, None);
-        let acquired = OfferId("epic:les-jardins-de-brume".into());
+        let acquired = OfferId("epic:the-mist-gardens".into());
         assert_eq!(api.dismiss_offer(acquired).await, Err(ApiError::Internal));
     }
 }

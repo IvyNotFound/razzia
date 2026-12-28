@@ -1,4 +1,4 @@
-//! Le processus meurt à chaque étape d'une tentative, puis l'application redémarre.
+//! The process dies at each step of an attempt, then the application restarts.
 
 use super::bench::*;
 use razzia_contracts::{offer::*, store::*};
@@ -13,8 +13,8 @@ fn toggles() -> RecoveryData {
     }
 }
 
-/// Lance, fige à `point`, tue le moteur, relance sur la même base. Le jeu est accordé par la
-/// boutique au moment du clic si `grants`.
+/// Starts, freezes at `point`, kills the engine, restarts on the same database. The store grants
+/// the game at the click if `grants`.
 async fn crash_at(file: &TempDb, point: Point, grants: bool) -> (Bench, Offer) {
     let base = format!("{point:?}");
     let world = World::new();

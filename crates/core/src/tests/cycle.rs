@@ -1,4 +1,4 @@
-//! Le parcours d'une offre, jusqu'au clic ou à son refus.
+//! The path of an offer, up to the click or its refusal.
 
 use super::bench::*;
 use crate::Clock;
@@ -24,11 +24,11 @@ fn giveaway(offer: &Offer) -> FreeProof {
     FreeProof::GogGiveaway {
         announced_product_id: offer.product_ref.clone(),
         announced_title: offer.title.clone(),
-        announced_slug: "jeu".into(),
+        announced_slug: "game".into(),
         ends_at: offer.ends_at.unwrap(),
         giveaway_count: 1,
         banner_title: offer.title.clone(),
-        banner_slug: "jeu".into(),
+        banner_slug: "game".into(),
         banner_has_payment_link: false,
     }
 }
@@ -209,7 +209,7 @@ async fn a_captcha_waits_for_the_user_and_is_announced_once() {
     };
     assert_eq!(b.shell.notices(), std::slice::from_ref(&asked));
 
-    // Fenêtre fermée sans rien faire, puis jeu ajouté à la main.
+    // Window closed without doing anything, then game added by hand.
     b.engine.open_offer(offer.id.clone()).await.unwrap();
     assert_eq!(b.state(&offer), action(ActionReason::Captcha));
     b.epic.fake.edit(|s| {
@@ -234,11 +234,7 @@ async fn a_network_cut_before_the_click_is_retried_at_the_next_check() {
     assert_eq!(b.state(&offer), failed(FailureReason::Network));
     b.epic.fake.edit(|s| s.before_click = None);
     minutes(60).await;
-    assert_eq!(
-        b.epic.count(Call::Claim),
-        1,
-        "pas avant le contrôle suivant"
-    );
+    assert_eq!(b.epic.count(Call::Claim), 1, "not before the next check");
     b.next_check().await;
     assert_eq!(b.state(&offer), state(OfferState::Acquired));
     assert_eq!(b.clicks(), 1);
@@ -360,7 +356,7 @@ async fn a_mystery_game_is_shown_but_never_touched() {
     assert_eq!(b.state(&mystery), state(OfferState::Detected));
     assert_eq!(b.epic.fake.calls(), []);
 
-    // Le vrai jeu prend la place de l'emplacement.
+    // The real game takes the place of the slot.
     b.publish([b.offer(StoreId::Epic, "revealed")]);
     b.next_check().await;
     assert_eq!(b.state(&mystery), state(OfferState::Expired));
@@ -420,7 +416,7 @@ async fn no_source_is_searched_when_every_store_is_off() {
 #[tokio::test(start_paused = true)]
 async fn a_dry_run_goes_to_the_button_and_never_clicks() {
     let (mut world, offer) = one_epic_offer();
-    world.policy = ClickPolicy::Aucun;
+    world.policy = ClickPolicy::Never;
     let b = world.start();
     b.first_check().await;
     b.next_check().await;
@@ -436,10 +432,10 @@ fn production_uses_the_shared_lock() {
     assert_eq!(crate::Config::new("1").policy, CLICK_POLICY);
 }
 
-/// Essai compilé pour `epic:a` seulement.
+/// Trial compiled for `epic:a` only.
 fn trial() -> World {
     let mut world = World::new();
-    world.policy = ClickPolicy::Seulement("epic:a");
+    world.policy = ClickPolicy::Only("epic:a");
     world
 }
 
@@ -463,7 +459,7 @@ async fn a_trial_clicks_its_offer_and_still_announces_a_simulation() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(traced, "seulement epic:a");
+    assert_eq!(traced, "only epic:a");
 }
 
 #[tokio::test(start_paused = true)]
@@ -496,7 +492,7 @@ async fn a_trial_only_simulates_another_offer_or_store() {
 
 #[tokio::test(start_paused = true)]
 async fn a_trial_clicks_one_of_two_offers_in_a_row() {
-    // L'offre permise passe avant, puis après l'autre.
+    // The allowed offer goes before the other one, then after it.
     for other in ["b", "0"] {
         let world = trial();
         let offers = ["a", other].map(|r| world.offer(StoreId::Epic, r));
@@ -552,12 +548,12 @@ async fn a_failed_settle_keeps_the_game_and_asks_for_the_opt_out() {
     world.gog.fake.edit(|s| {
         s.proof = FreeProof::GogGiveaway {
             announced_product_id: "7".into(),
-            announced_title: "Jeu 7".into(),
-            announced_slug: "jeu_7".into(),
+            announced_title: "Game 7".into(),
+            announced_slug: "game_7".into(),
             ends_at: offer.ends_at.unwrap(),
             giveaway_count: 1,
-            banner_title: "Jeu 7".into(),
-            banner_slug: "jeu_7".into(),
+            banner_title: "Game 7".into(),
+            banner_slug: "game_7".into(),
             banner_has_payment_link: false,
         };
         s.settle = Err(StoreError::StoreChanged { what: "cases" });
@@ -569,7 +565,7 @@ async fn a_failed_settle_keeps_the_game_and_asks_for_the_opt_out() {
     let shown = b.snapshot().await.current[0].clone();
     assert_eq!(shown.action, Some(ActionReason::MarketingOptOut));
     let notices = b.shell.notices();
-    assert_eq!(notices.len(), 2, "action, puis jeu acquis : {notices:?}");
+    assert_eq!(notices.len(), 2, "action, then acquired game: {notices:?}");
 
     for _ in 0..6 {
         b.next_check().await;
@@ -654,21 +650,21 @@ async fn an_undated_offer_ends_after_two_healthy_reports_without_it() {
         let before = b.state(&offer);
         b.publish([]);
         b.next_check().await;
-        assert_eq!(b.state(&offer), before, "une absence");
-        // Une source en panne ne prouve rien.
+        assert_eq!(b.state(&offer), before, "one absence");
+        // A failing source proves nothing.
         b.sources_fail(vec![SourceFailure {
             source: SourceId::GamerPower,
             reason: FailureReason::Network,
         }]);
         b.next_check().await;
-        assert_eq!(b.state(&offer), before, "source en panne");
+        assert_eq!(b.state(&offer), before, "failing source");
         b.sources_fail(vec![]);
-        // Revue une fois : le compte repart de zéro.
+        // Seen once more: the count starts again from zero.
         b.publish([offer.clone()]);
         b.next_check().await;
         b.publish([]);
         b.next_check().await;
-        assert_eq!(b.state(&offer), before, "revue entre-temps");
+        assert_eq!(b.state(&offer), before, "seen in between");
         b.next_check().await;
         assert_eq!(b.state(&offer), state(OfferState::Expired));
         assert_eq!(b.clicks(), usize::from(clicked));
@@ -681,7 +677,7 @@ fn needs_page(world: &World) {
 
 #[tokio::test(start_paused = true)]
 async fn the_store_page_is_opened_as_little_as_possible() {
-    // Notification seule : une fois à la détection.
+    // Notify only: once at detection.
     let (world, _) = one_epic_offer();
     needs_page(&world);
     let b = world.start_with(|s| s.modes.epic = StoreMode::Notify);
@@ -691,7 +687,7 @@ async fn the_store_page_is_opened_as_little_as_possible() {
     assert_eq!(b.epic.count(Call::Inspect), 1);
     assert_eq!(b.shell.notices().len(), 1);
 
-    // Confirmée avant la fin du premier lancement, puis relue une fois juste avant l'ajout.
+    // Confirmed before the end of the first run, then read again once just before the claim.
     let (world, offer) = one_epic_offer();
     needs_page(&world);
     let b = world.start_with(|s| s.onboarding_done = false);

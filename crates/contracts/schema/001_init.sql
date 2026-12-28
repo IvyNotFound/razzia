@@ -1,5 +1,5 @@
--- Schéma v1. Dates en UTC, format RFC 3339. Montants en centimes.
--- Aucune donnée de session, aucun nom de compte, aucune URL contenant un jeton.
+-- Schema v1. Dates in UTC, RFC 3339 format. Amounts in cents. No session data, no account name, no
+-- URL containing a token.
 
 CREATE TABLE account (
   account_id TEXT NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE account (
 CREATE TABLE offer (
   account_id     TEXT NOT NULL,
   offer_id       TEXT NOT NULL,
-  -- +1 quand une offre expirée revient plus tard.
+  -- +1 when an expired offer comes back later.
   cycle          INTEGER NOT NULL DEFAULT 1 CHECK (cycle >= 1),
   store          TEXT NOT NULL CHECK (store IN ('epic', 'gog', 'steam')),
   kind           TEXT NOT NULL CHECK (kind IN ('game', 'mystery')),
@@ -57,7 +57,8 @@ CREATE TABLE attempt (
   cycle              INTEGER NOT NULL,
   started_at         TEXT NOT NULL,
   proof_json         TEXT,
-  -- Écrit AVANT le clic final. Présent sans résultat : ne jamais recliquer, relire la possession.
+  -- Written BEFORE the final click. Set without an outcome: never click again, read ownership
+  -- again.
   click_committed_at TEXT,
   finished_at        TEXT,
   outcome            TEXT,
@@ -68,19 +69,19 @@ CREATE TABLE attempt (
   CHECK ((finished_at IS NULL) = (outcome IS NULL))
 ) STRICT;
 
--- Une seule tentative ouverte à la fois, toutes boutiques confondues.
+-- Only one open attempt at a time, across all stores.
 CREATE UNIQUE INDEX attempt_single_open ON attempt ((1)) WHERE finished_at IS NULL;
--- Un seul clic final par offre et par cycle, garanti par la base.
+-- One final click per offer and per cycle, guaranteed by the database.
 CREATE UNIQUE INDEX attempt_single_click ON attempt (account_id, offer_id, cycle)
   WHERE click_committed_at IS NOT NULL;
 
--- Une ligne : les réglages sérialisés, et l'état de pause.
+-- One row each: the serialized settings, and the paused state.
 CREATE TABLE setting (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 
--- Journal lisible par l'utilisateur. `code` est stable, `detail` ne contient jamais de contenu de page.
+-- Journal the user can read. `code` is stable, `detail` never holds page content.
 CREATE TABLE journal (
   id       INTEGER PRIMARY KEY,
   at       TEXT NOT NULL,
