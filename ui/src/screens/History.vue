@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import Cover from "../lib/Cover.vue";
 import { followFocus } from "../lib/focus";
 import { filters, isActive, keep } from "../lib/filter";
-import { apiErrorText, money, STORES, total } from "../lib/text";
+import { apiErrorText, money, quantity, STORES, total } from "../lib/text";
 import { date, month } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import FilterBar from "../parts/FilterBar.vue";
@@ -61,7 +61,7 @@ const count = computed(() => all.value.length);
   <template v-else>
     <header>
       <h1 class="screen-title">{{ saved.length ? t("note.saved", { amount: total(saved) }) : t("nav.historique") }}</h1>
-      <p class="dim" role="status">{{ filtered ? t("history.filtered", { n: shown.length, total: count }) : t("history.count", { n: count }) }}</p>
+      <p class="dim" role="status">{{ filtered ? t("history.filtered", { n: shown.length, total: count }) : (all.some((item) => item.kind === "dlc") ? quantity(all) : t("history.count", { n: count })) }}</p>
       <FilterBar class="bar" :games="all" :filter="filters.historique" />
     </header>
     <NoMatch v-if="shown.length === 0" place="terrier" />

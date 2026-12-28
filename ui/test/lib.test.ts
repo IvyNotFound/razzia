@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "vitest";
 import { toApiError } from "../src/api";
 import type { AccountState, ActionReason, ApiError, FailureReason, StoreId } from "../src/contract/contract";
 import { FIXTURES } from "../src/dev/fake";
-import { accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
+import { quantity, accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
 import { setLanguage } from "../src/i18n";
 import { readStory } from "../src/lib/story";
 import { clock, dayAndTime, moment, month, remaining } from "../src/lib/time";
@@ -154,4 +154,14 @@ test("une offre à venir nomme toujours son jour, minuit compris", () => {
   expect(dayAndTime("2026-12-28T16:00:00Z", later)).toBe("aujourd’hui 17:00");
   // Ailleurs, l'heure seule suffit.
   expect(moment("2026-12-27T20:00:00Z", NOW)).toBe("21:00");
+});
+
+test("jeux et DLC se comptent à part", async () => {
+  const of = (games: number, dlc: number) => [...Array(games).fill({ kind: "game" }), ...Array(dlc).fill({ kind: "dlc" })] as { kind: "game" | "dlc" }[];
+  expect(quantity(of(3, 0))).toBe("3 jeux");
+  expect(quantity(of(0, 3))).toBe("3 DLC");
+  expect(quantity(of(2, 1))).toBe("2 jeux et 1 DLC");
+  await setLanguage("pl");
+  expect(quantity(of(5, 2))).toBe("5 gier i 2 DLC");
+  await setLanguage("fr");
 });

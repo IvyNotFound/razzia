@@ -503,7 +503,7 @@ test("simulation : annoncée partout", async () => {
 
 test("historique : vide, en erreur, puis relu après un ajout", async () => {
   await open("empty", {}, "historique");
-  expect(text()).toContain("Aucun jeu récupéré");
+  expect(text()).toContain("Rien de récupéré");
   stop();
   await open("active", { history: "storage" }, "historique");
   expect(text()).toContain("L’historique ne s’affiche pas");
@@ -750,10 +750,10 @@ test("filtre sans résultat : c'est dit, avec un seul raton", async () => {
   await open("active", { games: 12 }, "historique");
   filters.historique.genres.push("fighting");
   await settle();
-  expect(text()).toContain("Aucun jeu avec ces filtres");
+  expect(text()).toContain("Rien avec ces filtres");
   expect(all("img.mascot").map((m) => m.className)).toEqual([expect.stringContaining("perdu")]);
   await press("Tout afficher");
-  expect(text()).not.toContain("Aucun jeu avec ces filtres");
+  expect(text()).not.toContain("Rien avec ces filtres");
 });
 
 test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché", async () => {
@@ -1012,4 +1012,13 @@ test("mise à jour impossible : tout est masqué, sauf la version", async () => 
   expect(all(".update, .updates")).toHaveLength(0);
   expect(text()).not.toContain("mise à jour");
   expect(text()).toContain("razzia 1.0.0");
+});
+
+test("un DLC n'est jamais appelé « jeu »", async () => {
+  await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } });
+  const title = () => all(".lead-title")[0]!.textContent!.replace(/\s/g, " ");
+  expect(title()).toBe("À récupérer vous-même : 1 DLC");
+  stop();
+  await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } }, "historique");
+  expect(all("main header p")[0]!.textContent).toMatch(/^\d+ jeux( et \d+ DLC)?$|^\d+ jeux récupérés$/);
 });

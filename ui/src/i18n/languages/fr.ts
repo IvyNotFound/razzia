@@ -70,8 +70,11 @@ export default {
   "state.partial": "Dernier contrôle incomplet",
   "state.fine": "Tout est à jour",
   "state.tasks": { one: "Un jeu attend une action de votre part", other: "{n} jeux attendent une action de votre part" },
+  "state.tasks.items": "Une action vous attend\u00a0: {items}",
   "state.manual": { one: "Un jeu à récupérer vous-même", other: "{n} jeux à récupérer vous-même" },
+  "state.manual.items": "À récupérer vous-même\u00a0: {items}",
   "state.failures": { one: "Un jeu n’a pas été ajouté", other: "{n} jeux n’ont pas été ajoutés" },
+  "state.failures.items": "Pas ajoutés\u00a0: {items}",
   "state.relogin": "{store} est à reconnecter",
   "state.relogins": { one: "{n} boutique à reconnecter", other: "{n} boutiques à reconnecter" },
   "state.unlinked": "{store} n’est pas connecté",
@@ -86,6 +89,7 @@ export default {
   // Menu, à droite de chaque écran : très court
   "note.saved": "{amount} économisés",
   "note.games": { one: "{n} jeu", other: "{n} jeux" },
+  "note.dlc": { one: "{n} DLC", other: "{n} DLC" },
   "note.relogin": "{store} à reconnecter",
   "note.relogins": { one: "{n} à reconnecter", other: "{n} à reconnecter" },
   "note.connected": { one: "{n} connecté", other: "{n} connectés" },
@@ -132,7 +136,7 @@ export default {
   "empty.off.todo": "Réactivez-en une dans les réglages pour suivre ses offres.",
   "empty.failing.what": "Aucune boutique n’a répondu",
   "empty.failing.todo": "Les offres apparaîtront ici après un contrôle réussi.",
-  "empty.none.what": "Aucun jeu offert en ce moment",
+  "empty.none.what": "Rien d’offert en ce moment",
   "empty.none.todo": "Dès qu’un jeu payant devient gratuit à conserver sur une boutique suivie, il apparaît ici.",
 
   // `{stores}` : une à trois boutiques, « Epic et GOG » ; le pluriel suit leur nombre
@@ -151,7 +155,7 @@ export default {
   "task.client.what": "À récupérer dans {store}",
   "task.client.todo": "Ouvrez {store} et ajoutez-le à votre bibliothèque.",
   "task.client.reminder": "C’est fait dans {store} ? Cliquez sur « {owned} ».",
-  "task.no_account.what": "{store} n’est pas connecté, ce jeu ne sera pas ajouté",
+  "task.no_account.what": "{store} n’est pas connecté, rien ne sera ajouté",
   "task.no_account.todo": "Connectez-vous pour que razzia l’ajoute, ou désactivez {store} dans les réglages.",
   "action.session_expired.what": "{store} a fermé votre session",
   "action.session_expired.todo": "Reconnectez-vous, razzia reprendra ensuite.",
@@ -163,27 +167,27 @@ export default {
   "action.accept_terms.todo":
     "razzia ne le reconnaît pas et s’est arrêté. Ouvrez la page, lisez-le, puis terminez l’ajout si vous êtes d’accord.",
   "action.check_possession.what": "{store} n’a pas confirmé l’ajout",
-  "action.check_possession.todo": "Ouvrez la page et regardez si le jeu est déjà à vous.",
+  "action.check_possession.todo": "Ouvrez la page et regardez si l’ajout a bien eu lieu.",
   // Juridique : abonnement publicitaire
   "action.marketing_opt_out.what": "Le jeu est à vous, mais {store} vous a abonné à ses e-mails",
   "action.marketing_opt_out.todo": "razzia n’a pas pu vous désabonner. Décochez-les dans les réglages de votre compte {store}.",
 
   "failure.total_unreadable.what": "Le total de la commande était illisible",
-  "failure.total_unreadable.todo": "razzia s’est arrêté, rien n’a été payé. Ajoutez le jeu vous-même si la page affiche bien 0.",
+  "failure.total_unreadable.todo": "razzia s’est arrêté, rien n’a été payé. Ajoutez-le vous-même si la page affiche bien 0.",
   "failure.total_not_zero.what": "Le total de la commande n’était pas de 0",
   "failure.total_not_zero.todo": "razzia a abandonné, rien n’a été payé. Vérifiez le prix sur la page avant tout ajout.",
   "failure.proof_mismatch.what": "Les pages de {store} ne désignent pas le même cadeau",
   "failure.proof_mismatch.todo": "Par prudence, rien n’a été ajouté. Vérifiez l’offre sur la page.",
-  "failure.not_free_to_keep.what": "Ce jeu n’est pas à conserver",
+  "failure.not_free_to_keep.what": "Cette offre n’est pas à conserver",
   "failure.not_free_to_keep.todo": "C’est un essai, une démo ou un contenu additionnel. Vous n’avez rien à faire.",
   "failure.unavailable.what": "L’offre n’est plus disponible",
   "failure.unavailable.todo": "{store} l’a retirée ou ne la propose pas dans votre pays. Vous n’avez rien à faire.",
   "failure.network.what": "La connexion a été coupée",
-  "failure.network.todo": "razzia réessaiera au prochain contrôle. Vous pouvez aussi ajouter le jeu vous-même.",
+  "failure.network.todo": "razzia réessaiera au prochain contrôle. Vous pouvez aussi l’ajouter vous-même.",
   "failure.store_changed.what": "La page de {store} a changé",
-  "failure.store_changed.todo": "razzia ne la reconnaît plus et préfère s’arrêter. Ajoutez le jeu vous-même.",
+  "failure.store_changed.todo": "razzia ne la reconnaît plus et préfère s’arrêter. Ajoutez-le vous-même.",
   "failure.internal.what": "razzia a rencontré une erreur",
-  "failure.internal.todo": "Un nouvel essai aura lieu au prochain contrôle. Vous pouvez aussi ajouter le jeu vous-même.",
+  "failure.internal.todo": "Un nouvel essai aura lieu au prochain contrôle. Vous pouvez aussi l’ajouter vous-même.",
 
   "error.offline.what": "Pas de connexion à internet",
   "error.offline.todo": "Vérifiez votre réseau, puis recommencez.",
@@ -212,19 +216,19 @@ export default {
   "error.unchanged.todo": "Si vous venez de terminer sur la page, il le verra au prochain contrôle. Sinon, rouvrez-la.",
   "error.unseen.what": "razzia ne voit pas votre bibliothèque Steam",
   // `{owned}` : nom du bouton « Je l'ai ajouté »
-  "error.unseen.todo": "Si vous avez ajouté le jeu, dites-le-lui avec «\u00a0{owned}\u00a0».",
+  "error.unseen.todo": "Si vous l’avez ajouté, dites-le-lui avec «\u00a0{owned}\u00a0».",
 
   // Historique
   "history.loading": "Chargement de l’historique",
   "history.error": "L’historique ne s’affiche pas",
-  "history.empty.what": "Aucun jeu récupéré pour l’instant",
+  "history.empty.what": "Rien de récupéré pour l’instant",
   "history.empty.todo": "Chaque jeu que razzia ajoute à votre compte s’inscrit ici, avec sa date et le prix que vous n’avez pas payé.",
   "history.count": { one: "Un jeu récupéré", other: "{n} jeux récupérés" },
 
   // Filtres, au-dessus des jaquettes : très court. `{n}` jeux montrés sur `{total}`
-  "filter.label": "Filtrer les jeux",
+  "filter.label": "Filtrer la liste",
   "filter.clear": "Tout afficher",
-  "filter.none.what": "Aucun jeu avec ces filtres",
+  "filter.none.what": "Rien avec ces filtres",
   "filter.none.todo": "Essayez un autre choix, ou affichez tout.",
   "history.filtered": "Avec ces filtres : {n} sur {total}",
   "genre.action": "Action",
@@ -247,7 +251,7 @@ export default {
   // Fiche d'un jeu
   "game.open": "Ouvrir sur {store}",
   "game.price": "Prix habituel\u00a0: {amount}",
-  "game.about": "À propos du jeu",
+  "game.about": "Présentation",
   "game.more": "Lire la suite",
   "game.less": "Réduire",
   "game.developer": "Développeur",
@@ -261,7 +265,7 @@ export default {
   // `{language}` : « anglais », dans la langue de l'interface
   "game.language": "Langue de la description\u00a0: {language}",
   "game.loading": "Chargement de la fiche",
-  "game.nothing": "La boutique n’en dit pas plus sur ce jeu.",
+  "game.nothing": "La boutique n’en dit pas plus.",
   "game.error": "Les informations de la boutique ne s’affichent pas",
 
   // Comptes
@@ -313,7 +317,7 @@ export default {
   // `{memory}` : « 3 Mo », avec l'unité de la langue
   "settings.autostart.note": "Fenêtre fermée, razzia utilise environ {memory} de mémoire et presque pas de processeur.",
   "settings.notifications": "Notifications",
-  "settings.notify_acquired": "Quand un jeu est ajouté",
+  "settings.notify_acquired": "Après un ajout",
   "settings.notify_action": "Quand une action est requise",
   "settings.about": "À propos",
   "settings.about.text": "razzia ajoute à vos comptes les jeux payants devenus gratuits à conserver. Il n’achète jamais rien.",
@@ -380,7 +384,7 @@ export default {
   "tour.tray.title": "Il dort près de l’horloge",
   "tour.tray.text": "Fermez la fenêtre, razzia continue. Pour le retrouver, cliquez sur la petite flèche à côté de l’horloge, en bas de l’écran.",
   "tour.tray.picture": "La flèche, à côté de l’horloge, ouvre les icônes cachées. razzia s’y trouve.",
-  "tour.tray.notify_acquired": "Me prévenir quand un jeu est ajouté",
+  "tour.tray.notify_acquired": "Me prévenir après un ajout",
   "tour.tray.notify_action": "Me prévenir quand je dois agir",
   "tour.ready.say": "On y va\u00a0?",
   "tour.ready.title": "C’est prêt",
