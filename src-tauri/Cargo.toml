@@ -15,6 +15,7 @@ razzia-contracts.workspace = true
 razzia-core.workspace = true
 razzia-discovery.workspace = true
 razzia-stores.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri.workspace = true
