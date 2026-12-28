@@ -1,7 +1,7 @@
 //! Les textes, langue par langue. Un champ oublié arrête la compilation ; le nombre de formes de
 //! chaque pluriel est vérifié par les tests de `i18n`.
 
-use super::Texts;
+use super::{Texts, Titles};
 
 pub const FR: Texts = Texts {
     open: "Ouvrir razzia",
@@ -14,10 +14,20 @@ pub const FR: Texts = Texts {
     comma: ", ",
     and: " et ",
     others: &[" et {n} autres"],
-    added_one: "Jeu ajouté à votre compte",
-    added: &["{n} jeux ajoutés à votre compte"],
-    free_one: "Jeu gratuit sur {store}",
-    free: &["{n} jeux gratuits à récupérer"],
+    added: Titles {
+        game: "Jeu ajouté à votre compte",
+        games: &["{n} jeux ajoutés à votre compte"],
+        dlc: "DLC ajouté à votre compte",
+        dlcs: &["{n} DLC ajoutés à votre compte"],
+        mixed: &["{n} contenus ajoutés à votre compte"],
+    },
+    free: Titles {
+        game: "Jeu gratuit sur {store}",
+        games: &["{n} jeux gratuits à récupérer"],
+        dlc: "DLC gratuit sur {store}",
+        dlcs: &["{n} DLC gratuits à récupérer"],
+        mixed: &["{n} contenus gratuits à récupérer"],
+    },
     action_one: "une action requise",
     actions: &["{n} actions requises"],
     up_to_date: "à jour",
@@ -31,7 +41,7 @@ pub const FR: Texts = Texts {
     ],
     captcha: [
         "vérification demandée",
-        "Ouvrez la page de la boutique pour ajouter le jeu.",
+        "Ouvrez la page de la boutique pour terminer l'ajout.",
     ],
     two_factor: [
         "code de sécurité demandé",
@@ -39,15 +49,15 @@ pub const FR: Texts = Texts {
     ],
     accept_terms: [
         "conditions à lire",
-        "La boutique demande votre accord avant d'ajouter le jeu.",
+        "La boutique demande votre accord avant de terminer l'ajout.",
     ],
     check_possession: [
         "ajout à vérifier",
-        "Impossible de confirmer que le jeu est sur votre compte.",
+        "Impossible de confirmer que l'ajout a bien eu lieu.",
     ],
     marketing: [
         "abonnement à retirer",
-        "Un abonnement publicitaire est resté actif après l'ajout du jeu.",
+        "Un abonnement publicitaire est resté actif après l'ajout.",
     ],
 };
 
@@ -62,15 +72,25 @@ pub const EN: Texts = Texts {
     comma: ", ",
     and: " and ",
     others: &[" and {n} others"],
-    added_one: "Game added to your account",
-    added: &["{n} games added to your account"],
-    free_one: "Free game on {store}",
-    free: &["{n} free games to claim"],
+    added: Titles {
+        game: "Game added to your account",
+        games: &["{n} games added to your account"],
+        dlc: "DLC added to your account",
+        dlcs: &["{n} DLCs added to your account"],
+        mixed: &["{n} items added to your account"],
+    },
+    free: Titles {
+        game: "Free game on {store}",
+        games: &["{n} free games to claim"],
+        dlc: "Free DLC on {store}",
+        dlcs: &["{n} free DLCs to claim"],
+        mixed: &["{n} free items to claim"],
+    },
     action_one: "one action needed",
     actions: &["{n} actions needed"],
     up_to_date: "up to date",
     checking: "checking",
-    claiming: "adding a game",
+    claiming: "adding",
     paused: "paused",
     offline: "offline",
     session_expired: [
@@ -79,7 +99,7 @@ pub const EN: Texts = Texts {
     ],
     captcha: [
         "verification requested",
-        "Open the store page to add the game.",
+        "Open the store page to finish adding it.",
     ],
     two_factor: [
         "security code requested",
@@ -87,15 +107,15 @@ pub const EN: Texts = Texts {
     ],
     accept_terms: [
         "terms to read",
-        "The store asks for your agreement before adding the game.",
+        "The store asks for your agreement before adding it.",
     ],
     check_possession: [
-        "game to check",
-        "Could not confirm that the game is in your account.",
+        "addition to check",
+        "Could not confirm that it was added to your account.",
     ],
     marketing: [
         "subscription to remove",
-        "A marketing subscription is still active after the game was added.",
+        "A marketing subscription is still active after the addition.",
     ],
 };
 
@@ -110,15 +130,25 @@ pub const ES: Texts = Texts {
     comma: ", ",
     and: " y ",
     others: &[" y {n} más"],
-    added_one: "Juego añadido a tu cuenta",
-    added: &["{n} juegos añadidos a tu cuenta"],
-    free_one: "Juego gratis en {store}",
-    free: &["{n} juegos gratis por conseguir"],
+    added: Titles {
+        game: "Juego añadido a tu cuenta",
+        games: &["{n} juegos añadidos a tu cuenta"],
+        dlc: "DLC añadido a tu cuenta",
+        dlcs: &["{n} DLC añadidos a tu cuenta"],
+        mixed: &["{n} contenidos añadidos a tu cuenta"],
+    },
+    free: Titles {
+        game: "Juego gratis en {store}",
+        games: &["{n} juegos gratis por conseguir"],
+        dlc: "DLC gratis en {store}",
+        dlcs: &["{n} DLC gratis por conseguir"],
+        mixed: &["{n} contenidos gratis por conseguir"],
+    },
     action_one: "una acción necesaria",
     actions: &["{n} acciones necesarias"],
     up_to_date: "al día",
     checking: "comprobando",
-    claiming: "añadiendo un juego",
+    claiming: "añadiendo",
     paused: "en pausa",
     offline: "sin conexión",
     session_expired: [
@@ -127,7 +157,7 @@ pub const ES: Texts = Texts {
     ],
     captcha: [
         "verificación solicitada",
-        "Abre la página de la tienda para añadir el juego.",
+        "Abre la página de la tienda para terminar de añadirlo.",
     ],
     two_factor: [
         "código de seguridad solicitado",
@@ -135,15 +165,15 @@ pub const ES: Texts = Texts {
     ],
     accept_terms: [
         "condiciones por leer",
-        "La tienda pide tu consentimiento antes de añadir el juego.",
+        "La tienda pide tu consentimiento antes de añadirlo.",
     ],
     check_possession: [
-        "juego por comprobar",
-        "No se ha podido confirmar que el juego esté en tu cuenta.",
+        "adición por comprobar",
+        "No se ha podido confirmar que se haya añadido a tu cuenta.",
     ],
     marketing: [
         "suscripción por retirar",
-        "Una suscripción publicitaria sigue activa después de añadir el juego.",
+        "Una suscripción publicitaria sigue activa después de la adición.",
     ],
 };
 
@@ -158,15 +188,25 @@ pub const DE: Texts = Texts {
     comma: ", ",
     and: " und ",
     others: &[" und {n} weitere"],
-    added_one: "Spiel zu Ihrem Konto hinzugefügt",
-    added: &["{n} Spiele zu Ihrem Konto hinzugefügt"],
-    free_one: "Kostenloses Spiel bei {store}",
-    free: &["{n} kostenlose Spiele zum Abholen"],
+    added: Titles {
+        game: "Spiel zu Ihrem Konto hinzugefügt",
+        games: &["{n} Spiele zu Ihrem Konto hinzugefügt"],
+        dlc: "DLC zu Ihrem Konto hinzugefügt",
+        dlcs: &["{n} DLCs zu Ihrem Konto hinzugefügt"],
+        mixed: &["{n} Inhalte zu Ihrem Konto hinzugefügt"],
+    },
+    free: Titles {
+        game: "Kostenloses Spiel bei {store}",
+        games: &["{n} kostenlose Spiele zum Abholen"],
+        dlc: "Kostenloser DLC bei {store}",
+        dlcs: &["{n} kostenlose DLCs zum Abholen"],
+        mixed: &["{n} kostenlose Inhalte zum Abholen"],
+    },
     action_one: "eine Aktion erforderlich",
     actions: &["{n} Aktionen erforderlich"],
     up_to_date: "auf dem neuesten Stand",
     checking: "Prüfung läuft",
-    claiming: "Spiel wird hinzugefügt",
+    claiming: "wird hinzugefügt",
     paused: "pausiert",
     offline: "offline",
     session_expired: [
@@ -175,7 +215,7 @@ pub const DE: Texts = Texts {
     ],
     captcha: [
         "Überprüfung verlangt",
-        "Öffnen Sie die Shop-Seite, um das Spiel hinzuzufügen.",
+        "Öffnen Sie die Shop-Seite, um das Hinzufügen abzuschließen.",
     ],
     two_factor: [
         "Sicherheitscode verlangt",
@@ -183,15 +223,15 @@ pub const DE: Texts = Texts {
     ],
     accept_terms: [
         "Bedingungen lesen",
-        "Der Shop verlangt Ihre Zustimmung, bevor das Spiel hinzugefügt wird.",
+        "Der Shop verlangt Ihre Zustimmung, bevor der Inhalt hinzugefügt wird.",
     ],
     check_possession: [
-        "Spiel überprüfen",
-        "Es konnte nicht bestätigt werden, dass das Spiel in Ihrem Konto ist.",
+        "Hinzufügen überprüfen",
+        "Es konnte nicht bestätigt werden, dass der Inhalt in Ihrem Konto ist.",
     ],
     marketing: [
         "Abonnement entfernen",
-        "Nach dem Hinzufügen des Spiels ist ein Werbe-Abonnement aktiv geblieben.",
+        "Nach dem Hinzufügen ist ein Werbe-Abonnement aktiv geblieben.",
     ],
 };
 
@@ -206,10 +246,20 @@ pub const IT: Texts = Texts {
     comma: ", ",
     and: " e ",
     others: &[" e altri {n}"],
-    added_one: "Gioco aggiunto al tuo account",
-    added: &["{n} giochi aggiunti al tuo account"],
-    free_one: "Gioco gratuito su {store}",
-    free: &["{n} giochi gratuiti da riscattare"],
+    added: Titles {
+        game: "Gioco aggiunto al tuo account",
+        games: &["{n} giochi aggiunti al tuo account"],
+        dlc: "DLC aggiunto al tuo account",
+        dlcs: &["{n} DLC aggiunti al tuo account"],
+        mixed: &["{n} contenuti aggiunti al tuo account"],
+    },
+    free: Titles {
+        game: "Gioco gratuito su {store}",
+        games: &["{n} giochi gratuiti da riscattare"],
+        dlc: "DLC gratuito su {store}",
+        dlcs: &["{n} DLC gratuiti da riscattare"],
+        mixed: &["{n} contenuti gratuiti da riscattare"],
+    },
     action_one: "un'azione richiesta",
     actions: &["{n} azioni richieste"],
     up_to_date: "aggiornato",
@@ -223,7 +273,7 @@ pub const IT: Texts = Texts {
     ],
     captcha: [
         "verifica richiesta",
-        "Apri la pagina del negozio per aggiungere il gioco.",
+        "Apri la pagina del negozio per completare l'aggiunta.",
     ],
     two_factor: [
         "codice di sicurezza richiesto",
@@ -231,15 +281,15 @@ pub const IT: Texts = Texts {
     ],
     accept_terms: [
         "condizioni da leggere",
-        "Il negozio chiede il tuo consenso prima di aggiungere il gioco.",
+        "Il negozio chiede il tuo consenso prima di completare l'aggiunta.",
     ],
     check_possession: [
-        "gioco da verificare",
-        "Impossibile confermare che il gioco sia nel tuo account.",
+        "aggiunta da verificare",
+        "Impossibile confermare che l'aggiunta sia avvenuta.",
     ],
     marketing: [
         "iscrizione da rimuovere",
-        "Un'iscrizione pubblicitaria è rimasta attiva dopo l'aggiunta del gioco.",
+        "Un'iscrizione pubblicitaria è rimasta attiva dopo l'aggiunta.",
     ],
 };
 
@@ -254,15 +304,25 @@ pub const PT_BR: Texts = Texts {
     comma: ", ",
     and: " e ",
     others: &[" e mais {n}"],
-    added_one: "Jogo adicionado à sua conta",
-    added: &["{n} jogos adicionados à sua conta"],
-    free_one: "Jogo grátis na {store}",
-    free: &["{n} jogos grátis para resgatar"],
+    added: Titles {
+        game: "Jogo adicionado à sua conta",
+        games: &["{n} jogos adicionados à sua conta"],
+        dlc: "DLC adicionada à sua conta",
+        dlcs: &["{n} DLCs adicionadas à sua conta"],
+        mixed: &["{n} conteúdos adicionados à sua conta"],
+    },
+    free: Titles {
+        game: "Jogo grátis na {store}",
+        games: &["{n} jogos grátis para resgatar"],
+        dlc: "DLC grátis na {store}",
+        dlcs: &["{n} DLCs grátis para resgatar"],
+        mixed: &["{n} conteúdos grátis para resgatar"],
+    },
     action_one: "uma ação necessária",
     actions: &["{n} ações necessárias"],
     up_to_date: "em dia",
     checking: "verificando",
-    claiming: "adicionando um jogo",
+    claiming: "adicionando",
     paused: "em pausa",
     offline: "sem conexão",
     session_expired: [
@@ -271,7 +331,7 @@ pub const PT_BR: Texts = Texts {
     ],
     captcha: [
         "verificação solicitada",
-        "Abra a página da loja para adicionar o jogo.",
+        "Abra a página da loja para concluir a adição.",
     ],
     two_factor: [
         "código de segurança solicitado",
@@ -279,15 +339,15 @@ pub const PT_BR: Texts = Texts {
     ],
     accept_terms: [
         "termos para ler",
-        "A loja pede sua concordância antes de adicionar o jogo.",
+        "A loja pede sua concordância antes de concluir a adição.",
     ],
     check_possession: [
-        "jogo a verificar",
-        "Não foi possível confirmar que o jogo está na sua conta.",
+        "adição a verificar",
+        "Não foi possível confirmar que a adição foi feita na sua conta.",
     ],
     marketing: [
         "assinatura a remover",
-        "Uma assinatura publicitária continuou ativa depois que o jogo foi adicionado.",
+        "Uma assinatura publicitária continuou ativa depois da adição.",
     ],
 };
 
@@ -302,15 +362,25 @@ pub const PT_PT: Texts = Texts {
     comma: ", ",
     and: " e ",
     others: &[" e mais {n}"],
-    added_one: "Jogo adicionado à sua conta",
-    added: &["{n} jogos adicionados à sua conta"],
-    free_one: "Jogo gratuito na {store}",
-    free: &["{n} jogos gratuitos para obter"],
+    added: Titles {
+        game: "Jogo adicionado à sua conta",
+        games: &["{n} jogos adicionados à sua conta"],
+        dlc: "DLC adicionado à sua conta",
+        dlcs: &["{n} DLC adicionados à sua conta"],
+        mixed: &["{n} conteúdos adicionados à sua conta"],
+    },
+    free: Titles {
+        game: "Jogo gratuito na {store}",
+        games: &["{n} jogos gratuitos para obter"],
+        dlc: "DLC gratuito na {store}",
+        dlcs: &["{n} DLC gratuitos para obter"],
+        mixed: &["{n} conteúdos gratuitos para obter"],
+    },
     action_one: "uma ação necessária",
     actions: &["{n} ações necessárias"],
     up_to_date: "em dia",
     checking: "a verificar",
-    claiming: "a adicionar um jogo",
+    claiming: "a adicionar",
     paused: "em pausa",
     offline: "sem ligação",
     session_expired: [
@@ -319,7 +389,7 @@ pub const PT_PT: Texts = Texts {
     ],
     captcha: [
         "verificação pedida",
-        "Abra a página da loja para adicionar o jogo.",
+        "Abra a página da loja para concluir a adição.",
     ],
     two_factor: [
         "código de segurança pedido",
@@ -327,15 +397,15 @@ pub const PT_PT: Texts = Texts {
     ],
     accept_terms: [
         "condições para ler",
-        "A loja pede o seu acordo antes de adicionar o jogo.",
+        "A loja pede o seu acordo antes de concluir a adição.",
     ],
     check_possession: [
-        "jogo a verificar",
-        "Não foi possível confirmar que o jogo está na sua conta.",
+        "adição a verificar",
+        "Não foi possível confirmar que a adição foi feita na sua conta.",
     ],
     marketing: [
         "subscrição a remover",
-        "Uma subscrição publicitária continuou ativa depois de o jogo ser adicionado.",
+        "Uma subscrição publicitária continuou ativa depois da adição.",
     ],
 };
 
@@ -350,15 +420,25 @@ pub const NL: Texts = Texts {
     comma: ", ",
     and: " en ",
     others: &[" en {n} andere"],
-    added_one: "Spel toegevoegd aan je account",
-    added: &["{n} spellen toegevoegd aan je account"],
-    free_one: "Gratis spel op {store}",
-    free: &["{n} gratis spellen om op te halen"],
+    added: Titles {
+        game: "Spel toegevoegd aan je account",
+        games: &["{n} spellen toegevoegd aan je account"],
+        dlc: "DLC toegevoegd aan je account",
+        dlcs: &["{n} DLC's toegevoegd aan je account"],
+        mixed: &["{n} items toegevoegd aan je account"],
+    },
+    free: Titles {
+        game: "Gratis spel op {store}",
+        games: &["{n} gratis spellen om op te halen"],
+        dlc: "Gratis DLC op {store}",
+        dlcs: &["{n} gratis DLC's om op te halen"],
+        mixed: &["{n} gratis items om op te halen"],
+    },
     action_one: "één actie vereist",
     actions: &["{n} acties vereist"],
     up_to_date: "bijgewerkt",
     checking: "bezig met controleren",
-    claiming: "spel wordt toegevoegd",
+    claiming: "bezig met toevoegen",
     paused: "gepauzeerd",
     offline: "offline",
     session_expired: [
@@ -367,7 +447,7 @@ pub const NL: Texts = Texts {
     ],
     captcha: [
         "verificatie gevraagd",
-        "Open de winkelpagina om het spel toe te voegen.",
+        "Open de winkelpagina om het toevoegen af te ronden.",
     ],
     two_factor: [
         "beveiligingscode gevraagd",
@@ -375,15 +455,15 @@ pub const NL: Texts = Texts {
     ],
     accept_terms: [
         "voorwaarden om te lezen",
-        "De winkel vraagt je akkoord voordat het spel wordt toegevoegd.",
+        "De winkel vraagt je akkoord voordat het toevoegen wordt afgerond.",
     ],
     check_possession: [
-        "spel om te controleren",
-        "Kan niet bevestigen dat het spel in je account staat.",
+        "toevoeging om te controleren",
+        "Kan niet bevestigen dat het aan je account is toegevoegd.",
     ],
     marketing: [
         "abonnement om te verwijderen",
-        "Er is een reclameabonnement actief gebleven na het toevoegen van het spel.",
+        "Er is na het toevoegen een reclameabonnement actief gebleven.",
     ],
 };
 
@@ -398,21 +478,43 @@ pub const PL: Texts = Texts {
     comma: ", ",
     and: " i ",
     others: &[" i {n} inne", " i {n} innych"],
-    added_one: "Gra dodana do Twojego konta",
-    added: &[
-        "{n} gry dodane do Twojego konta",
-        "{n} gier dodanych do Twojego konta",
-    ],
-    free_one: "Darmowa gra w {store}",
-    free: &[
-        "{n} darmowe gry do odebrania",
-        "{n} darmowych gier do odebrania",
-    ],
+    added: Titles {
+        game: "Gra dodana do Twojego konta",
+        games: &[
+            "{n} gry dodane do Twojego konta",
+            "{n} gier dodanych do Twojego konta",
+        ],
+        dlc: "DLC dodane do Twojego konta",
+        dlcs: &[
+            "{n} DLC dodane do Twojego konta",
+            "{n} DLC dodanych do Twojego konta",
+        ],
+        mixed: &[
+            "{n} pozycje dodane do Twojego konta",
+            "{n} pozycji dodanych do Twojego konta",
+        ],
+    },
+    free: Titles {
+        game: "Darmowa gra w {store}",
+        games: &[
+            "{n} darmowe gry do odebrania",
+            "{n} darmowych gier do odebrania",
+        ],
+        dlc: "Darmowe DLC w {store}",
+        dlcs: &[
+            "{n} darmowe DLC do odebrania",
+            "{n} darmowych DLC do odebrania",
+        ],
+        mixed: &[
+            "{n} darmowe pozycje do odebrania",
+            "{n} darmowych pozycji do odebrania",
+        ],
+    },
     action_one: "wymagane 1 działanie",
     actions: &["wymagane {n} działania", "wymaganych {n} działań"],
     up_to_date: "wszystko aktualne",
     checking: "trwa sprawdzanie",
-    claiming: "trwa dodawanie gry",
+    claiming: "trwa dodawanie",
     paused: "wstrzymano",
     offline: "brak połączenia",
     session_expired: [
@@ -421,7 +523,7 @@ pub const PL: Texts = Texts {
     ],
     captcha: [
         "wymagana weryfikacja",
-        "Otwórz stronę sklepu, aby dodać grę.",
+        "Otwórz stronę sklepu, aby dokończyć dodawanie.",
     ],
     two_factor: [
         "wymagany kod zabezpieczający",
@@ -429,15 +531,15 @@ pub const PL: Texts = Texts {
     ],
     accept_terms: [
         "warunki do przeczytania",
-        "Sklep prosi o Twoją zgodę przed dodaniem gry.",
+        "Sklep prosi o Twoją zgodę przed dokończeniem dodawania.",
     ],
     check_possession: [
-        "gra do sprawdzenia",
-        "Nie udało się potwierdzić, że gra jest na Twoim koncie.",
+        "dodanie do sprawdzenia",
+        "Nie udało się potwierdzić dodania do Twojego konta.",
     ],
     marketing: [
         "subskrypcja do usunięcia",
-        "Po dodaniu gry pozostała aktywna subskrypcja reklamowa.",
+        "Po dodaniu pozostała aktywna subskrypcja reklamowa.",
     ],
 };
 
@@ -452,18 +554,37 @@ pub const CS: Texts = Texts {
     comma: ", ",
     and: " a ",
     others: &[" a {n} další", " a {n} dalších"],
-    added_one: "Hra přidána do vašeho účtu",
-    added: &[
-        "{n} hry přidány do vašeho účtu",
-        "{n} her přidáno do vašeho účtu",
-    ],
-    free_one: "Hra zdarma na {store}",
-    free: &["{n} hry zdarma k vyzvednutí", "{n} her zdarma k vyzvednutí"],
+    added: Titles {
+        game: "Hra přidána do vašeho účtu",
+        games: &[
+            "{n} hry přidány do vašeho účtu",
+            "{n} her přidáno do vašeho účtu",
+        ],
+        dlc: "DLC přidáno do vašeho účtu",
+        dlcs: &[
+            "{n} DLC přidána do vašeho účtu",
+            "{n} DLC přidáno do vašeho účtu",
+        ],
+        mixed: &[
+            "{n} položky přidány do vašeho účtu",
+            "{n} položek přidáno do vašeho účtu",
+        ],
+    },
+    free: Titles {
+        game: "Hra zdarma na {store}",
+        games: &["{n} hry zdarma k vyzvednutí", "{n} her zdarma k vyzvednutí"],
+        dlc: "DLC zdarma na {store}",
+        dlcs: &["{n} DLC zdarma k vyzvednutí", "{n} DLC zdarma k vyzvednutí"],
+        mixed: &[
+            "{n} položky zdarma k vyzvednutí",
+            "{n} položek zdarma k vyzvednutí",
+        ],
+    },
     action_one: "vyžadována 1 akce",
     actions: &["vyžadovány {n} akce", "vyžadováno {n} akcí"],
     up_to_date: "aktuální",
     checking: "probíhá kontrola",
-    claiming: "přidává se hra",
+    claiming: "probíhá přidávání",
     paused: "pozastaveno",
     offline: "bez připojení",
     session_expired: [
@@ -472,7 +593,7 @@ pub const CS: Texts = Texts {
     ],
     captcha: [
         "vyžadováno ověření",
-        "Otevřete stránku obchodu a hru přidejte.",
+        "Otevřete stránku obchodu a přidání dokončete.",
     ],
     two_factor: [
         "vyžadován bezpečnostní kód",
@@ -480,15 +601,15 @@ pub const CS: Texts = Texts {
     ],
     accept_terms: [
         "podmínky k přečtení",
-        "Obchod žádá o váš souhlas před přidáním hry.",
+        "Obchod žádá o váš souhlas před dokončením přidání.",
     ],
     check_possession: [
-        "hra ke kontrole",
-        "Nepodařilo se potvrdit, že hra je ve vašem účtu.",
+        "přidání ke kontrole",
+        "Nepodařilo se potvrdit přidání do vašeho účtu.",
     ],
     marketing: [
         "odběr k odstranění",
-        "Po přidání hry zůstal aktivní reklamní odběr.",
+        "Po přidání zůstal aktivní reklamní odběr.",
     ],
 };
 
@@ -503,21 +624,43 @@ pub const SK: Texts = Texts {
     comma: ", ",
     and: " a ",
     others: &[" a {n} ďalšie", " a {n} ďalších"],
-    added_one: "Hra pridaná do vášho účtu",
-    added: &[
-        "{n} hry pridané do vášho účtu",
-        "{n} hier pridaných do vášho účtu",
-    ],
-    free_one: "Hra zadarmo na {store}",
-    free: &[
-        "{n} hry zadarmo na vyzdvihnutie",
-        "{n} hier zadarmo na vyzdvihnutie",
-    ],
+    added: Titles {
+        game: "Hra pridaná do vášho účtu",
+        games: &[
+            "{n} hry pridané do vášho účtu",
+            "{n} hier pridaných do vášho účtu",
+        ],
+        dlc: "DLC pridané do vášho účtu",
+        dlcs: &[
+            "{n} DLC pridané do vášho účtu",
+            "{n} DLC pridaných do vášho účtu",
+        ],
+        mixed: &[
+            "{n} položky pridané do vášho účtu",
+            "{n} položiek pridaných do vášho účtu",
+        ],
+    },
+    free: Titles {
+        game: "Hra zadarmo na {store}",
+        games: &[
+            "{n} hry zadarmo na vyzdvihnutie",
+            "{n} hier zadarmo na vyzdvihnutie",
+        ],
+        dlc: "DLC zadarmo na {store}",
+        dlcs: &[
+            "{n} DLC zadarmo na vyzdvihnutie",
+            "{n} DLC zadarmo na vyzdvihnutie",
+        ],
+        mixed: &[
+            "{n} položky zadarmo na vyzdvihnutie",
+            "{n} položiek zadarmo na vyzdvihnutie",
+        ],
+    },
     action_one: "vyžaduje sa 1 akcia",
     actions: &["vyžadujú sa {n} akcie", "vyžaduje sa {n} akcií"],
     up_to_date: "aktuálne",
     checking: "prebieha kontrola",
-    claiming: "pridáva sa hra",
+    claiming: "prebieha pridávanie",
     paused: "pozastavené",
     offline: "bez pripojenia",
     session_expired: [
@@ -526,7 +669,7 @@ pub const SK: Texts = Texts {
     ],
     captcha: [
         "vyžaduje sa overenie",
-        "Otvorte stránku obchodu a hru pridajte.",
+        "Otvorte stránku obchodu a pridanie dokončite.",
     ],
     two_factor: [
         "vyžaduje sa bezpečnostný kód",
@@ -534,15 +677,15 @@ pub const SK: Texts = Texts {
     ],
     accept_terms: [
         "podmienky na prečítanie",
-        "Obchod žiada o váš súhlas pred pridaním hry.",
+        "Obchod žiada o váš súhlas pred dokončením pridania.",
     ],
     check_possession: [
-        "hra na kontrolu",
-        "Nepodarilo sa potvrdiť, že hra je vo vašom účte.",
+        "pridanie na kontrolu",
+        "Nepodarilo sa potvrdiť pridanie do vášho účtu.",
     ],
     marketing: [
         "odber na odstránenie",
-        "Po pridaní hry zostal aktívny reklamný odber.",
+        "Po pridaní zostal aktívny reklamný odber.",
     ],
 };
 
@@ -557,15 +700,25 @@ pub const SV: Texts = Texts {
     comma: ", ",
     and: " och ",
     others: &[" och {n} till"],
-    added_one: "Spel tillagt på ditt konto",
-    added: &["{n} spel tillagda på ditt konto"],
-    free_one: "Gratis spel på {store}",
-    free: &["{n} gratis spel att hämta"],
+    added: Titles {
+        game: "Spel tillagt på ditt konto",
+        games: &["{n} spel tillagda på ditt konto"],
+        dlc: "DLC tillagt på ditt konto",
+        dlcs: &["{n} DLC tillagda på ditt konto"],
+        mixed: &["{n} objekt tillagda på ditt konto"],
+    },
+    free: Titles {
+        game: "Gratis spel på {store}",
+        games: &["{n} gratis spel att hämta"],
+        dlc: "Gratis DLC på {store}",
+        dlcs: &["{n} gratis DLC att hämta"],
+        mixed: &["{n} gratis objekt att hämta"],
+    },
     action_one: "en åtgärd krävs",
     actions: &["{n} åtgärder krävs"],
     up_to_date: "uppdaterat",
     checking: "kontroll pågår",
-    claiming: "lägger till ett spel",
+    claiming: "lägger till",
     paused: "pausat",
     offline: "offline",
     session_expired: [
@@ -574,7 +727,7 @@ pub const SV: Texts = Texts {
     ],
     captcha: [
         "verifiering krävs",
-        "Öppna butikens sida för att lägga till spelet.",
+        "Öppna butikens sida för att slutföra tillägget.",
     ],
     two_factor: [
         "säkerhetskod krävs",
@@ -582,15 +735,15 @@ pub const SV: Texts = Texts {
     ],
     accept_terms: [
         "villkor att läsa",
-        "Butiken ber om ditt godkännande innan spelet läggs till.",
+        "Butiken ber om ditt godkännande innan tillägget slutförs.",
     ],
     check_possession: [
-        "spel att kontrollera",
-        "Det gick inte att bekräfta att spelet finns på ditt konto.",
+        "tillägg att kontrollera",
+        "Det gick inte att bekräfta tillägget på ditt konto.",
     ],
     marketing: [
         "prenumeration att ta bort",
-        "En reklamprenumeration är fortfarande aktiv efter att spelet lades till.",
+        "En reklamprenumeration är fortfarande aktiv efter tillägget.",
     ],
 };
 
@@ -605,15 +758,25 @@ pub const DA: Texts = Texts {
     comma: ", ",
     and: " og ",
     others: &[" og {n} andre"],
-    added_one: "Spil føjet til din konto",
-    added: &["{n} spil føjet til din konto"],
-    free_one: "Gratis spil på {store}",
-    free: &["{n} gratis spil at hente"],
+    added: Titles {
+        game: "Spil føjet til din konto",
+        games: &["{n} spil føjet til din konto"],
+        dlc: "DLC føjet til din konto",
+        dlcs: &["{n} DLC'er føjet til din konto"],
+        mixed: &["{n} elementer føjet til din konto"],
+    },
+    free: Titles {
+        game: "Gratis spil på {store}",
+        games: &["{n} gratis spil at hente"],
+        dlc: "Gratis DLC på {store}",
+        dlcs: &["{n} gratis DLC'er at hente"],
+        mixed: &["{n} gratis elementer at hente"],
+    },
     action_one: "én handling påkrævet",
     actions: &["{n} handlinger påkrævet"],
     up_to_date: "opdateret",
     checking: "tjekker",
-    claiming: "tilføjer et spil",
+    claiming: "tilføjer",
     paused: "på pause",
     offline: "offline",
     session_expired: [
@@ -622,7 +785,7 @@ pub const DA: Texts = Texts {
     ],
     captcha: [
         "bekræftelse påkrævet",
-        "Åbn butikkens side for at tilføje spillet.",
+        "Åbn butikkens side for at gøre tilføjelsen færdig.",
     ],
     two_factor: [
         "sikkerhedskode påkrævet",
@@ -630,15 +793,15 @@ pub const DA: Texts = Texts {
     ],
     accept_terms: [
         "vilkår at læse",
-        "Butikken beder om din accept, før spillet tilføjes.",
+        "Butikken beder om din accept, før tilføjelsen gøres færdig.",
     ],
     check_possession: [
-        "spil at tjekke",
-        "Det kunne ikke bekræftes, at spillet er på din konto.",
+        "tilføjelse at tjekke",
+        "Tilføjelsen til din konto kunne ikke bekræftes.",
     ],
     marketing: [
         "abonnement at fjerne",
-        "Et reklameabonnement er stadig aktivt, efter at spillet blev tilføjet.",
+        "Et reklameabonnement er stadig aktivt efter tilføjelsen.",
     ],
 };
 
@@ -653,40 +816,47 @@ pub const NB: Texts = Texts {
     comma: ", ",
     and: " og ",
     others: &[" og {n} andre"],
-    added_one: "Spill lagt til i kontoen din",
-    added: &["{n} spill lagt til i kontoen din"],
-    free_one: "Gratis spill på {store}",
-    free: &["{n} gratis spill å hente"],
+    added: Titles {
+        game: "Spill lagt til i kontoen din",
+        games: &["{n} spill lagt til i kontoen din"],
+        dlc: "DLC lagt til i kontoen din",
+        dlcs: &["{n} DLC-er lagt til i kontoen din"],
+        mixed: &["{n} elementer lagt til i kontoen din"],
+    },
+    free: Titles {
+        game: "Gratis spill på {store}",
+        games: &["{n} gratis spill å hente"],
+        dlc: "Gratis DLC på {store}",
+        dlcs: &["{n} gratis DLC-er å hente"],
+        mixed: &["{n} gratis elementer å hente"],
+    },
     action_one: "én handling kreves",
     actions: &["{n} handlinger kreves"],
     up_to_date: "oppdatert",
     checking: "sjekker",
-    claiming: "legger til et spill",
+    claiming: "legger til",
     paused: "på pause",
     offline: "frakoblet",
     session_expired: [
         "logg inn på nytt",
         "Økten din er utløpt. Logg inn på nytt for å fortsette.",
     ],
-    captcha: [
-        "bekreftelse kreves",
-        "Åpne butikksiden for å legge til spillet.",
-    ],
+    captcha: ["bekreftelse kreves", "Åpne butikksiden for å fullføre."],
     two_factor: [
         "sikkerhetskode kreves",
         "Logg inn på nytt og skriv inn koden på butikksiden.",
     ],
     accept_terms: [
         "vilkår å lese",
-        "Butikken ber om ditt samtykke før spillet legges til.",
+        "Butikken ber om ditt samtykke før det legges til.",
     ],
     check_possession: [
-        "spill å sjekke",
-        "Kunne ikke bekrefte at spillet er i kontoen din.",
+        "tillegg å sjekke",
+        "Kunne ikke bekrefte at det er lagt til i kontoen din.",
     ],
     marketing: [
         "abonnement å fjerne",
-        "Et reklameabonnement er fortsatt aktivt etter at spillet ble lagt til.",
+        "Et reklameabonnement er fortsatt aktivt etterpå.",
     ],
 };
 
@@ -701,37 +871,50 @@ pub const FI: Texts = Texts {
     comma: ", ",
     and: " ja ",
     others: &[" ja {n} muuta"],
-    added_one: "Peli lisätty tilillesi",
-    added: &["{n} peliä lisätty tilillesi"],
-    free_one: "Ilmainen peli: {store}",
-    free: &["{n} ilmaista peliä lunastettavana"],
+    added: Titles {
+        game: "Peli lisätty tilillesi",
+        games: &["{n} peliä lisätty tilillesi"],
+        dlc: "DLC lisätty tilillesi",
+        dlcs: &["{n} DLC:tä lisätty tilillesi"],
+        mixed: &["{n} kohdetta lisätty tilillesi"],
+    },
+    free: Titles {
+        game: "Ilmainen peli: {store}",
+        games: &["{n} ilmaista peliä lunastettavana"],
+        dlc: "Ilmainen DLC: {store}",
+        dlcs: &["{n} ilmaista DLC:tä lunastettavana"],
+        mixed: &["{n} ilmaista kohdetta lunastettavana"],
+    },
     action_one: "yksi toimenpide tarvitaan",
     actions: &["{n} toimenpidettä tarvitaan"],
     up_to_date: "ajan tasalla",
     checking: "tarkistetaan",
-    claiming: "lisätään peliä",
+    claiming: "lisätään",
     paused: "keskeytetty",
     offline: "ei yhteyttä",
     session_expired: [
         "kirjaudu uudelleen",
         "Istuntosi on vanhentunut. Jatka kirjautumalla uudelleen.",
     ],
-    captcha: ["vahvistus vaaditaan", "Lisää peli avaamalla kaupan sivu."],
+    captcha: [
+        "vahvistus vaaditaan",
+        "Viimeistele lisäys avaamalla kaupan sivu.",
+    ],
     two_factor: [
         "turvakoodi vaaditaan",
         "Kirjaudu uudelleen ja anna koodi kaupan sivulla.",
     ],
     accept_terms: [
         "ehdot luettavana",
-        "Kauppa pyytää hyväksyntääsi ennen pelin lisäämistä.",
+        "Kauppa pyytää hyväksyntääsi ennen lisäämistä.",
     ],
     check_possession: [
-        "peli tarkistettavana",
-        "Ei voitu vahvistaa, että peli on tililläsi.",
+        "lisäys tarkistettavana",
+        "Ei voitu vahvistaa, että lisäys tilillesi onnistui.",
     ],
     marketing: [
         "tilaus poistettavana",
-        "Mainostilaus jäi voimaan pelin lisäämisen jälkeen.",
+        "Mainostilaus jäi voimaan lisäyksen jälkeen.",
     ],
 };
 
@@ -746,15 +929,25 @@ pub const HU: Texts = Texts {
     comma: ", ",
     and: " és ",
     others: &[" és még {n}"],
-    added_one: "Játék hozzáadva a fiókjához",
-    added: &["{n} játék hozzáadva a fiókjához"],
-    free_one: "Ingyenes játék: {store}",
-    free: &["{n} ingyenes játék vár átvételre"],
+    added: Titles {
+        game: "Játék hozzáadva a fiókjához",
+        games: &["{n} játék hozzáadva a fiókjához"],
+        dlc: "DLC hozzáadva a fiókjához",
+        dlcs: &["{n} DLC hozzáadva a fiókjához"],
+        mixed: &["{n} tétel hozzáadva a fiókjához"],
+    },
+    free: Titles {
+        game: "Ingyenes játék: {store}",
+        games: &["{n} ingyenes játék vár átvételre"],
+        dlc: "Ingyenes DLC: {store}",
+        dlcs: &["{n} ingyenes DLC vár átvételre"],
+        mixed: &["{n} ingyenes tétel vár átvételre"],
+    },
     action_one: "egy teendő",
     actions: &["{n} teendő"],
     up_to_date: "naprakész",
     checking: "ellenőrzés folyamatban",
-    claiming: "játék hozzáadása folyamatban",
+    claiming: "hozzáadás folyamatban",
     paused: "szünetel",
     offline: "nincs kapcsolat",
     session_expired: [
@@ -763,7 +956,7 @@ pub const HU: Texts = Texts {
     ],
     captcha: [
         "ellenőrzés szükséges",
-        "A játék hozzáadásához nyissa meg az áruház oldalát.",
+        "A hozzáadás befejezéséhez nyissa meg az áruház oldalát.",
     ],
     two_factor: [
         "biztonsági kód szükséges",
@@ -771,15 +964,15 @@ pub const HU: Texts = Texts {
     ],
     accept_terms: [
         "elolvasandó feltételek",
-        "Az áruház a hozzájárulását kéri a játék hozzáadása előtt.",
+        "Az áruház a hozzájárulását kéri a hozzáadás előtt.",
     ],
     check_possession: [
-        "ellenőrizendő játék",
-        "Nem sikerült megerősíteni, hogy a játék a fiókjában van.",
+        "ellenőrizendő hozzáadás",
+        "Nem sikerült megerősíteni a fiókjához való hozzáadást.",
     ],
     marketing: [
         "eltávolítandó feliratkozás",
-        "A játék hozzáadása után aktív maradt egy reklámfeliratkozás.",
+        "A hozzáadás után aktív maradt egy reklámfeliratkozás.",
     ],
 };
 
@@ -793,22 +986,44 @@ pub const RO: Texts = Texts {
     quotes: ["„", "”"],
     comma: ", ",
     and: " și ",
-    others: &[" și alte {n}", " și alte {n} de jocuri"],
-    added_one: "Joc adăugat în contul tău",
-    added: &[
-        "{n} jocuri adăugate în contul tău",
-        "{n} de jocuri adăugate în contul tău",
-    ],
-    free_one: "Joc gratuit pe {store}",
-    free: &[
-        "{n} jocuri gratuite de revendicat",
-        "{n} de jocuri gratuite de revendicat",
-    ],
+    others: &[" și încă {n}", " și încă {n}"],
+    added: Titles {
+        game: "Joc adăugat în contul tău",
+        games: &[
+            "{n} jocuri adăugate în contul tău",
+            "{n} de jocuri adăugate în contul tău",
+        ],
+        dlc: "DLC adăugat în contul tău",
+        dlcs: &[
+            "{n} DLC-uri adăugate în contul tău",
+            "{n} de DLC-uri adăugate în contul tău",
+        ],
+        mixed: &[
+            "{n} articole adăugate în contul tău",
+            "{n} de articole adăugate în contul tău",
+        ],
+    },
+    free: Titles {
+        game: "Joc gratuit pe {store}",
+        games: &[
+            "{n} jocuri gratuite de revendicat",
+            "{n} de jocuri gratuite de revendicat",
+        ],
+        dlc: "DLC gratuit pe {store}",
+        dlcs: &[
+            "{n} DLC-uri gratuite de revendicat",
+            "{n} de DLC-uri gratuite de revendicat",
+        ],
+        mixed: &[
+            "{n} articole gratuite de revendicat",
+            "{n} de articole gratuite de revendicat",
+        ],
+    },
     action_one: "o acțiune necesară",
     actions: &["{n} acțiuni necesare", "{n} de acțiuni necesare"],
     up_to_date: "la zi",
     checking: "se verifică",
-    claiming: "se adaugă un joc",
+    claiming: "se adaugă",
     paused: "în pauză",
     offline: "fără conexiune",
     session_expired: [
@@ -817,7 +1032,7 @@ pub const RO: Texts = Texts {
     ],
     captcha: [
         "verificare solicitată",
-        "Deschide pagina magazinului pentru a adăuga jocul.",
+        "Deschide pagina magazinului pentru a finaliza adăugarea.",
     ],
     two_factor: [
         "cod de securitate solicitat",
@@ -825,15 +1040,15 @@ pub const RO: Texts = Texts {
     ],
     accept_terms: [
         "condiții de citit",
-        "Magazinul îți cere acordul înainte de a adăuga jocul.",
+        "Magazinul îți cere acordul înainte de a finaliza adăugarea.",
     ],
     check_possession: [
-        "joc de verificat",
-        "Nu s-a putut confirma că jocul este în contul tău.",
+        "adăugare de verificat",
+        "Nu s-a putut confirma adăugarea în contul tău.",
     ],
     marketing: [
         "abonament de eliminat",
-        "Un abonament publicitar a rămas activ după adăugarea jocului.",
+        "Un abonament publicitar a rămas activ după adăugare.",
     ],
 };
 
@@ -848,15 +1063,25 @@ pub const BG: Texts = Texts {
     comma: ", ",
     and: " и ",
     others: &[" и още {n}"],
-    added_one: "Играта е добавена в профила ви",
-    added: &["{n} игри са добавени в профила ви"],
-    free_one: "Безплатна игра в {store}",
-    free: &["{n} безплатни игри за вземане"],
+    added: Titles {
+        game: "Играта е добавена в профила ви",
+        games: &["{n} игри са добавени в профила ви"],
+        dlc: "DLC е добавено в профила ви",
+        dlcs: &["{n} DLC са добавени в профила ви"],
+        mixed: &["{n} елемента са добавени в профила ви"],
+    },
+    free: Titles {
+        game: "Безплатна игра в {store}",
+        games: &["{n} безплатни игри за вземане"],
+        dlc: "Безплатно DLC в {store}",
+        dlcs: &["{n} безплатни DLC за вземане"],
+        mixed: &["{n} безплатни елемента за вземане"],
+    },
     action_one: "нужно е едно действие",
     actions: &["нужни са {n} действия"],
     up_to_date: "всичко е актуално",
     checking: "проверява се",
-    claiming: "добавя се игра",
+    claiming: "добавя се",
     paused: "на пауза",
     offline: "няма връзка",
     session_expired: [
@@ -865,7 +1090,7 @@ pub const BG: Texts = Texts {
     ],
     captcha: [
         "изисква се потвърждение",
-        "Отворете страницата на магазина, за да добавите играта.",
+        "Отворете страницата на магазина, за да завършите добавянето.",
     ],
     two_factor: [
         "изисква се код за сигурност",
@@ -873,15 +1098,15 @@ pub const BG: Texts = Texts {
     ],
     accept_terms: [
         "условия за прочитане",
-        "Магазинът иска съгласието ви, преди да се добави играта.",
+        "Магазинът иска съгласието ви, преди да завърши добавянето.",
     ],
     check_possession: [
-        "игра за проверка",
-        "Не може да се потвърди, че играта е в профила ви.",
+        "добавяне за проверка",
+        "Не може да се потвърди добавянето в профила ви.",
     ],
     marketing: [
         "абонамент за премахване",
-        "След добавянето на играта остана активен рекламен абонамент.",
+        "След добавянето остана активен рекламен абонамент.",
     ],
 };
 
@@ -896,15 +1121,25 @@ pub const EL: Texts = Texts {
     comma: ", ",
     and: " και ",
     others: &[" και άλλα {n}"],
-    added_one: "Το παιχνίδι προστέθηκε στον λογαριασμό σας",
-    added: &["{n} παιχνίδια προστέθηκαν στον λογαριασμό σας"],
-    free_one: "Δωρεάν παιχνίδι στο {store}",
-    free: &["{n} δωρεάν παιχνίδια για απόκτηση"],
+    added: Titles {
+        game: "Το παιχνίδι προστέθηκε στον λογαριασμό σας",
+        games: &["{n} παιχνίδια προστέθηκαν στον λογαριασμό σας"],
+        dlc: "Το DLC προστέθηκε στον λογαριασμό σας",
+        dlcs: &["{n} DLC προστέθηκαν στον λογαριασμό σας"],
+        mixed: &["{n} στοιχεία προστέθηκαν στον λογαριασμό σας"],
+    },
+    free: Titles {
+        game: "Δωρεάν παιχνίδι στο {store}",
+        games: &["{n} δωρεάν παιχνίδια για απόκτηση"],
+        dlc: "Δωρεάν DLC στο {store}",
+        dlcs: &["{n} δωρεάν DLC για απόκτηση"],
+        mixed: &["{n} δωρεάν στοιχεία για απόκτηση"],
+    },
     action_one: "απαιτείται μία ενέργεια",
     actions: &["απαιτούνται {n} ενέργειες"],
     up_to_date: "ενημερωμένο",
     checking: "γίνεται έλεγχος",
-    claiming: "προστίθεται παιχνίδι",
+    claiming: "γίνεται προσθήκη",
     paused: "σε παύση",
     offline: "εκτός σύνδεσης",
     session_expired: [
@@ -913,7 +1148,7 @@ pub const EL: Texts = Texts {
     ],
     captcha: [
         "ζητείται επαλήθευση",
-        "Ανοίξτε τη σελίδα του καταστήματος για να προσθέσετε το παιχνίδι.",
+        "Ανοίξτε τη σελίδα του καταστήματος για να ολοκληρώσετε την προσθήκη.",
     ],
     two_factor: [
         "ζητείται κωδικός ασφαλείας",
@@ -921,15 +1156,15 @@ pub const EL: Texts = Texts {
     ],
     accept_terms: [
         "όροι προς ανάγνωση",
-        "Το κατάστημα ζητά τη συγκατάθεσή σας πριν προστεθεί το παιχνίδι.",
+        "Το κατάστημα ζητά τη συγκατάθεσή σας πριν ολοκληρωθεί η προσθήκη.",
     ],
     check_possession: [
-        "παιχνίδι προς έλεγχο",
-        "Δεν ήταν δυνατό να επιβεβαιωθεί ότι το παιχνίδι είναι στον λογαριασμό σας.",
+        "προσθήκη προς έλεγχο",
+        "Δεν ήταν δυνατό να επιβεβαιωθεί η προσθήκη στον λογαριασμό σας.",
     ],
     marketing: [
         "συνδρομή προς κατάργηση",
-        "Μια διαφημιστική συνδρομή παρέμεινε ενεργή μετά την προσθήκη του παιχνιδιού.",
+        "Μια διαφημιστική συνδρομή παρέμεινε ενεργή μετά την προσθήκη.",
     ],
 };
 
@@ -943,16 +1178,26 @@ pub const TR: Texts = Texts {
     quotes: ["“", "”"],
     comma: ", ",
     and: " ve ",
-    others: &[" ve {n} oyun daha"],
-    added_one: "Oyun hesabınıza eklendi",
-    added: &["{n} oyun hesabınıza eklendi"],
-    free_one: "Ücretsiz oyun: {store}",
-    free: &["Alınabilecek {n} ücretsiz oyun"],
+    others: &[" ve {n} tane daha"],
+    added: Titles {
+        game: "Oyun hesabınıza eklendi",
+        games: &["{n} oyun hesabınıza eklendi"],
+        dlc: "DLC hesabınıza eklendi",
+        dlcs: &["{n} DLC hesabınıza eklendi"],
+        mixed: &["{n} öğe hesabınıza eklendi"],
+    },
+    free: Titles {
+        game: "Ücretsiz oyun: {store}",
+        games: &["Alınabilecek {n} ücretsiz oyun"],
+        dlc: "Ücretsiz DLC: {store}",
+        dlcs: &["Alınabilecek {n} ücretsiz DLC"],
+        mixed: &["Alınabilecek {n} ücretsiz öğe"],
+    },
     action_one: "bir işlem gerekiyor",
     actions: &["{n} işlem gerekiyor"],
     up_to_date: "güncel",
     checking: "denetleniyor",
-    claiming: "oyun ekleniyor",
+    claiming: "ekleniyor",
     paused: "duraklatıldı",
     offline: "çevrimdışı",
     session_expired: [
@@ -961,7 +1206,7 @@ pub const TR: Texts = Texts {
     ],
     captcha: [
         "doğrulama isteniyor",
-        "Oyunu eklemek için mağaza sayfasını açın.",
+        "Eklemeyi tamamlamak için mağaza sayfasını açın.",
     ],
     two_factor: [
         "güvenlik kodu isteniyor",
@@ -969,15 +1214,12 @@ pub const TR: Texts = Texts {
     ],
     accept_terms: [
         "okunacak koşullar",
-        "Mağaza, oyun eklenmeden önce onayınızı istiyor.",
+        "Mağaza, ekleme tamamlanmadan önce onayınızı istiyor.",
     ],
-    check_possession: [
-        "denetlenecek oyun",
-        "Oyunun hesabınızda olduğu doğrulanamadı.",
-    ],
+    check_possession: ["denetlenecek ekleme", "Hesabınıza eklendiği doğrulanamadı."],
     marketing: [
         "kaldırılacak abonelik",
-        "Oyun eklendikten sonra bir reklam aboneliği etkin kaldı.",
+        "Eklemeden sonra bir reklam aboneliği etkin kaldı.",
     ],
 };
 
@@ -992,23 +1234,49 @@ pub const UK: Texts = Texts {
     comma: ", ",
     and: " і ",
     others: &[" і ще {n}", " і ще {n}", " і ще {n}"],
-    added_one: "Гру додано до вашого облікового запису",
-    added: &[
-        "{n} гру додано до вашого облікового запису",
-        "{n} гри додано до вашого облікового запису",
-        "{n} ігор додано до вашого облікового запису",
-    ],
-    free_one: "Безкоштовна гра в {store}",
-    free: &[
-        "{n} безкоштовна гра, яку можна отримати",
-        "{n} безкоштовні гри, які можна отримати",
-        "{n} безкоштовних ігор, які можна отримати",
-    ],
+    added: Titles {
+        game: "Гру додано до вашого облікового запису",
+        games: &[
+            "{n} гру додано до вашого облікового запису",
+            "{n} гри додано до вашого облікового запису",
+            "{n} ігор додано до вашого облікового запису",
+        ],
+        dlc: "DLC додано до вашого облікового запису",
+        dlcs: &[
+            "{n} DLC додано до вашого облікового запису",
+            "{n} DLC додано до вашого облікового запису",
+            "{n} DLC додано до вашого облікового запису",
+        ],
+        mixed: &[
+            "{n} позицію додано до вашого облікового запису",
+            "{n} позиції додано до вашого облікового запису",
+            "{n} позицій додано до вашого облікового запису",
+        ],
+    },
+    free: Titles {
+        game: "Безкоштовна гра в {store}",
+        games: &[
+            "{n} безкоштовна гра, яку можна отримати",
+            "{n} безкоштовні гри, які можна отримати",
+            "{n} безкоштовних ігор, які можна отримати",
+        ],
+        dlc: "Безкоштовне DLC в {store}",
+        dlcs: &[
+            "{n} безкоштовне DLC, яке можна отримати",
+            "{n} безкоштовні DLC, які можна отримати",
+            "{n} безкоштовних DLC, які можна отримати",
+        ],
+        mixed: &[
+            "{n} безкоштовна позиція, яку можна отримати",
+            "{n} безкоштовні позиції, які можна отримати",
+            "{n} безкоштовних позицій, які можна отримати",
+        ],
+    },
     action_one: "потрібна одна дія",
     actions: &["потрібна {n} дія", "потрібні {n} дії", "потрібно {n} дій"],
     up_to_date: "усе актуально",
     checking: "триває перевірка",
-    claiming: "додається гра",
+    claiming: "триває додавання",
     paused: "призупинено",
     offline: "немає з'єднання",
     session_expired: [
@@ -1017,7 +1285,7 @@ pub const UK: Texts = Texts {
     ],
     captcha: [
         "потрібна перевірка",
-        "Відкрийте сторінку магазину, щоб додати гру.",
+        "Відкрийте сторінку магазину, щоб завершити додавання.",
     ],
     two_factor: [
         "потрібен код безпеки",
@@ -1025,15 +1293,15 @@ pub const UK: Texts = Texts {
     ],
     accept_terms: [
         "умови для ознайомлення",
-        "Магазин просить вашої згоди, перш ніж додати гру.",
+        "Магазин просить вашої згоди, перш ніж завершити додавання.",
     ],
     check_possession: [
-        "гра для перевірки",
-        "Не вдалося підтвердити, що гра є у вашому обліковому записі.",
+        "додавання для перевірки",
+        "Не вдалося підтвердити додавання до вашого облікового запису.",
     ],
     marketing: [
         "підписка для видалення",
-        "Після додавання гри залишилася активною рекламна підписка.",
+        "Після додавання залишилася активною рекламна підписка.",
     ],
 };
 
@@ -1048,18 +1316,44 @@ pub const RU: Texts = Texts {
     comma: ", ",
     and: " и ",
     others: &[" и ещё {n}", " и ещё {n}", " и ещё {n}"],
-    added_one: "Игра добавлена в ваш аккаунт",
-    added: &[
-        "{n} игра добавлена в ваш аккаунт",
-        "{n} игры добавлены в ваш аккаунт",
-        "{n} игр добавлено в ваш аккаунт",
-    ],
-    free_one: "Бесплатная игра в {store}",
-    free: &[
-        "{n} бесплатная игра, которую можно получить",
-        "{n} бесплатные игры, которые можно получить",
-        "{n} бесплатных игр, которые можно получить",
-    ],
+    added: Titles {
+        game: "Игра добавлена в ваш аккаунт",
+        games: &[
+            "{n} игра добавлена в ваш аккаунт",
+            "{n} игры добавлены в ваш аккаунт",
+            "{n} игр добавлено в ваш аккаунт",
+        ],
+        dlc: "DLC добавлено в ваш аккаунт",
+        dlcs: &[
+            "{n} DLC добавлено в ваш аккаунт",
+            "{n} DLC добавлено в ваш аккаунт",
+            "{n} DLC добавлено в ваш аккаунт",
+        ],
+        mixed: &[
+            "{n} позиция добавлена в ваш аккаунт",
+            "{n} позиции добавлены в ваш аккаунт",
+            "{n} позиций добавлено в ваш аккаунт",
+        ],
+    },
+    free: Titles {
+        game: "Бесплатная игра в {store}",
+        games: &[
+            "{n} бесплатная игра, которую можно получить",
+            "{n} бесплатные игры, которые можно получить",
+            "{n} бесплатных игр, которые можно получить",
+        ],
+        dlc: "Бесплатное DLC в {store}",
+        dlcs: &[
+            "{n} бесплатное DLC, которое можно получить",
+            "{n} бесплатных DLC, которые можно получить",
+            "{n} бесплатных DLC, которые можно получить",
+        ],
+        mixed: &[
+            "{n} бесплатная позиция, которую можно получить",
+            "{n} бесплатные позиции, которые можно получить",
+            "{n} бесплатных позиций, которые можно получить",
+        ],
+    },
     action_one: "требуется одно действие",
     actions: &[
         "требуется {n} действие",
@@ -1068,7 +1362,7 @@ pub const RU: Texts = Texts {
     ],
     up_to_date: "всё актуально",
     checking: "идёт проверка",
-    claiming: "добавляется игра",
+    claiming: "идёт добавление",
     paused: "приостановлено",
     offline: "нет подключения",
     session_expired: [
@@ -1077,7 +1371,7 @@ pub const RU: Texts = Texts {
     ],
     captcha: [
         "требуется проверка",
-        "Откройте страницу магазина, чтобы добавить игру.",
+        "Откройте страницу магазина, чтобы завершить добавление.",
     ],
     two_factor: [
         "требуется код безопасности",
@@ -1085,15 +1379,15 @@ pub const RU: Texts = Texts {
     ],
     accept_terms: [
         "условия для ознакомления",
-        "Магазин просит вашего согласия, прежде чем добавить игру.",
+        "Магазин просит вашего согласия, прежде чем завершить добавление.",
     ],
     check_possession: [
-        "игра для проверки",
-        "Не удалось подтвердить, что игра есть в вашем аккаунте.",
+        "добавление для проверки",
+        "Не удалось подтвердить добавление в ваш аккаунт.",
     ],
     marketing: [
         "подписка для удаления",
-        "После добавления игры осталась активной рекламная подписка.",
+        "После добавления осталась активной рекламная подписка.",
     ],
 };
 
@@ -1107,16 +1401,26 @@ pub const JA: Texts = Texts {
     quotes: ["「", "」"],
     comma: "、",
     and: "と",
-    others: &["、ほか {n} 本"],
-    added_one: "ゲームをアカウントに追加しました",
-    added: &["{n} 本のゲームをアカウントに追加しました"],
-    free_one: "{store} で無料ゲームを配布中",
-    free: &["入手できる無料ゲームが {n} 本あります"],
+    others: &["、ほか {n} 件"],
+    added: Titles {
+        game: "ゲームをアカウントに追加しました",
+        games: &["{n} 本のゲームをアカウントに追加しました"],
+        dlc: "DLC をアカウントに追加しました",
+        dlcs: &["{n} 件の DLC をアカウントに追加しました"],
+        mixed: &["{n} 件のコンテンツをアカウントに追加しました"],
+    },
+    free: Titles {
+        game: "{store} で無料ゲームを配布中",
+        games: &["入手できる無料ゲームが {n} 本あります"],
+        dlc: "{store} で無料 DLC を配布中",
+        dlcs: &["入手できる無料 DLC が {n} 件あります"],
+        mixed: &["入手できる無料コンテンツが {n} 件あります"],
+    },
     action_one: "1 件の操作が必要です",
     actions: &["{n} 件の操作が必要です"],
     up_to_date: "最新の状態です",
     checking: "確認中",
-    claiming: "ゲームを追加中",
+    claiming: "追加中",
     paused: "一時停止中",
     offline: "オフライン",
     session_expired: [
@@ -1125,7 +1429,7 @@ pub const JA: Texts = Texts {
     ],
     captcha: [
         "確認が求められています",
-        "ゲームを追加するには、ストアのページを開いてください。",
+        "追加を完了するには、ストアのページを開いてください。",
     ],
     two_factor: [
         "セキュリティコードが必要です",
@@ -1133,15 +1437,15 @@ pub const JA: Texts = Texts {
     ],
     accept_terms: [
         "規約を確認してください",
-        "ゲームを追加する前に、ストアが同意を求めています。",
+        "追加する前に、ストアが同意を求めています。",
     ],
     check_possession: [
         "追加の確認が必要です",
-        "ゲームがアカウントにあることを確認できませんでした。",
+        "アカウントに追加されたことを確認できませんでした。",
     ],
     marketing: [
         "配信登録の解除が必要です",
-        "ゲームの追加後も、広告の配信登録が有効なままです。",
+        "追加した後も、広告の配信登録が有効なままです。",
     ],
 };
 
@@ -1156,37 +1460,47 @@ pub const KO: Texts = Texts {
     comma: ", ",
     and: " 및 ",
     others: &[" 외 {n}개"],
-    added_one: "게임이 계정에 추가되었습니다",
-    added: &["게임 {n}개가 계정에 추가되었습니다"],
-    free_one: "{store} 무료 게임",
-    free: &["받을 수 있는 무료 게임 {n}개"],
+    added: Titles {
+        game: "게임이 계정에 추가되었습니다",
+        games: &["게임 {n}개가 계정에 추가되었습니다"],
+        dlc: "DLC가 계정에 추가되었습니다",
+        dlcs: &["DLC {n}개가 계정에 추가되었습니다"],
+        mixed: &["콘텐츠 {n}개가 계정에 추가되었습니다"],
+    },
+    free: Titles {
+        game: "{store} 무료 게임",
+        games: &["받을 수 있는 무료 게임 {n}개"],
+        dlc: "{store} 무료 DLC",
+        dlcs: &["받을 수 있는 무료 DLC {n}개"],
+        mixed: &["받을 수 있는 무료 콘텐츠 {n}개"],
+    },
     action_one: "작업 1개 필요",
     actions: &["작업 {n}개 필요"],
     up_to_date: "최신 상태",
     checking: "확인 중",
-    claiming: "게임 추가 중",
+    claiming: "추가 중",
     paused: "일시 중지됨",
     offline: "오프라인",
     session_expired: [
         "다시 로그인 필요",
         "세션이 만료되었습니다. 계속하려면 다시 로그인하세요.",
     ],
-    captcha: ["인증 필요", "게임을 추가하려면 스토어 페이지를 여세요."],
+    captcha: ["인증 필요", "추가를 완료하려면 스토어 페이지를 여세요."],
     two_factor: [
         "보안 코드 필요",
         "다시 로그인한 후 스토어 페이지에서 코드를 입력하세요.",
     ],
     accept_terms: [
         "약관 확인 필요",
-        "게임을 추가하기 전에 스토어에서 동의를 요청합니다.",
+        "추가하기 전에 스토어에서 동의를 요청합니다.",
     ],
     check_possession: [
         "추가 여부 확인 필요",
-        "게임이 계정에 있는지 확인할 수 없습니다.",
+        "계정에 추가되었는지 확인할 수 없습니다.",
     ],
     marketing: [
         "구독 해지 필요",
-        "게임을 추가한 후에도 광고 구독이 활성 상태로 남아 있습니다.",
+        "추가한 후에도 광고 구독이 활성 상태로 남아 있습니다.",
     ],
 };
 
@@ -1200,24 +1514,34 @@ pub const ZH_HANS: Texts = Texts {
     quotes: ["《", "》"],
     comma: "、",
     and: "和",
-    others: &["以及另外 {n} 款"],
-    added_one: "游戏已添加到您的账户",
-    added: &["{n} 款游戏已添加到您的账户"],
-    free_one: "{store} 有免费游戏",
-    free: &["{n} 款免费游戏可领取"],
+    others: &["以及另外 {n} 项"],
+    added: Titles {
+        game: "游戏已添加到您的账户",
+        games: &["{n} 款游戏已添加到您的账户"],
+        dlc: "DLC 已添加到您的账户",
+        dlcs: &["{n} 个 DLC 已添加到您的账户"],
+        mixed: &["{n} 项内容已添加到您的账户"],
+    },
+    free: Titles {
+        game: "{store} 有免费游戏",
+        games: &["{n} 款免费游戏可领取"],
+        dlc: "{store} 有免费 DLC",
+        dlcs: &["{n} 个免费 DLC 可领取"],
+        mixed: &["{n} 项免费内容可领取"],
+    },
     action_one: "需要 1 项操作",
     actions: &["需要 {n} 项操作"],
     up_to_date: "已是最新",
     checking: "正在检查",
-    claiming: "正在添加游戏",
+    claiming: "正在添加",
     paused: "已暂停",
     offline: "离线",
     session_expired: ["需要重新登录", "您的会话已过期。请重新登录以继续。"],
-    captcha: ["需要验证", "请打开商店页面以添加游戏。"],
+    captcha: ["需要验证", "请打开商店页面以完成添加。"],
     two_factor: ["需要安全码", "请重新登录，并在商店页面输入安全码。"],
-    accept_terms: ["有条款待阅读", "添加游戏前，商店需要您的同意。"],
-    check_possession: ["添加结果待确认", "无法确认游戏是否已在您的账户中。"],
-    marketing: ["有订阅待取消", "添加游戏后，仍有一项广告订阅处于启用状态。"],
+    accept_terms: ["有条款待阅读", "完成添加前，商店需要您的同意。"],
+    check_possession: ["添加结果待确认", "无法确认是否已添加到您的账户。"],
+    marketing: ["有订阅待取消", "添加后，仍有一项广告订阅处于启用状态。"],
 };
 
 pub const ZH_HANT: Texts = Texts {
@@ -1230,24 +1554,34 @@ pub const ZH_HANT: Texts = Texts {
     quotes: ["《", "》"],
     comma: "、",
     and: "和",
-    others: &["以及另外 {n} 款"],
-    added_one: "遊戲已新增至您的帳戶",
-    added: &["{n} 款遊戲已新增至您的帳戶"],
-    free_one: "{store} 有免費遊戲",
-    free: &["{n} 款免費遊戲可領取"],
+    others: &["以及另外 {n} 項"],
+    added: Titles {
+        game: "遊戲已新增至您的帳戶",
+        games: &["{n} 款遊戲已新增至您的帳戶"],
+        dlc: "DLC 已新增至您的帳戶",
+        dlcs: &["{n} 個 DLC 已新增至您的帳戶"],
+        mixed: &["{n} 項內容已新增至您的帳戶"],
+    },
+    free: Titles {
+        game: "{store} 有免費遊戲",
+        games: &["{n} 款免費遊戲可領取"],
+        dlc: "{store} 有免費 DLC",
+        dlcs: &["{n} 個免費 DLC 可領取"],
+        mixed: &["{n} 項免費內容可領取"],
+    },
     action_one: "需要 1 項操作",
     actions: &["需要 {n} 項操作"],
     up_to_date: "已是最新",
     checking: "正在檢查",
-    claiming: "正在新增遊戲",
+    claiming: "正在新增",
     paused: "已暫停",
     offline: "離線",
     session_expired: ["需要重新登入", "您的工作階段已過期。請重新登入以繼續。"],
-    captcha: ["需要驗證", "請開啟商店頁面以新增遊戲。"],
+    captcha: ["需要驗證", "請開啟商店頁面以完成新增。"],
     two_factor: ["需要安全碼", "請重新登入，並在商店頁面輸入安全碼。"],
-    accept_terms: ["有條款待閱讀", "新增遊戲前，商店需要您的同意。"],
-    check_possession: ["新增結果待確認", "無法確認遊戲是否已在您的帳戶中。"],
-    marketing: ["有訂閱待取消", "新增遊戲後，仍有一項廣告訂閱處於啟用狀態。"],
+    accept_terms: ["有條款待閱讀", "完成新增前，商店需要您的同意。"],
+    check_possession: ["新增結果待確認", "無法確認是否已新增至您的帳戶。"],
+    marketing: ["有訂閱待取消", "新增後，仍有一項廣告訂閱處於啟用狀態。"],
 };
 
 pub const ID: Texts = Texts {
@@ -1261,15 +1595,25 @@ pub const ID: Texts = Texts {
     comma: ", ",
     and: " dan ",
     others: &[" dan {n} lainnya"],
-    added_one: "Game ditambahkan ke akun Anda",
-    added: &["{n} game ditambahkan ke akun Anda"],
-    free_one: "Game gratis di {store}",
-    free: &["{n} game gratis untuk diklaim"],
+    added: Titles {
+        game: "Game ditambahkan ke akun Anda",
+        games: &["{n} game ditambahkan ke akun Anda"],
+        dlc: "DLC ditambahkan ke akun Anda",
+        dlcs: &["{n} DLC ditambahkan ke akun Anda"],
+        mixed: &["{n} konten ditambahkan ke akun Anda"],
+    },
+    free: Titles {
+        game: "Game gratis di {store}",
+        games: &["{n} game gratis untuk diklaim"],
+        dlc: "DLC gratis di {store}",
+        dlcs: &["{n} DLC gratis untuk diklaim"],
+        mixed: &["{n} konten gratis untuk diklaim"],
+    },
     action_one: "1 tindakan diperlukan",
     actions: &["{n} tindakan diperlukan"],
     up_to_date: "sudah terbaru",
     checking: "sedang memeriksa",
-    claiming: "sedang menambahkan game",
+    claiming: "sedang menambahkan",
     paused: "dijeda",
     offline: "luring",
     session_expired: [
@@ -1278,7 +1622,7 @@ pub const ID: Texts = Texts {
     ],
     captcha: [
         "verifikasi diminta",
-        "Buka halaman toko untuk menambahkan game.",
+        "Buka halaman toko untuk menyelesaikan penambahan.",
     ],
     two_factor: [
         "kode keamanan diminta",
@@ -1286,15 +1630,15 @@ pub const ID: Texts = Texts {
     ],
     accept_terms: [
         "ketentuan perlu dibaca",
-        "Toko meminta persetujuan Anda sebelum menambahkan game.",
+        "Toko meminta persetujuan Anda sebelum menyelesaikan penambahan.",
     ],
     check_possession: [
-        "game perlu diperiksa",
-        "Tidak dapat memastikan bahwa game ada di akun Anda.",
+        "penambahan perlu diperiksa",
+        "Tidak dapat memastikan penambahan ke akun Anda.",
     ],
     marketing: [
         "langganan perlu dihapus",
-        "Langganan iklan masih aktif setelah game ditambahkan.",
+        "Langganan iklan masih aktif setelah penambahan.",
     ],
 };
 
@@ -1308,38 +1652,51 @@ pub const VI: Texts = Texts {
     quotes: ["“", "”"],
     comma: ", ",
     and: " và ",
-    others: &[" và {n} trò chơi khác"],
-    added_one: "Đã thêm trò chơi vào tài khoản của bạn",
-    added: &["Đã thêm {n} trò chơi vào tài khoản của bạn"],
-    free_one: "Trò chơi miễn phí trên {store}",
-    free: &["Có {n} trò chơi miễn phí để nhận"],
+    others: &[" và {n} mục khác"],
+    added: Titles {
+        game: "Đã thêm trò chơi vào tài khoản của bạn",
+        games: &["Đã thêm {n} trò chơi vào tài khoản của bạn"],
+        dlc: "Đã thêm DLC vào tài khoản của bạn",
+        dlcs: &["Đã thêm {n} DLC vào tài khoản của bạn"],
+        mixed: &["Đã thêm {n} nội dung vào tài khoản của bạn"],
+    },
+    free: Titles {
+        game: "Trò chơi miễn phí trên {store}",
+        games: &["Có {n} trò chơi miễn phí để nhận"],
+        dlc: "DLC miễn phí trên {store}",
+        dlcs: &["Có {n} DLC miễn phí để nhận"],
+        mixed: &["Có {n} nội dung miễn phí để nhận"],
+    },
     action_one: "cần 1 thao tác",
     actions: &["cần {n} thao tác"],
     up_to_date: "đã cập nhật",
     checking: "đang kiểm tra",
-    claiming: "đang thêm trò chơi",
+    claiming: "đang thêm",
     paused: "đang tạm dừng",
     offline: "ngoại tuyến",
     session_expired: [
         "cần đăng nhập lại",
         "Phiên của bạn đã hết hạn. Hãy đăng nhập lại để tiếp tục.",
     ],
-    captcha: ["cần xác minh", "Hãy mở trang cửa hàng để thêm trò chơi."],
+    captcha: [
+        "cần xác minh",
+        "Hãy mở trang cửa hàng để hoàn tất việc thêm.",
+    ],
     two_factor: [
         "cần mã bảo mật",
         "Hãy đăng nhập lại và nhập mã trên trang cửa hàng.",
     ],
     accept_terms: [
         "có điều khoản cần đọc",
-        "Cửa hàng cần bạn đồng ý trước khi thêm trò chơi.",
+        "Cửa hàng cần bạn đồng ý trước khi hoàn tất việc thêm.",
     ],
     check_possession: [
-        "cần kiểm tra trò chơi",
-        "Không thể xác nhận trò chơi đã có trong tài khoản của bạn.",
+        "cần kiểm tra việc thêm",
+        "Không thể xác nhận đã thêm vào tài khoản của bạn.",
     ],
     marketing: [
         "có đăng ký cần hủy",
-        "Một đăng ký nhận quảng cáo vẫn còn hiệu lực sau khi thêm trò chơi.",
+        "Một đăng ký nhận quảng cáo vẫn còn hiệu lực sau khi thêm.",
     ],
 };
 
@@ -1353,32 +1710,42 @@ pub const TH: Texts = Texts {
     quotes: ["“", "”"],
     comma: ", ",
     and: " และ ",
-    others: &[" และอีก {n} เกม"],
-    added_one: "เพิ่มเกมลงในบัญชีของคุณแล้ว",
-    added: &["เพิ่ม {n} เกมลงในบัญชีของคุณแล้ว"],
-    free_one: "เกมฟรีบน {store}",
-    free: &["มีเกมฟรี {n} เกมให้รับ"],
+    others: &[" และอีก {n} รายการ"],
+    added: Titles {
+        game: "เพิ่มเกมลงในบัญชีของคุณแล้ว",
+        games: &["เพิ่ม {n} เกมลงในบัญชีของคุณแล้ว"],
+        dlc: "เพิ่ม DLC ลงในบัญชีของคุณแล้ว",
+        dlcs: &["เพิ่ม DLC {n} รายการลงในบัญชีของคุณแล้ว"],
+        mixed: &["เพิ่มเนื้อหา {n} รายการลงในบัญชีของคุณแล้ว"],
+    },
+    free: Titles {
+        game: "เกมฟรีบน {store}",
+        games: &["มีเกมฟรี {n} เกมให้รับ"],
+        dlc: "DLC ฟรีบน {store}",
+        dlcs: &["มี DLC ฟรี {n} รายการให้รับ"],
+        mixed: &["มีเนื้อหาฟรี {n} รายการให้รับ"],
+    },
     action_one: "ต้องดำเนินการ 1 รายการ",
     actions: &["ต้องดำเนินการ {n} รายการ"],
     up_to_date: "เป็นปัจจุบันแล้ว",
     checking: "กำลังตรวจสอบ",
-    claiming: "กำลังเพิ่มเกม",
+    claiming: "กำลังเพิ่ม",
     paused: "หยุดชั่วคราวอยู่",
     offline: "ออฟไลน์",
     session_expired: [
         "ต้องลงชื่อเข้าใช้อีกครั้ง",
         "เซสชันของคุณหมดอายุแล้ว โปรดลงชื่อเข้าใช้อีกครั้งเพื่อดำเนินการต่อ",
     ],
-    captcha: ["ต้องยืนยันตัวตน", "โปรดเปิดหน้าร้านค้าเพื่อเพิ่มเกม"],
+    captcha: ["ต้องยืนยันตัวตน", "โปรดเปิดหน้าร้านค้าเพื่อเพิ่มให้เสร็จสิ้น"],
     two_factor: [
         "ต้องใช้รหัสความปลอดภัย",
         "โปรดลงชื่อเข้าใช้อีกครั้งและป้อนรหัสในหน้าร้านค้า",
     ],
-    accept_terms: ["มีข้อกำหนดที่ต้องอ่าน", "ร้านค้าขอความยินยอมจากคุณก่อนเพิ่มเกม"],
-    check_possession: ["ต้องตรวจสอบเกม", "ไม่สามารถยืนยันได้ว่าเกมอยู่ในบัญชีของคุณ"],
+    accept_terms: ["มีข้อกำหนดที่ต้องอ่าน", "ร้านค้าขอความยินยอมจากคุณก่อนเพิ่ม"],
+    check_possession: ["ต้องตรวจสอบการเพิ่ม", "ไม่สามารถยืนยันได้ว่าเพิ่มลงในบัญชีของคุณแล้ว"],
     marketing: [
         "มีการสมัครรับที่ต้องยกเลิก",
-        "การสมัครรับโฆษณายังเปิดใช้งานอยู่หลังจากเพิ่มเกม",
+        "การสมัครรับโฆษณายังเปิดใช้งานอยู่หลังจากการเพิ่ม",
     ],
 };
 
@@ -1393,31 +1760,41 @@ pub const HI: Texts = Texts {
     comma: ", ",
     and: " और ",
     others: &[" और {n} अन्य"],
-    added_one: "गेम आपके खाते में जोड़ा गया",
-    added: &["{n} गेम आपके खाते में जोड़े गए"],
-    free_one: "{store} पर मुफ़्त गेम",
-    free: &["{n} मुफ़्त गेम पाने के लिए उपलब्ध"],
+    added: Titles {
+        game: "गेम आपके खाते में जोड़ा गया",
+        games: &["{n} गेम आपके खाते में जोड़े गए"],
+        dlc: "DLC आपके खाते में जोड़ा गया",
+        dlcs: &["{n} DLC आपके खाते में जोड़े गए"],
+        mixed: &["{n} आइटम आपके खाते में जोड़े गए"],
+    },
+    free: Titles {
+        game: "{store} पर मुफ़्त गेम",
+        games: &["{n} मुफ़्त गेम पाने के लिए उपलब्ध"],
+        dlc: "{store} पर मुफ़्त DLC",
+        dlcs: &["{n} मुफ़्त DLC पाने के लिए उपलब्ध"],
+        mixed: &["{n} मुफ़्त आइटम पाने के लिए उपलब्ध"],
+    },
     action_one: "एक कार्रवाई ज़रूरी",
     actions: &["{n} कार्रवाइयाँ ज़रूरी"],
     up_to_date: "सब अप-टू-डेट",
     checking: "जाँच जारी है",
-    claiming: "गेम जोड़ा जा रहा है",
+    claiming: "जोड़ा जा रहा है",
     paused: "रुका हुआ",
     offline: "ऑफ़लाइन",
     session_expired: [
         "फिर से साइन इन करें",
         "आपका सत्र समाप्त हो गया है। जारी रखने के लिए फिर से साइन इन करें।",
     ],
-    captcha: ["सत्यापन ज़रूरी", "गेम जोड़ने के लिए स्टोर का पेज खोलें।"],
+    captcha: ["सत्यापन ज़रूरी", "जोड़ना पूरा करने के लिए स्टोर का पेज खोलें।"],
     two_factor: [
         "सुरक्षा कोड ज़रूरी",
         "फिर से साइन इन करें और स्टोर के पेज पर कोड डालें।",
     ],
-    accept_terms: ["शर्तें पढ़नी हैं", "गेम जोड़ने से पहले स्टोर आपकी सहमति माँग रहा है।"],
-    check_possession: ["गेम की जाँच करें", "यह पुष्टि नहीं हो सकी कि गेम आपके खाते में है।"],
+    accept_terms: ["शर्तें पढ़नी हैं", "जोड़ने से पहले स्टोर आपकी सहमति माँग रहा है।"],
+    check_possession: ["जाँच ज़रूरी", "यह पुष्टि नहीं हो सकी कि इसे आपके खाते में जोड़ा गया है।"],
     marketing: [
         "सदस्यता हटानी है",
-        "गेम जोड़ने के बाद एक विज्ञापन सदस्यता चालू रह गई है।",
+        "जोड़ने के बाद एक विज्ञापन सदस्यता चालू रह गई है।",
     ],
 };
 
@@ -1432,25 +1809,55 @@ pub const AR: Texts = Texts {
     comma: "، ",
     and: " و",
     others: &[
-        " ولعبتان أخريان",
-        " و{n} ألعاب أخرى",
-        " و{n} لعبة أخرى",
-        " و{n} لعبة أخرى",
+        " وعنصران آخران",
+        " و{n} عناصر أخرى",
+        " و{n} عنصرًا آخر",
+        " و{n} عنصر آخر",
     ],
-    added_one: "أُضيفت اللعبة إلى حسابك",
-    added: &[
-        "أُضيفت لعبتان إلى حسابك",
-        "أُضيفت {n} ألعاب إلى حسابك",
-        "أُضيفت {n} لعبة إلى حسابك",
-        "أُضيفت {n} لعبة إلى حسابك",
-    ],
-    free_one: "لعبة مجانية على {store}",
-    free: &[
-        "لعبتان مجانيتان يمكنك الحصول عليهما",
-        "{n} ألعاب مجانية يمكنك الحصول عليها",
-        "{n} لعبة مجانية يمكنك الحصول عليها",
-        "{n} لعبة مجانية يمكنك الحصول عليها",
-    ],
+    added: Titles {
+        game: "أُضيفت اللعبة إلى حسابك",
+        games: &[
+            "أُضيفت لعبتان إلى حسابك",
+            "أُضيفت {n} ألعاب إلى حسابك",
+            "أُضيفت {n} لعبة إلى حسابك",
+            "أُضيفت {n} لعبة إلى حسابك",
+        ],
+        dlc: "أُضيف محتوى DLC إلى حسابك",
+        dlcs: &[
+            "أُضيف محتويا DLC إلى حسابك",
+            "أُضيفت {n} محتويات DLC إلى حسابك",
+            "أُضيف {n} محتوى DLC إلى حسابك",
+            "أُضيف {n} محتوى DLC إلى حسابك",
+        ],
+        mixed: &[
+            "أُضيف عنصران إلى حسابك",
+            "أُضيفت {n} عناصر إلى حسابك",
+            "أُضيف {n} عنصرًا إلى حسابك",
+            "أُضيف {n} عنصر إلى حسابك",
+        ],
+    },
+    free: Titles {
+        game: "لعبة مجانية على {store}",
+        games: &[
+            "لعبتان مجانيتان يمكنك الحصول عليهما",
+            "{n} ألعاب مجانية يمكنك الحصول عليها",
+            "{n} لعبة مجانية يمكنك الحصول عليها",
+            "{n} لعبة مجانية يمكنك الحصول عليها",
+        ],
+        dlc: "محتوى DLC مجاني على {store}",
+        dlcs: &[
+            "محتويا DLC مجانيان يمكنك الحصول عليهما",
+            "{n} محتويات DLC مجانية يمكنك الحصول عليها",
+            "{n} محتوى DLC مجانيًا يمكنك الحصول عليه",
+            "{n} محتوى DLC مجاني يمكنك الحصول عليه",
+        ],
+        mixed: &[
+            "عنصران مجانيان يمكنك الحصول عليهما",
+            "{n} عناصر مجانية يمكنك الحصول عليها",
+            "{n} عنصرًا مجانيًا يمكنك الحصول عليه",
+            "{n} عنصر مجاني يمكنك الحصول عليه",
+        ],
+    },
     action_one: "إجراء واحد مطلوب",
     actions: &[
         "إجراءان مطلوبان",
@@ -1460,27 +1867,21 @@ pub const AR: Texts = Texts {
     ],
     up_to_date: "كل شيء محدَّث",
     checking: "جارٍ التحقق",
-    claiming: "جارٍ إضافة لعبة",
+    claiming: "جارٍ الإضافة",
     paused: "متوقف مؤقتًا",
     offline: "غير متصل",
     session_expired: [
         "يلزم تسجيل الدخول مجددًا",
         "انتهت صلاحية جلستك. سجّل الدخول مجددًا للمتابعة.",
     ],
-    captcha: ["التحقق مطلوب", "افتح صفحة المتجر لإضافة اللعبة."],
+    captcha: ["التحقق مطلوب", "افتح صفحة المتجر لإكمال الإضافة."],
     two_factor: [
         "رمز الأمان مطلوب",
         "سجّل الدخول مجددًا وأدخل الرمز في صفحة المتجر.",
     ],
-    accept_terms: ["شروط يجب قراءتها", "يطلب المتجر موافقتك قبل إضافة اللعبة."],
-    check_possession: [
-        "لعبة يجب التحقق منها",
-        "تعذّر التأكد من وجود اللعبة في حسابك.",
-    ],
-    marketing: [
-        "اشتراك يجب إلغاؤه",
-        "بقي اشتراك إعلاني مفعّلًا بعد إضافة اللعبة.",
-    ],
+    accept_terms: ["شروط يجب قراءتها", "يطلب المتجر موافقتك قبل إكمال الإضافة."],
+    check_possession: ["إضافة يجب التحقق منها", "تعذّر التأكد من الإضافة إلى حسابك."],
+    marketing: ["اشتراك يجب إلغاؤه", "بقي اشتراك إعلاني مفعّلًا بعد الإضافة."],
 };
 
 pub const HE: Texts = Texts {
@@ -1493,25 +1894,44 @@ pub const HE: Texts = Texts {
     quotes: ["„", "”"],
     comma: ", ",
     and: " ו-",
-    others: &[" ועוד שני משחקים", " ועוד {n} משחקים"],
-    added_one: "המשחק נוסף לחשבון שלך",
-    added: &["שני משחקים נוספו לחשבון שלך", "{n} משחקים נוספו לחשבון שלך"],
-    free_one: "משחק חינם ב-{store}",
-    free: &["שני משחקי חינם מחכים לך", "{n} משחקי חינם מחכים לך"],
+    others: &[" ועוד שני פריטים", " ועוד {n} פריטים"],
+    added: Titles {
+        game: "המשחק נוסף לחשבון שלך",
+        games: &["שני משחקים נוספו לחשבון שלך", "{n} משחקים נוספו לחשבון שלך"],
+        dlc: "תוכן DLC נוסף לחשבון שלך",
+        dlcs: &[
+            "שני תוכני DLC נוספו לחשבון שלך",
+            "{n} תוכני DLC נוספו לחשבון שלך",
+        ],
+        mixed: &["שני פריטים נוספו לחשבון שלך", "{n} פריטים נוספו לחשבון שלך"],
+    },
+    free: Titles {
+        game: "משחק חינם ב-{store}",
+        games: &["שני משחקי חינם מחכים לך", "{n} משחקי חינם מחכים לך"],
+        dlc: "תוכן DLC חינם ב-{store}",
+        dlcs: &["שני תוכני DLC חינם מחכים לך", "{n} תוכני DLC חינם מחכים לך"],
+        mixed: &["שני פריטים חינם מחכים לך", "{n} פריטים חינם מחכים לך"],
+    },
     action_one: "נדרשת פעולה אחת",
     actions: &["נדרשות שתי פעולות", "נדרשות {n} פעולות"],
     up_to_date: "הכול מעודכן",
     checking: "בבדיקה",
-    claiming: "משחק בתהליך הוספה",
+    claiming: "בתהליך הוספה",
     paused: "מושהה",
     offline: "לא מקוון",
     session_expired: [
         "נדרשת התחברות מחדש",
         "תוקף ההתחברות שלך פג. יש להתחבר מחדש כדי להמשיך.",
     ],
-    captcha: ["נדרש אימות", "יש לפתוח את דף החנות כדי להוסיף את המשחק."],
+    captcha: ["נדרש אימות", "יש לפתוח את דף החנות כדי להשלים את ההוספה."],
     two_factor: ["נדרש קוד אבטחה", "יש להתחבר מחדש ולהזין את הקוד בדף החנות."],
-    accept_terms: ["יש תנאים לקריאה", "החנות מבקשת את הסכמתך לפני הוספת המשחק."],
-    check_possession: ["יש לבדוק את המשחק", "לא ניתן לאשר שהמשחק נמצא בחשבון שלך."],
-    marketing: ["יש מינוי להסרה", "מינוי פרסומי נשאר פעיל לאחר הוספת המשחק."],
+    accept_terms: [
+        "יש תנאים לקריאה",
+        "החנות מבקשת את הסכמתך לפני השלמת ההוספה.",
+    ],
+    check_possession: [
+        "יש לבדוק את ההוספה",
+        "לא ניתן לאשר שההוספה לחשבון שלך הושלמה.",
+    ],
+    marketing: ["יש מינוי להסרה", "מינוי פרסומי נשאר פעיל לאחר ההוספה."],
 };

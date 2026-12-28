@@ -8,7 +8,7 @@ use crate::{
 };
 use razzia_contracts::{
     api::Notice,
-    offer::{ActionReason, StoreId},
+    offer::{ActionReason, OfferKind, StoreId},
 };
 use std::{collections::VecDeque, sync::Mutex};
 use windows::{
@@ -50,18 +50,21 @@ fn store_name(store: StoreId) -> &'static str {
 fn describe(lang: Lang, notice: &Notice) -> Text {
     let t = lang.texts();
     match notice {
-        Notice::Acquired { titles } => Text {
-            title: lang.line(lang.count(titles.len(), t.added_one, t.added)),
-            body: lang.list(&titles.iter().map(String::as_str).collect::<Vec<_>>()),
+        Notice::Acquired { items } => Text {
+            title: lang.line(lang.title(&t.added, &kinds(items.iter().map(|(kind, _)| kind)))),
+            body: lang.list(&items.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>()),
             page: Page::History,
             silent: true,
         },
         Notice::Available { offers } => Text {
-            title: lang.line(match offers.as_slice() {
-                [(store, _)] => t.free_one.replace("{store}", store_name(*store)),
-                offers => lang.count(offers.len(), t.free_one, t.free),
+            title: lang.line({
+                let title = lang.title(&t.free, &kinds(offers.iter().map(|(_, kind, _)| kind)));
+                match offers.as_slice() {
+                    [(store, ..)] => title.replace("{store}", store_name(*store)),
+                    _ => title,
+                }
             }),
-            body: lang.list(&offers.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>()),
+            body: lang.list(&offers.iter().map(|(.., t)| t.as_str()).collect::<Vec<_>>()),
             page: Page::Home,
             silent: true,
         },
@@ -71,6 +74,10 @@ fn describe(lang: Lang, notice: &Notice) -> Text {
             reason,
         } => describe_action(lang, store_name(*store), title.as_deref(), *reason),
     }
+}
+
+fn kinds<'a>(kinds: impl Iterator<Item = &'a OfferKind>) -> Vec<OfferKind> {
+    kinds.copied().collect()
 }
 
 fn describe_action(lang: Lang, store: &str, title: Option<&str>, reason: ActionReason) -> Text {
@@ -150,8 +157,8 @@ mod tests {
     use super::*;
 
     fn acquired(titles: &[&str]) -> Text {
-        let titles = titles.iter().map(|t| t.to_string()).collect();
-        describe(Lang::Fr, &Notice::Acquired { titles })
+        let items = titles.iter().map(|t| (OfferKind::Game, t.to_string()));
+        describe(Lang::Fr, &Notice::Acquired { items: items.collect() })
     }
 
     #[test]
@@ -169,7 +176,7 @@ mod tests {
     #[test]
     fn texts_follow_the_language() {
         let available = |lang, titles: &[&str]| {
-            let offers = titles.iter().map(|t| (StoreId::Gog, t.to_string()));
+            let offers = titles.iter().map(|t| (StoreId::Gog, OfferKind::Game, t.to_string()));
             describe(
                 lang,
                 &Notice::Available {
@@ -192,7 +199,7 @@ mod tests {
         assert_eq!(action(Lang::Fr, None).title, "GOG : ajout à vérifier");
         assert_eq!(
             action(Lang::En, Some("Hades")).body,
-            "“Hades”\nCould not confirm that the game is in your account."
+            "“Hades”\nCould not confirm that it was added to your account."
         );
         // Le sens de lecture est imposé, le titre latin isolé.
         let arabic = action(Lang::Ar, Some("Hades"));
@@ -202,6 +209,21 @@ mod tests {
                 .body
                 .starts_with("\u{200f}«\u{2068}Hades\u{2069}»\n\u{200f}")
         );
+    }
+
+    #[test]
+    fn a_dlc_is_announced_as_a_dlc() {
+        let dlc = |title: &str| (OfferKind::Dlc, title.to_owned());
+        let added = |items| describe(Lang::Fr, &Notice::Acquired { items });
+        assert_eq!(added(vec![dlc("A")]).title, "DLC ajouté à votre compte");
+        let mixed = added(vec![dlc("A"), (OfferKind::Game, "B".into())]);
+        assert_eq!(mixed.title, "2 contenus ajoutés à votre compte");
+        let free = |count| {
+            let offers = vec![(StoreId::Steam, OfferKind::Dlc, "A".to_owned()); count];
+            describe(Lang::Fr, &Notice::Available { offers }).title
+        };
+        assert_eq!(free(1), "DLC gratuit sur Steam");
+        assert_eq!(free(2), "2 DLC gratuits à récupérer");
     }
 
     /// Un titre qui ressemble à un emplacement de texte reste tel quel.
@@ -257,7 +279,7 @@ mod tests {
         };
         let before = count();
         show(&Notice::Acquired {
-            titles: vec!["Essai de razzia".into()],
+            items: vec![(OfferKind::Game, "Essai de razzia".into())],
         })
         .unwrap();
         std::thread::sleep(std::time::Duration::from_secs(2));
