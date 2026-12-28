@@ -479,6 +479,7 @@ test("langue : proposée dès le premier écran du tutoriel", async () => {
   select.dispatchEvent(new Event("change"));
   await vi.waitFor(() => expect(document.documentElement.lang).toBe("ja"));
   expect(api.snapshot().settings).toMatchObject({ language: "ja", onboarding_done: false });
+});
 
 test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async () => {
   await open("active");

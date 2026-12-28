@@ -1,6 +1,11 @@
 import { language } from "../types";
 
 export default language({
+  "window.minimize": "Minimize",
+  "window.maximize": "Maximize",
+  "window.restore": "Restore",
+  "window.close": "Close",
+
   "nav.label": "Screens",
   "nav.accueil": "Home",
   "nav.historique": "History",

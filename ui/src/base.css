@@ -164,7 +164,7 @@ input[role="switch"]:checked::before { translate: calc(1.2rem * var(--forward));
 
 /* Le resserrement casse les ligatures arabes et ne sied qu'aux alphabets latin, grec et cyrillique. */
 :is(:lang(ar), :lang(he), :lang(hi), :lang(th), :lang(ja), :lang(ko), :lang(zh)) :is(.lead-title, .screen-title) { letter-spacing: normal; }
-:lang(ja) :is(h1, h2, h3, .lead-title, .bubble, .pitch) { word-break: auto-phrase; }
+:lang(ja) :is(h1, h2, h3, p) { word-break: auto-phrase; }
 :lang(ko) { word-break: keep-all; }
 
 @media (max-width: 760px) {

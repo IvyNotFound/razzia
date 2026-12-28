@@ -23,7 +23,7 @@ const evening = new Date(2026, 0, 1, 18).toISOString();
 </template>
 
 <style scoped>
-svg { display: block; width: 100%; height: auto; }
+svg { direction: ltr; display: block; width: 100%; height: auto; }
 .screen { fill: var(--cover-0); stroke: var(--line); stroke-width: 2; }
 .bar { fill: var(--side); }
 .panel { fill: var(--side); stroke: var(--lift-2); stroke-width: 2; }

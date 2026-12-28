@@ -76,12 +76,12 @@ const notes = computed(() => {
 .status { flex: none; margin-block: auto; }
 .detail { margin-top: 0.9rem; text-wrap: balance; }
 .more { margin-top: 0.25rem; text-wrap: balance; }
-.controls { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1.3rem; }
-.controls .quiet { padding-inline: 0.62rem; }
-nav { display: grid; gap: 0.15rem; margin: 0 -0.75rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-block-start: 1.3rem; margin-inline-end: -0.95rem; }
+.controls .quiet { gap: 0.4rem; padding-inline: 0.55rem; }
+nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.15rem; margin: 0 -0.75rem; }
 a { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; text-decoration: none; }
 a:hover { background: #222426; }
 a[aria-current] { background: var(--lift); font-weight: 600; }
 a:focus-visible { outline-offset: -2px; }
-small { font-size: 0.86rem; font-weight: 400; white-space: nowrap; }
+small { overflow: hidden; text-overflow: ellipsis; font-size: 0.86rem; font-weight: 400; white-space: nowrap; }
 </style>

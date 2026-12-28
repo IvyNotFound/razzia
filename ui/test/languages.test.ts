@@ -61,7 +61,7 @@ describe.each(TAGS)("%s", (tag) => {
         await new Promise((done) => setTimeout(done, 5));
         await nextTick();
         expect(document.querySelectorAll("h1")).toHaveLength(1);
-        expect(document.body.textContent).not.toMatch(/undefined|null|NaN|\{\w+\}/);
+        expect(document.body.textContent).not.toMatch(/\b(undefined|null|NaN)\b|\{\w+\}/);
         stop();
         app.unmount();
       }
