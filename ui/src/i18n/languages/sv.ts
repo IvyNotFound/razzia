@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "Ingen internetanslutning",
   "error.offline.todo": "Kontrollera nätverket och försök igen.",
+  "error.github.what": "Razzia kunde inte nå GitHub",
+  "error.github.todo": "Försök igen senare.",
   "error.busy.what": "Något annat pågår redan",
   "error.busy.todo": "Försök igen om en stund. Om ett butiksfönster är öppet stänger du det först.",
   "error.unknown_offer.what": "Erbjudandet finns inte längre",

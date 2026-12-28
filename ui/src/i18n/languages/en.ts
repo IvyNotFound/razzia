@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "No internet connection",
   "error.offline.todo": "Check your network, then try again.",
+  "error.github.what": "Razzia couldn’t reach GitHub",
+  "error.github.todo": "Try again later.",
   "error.busy.what": "Something is already in progress",
   "error.busy.todo": "Try again in a moment. If a store window is open, close it first.",
   "error.unknown_offer.what": "This offer no longer exists",

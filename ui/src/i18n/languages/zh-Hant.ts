@@ -175,6 +175,8 @@ export default language({
 
   "error.offline.what": "沒有網路連線",
   "error.offline.todo": "請檢查網路，然後再試一次。",
+  "error.github.what": "Razzia 無法連線到 GitHub",
+  "error.github.todo": "請稍後再試一次。",
   "error.busy.what": "已有操作正在進行",
   "error.busy.todo": "請稍後再試。如果有商店視窗開著，請先關閉它。",
   "error.unknown_offer.what": "這項贈送已不存在",

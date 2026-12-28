@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "Δεν υπάρχει σύνδεση στο ίντερνετ",
   "error.offline.todo": "Ελέγξτε το δίκτυό σας και δοκιμάστε ξανά.",
+  "error.github.what": "Το Razzia δεν μπόρεσε να συνδεθεί με το GitHub",
+  "error.github.todo": "Δοκιμάστε ξανά αργότερα.",
   "error.busy.what": "Μια ενέργεια είναι ήδη σε εξέλιξη",
   "error.busy.todo": "Δοκιμάστε ξανά σε λίγο. Αν είναι ανοιχτό κάποιο παράθυρο καταστήματος, κλείστε το πρώτα.",
   "error.unknown_offer.what": "Αυτή η προσφορά δεν υπάρχει πια",

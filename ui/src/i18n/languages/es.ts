@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "Sin conexión a internet",
   "error.offline.todo": "Comprueba tu red y vuelve a intentarlo.",
+  "error.github.what": "Razzia no ha podido conectar con GitHub",
+  "error.github.todo": "Vuelve a intentarlo más tarde.",
   "error.busy.what": "Ya hay una operación en curso",
   "error.busy.todo": "Inténtalo de nuevo en un momento. Si hay una ventana de una tienda abierta, ciérrala primero.",
   "error.unknown_offer.what": "Esta oferta ya no existe",

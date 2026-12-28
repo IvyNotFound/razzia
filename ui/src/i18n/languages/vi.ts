@@ -174,6 +174,8 @@ export default language({
 
   "error.offline.what": "Không có kết nối internet",
   "error.offline.todo": "Kiểm tra mạng của bạn rồi thử lại.",
+  "error.github.what": "Razzia không kết nối được với GitHub",
+  "error.github.todo": "Hãy thử lại sau.",
   "error.busy.what": "Đang có một thao tác khác",
   "error.busy.todo": "Hãy thử lại sau giây lát. Nếu cửa sổ của một cửa hàng đang mở, hãy đóng lại trước.",
   "error.unknown_offer.what": "Ưu đãi này không còn tồn tại",

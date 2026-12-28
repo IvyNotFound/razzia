@@ -177,6 +177,8 @@ export default language({
 
   "error.offline.what": "Fără conexiune la internet",
   "error.offline.todo": "Verificați rețeaua, apoi încercați din nou.",
+  "error.github.what": "Razzia nu a putut contacta GitHub",
+  "error.github.todo": "Încercați din nou mai târziu.",
   "error.busy.what": "O operațiune este deja în curs",
   "error.busy.todo": "Reîncercați peste câteva momente. Dacă fereastra unui magazin este deschisă, închideți-o mai întâi.",
   "error.unknown_offer.what": "Această ofertă nu mai există",

@@ -89,7 +89,7 @@ export const failureText = (reason: FailureReason, id: StoreId): Message => ({
   todo: t(`failure.${reason}.todo`, { store: STORES[id] }),
 });
 
-export const apiErrorText = (error: ApiError | "unchanged" | "unseen"): Message => ({
+export const apiErrorText = (error: ApiError | "unchanged" | "unseen" | "github"): Message => ({
   what: t(`error.${error}.what`),
   todo: t(`error.${error}.todo`, { owned: t("button.owned") }),
 });

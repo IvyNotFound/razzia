@@ -195,6 +195,8 @@ export default {
 
   "error.offline.what": "Pas de connexion à internet",
   "error.offline.todo": "Vérifiez votre réseau, puis recommencez.",
+  "error.github.what": "Razzia n’a pas pu joindre GitHub",
+  "error.github.todo": "Réessayez plus tard.",
   "error.busy.what": "Une opération est déjà en cours",
   "error.busy.todo": "Réessayez dans un instant. Si une fenêtre de boutique est ouverte, fermez-la d’abord.",
   "error.unknown_offer.what": "Cette offre n’existe plus",

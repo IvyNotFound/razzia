@@ -175,6 +175,8 @@ export default language({
 
   "error.offline.what": "इंटरनेट कनेक्शन नहीं है",
   "error.offline.todo": "अपना नेटवर्क देखें, फिर दोबारा कोशिश करें।",
+  "error.github.what": "Razzia GitHub से कनेक्ट नहीं हो सका",
+  "error.github.todo": "बाद में दोबारा कोशिश करें।",
   "error.busy.what": "एक काम पहले से चल रहा है",
   "error.busy.todo": "थोड़ी देर में फिर कोशिश करें। अगर किसी स्टोर की विंडो खुली है, तो पहले उसे बंद करें।",
   "error.unknown_offer.what": "यह ऑफ़र अब नहीं रहा",

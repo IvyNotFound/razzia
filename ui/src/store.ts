@@ -17,7 +17,7 @@ export const app = reactive({
   /** Base illisible : une version plus récente peut la réparer. `offline` si la recherche a échoué faute de réseau. */
   rescue: null as { version: string } | "offline" | null,
   /** Dernière commande refusée, affichée en haut de l'écran. */
-  problem: null as ApiError | "unchanged" | "unseen" | null,
+  problem: null as ApiError | "unchanged" | "unseen" | "github" | null,
   /** Tutoriel rouvert depuis les réglages. */
   tour: false,
   /** La dernière recherche demandée n'a rien trouvé de plus récent. */
@@ -132,7 +132,9 @@ async function execute(key: string, command: () => Promise<void>): Promise<boole
     await command();
     return true;
   } catch (error) {
-    app.problem = toApiError(error);
+    const code = toApiError(error);
+    // Une mise à jour vient de GitHub : la panne peut être chez lui.
+    app.problem = code === "offline" && key.startsWith("update:") ? "github" : code;
     return false;
   } finally {
     app.pending.delete(key);

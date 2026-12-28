@@ -175,6 +175,8 @@ export default language({
 
   "error.offline.what": "Tidak ada koneksi internet",
   "error.offline.todo": "Cek jaringanmu, lalu coba lagi.",
+  "error.github.what": "Razzia tidak bisa menghubungi GitHub",
+  "error.github.todo": "Coba lagi nanti.",
   "error.busy.what": "Masih ada proses yang berjalan",
   "error.busy.todo": "Coba lagi sebentar lagi. Jika ada jendela toko yang terbuka, tutup dulu.",
   "error.unknown_offer.what": "Penawaran ini sudah tidak ada",

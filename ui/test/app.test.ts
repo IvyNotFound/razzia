@@ -957,7 +957,7 @@ test("mise à jour : visible depuis chaque écran, refus expliqué", async () =>
   await settle();
   expect(api.calls).toEqual(["install_update"]);
   // Sur une fiche ouverte aussi.
-  expect(all('main:not([style*="none"]) [role="alert"]')[0]!.textContent).toContain("La mise à jour a été refusée");
+  expect(all(".problem")[0]!.textContent).toContain("La mise à jour a été refusée");
   expect(notice().querySelector("button")!.getAttribute("aria-disabled")).toBe("false");
   stop();
   await open("update", { fail: "claim_pending" });
@@ -1047,7 +1047,7 @@ test("base illisible : à jour, sans mise à jour possible, ou hors ligne", asyn
     stop();
   }
   const api = await open("offline", { load: "storage" });
-  expect(text()).toContain("Pas de connexion à internet.");
+  expect(text()).toContain("Razzia n’a pas pu joindre GitHub.");
   api.searchUpdate = async () => "1.1.0";
   await press("Rechercher une mise à jour");
   expect(text()).toContain("Razzia 1.1.0 est disponible");
@@ -1229,4 +1229,21 @@ test("« Masqué » part après dix secondes, sauf sous la souris", async () => 
   await vi.advanceTimersByTimeAsync(1_500);
   expect(app.hidden).toBeNull();
   vi.useRealTimers();
+});
+
+test("mise à jour injoignable : GitHub est nommé, pas le réseau ; ailleurs, rien ne change", async () => {
+  await open("active", { fail: "offline" }, "reglages");
+  await press("Rechercher une mise à jour");
+  expect(text()).toContain("Razzia n’a pas pu joindre GitHub. Réessayez plus tard.");
+  expect(text()).not.toContain("Pas de connexion à internet");
+  // Hors de la page qui défile : il ne couvre aucun réglage.
+  expect(all(".problem")[0]!.closest(".page")).toBeNull();
+  await press("Signaler un bug");
+  expect(text()).toContain("Pas de connexion à internet");
+  stop();
+  await open("update", { fail: "offline" });
+  notice().querySelector("button")!.click();
+  await settle();
+  expect(all(".problem")).toHaveLength(1);
+  expect(all(".problem")[0]!.textContent).toContain("joindre GitHub");
 });

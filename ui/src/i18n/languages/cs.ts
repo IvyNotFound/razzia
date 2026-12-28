@@ -185,6 +185,8 @@ export default language({
 
   "error.offline.what": "Chybí připojení k internetu",
   "error.offline.todo": "Zkontrolujte síť a zkuste to znovu.",
+  "error.github.what": "Razzia se nemohla spojit s GitHubem",
+  "error.github.todo": "Zkuste to znovu později.",
   "error.busy.what": "Jiná operace už probíhá",
   "error.busy.todo": "Zkuste to za chvíli. Pokud je otevřené okno obchodu, nejdřív ho zavřete.",
   "error.unknown_offer.what": "Tato nabídka už neexistuje",

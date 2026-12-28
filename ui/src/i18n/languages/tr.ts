@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "İnternet bağlantısı yok",
   "error.offline.todo": "Ağınızı kontrol edip tekrar deneyin.",
+  "error.github.what": "Razzia GitHub’a ulaşamadı",
+  "error.github.todo": "Daha sonra yeniden deneyin.",
   "error.busy.what": "Devam eden bir işlem var",
   "error.busy.todo": "Biraz sonra tekrar deneyin. Açık bir mağaza penceresi varsa önce onu kapatın.",
   "error.unknown_offer.what": "Bu fırsat artık yok",

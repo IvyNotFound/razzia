@@ -198,6 +198,8 @@ export default language({
 
   "error.offline.what": "Brak połączenia z internetem",
   "error.offline.todo": "Sprawdź sieć i spróbuj ponownie.",
+  "error.github.what": "Razzia nie może połączyć się z GitHubem",
+  "error.github.todo": "Spróbuj ponownie później.",
   "error.busy.what": "Inna operacja jest już w toku",
   "error.busy.todo": "Spróbuj ponownie za chwilę. Jeśli okno sklepu jest otwarte, najpierw je zamknij.",
   "error.unknown_offer.what": "Ta oferta już nie istnieje",

@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "אין חיבור לאינטרנט",
   "error.offline.todo": "בדקו את הרשת ונסו שוב.",
+  "error.github.what": "Razzia לא הצליח להתחבר ל-GitHub",
+  "error.github.todo": "נסו שוב מאוחר יותר.",
   "error.busy.what": "כבר מתבצעת פעולה",
   "error.busy.todo": "נסו שוב בעוד רגע. אם חלון של חנות פתוח, סגרו אותו קודם.",
   "error.unknown_offer.what": "המבצע הזה כבר לא קיים",

@@ -175,6 +175,8 @@ export default language({
 
   "error.offline.what": "インターネットに接続していません",
   "error.offline.todo": "ネットワークを確認して、もう一度お試しください。",
+  "error.github.what": "RazziaがGitHubに接続できませんでした",
+  "error.github.todo": "後でもう一度お試しください。",
   "error.busy.what": "別の処理が進行中です",
   "error.busy.todo": "少し待ってからもう一度お試しください。ストアのウィンドウが開いている場合は、先に閉じてください。",
   "error.unknown_offer.what": "この無料配布はもうありません",

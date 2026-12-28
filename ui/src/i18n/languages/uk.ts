@@ -198,6 +198,8 @@ export default language({
 
   "error.offline.what": "Немає підключення до інтернету",
   "error.offline.todo": "Перевірте мережу й спробуйте ще раз.",
+  "error.github.what": "Razzia не вдалося з’єднатися з GitHub",
+  "error.github.todo": "Спробуйте ще раз пізніше.",
   "error.busy.what": "Інша операція ще триває",
   "error.busy.todo": "Спробуйте трохи пізніше. Якщо відкрито вікно магазину, спершу закрийте його.",
   "error.unknown_offer.what": "Цієї роздачі більше немає",

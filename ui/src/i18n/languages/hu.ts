@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "Nincs internetkapcsolat",
   "error.offline.todo": "Ellenőrizze a hálózatot, majd próbálja újra.",
+  "error.github.what": "Razzia nem tudta elérni a GitHubot",
+  "error.github.todo": "Próbálja újra később.",
   "error.busy.what": "Egy művelet már folyamatban van",
   "error.busy.todo": "Próbálja újra egy pillanat múlva. Ha nyitva van egy áruház ablaka, előbb zárja be.",
   "error.unknown_offer.what": "Ez az ajánlat már nem létezik",

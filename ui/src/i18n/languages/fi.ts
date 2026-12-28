@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "Ei internetyhteyttä",
   "error.offline.todo": "Tarkista verkko ja yritä uudelleen.",
+  "error.github.what": "Razzia ei saanut yhteyttä GitHubiin",
+  "error.github.todo": "Yritä myöhemmin uudelleen.",
   "error.busy.what": "Toinen toiminto on jo käynnissä",
   "error.busy.todo": "Yritä hetken päästä uudelleen. Jos kaupan ikkuna on auki, sulje se ensin.",
   "error.unknown_offer.what": "Tätä tarjousta ei enää ole",

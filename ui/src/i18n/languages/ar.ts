@@ -220,6 +220,8 @@ export default language({
 
   "error.offline.what": "لا يوجد اتصال بالإنترنت",
   "error.offline.todo": "تحقق من شبكتك، ثم أعد المحاولة.",
+  "error.github.what": "تعذّر على Razzia الاتصال بـ GitHub",
+  "error.github.todo": "أعد المحاولة لاحقًا.",
   "error.busy.what": "هناك عملية جارية بالفعل",
   "error.busy.todo": "أعد المحاولة بعد لحظات. إذا كانت نافذة أحد المتاجر مفتوحة، فأغلقها أولًا.",
   "error.unknown_offer.what": "لم يعد هذا العرض موجودًا",

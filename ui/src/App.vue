@@ -65,6 +65,7 @@ watch(game, async (id, before) => {
 
 <template>
   <TitleBar />
+  <Problem />
   <div ref="page" class="page">
     <Opening v-if="!snapshot || !spoken" />
     <Tutorial v-else-if="!snapshot.settings.onboarding_done || app.tour" :snapshot="snapshot" />
@@ -74,7 +75,6 @@ watch(game, async (id, before) => {
         <Game :id="game" :key="game" :snapshot="snapshot" />
       </main>
       <main v-show="!game" ref="main" class="stage" tabindex="-1">
-        <Problem />
         <Home v-if="route === 'accueil'" :snapshot="snapshot" />
         <History v-else-if="route === 'historique'" />
         <Accounts v-else-if="route === 'comptes'" :snapshot="snapshot" />

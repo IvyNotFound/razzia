@@ -176,6 +176,8 @@ export default language({
 
   "error.offline.what": "Няма връзка с интернет",
   "error.offline.todo": "Проверете мрежата си и опитайте отново.",
+  "error.github.what": "Razzia не успя да се свърже с GitHub",
+  "error.github.todo": "Опитайте отново по-късно.",
   "error.busy.what": "Вече се изпълнява друго действие",
   "error.busy.todo": "Опитайте отново след малко. Ако е отворен прозорец на магазин, първо го затворете.",
   "error.unknown_offer.what": "Тази оферта вече не съществува",
