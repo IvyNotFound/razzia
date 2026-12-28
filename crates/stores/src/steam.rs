@@ -125,17 +125,19 @@ return true;"#
 /// Le formulaire a mené ailleurs.
 const CLICK_DONE_JS: &str = "return !location.pathname.startsWith('/app/');";
 
-/// Réponse de Steam à l'ajout. Un refus s'affiche dans `#error_box`, le même bloc dans toutes les
-/// langues. La forme d'une réussite n'est pas connue : seule la possession la prouve.
+/// Réponse de Steam à l'ajout. Un refus s'affiche dans `#error_box .error`, le même bloc dans toutes
+/// les langues : la page peut être en français ou en anglais, son texte ne sert donc que de piste. Une
+/// adresse jugée invalide a la même forme, mais ne dit rien du produit. La forme d'une réussite n'est pas connue : seule la possession la prouve.
 ///
 /// Rien de la page n'en sort : une piste choisie dans une liste, une longueur et une empreinte, pour
 /// reconnaître plus tard un texte déjà vu sans l'avoir écrit.
 pub(crate) const ANSWER_JS: &str = r#"
 if (location.pathname.startsWith('/app/')) return null;
 const drawn = e => e.getClientRects().length > 0 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-const boxes = [...document.querySelectorAll('#error_box')].filter(e => drawn(e) && text(e));
+const boxes = [...document.querySelectorAll('#error_box')].filter(e => drawn(e) && [...e.querySelectorAll('.error')].some(s => drawn(s) && text(s)));
 const said = boxes.map(text).join(' ');
 const hints = [
+    ['ajout refusé', /lors de l'ajout de ce produit à votre compte Steam/iu],
     ['jeu de base', /jeu de base|base game|require\w* ownership|nécessite/iu],
     ['région', /région|region|pays|country/iu],
     ['déjà possédé', /déjà|already/iu],
@@ -143,10 +145,10 @@ const hints = [
     ['adresse invalide', /url valide|valid url/iu],
 ];
 const print = s => new TextEncoder().encode(s).reduce((h, b) => BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n), 0xcbf29ce484222325n).toString(16).padStart(16, '0');
+const hint = boxes.length ? hints.find(([, seen]) => seen.test(said))?.[0] ?? 'autre' : 'aucune';
 return {
     added: location.pathname.startsWith('/freelicense/'),
-    refused: boxes.length > 0,
-    hint: boxes.length ? hints.find(([, seen]) => seen.test(said))?.[0] ?? 'autre' : 'aucune',
+    refused: boxes.length > 0 && hint !== 'adresse invalide', hint,
     length: [...said].length, print: print(said || text(document.querySelector('h2.pageheader, h1, h2'))),
 };"#;
 

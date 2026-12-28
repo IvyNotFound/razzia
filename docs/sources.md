@@ -166,15 +166,18 @@ Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documen
 
 - L'encadré gratuit est `form[name=add_to_cart_<subid>]`, vers `freelicense/addfreelicense/`. Les encadrés voisins sont payants (« Acheter avec les DLC requis »).
 - **Piège** : le bouton appelle `addToCart(<subid>)`. Si ce formulaire manque ou n'est pas gratuit, la même fonction ajoute au panier par `IAccountCartService`, sans passer par `/cart`. Le connecteur exige le formulaire par son nom et bloque ce service.
-- La page affiche un avis « nécessite le jeu de base ». Elle ne dit pas si le compte le possède ; l'ajout sans jeu de base n'est donc pas établi.
+- La page affiche un avis « nécessite le jeu de base ». L'auteur ne le possédait pas : l'ajout est passé quand même.
 - Possession : `dynamicstore/userdata`, par `rgOwnedApps` ou `rgOwnedPackages`. Laquelle des deux a répondu n'est pas journalisé.
 
 ## Steam : ce que la boutique répond après le clic (2026-12-28)
 
-- `freelicense/addfreelicense` ouvert sans compte ni produit affiche « Oups ! » et un bloc `#error_box` contenant `.error`, en français comme en anglais. Le connecteur y lit un refus, sans citer le texte.
-- Refus observé le 2026-12-28, clic fait par l'auteur sur `5557680` : page « Oups ! », « Un problème est survenu lors de l'ajout de ce produit à votre compte Steam. » Aucune raison donnée. La forme d'une réussite est inconnue ; seule la possession la prouve.
-- `5557680` (lot `1999404`), cliqué par la 0.1.9 : page quittée, aucune possession après cinq minutes. Cause inconnue. `222621` et `4680240` sont passés, alors que leur page affiche le même avis « nécessite le jeu de base ». Aucun DLC n'est donc écarté d'avance.
-- L'API publique donne le jeu de base (`appdetails`, champ `fullgame`), mais aucune condition propre au lot gratuit (`packagedetails`).
+- **Refus réel**, vu par l'auteur sur `5557680` (lot `1999404`) : fil d'Ariane « Accueil > Oups ! », titre « Oups ! », « Une erreur est survenue lors du traitement de votre requête », puis « Un problème est survenu lors de l'ajout de ce produit à votre compte Steam. » Aucune raison donnée.
+- Refusé deux fois : par la 0.1.9, puis à la main dans la fenêtre de l'application. L'automatisation n'est pas en cause.
+- La même page, ouverte sans compte ni produit, met son erreur dans `#error_box .error`, en français comme en anglais. Le connecteur lit cette structure, sans citer le texte. La forme d'une réussite reste inconnue ; seule la possession la prouve.
+- L'auteur ne possédait aucun des trois jeux de base. `222621` et `4680240` ont été acceptés, `5557680` non. Même avis « nécessite le jeu de base », même infobulle (« Jusqu'à épuisement du stock »), mêmes champs dans `GetItems`, aucune condition dans `packagedetails` : **rien de public n'annonce le refus**. Cause inconnue, peut-être une règle propre au lot.
+- Après `222621`, *Train Simulator Classic* est aussi apparu dans la bibliothèque, sans licence au nom de l'auteur.
+- Conséquence : ne jamais prédire un refus ni écarter un DLC d'avance. Un seul essai, puis lire la réponse.
+- L'API publique donne le jeu de base (`appdetails`, champ `fullgame`).
 
 ## Bandes-annonces (2026-12-28)
 

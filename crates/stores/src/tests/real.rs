@@ -1656,7 +1656,7 @@ async fn steam_walk(
         let pages = pages.get_or_insert_default();
         pages.insert(format!("/app/{app}/"), steam_page(app, edit));
         // La réponse dépend du produit : l'adresse est la même pour tous.
-        let answer = "<body></body><script>if (String(localStorage.lot).startsWith('9016')) document.body.innerHTML = '<div id=error_box><span class=error>Refus inventé</span></div>';</script>";
+        let answer = "<body></body><script>if (String(localStorage.lot).startsWith('9016')) document.body.innerHTML = '<div id=error_box><span class=error>Un problème est survenu lors de l\\'ajout de ce produit à votre compte Steam.</span></div>';</script>";
         pages.insert("/freelicense/addfreelicense/".into(), answer.into());
         let owned = r#"{ "rgOwnedApps": [1, 2], "rgOwnedPackages": [3] }"#;
         pages.insert("/dynamicstore/userdata/".into(), owned.into());
@@ -1929,9 +1929,20 @@ async fn a_steam_refusal_is_recognised_without_quoting_it() {
         )
     };
     for (n, (body, refused, hint)) in [
+        // Refus réel, tel que l'utilisateur l'a vu.
+        (
+            error("Un problème est survenu lors de l'ajout de ce produit à votre compte Steam."),
+            true,
+            "ajout refusé",
+        ),
+        (
+            "<div id=error_box>Une erreur, sans motif.</div>".into(),
+            false,
+            "aucune",
+        ),
         (
             error("Le lien suivant ne semble pas être un URL valide."),
-            true,
+            false,
             "adresse invalide",
         ),
         (
@@ -1965,7 +1976,7 @@ async fn a_steam_refusal_is_recognised_without_quoting_it() {
             "{body}"
         );
         let text = seen.to_string();
-        for quoted in ["Texte", "Merci", "erreur", "lien"] {
+        for quoted in ["Texte", "Merci", "erreur", "lien", "problème"] {
             assert!(!text.contains(quoted), "{text}");
         }
         tab.close().await;
