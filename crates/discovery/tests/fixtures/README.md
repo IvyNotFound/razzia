@@ -9,7 +9,13 @@ Aucune donnée de session. Les valeurs conservées n'ont pas été modifiées. L
 | `gog_page.json`, `gog_giveaway.json` | sections de l'accueil GOG et section du cadeau |
 | `steam_search.json` | `IStoreQueryService/Query` : *Train Simulator Classic* à -80 % et trois DLC à garder |
 | `steam_items.json` | `IStoreBrowseService/GetItems` : DLC à garder, jeu payant, free-to-play permanent, `appid` inconnu |
+| `details_epic_page.json`, `details_epic_offer.json` | catalogue public d'Epic : du slug à l'offre, puis la fiche en français et en anglais |
+| `details_gog_*.json` | `api.gog.com/v2/games` : *Memoria*, dont le texte n'est pas traduit |
+| `details_steam_*.json` | `appdetails` : *Train Simulator Classic* |
 | `gamerpower.json` | jeux, DLC, bêta, clé, mobile et entrée périmée |
+
+Les fiches (`details_*`) datent du 28 décembre 2026. Leurs descriptions sont raccourcies, sans autre
+changement.
 
 Aucun jeu Steam à conserver, aucun week-end gratuit et aucune semaine Epic ordinaire n'étaient
 en ligne ce jour-là. Ces cas sont construits dans `src/tests.rs` en modifiant une réponse réelle.

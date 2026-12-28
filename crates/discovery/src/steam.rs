@@ -190,7 +190,7 @@ impl Item {
             .replace("${FILENAME}", assets.header.as_ref()?);
         let base = "https://shared.akamai.steamstatic.com/store_item_assets/";
         let url = Url::parse(base).ok()?.join(&path).ok()?;
-        normalize::cover_url(StoreId::Steam, url.as_str())
+        normalize::image_url(StoreId::Steam, url.as_str())
     }
 }
 

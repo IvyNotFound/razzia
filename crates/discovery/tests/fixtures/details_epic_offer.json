@@ -1,0 +1,162 @@
+{
+  "data": {
+    "Catalog": {
+      "local": {
+        "id": "359f0e7d08a14b6db656522f016e5ea5",
+        "namespace": "a5a82a0ca371468cb35a9a47e4747082",
+        "title": "Monument Valley 3",
+        "description": "Embarquez pour une aventure qui change le monde dans Monument Valley 3. Parviendrez-vous à percer les secrets de ce monde mystérieux et à découvrir la signification de la Lumière sacrée ?",
+        "longDescription": "<!--textBlock-->\n<!--title-->\n# Embarquez pour l’aventure dans ce nouvel opus de la série de jeux Monument Valley.\n<!--text-->\nUn nouveau voyage aux énigmes enchanteresses. Noor, une jeune apprentie, doit rendre sa lumière au monde. À vous de la guider face à la montée des eaux dans un dédale d’architecture mouvante.\n\n<!--textBlock-->\n<!--title-->\n# CONTENU\n<!--text-->\n• Des énigmes renversantes dans des décors superbes. \n• De nouveaux environnements modelés par les illusions. \n• Un voyage riche en émotions dans un monde à la géométrie impossible, baigné de lumière sacrée. ",
+        "developerDisplayName": "ustwo games",
+        "publisherDisplayName": "ustwo games",
+        "pcReleaseDate": "2025-07-21T23:00:00.000Z",
+        "tags": [
+          {
+            "name": "Occasionnel",
+            "groupName": "genre"
+          },
+          {
+            "name": "Casse-tête",
+            "groupName": "genre"
+          },
+          {
+            "name": "Succès",
+            "groupName": "epicfeature"
+          },
+          {
+            "name": "Solo",
+            "groupName": "feature"
+          },
+          {
+            "name": "SOLDES DES FÊTES DE FIN D'ANNÉE",
+            "groupName": "event"
+          },
+          {
+            "name": "Windows",
+            "groupName": "platform"
+          },
+          {
+            "name": "Aventure",
+            "groupName": "genre"
+          }
+        ],
+        "keyImages": [
+          {
+            "type": "OfferImageTall",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-192ie.png"
+          },
+          {
+            "type": "heroCarouselVideo",
+            "url": "com.epicgames.video.qs://0ae4e299-5e31-43bc-9be8-a1050a0a37fe?cover=https%3A%2F%2Fcdn1.epicgames.com%2Fspt-assets%2F4b555b48044646f78cb7a98425cc083e%2Fmonument-valley-3-video-1sg03.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-1rxlu.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-ib7k9.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-1eod7.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-qlzj6.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-13efp.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-j6bx7.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-1e95e.png"
+          }
+        ]
+      },
+      "english": {
+        "id": "359f0e7d08a14b6db656522f016e5ea5",
+        "namespace": "a5a82a0ca371468cb35a9a47e4747082",
+        "title": "Monument Valley 3",
+        "description": "Set sail for a world-changing adventure as you guide Noor in their quest through a series of mind-bending illusions and atmospheric puzzles. Can you unlock the secrets of the mysterious world – and the meaning behind the Sacred Light?",
+        "longDescription": "<!--textBlock-->\n<!--title-->\n# Set sail for adventure in this new instalment of the award-winning Monument Valley game series.\n<!--text-->\nBegin a thrilling new voyage into an enchanting puzzle world. Guide Noor, a young apprentice, through a world of shifting architecture and rising tides as she seeks to restore the fading light.\n\n<!--textBlock-->\n<!--title-->\n# KEY FEATURES\n<!--text-->\n• Solve mind-bending puzzles across breathtaking spaces\n• Discover new environments shaped by illusion and perspective\n• Experience a rich, emotional journey through impossible geometry and sacred light",
+        "developerDisplayName": "ustwo games",
+        "publisherDisplayName": "ustwo games",
+        "pcReleaseDate": "2025-07-21T23:00:00.000Z",
+        "tags": [
+          {
+            "name": "Casual",
+            "groupName": "genre"
+          },
+          {
+            "name": "Puzzle",
+            "groupName": "genre"
+          },
+          {
+            "name": "Achievements",
+            "groupName": "epicfeature"
+          },
+          {
+            "name": "Single Player",
+            "groupName": "feature"
+          },
+          {
+            "name": "Holiday Sale",
+            "groupName": "event"
+          },
+          {
+            "name": "Windows",
+            "groupName": "platform"
+          },
+          {
+            "name": "Adventure",
+            "groupName": "genre"
+          }
+        ],
+        "keyImages": [
+          {
+            "type": "OfferImageTall",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-192ie.png"
+          },
+          {
+            "type": "heroCarouselVideo",
+            "url": "com.epicgames.video.qs://0ae4e299-5e31-43bc-9be8-a1050a0a37fe?cover=https%3A%2F%2Fcdn1.epicgames.com%2Fspt-assets%2F4b555b48044646f78cb7a98425cc083e%2Fmonument-valley-3-video-1sg03.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-1rxlu.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-ib7k9.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-1eod7.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-qlzj6.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-13efp.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-j6bx7.png"
+          },
+          {
+            "type": "featuredMedia",
+            "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-1e95e.png"
+          }
+        ]
+      }
+    }
+  }
+}

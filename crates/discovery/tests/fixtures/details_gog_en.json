@@ -1,0 +1,58 @@
+{
+  "description": "Two stories, two main characters, one epic experience: in Memoria, players travel through different time periods, while following two distinct protagonists: Sadja, a southern princess who wants to be a war hero, and Geron, a bird catcher who wants to lift a curse from his girlfriend. The game combines point & click gameplay with unique magic skills.\nSadja, a Southern princess, has an unstoppable desire to become the greatest hero in history – by joining and succeeding in the biggest war Aventuria has ever seen: The war of the Mages, fought in the middle of an uninhabitable desert.\n<br><br>\n<b> Please note that German language is not available in this version!</b>\n<br>\n<ul><li>Epic fantasy soundtrack and high quality voiceover to draw you deep into the game.</li><li>Dive into the world of The Dark Eye, and explore mystical places such as Draconia, an ancient temple built by dragons.</li></ul>",
+  "overview": null,
+  "_embedded": {
+    "product": {
+      "id": 1207659803,
+      "title": "Memoria",
+      "globalReleaseDate": "2013-08-30T00:00:00+02:00",
+      "gogReleaseDate": "2013-09-27T02:00:00+02:00"
+    },
+    "developers": [
+      {
+        "name": "Daedalic Entertainment",
+        "searchIndex": "daedalic-entertainment"
+      }
+    ],
+    "publisher": {
+      "name": "Daedalic Entertainment",
+      "searchIndex": "daedalic-entertainment"
+    },
+    "tags": [
+      {
+        "id": 71,
+        "name": "Fantasy",
+        "level": 3,
+        "slug": "fantasy"
+      },
+      {
+        "id": 87,
+        "name": "Adventure",
+        "level": 1,
+        "slug": "adventure"
+      },
+      {
+        "id": 88,
+        "name": "Point-and-click",
+        "level": 2,
+        "slug": "pointandclick"
+      }
+    ],
+    "screenshots": [
+      {
+        "_links": {
+          "self": {
+            "href": "https://images.gog-statics.com/784f7fa5141e6530cbbd7f7d6cf009b092e8c25d88800cf7a9cb8ce2105b9fce_{formatter}.jpg"
+          }
+        }
+      },
+      {
+        "_links": {
+          "self": {
+            "href": "https://images.gog-statics.com/c17edc4d9e80dfc8f0f38c09603aee7739769d1b726180f2141ba2ffd3d629df_{formatter}.jpg"
+          }
+        }
+      }
+    ]
+  }
+}

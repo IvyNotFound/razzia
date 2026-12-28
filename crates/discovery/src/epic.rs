@@ -194,7 +194,7 @@ impl Element {
         ["OfferImageTall", "OfferImageWide", "DieselStoreFrontWide"]
             .iter()
             .filter_map(|kind| self.key_images.iter().find(|i| i.r#type == *kind))
-            .find_map(|i| normalize::cover_url(StoreId::Epic, &i.url))
+            .find_map(|i| normalize::image_url(StoreId::Epic, &i.url))
     }
 
     fn evaluate(&self, now: DateTime<Utc>) -> Result<Offer, FailureReason> {
