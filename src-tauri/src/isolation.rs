@@ -31,7 +31,7 @@ const STORES: [&str; 4] = [
     "http://tauri.localhost.evil.com/",
 ];
 
-/// Toutes les commandes d'`AppApi`, avec des arguments valides.
+/// Toutes les commandes de l'application.
 fn commands() -> Vec<(&'static str, Value)> {
     let settings = json!(Scenario::Active.snapshot(Default::default()).settings);
     vec![
@@ -46,6 +46,8 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("unmark_owned", json!({ "offer": "steam:1" })),
         ("get_details", json!({ "offer": "epic:inconnue" })),
         ("save_settings", json!({ "settings": settings })),
+        // Lien inconnu : l'accès est jugé, mais aucun navigateur ne s'ouvre.
+        ("open_link", json!({ "link": "autre" })),
     ]
 }
 

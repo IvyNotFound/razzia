@@ -2416,6 +2416,7 @@ dependencies = [
  "razzia-discovery",
  "razzia-fakes",
  "razzia-stores",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

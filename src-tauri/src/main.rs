@@ -10,6 +10,7 @@ mod events;
 mod i18n;
 #[cfg(test)]
 mod isolation;
+mod links;
 mod logs;
 mod paths;
 #[cfg(test)]

@@ -16,6 +16,7 @@
     "allow-unmark-owned",
     "allow-get-details",
     "allow-save-settings",
+    "allow-open-link",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",

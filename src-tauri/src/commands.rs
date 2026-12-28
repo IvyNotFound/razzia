@@ -23,6 +23,7 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         unmark_owned,
         get_details,
         save_settings,
+        crate::links::open_link,
     ])
 }
 
