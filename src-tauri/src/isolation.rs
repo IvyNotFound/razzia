@@ -46,6 +46,8 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("unmark_owned", json!({ "offer": "steam:1" })),
         ("get_details", json!({ "offer": "epic:inconnue" })),
         ("save_settings", json!({ "settings": settings })),
+        ("search_update", json!({})),
+        ("install_update", json!({})),
     ]
 }
 

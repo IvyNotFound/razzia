@@ -321,6 +321,7 @@ impl Engine {
                 .collect(),
             clients,
             settings: s.settings.clone(),
+            update: None,
             dry_run: self.policy.dry_run(),
         })
     }

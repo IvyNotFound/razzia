@@ -65,6 +65,12 @@ fn describe(lang: Lang, notice: &Notice) -> Text {
             page: Page::Home,
             silent: true,
         },
+        Notice::Update { version } => Text {
+            title: lang.line(t.update[0].replace("{version}", version)),
+            body: lang.line(t.update[1].into()),
+            page: Page::Settings,
+            silent: true,
+        },
         Notice::Action {
             store,
             title,
