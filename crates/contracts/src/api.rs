@@ -196,6 +196,31 @@ pub struct GameDetails {
     pub released: Option<String>,
     /// Six au plus, sur les domaines d'images des boutiques.
     pub screenshots: Vec<String>,
+    /// Première bande-annonce que donne la boutique du jeu. Clé absente du JSON : fiche retenue
+    /// avant ce champ. Clé à `null` : la boutique n'en donne pas.
+    #[serde(default)]
+    pub trailer: Option<Trailer>,
+}
+
+/// Bande-annonce. Rien n'est chargé avant le clic, sauf `poster`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum Trailer {
+    /// Steam : liste HLS que `<video>` lit seule, et son image. Toutes deux en https sur
+    /// `*.steamstatic.com`.
+    Stream { url: String, poster: Option<String> },
+    /// GOG : à ouvrir dans le navigateur, jamais dans l'application. L'identifiant passe
+    /// [`is_youtube_id`], à revérifier avant d'en faire une adresse.
+    Youtube { video_id: String },
+}
+
+/// Onze caractères parmi `A-Z a-z 0-9 _ -`.
+pub fn is_youtube_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
