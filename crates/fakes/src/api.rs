@@ -76,8 +76,19 @@ impl AppApi for FakeApi {
     }
 
     async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError> {
-        if !self.state().current.iter().any(|o| o.id == offer) {
-            return Err(ApiError::UnknownOffer);
+        let (current, only_shown) = {
+            let s = self.state();
+            let current = s.current.iter().any(|o| o.id == offer);
+            let upcoming = s.upcoming.iter().any(|o| o.id == offer);
+            (current, upcoming)
+        };
+        if !current {
+            let known = only_shown || self.history.items.iter().any(|i| i.id == offer);
+            return if known {
+                Ok(())
+            } else {
+                Err(ApiError::UnknownOffer)
+            };
         }
         self.change(|s| {
             for o in s.current.iter_mut().filter(|o| o.id == offer) {
