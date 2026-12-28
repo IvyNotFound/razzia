@@ -14,6 +14,7 @@
         "font-src": "'self'",
         "img-src": "'self' https://*.epicgames.com https://*.gog-statics.com https://*.steamstatic.com",
         "media-src": "https://*.steamstatic.com",
+        "frame-src": "https://www.youtube-nocookie.com",
         "connect-src": "ipc: http://ipc.localhost",
         "base-uri": "'none'",
         "form-action": "'none'",
