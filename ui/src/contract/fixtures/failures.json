@@ -156,6 +156,7 @@
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "language": null,
       "modes": {
         "epic": "auto",
         "gog": "auto",

@@ -47,6 +47,9 @@ pub struct Settings {
     pub notify_action: bool,
     pub modes: StoreModes,
     pub onboarding_done: bool,
+    /// Étiquette BCP 47 choisie par l'utilisateur. `None` : celle de Windows.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 impl Settings {
@@ -68,6 +71,7 @@ impl Default for Settings {
                 steam: StoreMode::Notify,
             },
             onboarding_done: false,
+            language: None,
         }
     }
 }

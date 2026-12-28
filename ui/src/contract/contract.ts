@@ -95,7 +95,11 @@ export type Settings = { autostart: boolean,
 /**
  * Entre [`Settings::MIN_INTERVAL`] et [`Settings::MAX_INTERVAL`].
  */
-check_interval_minutes: number, notify_acquired: boolean, notify_action: boolean, modes: StoreModes, onboarding_done: boolean, };
+check_interval_minutes: number, notify_acquired: boolean, notify_action: boolean, modes: StoreModes, onboarding_done: boolean, 
+/**
+ * Étiquette BCP 47 choisie par l'utilisateur. `None` : celle de Windows.
+ */
+language: string | null, };
 
 export type SourceId = "epic_feed" | "gog_sections" | "steam_search" | "gamer_power";
 
