@@ -157,6 +157,8 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   const wait = (ms = options.delay ?? 0) => new Promise<void>((done) => setTimeout(done, ms));
   const change = (edit: () => void): void => {
     edit();
+    // Base illisible : aucun état ne part.
+    if (options.load) return;
     for (const listener of listeners) listener(structuredClone(snapshot));
   };
   async function answer<T>(fault: ApiError | "wait" | undefined, value: T): Promise<T> {

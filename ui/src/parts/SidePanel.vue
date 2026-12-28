@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 import { emptied } from "../lib/filter";
 import { panelPose, readingPose } from "../lib/mascot";
-import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
+import { expiredStores, headline, quantity, STORES, total } from "../lib/text";
 import { game, route, type RouteName, ROUTES } from "../router";
 import { app, checkNow, history, setPaused } from "../store";
 import Scene, { type Place } from "./Scene.vue";
@@ -30,11 +30,11 @@ const blocked = computed(() => working.value || updating.value || props.snapshot
 const notes = computed(() => {
   const accounts = props.snapshot.accounts;
   const expired = expiredStores(props.snapshot);
-  const connected = accounts.filter((a) => canLogin(a.store, props.snapshot.settings) && a.state === "connected").length;
+  const connected = accounts.filter((a) => a.state === "connected").length;
   const saved = history.value?.saved ?? [];
   return {
     accueil: "",
-    historique: saved.length > 1 ? t("note.games", { n: history.value?.items.length ?? 0 }) : saved.length === 1 ? t("note.saved", { amount: total(saved) }) : "",
+    historique: saved.length > 1 ? quantity(history.value?.items ?? []) : saved.length === 1 ? t("note.saved", { amount: total(saved) }) : "",
     comptes: expired[1]
       ? t("note.relogins", { n: expired.length })
       : expired[0]

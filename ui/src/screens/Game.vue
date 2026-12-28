@@ -165,7 +165,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
 
   <template v-else>
     <header>
-      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" :store="known.store" />
+      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" :store="known.store" whole />
       <div>
         <h1 class="lead-title">{{ title }}</h1>
         <DlcNote class="dlc" :item="known" />

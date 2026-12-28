@@ -28,7 +28,7 @@ describe.each(TAGS)("%s", (tag) => {
       for (const text of formsOf(messages[key])) {
         expect(text, key).toBe(text.trim());
         expect(text, key).not.toBe("");
-        expect(text, key).not.toMatch(/—|\s\s|[\u200e\u200f\u202a-\u202e\u2066-\u2069]|Razzia/);
+        expect(text, key).not.toMatch(/—|\s\s|[\u200e\u200f\u202a-\u202e\u2066-\u2069]|razzia/);
         if (key.endsWith(".what")) expect(text, key).not.toMatch(/[.。।]$/);
         else if (key.endsWith(".todo") && tag !== "th" && key !== "tour.ready.missing") expect(text, key).toMatch(/[.。।!！]$/);
       }
@@ -62,6 +62,9 @@ describe.each(TAGS)("%s", (tag) => {
         await nextTick();
         expect(document.querySelectorAll('main:not([style*="none"]) h1')).toHaveLength(1);
         expect(document.body.textContent).not.toMatch(/\b(undefined|null|NaN)\b|\{\w+\}/);
+        // Le nom affiché prend sa majuscule, libellés accessibles compris ; les adresses gardent la leur.
+        const labels = [...document.querySelectorAll("[aria-label], [title], [alt], [placeholder]")].flatMap((e) => ["aria-label", "title", "alt", "placeholder"].map((name) => e.getAttribute(name) ?? ""));
+        expect([document.body.textContent, ...labels].join("\n").replace(/https?:\/\/\S+/g, "")).not.toContain("razzia");
         stop();
         app.unmount();
       }
