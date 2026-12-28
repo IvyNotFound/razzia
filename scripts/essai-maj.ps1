@@ -29,7 +29,7 @@ function Save-Commit([string]$Message) {
 function Set-Version([string]$Version) {
   $cargo = Get-Content "$root/Cargo.toml" -Raw
   Set-Content "$root/Cargo.toml" ($cargo -replace '(?m)^version = "[^"]+"', "version = `"$Version`"") -NoNewline
-  cargo update --workspace --offline --manifest-path "$root/Cargo.toml"
+  cargo update --workspace --manifest-path "$root/Cargo.toml"
   if ($LASTEXITCODE) { throw 'Cargo.lock non mis à jour' }
   Save-Commit "essai : version $Version"
 }
