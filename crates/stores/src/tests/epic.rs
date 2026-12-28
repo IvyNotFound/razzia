@@ -58,7 +58,7 @@ fn product(changes: Value) -> Value {
     }));
     edit(
         json!({
-            "slug": SLUG, "missing": false, "title": "Jeu", "offer_type": "BASE_GAME",
+            "langs": ["fr"], "slug": SLUG, "missing": false, "title": "Jeu", "offer_type": "BASE_GAME",
             "sandbox_id": "aaaa", "offer_id": "bbbb",
             "cover": "https://cdn1.epicgames.com/spt-assets/x/jeu.png",
             "timeline": [period(json!({})), next], "buttons": ["Obtenir"],
@@ -74,7 +74,7 @@ fn current(changes: Value) -> Value {
 fn order(changes: Value) -> Value {
     edit(
         json!({
-            "offers": [format!("1-{REF}")], "titled": true,
+            "langs": ["fr"], "offers": [format!("1-{REF}")], "titled": true,
             "amounts": ["0,00 €"], "unknown": {}, "notices": [NOTICE], "frames": 0, "cookies": 0, "asks": 0,
             "buttons": 1, "enabled": true, "boxes": 0,
         }),
@@ -95,6 +95,7 @@ fn game() -> Offer {
 fn bench() -> Bench<Epic> {
     let b = Bench::new(epic(&SITE));
     b.value(SESSION_JS, json!({ "nav": "true", "root": true }));
+    b.value(LANG_JS, json!(["fr"]));
     b.value(PRODUCT_JS, product(json!({})));
     b.value(CATALOG_JS, listed("bbbb", "Jeu"));
     b.value(ORDER_JS, order(json!({})));
@@ -571,4 +572,96 @@ async fn only_the_known_notice_lets_the_claim_go_on() {
 
     // En production, c'est l'empreinte des contrats qui décide.
     assert!(!(Epic::new().is_notice)(NOTICE));
+}
+
+const PRODUCT_LANGUAGE: Result<ClaimOutcome, StoreError> = Err(StoreError::StoreChanged {
+    what: "langue de la page produit Epic, français attendu",
+});
+const ORDER_LANGUAGE: Result<ClaimOutcome, StoreError> = Err(StoreError::StoreChanged {
+    what: "langue de la commande Epic, français attendu",
+});
+
+/// Le nombre de pages demandées dans une autre langue avant que le français n'arrive.
+fn foreign_pages(b: &Bench<Epic>, french_first: bool, pages: usize) {
+    let mut replies = vec![];
+    if french_first {
+        replies.push(Reply::Value(json!(["fr"])));
+    }
+    // Une page étrangère est relue huit fois avant d'être jugée.
+    replies.extend(vec![Reply::Value(json!(["de"])); 8 * pages]);
+    replies.push(Reply::Value(json!(["fr"])));
+    b.set(LANG_JS, replies);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_foreign_page_is_asked_again_in_french_once() {
+    let product = format!("https://store.epicgames.com/p/{SLUG}?lang=fr");
+    let order = format!("https://store.epicgames.com/purchase?offers=1-{REF}");
+
+    let b = bench();
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    let first = format!("https://store.epicgames.com/fr/p/{SLUG}");
+    assert_eq!(b.visited(), [first.clone(), order.clone()]);
+
+    let b = bench();
+    foreign_pages(&b, false, 1);
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(b.visited(), [first.clone(), product.clone(), order.clone()]);
+
+    let b = bench();
+    foreign_pages(&b, true, 1);
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    let again = format!("{order}&lang=fr");
+    assert_eq!(b.visited(), [first.clone(), order.clone(), again.clone()]);
+    assert_eq!(b.count(CLICK_JS), 1);
+
+    // Une seconde page étrangère arrête tout, même si une troisième aurait été en français.
+    let b = bench();
+    foreign_pages(&b, false, 2);
+    assert_eq!(b.claim(&game()).await, PRODUCT_LANGUAGE);
+    assert_eq!(b.visited(), [first.clone(), product.clone()]);
+    assert_eq!(b.count(PRODUCT_JS), 0);
+
+    let b = bench();
+    foreign_pages(&b, true, 2);
+    assert_eq!(b.claim(&game()).await, ORDER_LANGUAGE);
+    assert_eq!(b.visited(), [first, order, again]);
+    // Rien n'est touché avant la langue, pas même le bandeau de cookies.
+    assert_eq!(b.count(COOKIES_JS) + b.count(ORDER_JS), 0);
+    assert_eq!(b.count(CLICK_JS), 0);
+    assert!(b.guard.proofs.lock().unwrap().is_empty());
+}
+
+/// La page a changé de langue entre la vérification et le relevé.
+#[tokio::test(start_paused = true)]
+async fn what_is_read_must_be_in_french_too() {
+    for langs in [json!([]), json!(["de"]), json!(["fr", "de"])] {
+        let b = bench();
+        b.value(PRODUCT_JS, product(json!({ "langs": langs })));
+        assert_eq!(b.claim(&game()).await, PRODUCT_LANGUAGE, "{langs}");
+        let account = AccountId::default();
+        assert!(b.shop.owns(&account, &game()).await.is_err(), "{langs}");
+        assert!(b.shop.inspect(&account, &game()).await.is_err(), "{langs}");
+
+        let b = bench();
+        b.value(ORDER_JS, order(json!({ "langs": langs })));
+        assert_eq!(b.claim(&game()).await, ORDER_LANGUAGE, "{langs}");
+        assert_eq!(b.count(CLICK_JS), 0, "{langs}");
+        assert!(b.guard.proofs.lock().unwrap().is_empty(), "{langs}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_session_is_read_again_on_the_french_page() {
+    let b = bench();
+    foreign_pages(&b, false, 1);
+    b.set(
+        SESSION_JS,
+        [
+            Reply::Value(json!({ "nav": "true", "root": true })),
+            Reply::Value(json!({ "nav": "false", "root": false })),
+        ],
+    );
+    let expired = StoreError::Action(ActionReason::SessionExpired);
+    assert_eq!(b.claim(&game()).await, Err(expired));
 }

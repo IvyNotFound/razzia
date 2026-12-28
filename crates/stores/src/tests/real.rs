@@ -864,6 +864,7 @@ async fn the_epic_click_happens_once_and_only_on_the_same_order() {
         "history.replaceState(null, '', '?offers=1-aaaa-cccc')",
         "mention.textContent = mention.textContent.replace('18', '16')",
         "mention.remove()",
+        "document.documentElement.lang = 'de'",
     ];
     for change in changes {
         let tab = lab.tab(page.clone()).await;
@@ -997,6 +998,7 @@ async fn the_gog_click_happens_once_and_only_on_the_same_banner() {
         "document.querySelector('a').href = 'https://www.gog.com/en/game/autre'",
         "document.querySelector('button').textContent = 'Buy now'",
         "document.querySelector('button').disabled = true",
+        "document.documentElement.lang = 'de'",
         "document.querySelector('div').insertAdjacentHTML('beforeend', '<a href=\"/en/checkout\">x</a>')",
         "document.querySelector('div').append(document.querySelector('button').cloneNode(true))",
     ] {
@@ -1405,8 +1407,20 @@ async fn a_refusal_that_cannot_be_answered_closes_the_window() {
 
 // --- Parcours Epic complet, sur des pages locales qui comptent les gestes ---
 
+/// Seule l'annonce change : tous les textes restent français, pour que seule la vérification de la
+/// langue puisse arrêter le parcours.
+#[derive(Clone, Copy, PartialEq)]
+enum Speaks {
+    French,
+    /// Allemand, sauf si l'adresse demande le français.
+    FrenchWhenAsked,
+    /// La page produit est en français, la commande reste en allemand.
+    GermanOrder,
+}
+
 struct Path {
     name: &'static str,
+    speaks: Speaks,
     /// Ajouté à la page de commande.
     extra: &'static str,
     /// Délai avant la renonciation, ou aucune.
@@ -1429,10 +1443,17 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
             "discount": { "originalPriceDisplay": "13,49 €", "discountEndDate": super::later().to_rfc3339() },
         }] },
     });
-    publish(&format!("/fr/p/{slug}"), &format!(
+    let page = format!(
         "<egs-navigation isloggedin=true></egs-navigation><main><button class=sidebarBuyButton>Obtenir</button></main>
          <script>window.__reactRouterDataRouter = {{ state: {{ loaderData: {{ root: {{ isAuthenticated: true }}, 'routes/pdp/pdp': {{ productPage: {product} }} }} }} }};</script>"
-    ));
+    );
+    if path.speaks == Speaks::FrenchWhenAsked {
+        publish(&format!("/p/{slug}"), &page);
+        let german = format!("{page}<script>document.documentElement.lang = 'de'</script>");
+        publish(&format!("/fr/p/{slug}"), &german);
+    } else {
+        publish(&format!("/fr/p/{slug}"), &page);
+    }
     let texts =
         json!({ "eu.waiver.title": super::epic::TITLE, "eu.waiver.content": super::epic::BODY });
     let window = waiver(
@@ -1443,19 +1464,29 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
         "setTimeout(() => {{ document.body.insertAdjacentHTML('beforeend', `{window}`);
          ok.onclick = () => {{ localStorage.accepts = Number(localStorage.accepts ?? 0) + 1; document.body.textContent = 'Merci'; }}; }}, {delay});"
     ));
-    let order = format!(
-        "<!doctype html><html lang=fr><meta charset=utf-8><body><p>Jeu</p><p>0,00 €</p>{}<p><button id=f>Ajouter à la bibliothèque</button></p><p>{}</p>
+    // Comme la vraie page anonyme : la langue n'est annoncée que par les données.
+    let order = |lang| {
+        format!(
+        "<!doctype html><html><meta charset=utf-8><body><p>Jeu</p><p>0,00 €</p>{}<p><button id=f>Ajouter à la bibliothèque</button></p><p>{}</p>
          <script type=application/json>{texts}</script>
+         <script>window.EGStoreCtx = {{\"localizationData\":{{\"locale\":\"{lang}\"}}}};</script>
          <script>f.onclick = () => {{ localStorage.clicks = Number(localStorage.clicks ?? 0) + 1; f.disabled = true; {show} }};</script></body>",
         path.extra,
         linked_notice(),
-    );
+    )
+    };
     let key = format!("/purchase?offers=1-aaaa-{id}");
-    PAGES
-        .lock()
-        .unwrap()
-        .get_or_insert_default()
-        .insert(key, order);
+    let (first, asked) = match path.speaks {
+        Speaks::French => ("fr", "fr"),
+        Speaks::FrenchWhenAsked => ("de", "fr"),
+        Speaks::GermanOrder => ("de", "de"),
+    };
+    {
+        let mut pages = PAGES.lock().unwrap();
+        let pages = pages.get_or_insert_default();
+        pages.insert(format!("{key}&lang=fr"), order(asked));
+        pages.insert(key, order(first));
+    }
 
     let mut game = super::offer(StoreId::Epic, &slug);
     game.claim_ref = Some(format!("aaaa-{id}"));
@@ -1485,6 +1516,7 @@ const CLICKED: Result<ClaimOutcome, StoreError> = Ok(ClaimOutcome::Clicked);
 async fn the_whole_epic_path_clicks_and_accepts_once() {
     let path = Path {
         name: "parcours",
+        speaks: Speaks::French,
         extra: "",
         waiver_after: Some(1500),
         dry_run: false,
@@ -1499,6 +1531,7 @@ async fn no_word_on_the_page_shortens_the_wait_for_the_waiver() {
         <script>addEventListener('click', () => document.body.insertAdjacentHTML('beforeend', '<p>Offres commerciales</p>'))</script>";
     let path = Path {
         name: "attente",
+        speaks: Speaks::French,
         extra,
         waiver_after: Some(2500),
         dry_run: false,
@@ -1511,6 +1544,7 @@ async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
     let extra = "<p><span>Sous-total</span><span>12 €</span></p>";
     let path = Path {
         name: "du",
+        speaks: Speaks::French,
         extra,
         waiver_after: Some(500),
         dry_run: false,
@@ -1522,6 +1556,7 @@ async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
     );
     let path = Path {
         name: "simulation",
+        speaks: Speaks::French,
         extra: "",
         waiver_after: Some(500),
         dry_run: true,
@@ -1538,10 +1573,35 @@ async fn without_a_waiver_the_wait_goes_to_its_end() {
     let start = std::time::Instant::now();
     let path = Path {
         name: "sans",
+        speaks: Speaks::French,
         extra: "",
         waiver_after: None,
         dry_run: false,
     };
     assert_eq!(walk(path).await, (CLICKED, 1, 0));
     assert!(start.elapsed() > Duration::from_secs(12));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_foreign_store_is_read_in_french_or_not_at_all() {
+    let path = Path {
+        name: "etranger",
+        speaks: Speaks::FrenchWhenAsked,
+        extra: "",
+        waiver_after: Some(500),
+        dry_run: false,
+    };
+    assert_eq!(walk(path).await, (CLICKED, 1, 1));
+    let path = Path {
+        name: "allemand",
+        speaks: Speaks::GermanOrder,
+        extra: "",
+        waiver_after: Some(500),
+        dry_run: false,
+    };
+    let what = "langue de la commande Epic, français attendu";
+    assert_eq!(
+        walk(path).await,
+        (Err(StoreError::StoreChanged { what }), 0, 0)
+    );
 }

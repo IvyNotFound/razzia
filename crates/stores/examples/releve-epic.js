@@ -25,6 +25,12 @@ const mask = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
 const fnv = s => new TextEncoder().encode(s).reduce((h, b) => BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n), 0xcbf29ce484222325n).toString(16).padStart(16, '0');
 const look = ARGS => {
 
+const langs = [
+    document.documentElement.lang,
+    window.__reactRouterDataRouter?.state?.loaderData?.root?.locale,
+    ...[...document.scripts].map(s => /"localizationData":\{"locale":"([^"]*)"/.exec(s.textContent)?.[1]),
+].filter(Boolean).map(l => String(l).slice(0, 20));
+
 const isCookie = e => !!e.closest('[id^="onetrust-"], [id*="cookie" i], [class*="cookie" i]');
 const buttons = [...document.querySelectorAll('button')].filter(b => shown(b, 4));
 
@@ -138,6 +144,7 @@ for (const e of every) {
 
 const finals = [...document.querySelectorAll('button')].filter(b => text(b) === ARGS.button);
 const order = {
+    langs,
     offers: location.pathname.endsWith('/purchase') ? new URLSearchParams(location.search).getAll('offers') : [],
     titled: lines.includes(title),
     amounts,
