@@ -1,6 +1,8 @@
 use crate::{
     money::Money,
-    offer::{ActionReason, FailureReason, OfferId, OfferKind, OfferState, StoreId},
+    offer::{
+        ActionReason, BaseGame, FailureReason, Genre, OfferId, OfferKind, OfferState, StoreId,
+    },
     product::ProductRef,
 };
 use async_trait::async_trait;
@@ -64,6 +66,10 @@ pub struct Settings {
     pub language: Option<String>,
     #[serde(default)]
     pub open_in: OpenIn,
+    /// Inclure les DLC de Steam. Faux : ni listés, ni annoncés, ni ajoutés ; ceux déjà acquis
+    /// restent dans l'historique.
+    #[serde(default)]
+    pub include_dlc: bool,
 }
 
 impl Settings {
@@ -87,6 +93,7 @@ impl Default for Settings {
             onboarding_done: false,
             language: None,
             open_in: OpenIn::Client,
+            include_dlc: false,
         }
     }
 }
@@ -131,10 +138,14 @@ pub struct OfferView {
     pub store: StoreId,
     pub kind: OfferKind,
     pub title: String,
+    /// Pour un DLC, si la boutique le nomme.
+    pub base_game: Option<BaseGame>,
     pub cover_url: Option<String>,
     pub original_price: Option<Money>,
     pub starts_at: Option<DateTime<Utc>>,
     pub ends_at: Option<DateTime<Utc>>,
+    /// Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+    pub genre_codes: Vec<Genre>,
     pub state: OfferState,
     /// Renseigné si et seulement si `state` vaut `action_required`.
     pub action: Option<ActionReason>,
@@ -173,7 +184,12 @@ pub struct GameDetails {
     pub language: Option<String>,
     pub developer: Option<String>,
     pub publisher: Option<String>,
+    /// Noms de la boutique, pour l'affichage.
     pub genres: Vec<String>,
+    /// Pour filtrer, dans l'ordre de [`Genre`]. Vide : genre inconnu, ou fiche retenue avant ce
+    /// champ.
+    #[serde(default)]
+    pub genre_codes: Vec<Genre>,
     /// `AAAA-MM-JJ`.
     pub released: Option<String>,
     /// Six au plus, sur les domaines d'images des boutiques.
@@ -185,10 +201,14 @@ pub struct GameDetails {
 pub struct HistoryItem {
     pub id: OfferId,
     pub store: StoreId,
+    pub kind: OfferKind,
     pub title: String,
+    pub base_game: Option<BaseGame>,
     pub cover_url: Option<String>,
     pub original_price: Option<Money>,
     pub acquired_at: DateTime<Utc>,
+    /// Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+    pub genre_codes: Vec<Genre>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -240,8 +260,9 @@ pub trait AppApi: Send + Sync {
     /// Ouvre la page de l'offre, puis relit la possession à la fermeture.
     ///
     /// Avec [`OpenIn::Client`] et le logiciel de la boutique installé, un jeu acquis, déjà possédé
-    /// ou à venir s'y ouvre, de même que tout jeu Steam : l'appel rend alors la main aussitôt, sans
-    /// rien relire. Une offre Epic ou GOG à terminer reste toujours dans la fenêtre de razzia.
+    /// ou à venir s'y ouvre, de même que tout jeu Steam hors mode `Auto` : l'appel rend alors la
+    /// main aussitôt, sans rien relire. Une offre à terminer chez Epic, GOG ou Steam en mode `Auto`
+    /// reste toujours dans la fenêtre de razzia.
     async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError>;
     /// « Je l'ai ajouté » : déclaré par l'utilisateur, donc `already_owned`, hors historique et
     /// économies. Seulement en mode `Notify` ou sans compte connecté, sinon `Internal` ; `Busy`

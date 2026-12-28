@@ -90,7 +90,7 @@ fn a_new_base_is_migrated_and_reopened() {
             })
             .unwrap()
         };
-        assert_eq!(pragma("user_version"), "Integer(2)");
+        assert_eq!(pragma("user_version"), "Integer(3)");
         assert_eq!(pragma("foreign_keys"), "Integer(1)");
         assert_eq!(pragma("synchronous"), "Integer(2)");
         assert_eq!(pragma("journal_mode"), "Text(\"wal\")");
@@ -113,7 +113,7 @@ fn an_unreadable_base_is_refused_and_left_untouched() {
 #[test]
 fn a_newer_or_foreign_base_is_refused_and_left_untouched() {
     for (name, sql, version) in [
-        ("newer", "CREATE TABLE futur (x)", 3),
+        ("newer", "CREATE TABLE futur (x)", 4),
         ("foreign", "CREATE TABLE autre (x)", 0),
         ("negative", "CREATE TABLE autre (x)", -1),
     ] {
@@ -139,14 +139,11 @@ fn a_second_process_cannot_open_the_base() {
 
 /// Contenu d'une vraie base v1, écrit par razzia 0.1.4.
 const V1: &str = include_str!("v1.sql");
-const V1_TABLES: [&str; 6] = [
-    "account",
-    "offer",
-    "offer_source",
-    "attempt",
-    "setting",
-    "journal",
-];
+/// Tables jamais refaites, comparées avec leur schéma.
+const SAME_TABLES: [&str; 5] = ["account", "offer_source", "attempt", "setting", "journal"];
+const V1_OFFER: &str = "SELECT account_id, offer_id, cycle, store, kind, title, product_ref,
+    claim_ref, page_url, cover_url, price_minor, price_currency, starts_at, ends_at, state, reason,
+    detected_at, updated_at, acquired_at FROM offer";
 
 fn filled_v1(file: &TempFile) {
     let c = Connection::open(&file.0).unwrap();
@@ -157,81 +154,171 @@ fn filled_v1(file: &TempFile) {
     c.pragma_update(None, "user_version", 1).unwrap();
 }
 
-/// Version, schéma des tables v1 et toutes leurs lignes.
-fn content(c: &Connection) -> (i64, Vec<String>) {
-    let version = c
-        .pragma_query_value(None, "user_version", |r| r.get(0))
-        .unwrap();
-    let mut lines = vec![];
-    for table in V1_TABLES {
-        let mut schema = c
-            .prepare(
-                "SELECT coalesce(sql, name) FROM sqlite_schema WHERE tbl_name = ?1 ORDER BY name",
-            )
-            .unwrap();
-        let schema = schema
-            .query_map([table], |r| r.get::<_, String>(0))
-            .unwrap();
-        lines.extend(schema.map(|l| l.unwrap()));
-        let mut rows = c.prepare(&format!("SELECT * FROM {table}")).unwrap();
-        let columns = rows.column_count();
-        let rows = rows.query_map([], |r| {
-            let row: rusqlite::Result<Vec<rusqlite::types::Value>> =
-                (0..columns).map(|i| r.get(i)).collect();
-            Ok(format!("{table} {:?}", row?))
-        });
-        lines.extend(rows.unwrap().map(|l| l.unwrap()));
-    }
-    (version, lines)
+/// La même base passée en v2 par razzia 0.1.5, avec des fiches en cache.
+fn filled_v2(file: &TempFile) {
+    filled_v1(file);
+    let db = Db::prepare(Connection::open(&file.0).unwrap(), &MIGRATIONS[..2]).unwrap();
+    let id = OfferId("epic:acquis".into());
+    let full = razzia_fakes::details::full(&id, "Jeu acquis", "fr");
+    db.save_details(&id, "fr", Some(&full), now()).unwrap();
+    db.save_details(&id, "de", None, now()).unwrap();
 }
 
-fn has_details(c: &Connection) -> bool {
-    let sql = "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'game_details')";
-    c.query_row(sql, [], |r| r.get(0)).unwrap()
-}
-
-#[test]
-fn a_filled_v1_base_keeps_every_row() {
-    let file = TempFile::new("v1");
-    filled_v1(&file);
-    let (_, before) = content(&Connection::open(&file.0).unwrap());
-    assert!(before.len() > 70, "la base d'essai doit être remplie");
-    // Deux ouvertures : la migration ne passe qu'une fois.
-    for _ in 0..2 {
-        let db = Db::open(&file.0).unwrap();
-        assert_eq!(content(&db.conn()), (2, before.clone()));
-        assert!(has_details(&db.conn()));
-
-        let settings = db.settings().unwrap();
-        assert_eq!(settings.language.as_deref(), Some("fr"));
-        assert!(db.paused().unwrap());
-        assert_eq!(db.offers().unwrap().len(), 8);
-        assert_eq!(db.history().unwrap().len(), 1);
-        let open = db.open_attempt().unwrap().unwrap();
-        assert!(open.clicked, "un clic d'avant la migration reste protégé");
-        assert!(db.begin_attempt(&open.offer_id, now()).is_err());
+fn fill(file: &TempFile, version: i64) {
+    match version {
+        1 => filled_v1(file),
+        _ => filled_v2(file),
     }
 }
 
+fn rows(c: &Connection, sql: &str) -> Vec<String> {
+    let mut stmt = c.prepare(sql).unwrap();
+    let columns = stmt.column_count();
+    let rows = stmt.query_map([], |r| {
+        let row: rusqlite::Result<Vec<rusqlite::types::Value>> =
+            (0..columns).map(|i| r.get(i)).collect();
+        Ok(format!("{:?}", row?))
+    });
+    rows.unwrap().map(|r| r.unwrap()).collect()
+}
+
+fn version(c: &Connection) -> i64 {
+    c.pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap()
+}
+
+fn has_table(c: &Connection, name: &str) -> bool {
+    let sql = "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = ?1)";
+    c.query_row(sql, [name], |r| r.get(0)).unwrap()
+}
+
+/// Toutes les lignes, et le schéma des tables qui ne changent pas.
+fn content(c: &Connection) -> Vec<Vec<String>> {
+    let mut out = vec![rows(c, V1_OFFER)];
+    for table in SAME_TABLES {
+        out.push(rows(c, &format!("SELECT * FROM {table}")));
+        out.push(rows(
+            c,
+            &format!("SELECT sql FROM sqlite_schema WHERE tbl_name = '{table}' ORDER BY name"),
+        ));
+    }
+    if has_table(c, "game_details") {
+        out.push(rows(c, "SELECT * FROM game_details"));
+    }
+    out
+}
+
 #[test]
-fn a_failed_migration_leaves_v1_intact() {
-    let file = TempFile::new("v1-failed");
-    filled_v1(&file);
-    let before = content(&Connection::open(&file.0).unwrap());
-    // La dernière étape casse après que les autres ont réussi.
-    let broken = [
-        MIGRATIONS,
-        &["CREATE TABLE plus (x); DELETE FROM journal; UPDATE absente SET x = 1;"],
-    ]
-    .concat();
-    let failed = Db::prepare(Connection::open(&file.0).unwrap(), &broken);
-    assert!(matches!(failed, Err(DbError::Sqlite(_))));
-    let c = Connection::open(&file.0).unwrap();
-    assert_eq!(content(&c), before);
-    assert!(!has_details(&c));
-    drop(c);
-    // La version corrigée la reprend.
-    assert_eq!(content(&Db::open(&file.0).unwrap().conn()).0, 2);
+fn filled_v1_and_v2_bases_keep_every_row() {
+    for old in [1, 2] {
+        let file = TempFile::new(&format!("v{old}"));
+        fill(&file, old);
+        let c = Connection::open(&file.0).unwrap();
+        let mut before = content(&c);
+        assert_eq!(version(&c), old);
+        assert_eq!(
+            (before[0].len(), before[3].len()),
+            (8, 16),
+            "offres et sources"
+        );
+        if old == 1 {
+            // La table des fiches naît vide.
+            before.push(vec![]);
+        }
+        drop(c);
+        // Deux ouvertures : la migration ne passe qu'une fois.
+        for _ in 0..2 {
+            let db = Db::open(&file.0).unwrap();
+            assert_eq!(version(&db.conn()), 3);
+            assert_eq!(content(&db.conn()), before);
+            assert!(!has_table(&db.conn(), "offer_v3"));
+            assert!(has_table(&db.conn(), "offer_by_state"));
+
+            let settings = db.settings().unwrap();
+            assert_eq!(settings.language.as_deref(), Some("fr"));
+            assert!(!settings.include_dlc);
+            assert!(db.paused().unwrap());
+            assert_eq!(db.offers().unwrap().len(), 8);
+            assert_eq!(db.history().unwrap().len(), 1);
+            let open = db.open_attempt().unwrap().unwrap();
+            assert!(open.clicked, "un clic d'avant la migration reste protégé");
+            assert!(db.begin_attempt(&open.offer_id, now()).is_err());
+
+            // Les clés étrangères visent la nouvelle table, et sont de nouveau actives.
+            let c = db.conn();
+            assert!(rows(&c, "PRAGMA foreign_key_check").is_empty());
+            let orphan = "INSERT INTO offer_source VALUES ('default', 'epic:x', 'epic_feed', 'd')";
+            assert!(c.execute(orphan, []).is_err());
+            let clicked = "DELETE FROM offer WHERE offer_id = 'epic:acquis'";
+            assert!(c.execute(clicked, []).is_err());
+        }
+    }
+}
+
+#[test]
+fn a_failed_migration_leaves_the_old_base_intact() {
+    for old in [1, 2] {
+        let file = TempFile::new(&format!("v{old}-failed"));
+        fill(&file, old);
+        let read = |c: &Connection| (version(c), content(c), has_table(c, "game_details"));
+        let before = read(&Connection::open(&file.0).unwrap());
+        // La dernière étape casse après que les autres ont réussi : erreur, ou ligne orpheline.
+        for last in [
+            "CREATE TABLE plus (x); DELETE FROM journal; UPDATE absente SET x = 1;",
+            "DELETE FROM offer WHERE offer_id = 'epic:acquis';",
+        ] {
+            let broken = [MIGRATIONS, &[last]].concat();
+            assert!(Db::prepare(Connection::open(&file.0).unwrap(), &broken).is_err());
+            assert_eq!(read(&Connection::open(&file.0).unwrap()), before);
+        }
+        // La version corrigée la reprend.
+        assert_eq!(version(&Db::open(&file.0).unwrap().conn()), 3);
+    }
+}
+
+#[test]
+fn the_base_only_accepts_a_dlc_from_steam() {
+    let db = Db::open_in_memory().unwrap();
+    let dlc = scenario::dlc("7");
+    db.record_discovered(&dlc, now()).unwrap();
+    db.record_confirmed(&dlc, now()).unwrap();
+    let read = db.offer(&dlc.id).unwrap().unwrap().offer;
+    assert_eq!(
+        (read.kind, read.base_game),
+        (dlc.kind, dlc.base_game.clone())
+    );
+    assert!(db.begin_attempt(&dlc.id, now()).is_ok());
+
+    // À peine détecté, puis annoncé comme un jeu : il reste un DLC. L'inverse le devient.
+    for (first, second) in [
+        (OfferKind::Dlc, OfferKind::Game),
+        (OfferKind::Game, OfferKind::Dlc),
+    ] {
+        let db = Db::open_in_memory().unwrap();
+        for kind in [first, second] {
+            let base_game = dlc.base_game.clone().filter(|_| kind == OfferKind::Dlc);
+            let offer = Offer {
+                kind,
+                base_game,
+                ..dlc.clone()
+            };
+            db.record_discovered(&offer, now()).unwrap();
+        }
+        let read = db.offer(&dlc.id).unwrap().unwrap().offer;
+        assert_eq!(
+            (read.kind, read.base_game),
+            (dlc.kind, dlc.base_game.clone())
+        );
+    }
+    for store in [StoreId::Epic, StoreId::Gog] {
+        let other = Offer {
+            id: OfferId::new(store, "7"),
+            store,
+            ..dlc.clone()
+        };
+        assert!(db.record_discovered(&other, now()).is_err());
+        assert!(db.offer(&other.id).unwrap().is_none());
+    }
 }
 
 #[test]

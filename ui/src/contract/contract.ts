@@ -38,6 +38,19 @@ clients: Array<StoreId>, settings: Settings,
  */
 dry_run: boolean, };
 
+/**
+ * Jeu qu'un DLC complète.
+ */
+export type BaseGame = { 
+/**
+ * Référence chez la même boutique : `appid` pour Steam.
+ */
+product_ref: string, title: string, 
+/**
+ * `None` : la boutique ne permet pas de trancher.
+ */
+is_free: boolean | null, };
+
 export type FailureReason = "total_unreadable" | "total_not_zero" | "proof_mismatch" | "not_free_to_keep" | "unavailable" | "network" | "store_changed" | "internal";
 
 /**
@@ -51,7 +64,16 @@ description: string | null,
 /**
  * Langue réelle de `description`, étiquette BCP 47.
  */
-language: string | null, developer: string | null, publisher: string | null, genres: Array<string>, 
+language: string | null, developer: string | null, publisher: string | null, 
+/**
+ * Noms de la boutique, pour l'affichage.
+ */
+genres: Array<string>, 
+/**
+ * Pour filtrer, dans l'ordre de [`Genre`]. Vide : genre inconnu, ou fiche retenue avant ce
+ * champ.
+ */
+genre_codes: Array<Genre>, 
 /**
  * `AAAA-MM-JJ`.
  */
@@ -60,6 +82,11 @@ released: string | null,
  * Six au plus, sur les domaines d'images des boutiques.
  */
 screenshots: Array<string>, };
+
+/**
+ * Genre commun à toutes les boutiques, pour filtrer. Les noms affichés viennent de l'interface.
+ */
+export type Genre = "action" | "adventure" | "rpg" | "strategy" | "simulation" | "puzzle" | "platformer" | "shooter" | "racing" | "sports" | "horror" | "casual" | "narrative" | "fighting" | "other";
 
 export type History = { 
 /**
@@ -71,7 +98,11 @@ items: Array<HistoryItem>,
  */
 saved: Array<Money>, };
 
-export type HistoryItem = { id: OfferId, store: StoreId, title: string, cover_url: string | null, original_price: Money | null, acquired_at: string, };
+export type HistoryItem = { id: OfferId, store: StoreId, kind: OfferKind, title: string, base_game: BaseGame | null, cover_url: string | null, original_price: Money | null, acquired_at: string, 
+/**
+ * Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+ */
+genre_codes: Array<Genre>, };
 
 /**
  * Montant en centimes. Jamais de flottant.
@@ -90,21 +121,33 @@ product_ref: string,
 /**
  * Ce qu'il faut pour l'ajout. Epic : `<sandboxId>-<offerId>`. Steam : `subid`. GOG : `None`.
  */
-claim_ref: string | null, page_url: string, cover_url: string | null, original_price: Money | null, starts_at: string | null, ends_at: string | null, sources: Array<SourceId>, };
+claim_ref: string | null, page_url: string, cover_url: string | null, original_price: Money | null, starts_at: string | null, ends_at: string | null, sources: Array<SourceId>, 
+/**
+ * Pour un DLC seulement, si la boutique le nomme.
+ */
+base_game: BaseGame | null, };
 
 /**
  * `<boutique>:<product_ref>`, stable d'un contrôle à l'autre : c'est la clé de dédoublonnage.
  */
 export type OfferId = string;
 
-export type OfferKind = "game" | "mystery";
+export type OfferKind = "game" | "mystery" | "dlc";
 
 /**
  * `Detected → Confirmed → Claiming → Acquired`, et les sorties.
  */
 export type OfferState = "detected" | "confirmed" | "claiming" | "acquired" | "already_owned" | "action_required" | "failed" | "expired";
 
-export type OfferView = { id: OfferId, store: StoreId, kind: OfferKind, title: string, cover_url: string | null, original_price: Money | null, starts_at: string | null, ends_at: string | null, state: OfferState, 
+export type OfferView = { id: OfferId, store: StoreId, kind: OfferKind, title: string, 
+/**
+ * Pour un DLC, si la boutique le nomme.
+ */
+base_game: BaseGame | null, cover_url: string | null, original_price: Money | null, starts_at: string | null, ends_at: string | null, 
+/**
+ * Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+ */
+genre_codes: Array<Genre>, state: OfferState, 
 /**
  * Renseigné si et seulement si `state` vaut `action_required`.
  */
@@ -129,7 +172,12 @@ check_interval_minutes: number, notify_acquired: boolean, notify_action: boolean
 /**
  * Étiquette BCP 47 choisie par l'utilisateur. `None` : celle de Windows.
  */
-language: string | null, open_in: OpenIn, };
+language: string | null, open_in: OpenIn, 
+/**
+ * Inclure les DLC de Steam. Faux : ni listés, ni annoncés, ni ajoutés ; ceux déjà acquis
+ * restent dans l'historique.
+ */
+include_dlc: boolean, };
 
 export type SourceId = "epic_feed" | "gog_sections" | "steam_search" | "gamer_power";
 

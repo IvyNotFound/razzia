@@ -110,15 +110,17 @@ impl Engine {
     }
 
     /// Vrai si le logiciel de la boutique montre le jeu. Seulement quand razzia n'a rien à relire
-    /// après la visite, ou chez Steam, où l'utilisateur ajoute le jeu lui-même.
+    /// après la visite, ou chez Steam hors mode automatique, où l'utilisateur ajoute le
+    /// jeu lui-même.
     fn shown_in_client(&self, known: &StoredOffer) -> bool {
         let offer = &known.offer;
         let owned = matches!(known.state, OfferState::Acquired | OfferState::AlreadyOwned)
             && !marketing_left(known);
         let upcoming = offer.starts_at.is_some_and(|at| at > self.clock.now());
+        let by_hand = offer.store == StoreId::Steam && self.mode(StoreId::Steam) != StoreMode::Auto;
         if self.state().settings.open_in != OpenIn::Client
             || offer.kind == OfferKind::Mystery
-            || !(owned || upcoming || offer.store == StoreId::Steam)
+            || !(owned || upcoming || by_hand)
             || !self.shell.client_installed(offer.store)
         {
             return false;
@@ -193,7 +195,10 @@ impl AppApi for Engine {
     }
 
     async fn get_history(&self) -> Result<History, ApiError> {
-        let items = self.db.history()?;
+        let mut items = self.db.history()?;
+        for item in &mut items {
+            item.genre_codes = self.shelf.genres(&item.id);
+        }
         let mut saved: BTreeMap<String, u32> = BTreeMap::new();
         for price in items.iter().filter_map(|i| i.original_price.as_ref()) {
             let total = saved.entry(price.currency.clone()).or_default();
@@ -324,6 +329,7 @@ impl AppApi for Engine {
         {
             let mut s = self.state();
             if s.settings.modes != settings.modes
+                || s.settings.include_dlc != settings.include_dlc
                 || s.settings.onboarding_done != settings.onboarding_done
             {
                 s.full = true;

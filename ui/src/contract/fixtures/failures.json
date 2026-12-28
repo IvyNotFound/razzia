@@ -10,6 +10,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -36,6 +40,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -62,6 +70,9 @@
       "details": {
         "description": "A short adventure about remembering where you left your sword.",
         "developer": null,
+        "genre_codes": [
+          "adventure"
+        ],
         "genres": [
           "Adventure"
         ],
@@ -79,6 +90,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -105,6 +120,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "steam:turbo-taupe",
         "language": null,
@@ -120,8 +136,14 @@
     "items": [
       {
         "acquired_at": "2026-12-27T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:les-jardins-de-brume",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
@@ -131,8 +153,11 @@
       },
       {
         "acquired_at": "2026-12-20T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
+        "genre_codes": [],
         "id": "gog:le-phare",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 999
@@ -142,8 +167,11 @@
       },
       {
         "acquired_at": "2026-12-13T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
+        "genre_codes": [],
         "id": "epic:cap-sur-orion",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 2499
@@ -188,9 +216,14 @@
     "current": [
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "total_not_zero",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:les-jardins-de-brume",
         "kind": "game",
         "original_price": {
@@ -204,9 +237,11 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "total_unreadable",
+        "genre_codes": [],
         "id": "epic:cap-sur-orion",
         "kind": "game",
         "original_price": {
@@ -220,9 +255,13 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "proof_mismatch",
+        "genre_codes": [
+          "adventure"
+        ],
         "id": "gog:memento-quest",
         "kind": "game",
         "original_price": {
@@ -236,9 +275,11 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "store_changed",
+        "genre_codes": [],
         "id": "steam:turbo-taupe",
         "kind": "game",
         "original_price": {
@@ -252,9 +293,14 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "network",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "steam:petite-forge",
         "kind": "game",
         "original_price": {
@@ -277,6 +323,7 @@
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "include_dlc": false,
       "language": null,
       "modes": {
         "epic": "auto",

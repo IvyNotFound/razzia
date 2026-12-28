@@ -1,0 +1,52 @@
+{
+  "data": {
+    "StorePageMapping": {
+      "p0": {
+        "pageSlug": "monument-valley-3-e8f642",
+        "sandboxId": "a5a82a0ca371468cb35a9a47e4747082",
+        "mappings": {
+          "offerId": "359f0e7d08a14b6db656522f016e5ea5",
+          "offer": {
+            "keyImages": [
+              {
+                "type": "OfferImageWide",
+                "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-128ta.png"
+              },
+              {
+                "type": "OfferImageTall",
+                "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-192ie.png"
+              },
+              {
+                "type": "Thumbnail",
+                "url": "https://cdn1.epicgames.com/spt-assets/4b555b48044646f78cb7a98425cc083e/monument-valley-3-192ie.png"
+              }
+            ]
+          }
+        }
+      },
+      "p1": {
+        "pageSlug": "together-after-dark-fa0ce0",
+        "sandboxId": "335a2061a040402896e62a5a2c8951b2",
+        "mappings": {
+          "offerId": "c2e1cfa7321d4ca4b619e3e1be8de86f",
+          "offer": {
+            "keyImages": [
+              {
+                "type": "OfferImageWide",
+                "url": "https://cdn1.epicgames.com/spt-assets/42a9aa9f7d7f40d1a0c1aa5c69565757/together-after-dark-p3ld5.png"
+              },
+              {
+                "type": "OfferImageTall",
+                "url": "https://cdn1.epicgames.com/spt-assets/42a9aa9f7d7f40d1a0c1aa5c69565757/together-after-dark-12ocx.png"
+              },
+              {
+                "type": "Thumbnail",
+                "url": "https://cdn1.epicgames.com/spt-assets/42a9aa9f7d7f40d1a0c1aa5c69565757/together-after-dark-12ocx.png"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

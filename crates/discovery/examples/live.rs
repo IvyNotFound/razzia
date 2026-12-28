@@ -32,6 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("\n{} [{:?}] {}", offer.id, offer.kind, offer.title);
         println!("  page     {}", offer.page_url);
         println!("  jaquette {}", offer.cover_url.as_deref().unwrap_or("?"));
+        println!("  ajout    {}", offer.claim_ref.as_deref().unwrap_or("?"));
         println!("  sources  {:?}", offer.sources);
         println!(
             "  période  {} → {}",
@@ -87,6 +88,7 @@ async fn sheet(discovery: &HttpDiscovery, offer: &Offer, language: &str) {
                 "  fiche    {} | {:?} | {:?} / {:?} | {:?} | {:?}",
                 d.title, d.language, d.developer, d.publisher, d.released, d.genres
             );
+            println!("           codes {:?}", d.genre_codes);
             println!(
                 "           {} captures, {}",
                 d.screenshots.len(),

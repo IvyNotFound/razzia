@@ -1,0 +1,44 @@
+{
+  "response": {
+    "store_items": [
+      {
+        "id": 24010,
+        "success": 1,
+        "tags": [
+          {
+            "tagid": 599,
+            "weight": 2306
+          },
+          {
+            "tagid": 1616,
+            "weight": 1897
+          },
+          {
+            "tagid": 4182,
+            "weight": 784
+          },
+          {
+            "tagid": 1644,
+            "weight": 752
+          },
+          {
+            "tagid": 4175,
+            "weight": 750
+          },
+          {
+            "tagid": 1654,
+            "weight": 475
+          },
+          {
+            "tagid": 597,
+            "weight": 469
+          },
+          {
+            "tagid": 1695,
+            "weight": 408
+          }
+        ]
+      }
+    ]
+  }
+}

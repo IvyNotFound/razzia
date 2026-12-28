@@ -3,7 +3,7 @@
 use crate::{
     clock::{Clock, SystemClock},
     db::{Db, DbError, Next, StoredOffer},
-    details::Requests,
+    details::{Requests, Shelf},
     schedule::{Plan, STARTUP_DELAY},
 };
 use chrono::{DateTime, TimeDelta, Utc};
@@ -54,6 +54,7 @@ pub struct Engine {
     pub(crate) account: AccountId,
     pub(crate) language: String,
     pub(crate) requests: Requests,
+    pub(crate) shelf: Shelf,
     state: Mutex<State>,
     pub(crate) wake: Notify,
     pub(crate) stop: watch::Sender<bool>,
@@ -82,6 +83,8 @@ pub(crate) struct State {
     pub last_full: Option<DateTime<Utc>>,
     pub last_check_at: Option<DateTime<Utc>>,
     pub retry_at: Option<DateTime<Utc>>,
+    /// Fiches encore à charger avant le prochain contrôle.
+    pub sheets_left: u32,
     pub failures: u32,
     pub failing: BTreeSet<StoreId>,
     /// Boutiques avec une fenêtre ouverte pour l'utilisateur, et parmi elles les connexions.
@@ -149,12 +152,14 @@ impl Engine {
             last_full: None,
             last_check_at: db.last_check_at()?,
             retry_at: None,
+            sheets_left: 0,
             failures: 0,
             failing: BTreeSet::new(),
             windows: BTreeSet::new(),
             logins: BTreeSet::new(),
             deferred: BTreeSet::new(),
         };
+        let shelf = Shelf::new(db.sheets()?);
         let slot = |store: Arc<dyn Store>| Slot {
             store,
             lock: AsyncMutex::new(()),
@@ -169,6 +174,7 @@ impl Engine {
             account: AccountId::default(),
             language: config.language,
             requests: Requests::default(),
+            shelf,
             state: Mutex::new(state),
             wake: Notify::new(),
             stop: watch::Sender::new(false),
@@ -200,6 +206,8 @@ impl Engine {
                     tokio::select! {
                         () = self.wake.notified() => {}
                         () = tokio::time::sleep(wait.max(Duration::from_millis(1))) => {}
+                        // Abandonnée dès qu'un contrôle est dû : jamais pendant un ajout.
+                        () = self.load_next_sheet(), if self.state().sheets_left > 0 => {}
                     }
                 }
                 None => self.wake.notified().await,
@@ -226,14 +234,16 @@ impl Engine {
     }
 
     /// Conditions d'un ajout hors preuve de gratuité. Relu par le garde juste avant le clic.
-    pub(crate) fn may_claim(&self, store: StoreId) -> bool {
+    pub(crate) fn may_claim(&self, offer: &Offer) -> bool {
         let s = self.state();
         !self.stopping()
+            && offer.kind != OfferKind::Mystery
+            && wanted(&s.settings, offer)
             && s.online
             && !s.paused
             // Avant la fin du premier lancement, l'utilisateur n'a pas encore choisi ses modes.
             && s.settings.onboarding_done
-            && s.settings.modes.get(store) == StoreMode::Auto
+            && s.settings.modes.get(offer.store) == StoreMode::Auto
     }
 
     fn plan(&self, now: DateTime<Utc>, offers: &[StoredOffer]) -> Plan {
@@ -251,10 +261,7 @@ impl Engine {
             retry_at: s.retry_at,
             starts: offers
                 .iter()
-                .filter(|o| {
-                    o.state != OfferState::Expired
-                        && s.settings.modes.get(o.offer.store) != StoreMode::Off
-                })
+                .filter(|o| o.state != OfferState::Expired && wanted(&s.settings, &o.offer))
                 .filter_map(|o| o.offer.starts_at)
                 .collect(),
         }
@@ -276,7 +283,8 @@ impl Engine {
         let next_check_at = self.plan(now, &offers).next().map(|(at, _)| at);
 
         let s = self.state();
-        let shown = |o: &&StoredOffer| s.settings.modes.get(o.offer.store) != StoreMode::Off;
+        let shown = |o: &&StoredOffer| wanted(&s.settings, &o.offer);
+        let shown_view = |o: &StoredOffer| view(o, self.shelf.genres(&o.offer.id));
         let upcoming = |o: &StoredOffer| o.offer.starts_at.is_some_and(|at| at > now);
         let mut current: Vec<_> = offers
             .iter()
@@ -285,14 +293,14 @@ impl Engine {
                 let live = o.state != OfferState::Expired && o.offer.is_live(now);
                 live || outlives_its_offer(o)
             })
-            .map(view)
+            .map(shown_view)
             .collect();
         current.sort_by_key(|o| (o.ends_at.is_none(), o.ends_at));
         let mut later: Vec<_> = offers
             .iter()
             .filter(shown)
             .filter(|o| o.state != OfferState::Expired && upcoming(o) && !outlives_its_offer(o))
-            .map(view)
+            .map(shown_view)
             .collect();
         later.sort_by_key(|o| o.starts_at);
         Ok(AppSnapshot {
@@ -320,9 +328,18 @@ impl Engine {
     /// Prévient l'interface si quelque chose a changé. `Shell::snapshot_changed` ne doit pas
     /// rappeler le moteur de façon synchrone.
     pub(crate) fn publish(&self) {
+        self.send(false);
+    }
+
+    /// Même si l'instantané est identique : l'historique a changé, et il n'en fait pas partie.
+    pub(crate) fn publish_anyway(&self) {
+        self.send(true);
+    }
+
+    fn send(&self, anyway: bool) {
         let mut last = self.published.lock().unwrap_or_else(|e| e.into_inner());
         match self.snapshot() {
-            Ok(snapshot) if last.as_ref() != Some(&snapshot) => {
+            Ok(snapshot) if anyway || last.as_ref() != Some(&snapshot) => {
                 self.shell.snapshot_changed(&snapshot);
                 *last = Some(snapshot);
             }
@@ -330,6 +347,12 @@ impl Engine {
             Err(e) => tracing::error!("instantané indisponible : {e}"),
         }
     }
+}
+
+/// L'utilisateur veut voir cette offre : boutique active, et DLC seulement s'il les a inclus.
+pub(crate) fn wanted(settings: &Settings, offer: &Offer) -> bool {
+    let dlc = settings.include_dlc && offer.store.offers_dlc();
+    settings.modes.get(offer.store) != StoreMode::Off && (offer.kind != OfferKind::Dlc || dlc)
 }
 
 /// Reste affichée après la fin de l'offre : possession ou marketing encore à régler.
@@ -343,7 +366,7 @@ pub(crate) fn marketing_left(o: &StoredOffer) -> bool {
     o.state == OfferState::Acquired && o.unsettled.is_some()
 }
 
-fn view(o: &StoredOffer) -> OfferView {
+fn view(o: &StoredOffer, genre_codes: Vec<Genre>) -> OfferView {
     let (state, action) = if marketing_left(o) {
         (
             OfferState::ActionRequired,
@@ -358,10 +381,12 @@ fn view(o: &StoredOffer) -> OfferView {
         store: offer.store,
         kind: offer.kind,
         title: offer.title.clone(),
+        base_game: offer.base_game.clone(),
         cover_url: offer.cover_url.clone(),
         original_price: offer.original_price.clone(),
         starts_at: offer.starts_at,
         ends_at: offer.ends_at,
+        genre_codes,
         state,
         action,
         failure: o.failure,
