@@ -76,6 +76,15 @@ impl Engine {
         Ok(window)
     }
 
+    /// Une tentative tient ce verrou du début à la fin. Une boutique peut ne pas avoir de
+    /// connecteur : aucune tentative n'y est possible.
+    fn reserve(&self, store: StoreId) -> Result<Option<MutexGuard<'_, ()>>, ApiError> {
+        match self.stores.get(&store) {
+            Some(slot) => Ok(Some(slot.lock.try_lock().map_err(|_| ApiError::Busy)?)),
+            None => Ok(None),
+        }
+    }
+
     fn require_network(&self) -> Result<(), ApiError> {
         if self.state().online {
             Ok(())
@@ -285,12 +294,7 @@ impl AppApi for Engine {
     async fn mark_owned(&self, offer: OfferId) -> Result<(), ApiError> {
         let load = || self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer);
         let store = load()?.offer.store;
-        // Une tentative tient ce verrou du début à la fin. Une boutique peut ne pas avoir de
-        // connecteur : aucune tentative n'y est possible.
-        let _lock = match self.stores.get(&store) {
-            Some(slot) => Some(slot.lock.try_lock().map_err(|_| ApiError::Busy)?),
-            None => None,
-        };
+        let _lock = self.reserve(store)?;
         let known = load()?;
         let connected = self
             .db
@@ -307,9 +311,17 @@ impl AppApi for Engine {
             }
             _ => {}
         }
-        let now = self.clock.now();
-        self.db
-            .transition(&offer, Next::AlreadyOwned, Some("declared"), now)?;
+        self.db.declare(&offer, self.clock.now())?;
+        self.publish();
+        Ok(())
+    }
+
+    async fn unmark_owned(&self, offer: OfferId) -> Result<(), ApiError> {
+        let known = self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer)?;
+        let _lock = self.reserve(known.offer.store)?;
+        if !self.db.undeclare(&offer, self.clock.now())? {
+            return Err(ApiError::Internal);
+        }
         self.publish();
         Ok(())
     }
