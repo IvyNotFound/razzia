@@ -53,8 +53,9 @@ jobs:
   # À part : une interface en retard sur le contrat ne cache pas l'état du reste.
   interface:
     name: Interface
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Edge dessine la barre de titre pour les tests.
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +65,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: Types et tests
         working-directory: ui
+        shell: bash
         run: |
           npm ci
           npm run check
