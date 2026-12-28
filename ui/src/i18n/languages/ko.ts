@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "{store} 앱에서 열기",
   "button.verify": "살펴보기",
   "button.owned": "추가했어요",
+  "button.hide": "더 이상 보지 않기",
+  "hidden.done": "숨김: {title}",
   "button.window_open": "창 열림",
 
   "mode.label": "{store} 모드",

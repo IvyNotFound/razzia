@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "פתיחה באפליקציית {store}",
   "button.verify": "הצגת הדף",
   "button.owned": "הוספתי אותו",
+  "button.hide": "לא להציג יותר",
+  "hidden.done": "הוסתר: {title}",
   "button.window_open": "החלון פתוח",
 
   "mode.label": "מצב עבור {store}",

@@ -24,6 +24,8 @@ export const app = reactive({
   latest: false,
   /** Offres ouvertes dans le logiciel de leur boutique : razzia ne verra pas la suite. */
   visited: new Set<string>(),
+  /** Dernière offre masquée, tant qu'on peut revenir en arrière. `done` : le moteur a répondu. */
+  hidden: null as { id: string; title: string; done: boolean } | null,
   /** Commandes en cours : `check`, `pause`, `login:epic`, `open:<offre>`. */
   pending: new Set<string>(),
 });
@@ -34,7 +36,7 @@ export function connect(source: Api): () => void {
   api = source;
   snapshot.value = null;
   history.value = null;
-  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false, version: "", latest: false, rescue: null });
+  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false, version: "", latest: false, rescue: null, hidden: null });
   app.pending.clear();
   app.visited.clear();
   details.clear();
@@ -164,6 +166,18 @@ const declare = (offer: string, command: (offer: string) => Promise<void>) =>
   });
 export const markOwned = (offer: string) => declare(offer, (id) => api.markOwned(id));
 export const unmarkOwned = (offer: string) => declare(offer, (id) => api.unmarkOwned(id));
+/** Le clavier est guidé par `focusAfter` : la carte disparaît. */
+export async function hideOffer(id: string, title: string): Promise<boolean> {
+  app.hidden = { id, title, done: false };
+  const done = await execute(`hide:${id}`, () => api.dismissOffer(id));
+  if (app.hidden?.id === id) app.hidden = done ? { id, title, done } : null;
+  return done;
+}
+export async function restoreOffer(id: string): Promise<boolean> {
+  const done = await execute(`hide:${id}`, () => api.restoreOffer(id));
+  if (done && app.hidden?.id === id) app.hidden = null;
+  return done;
+}
 export const searchUpdate = () => {
   app.latest = false;
   return run("update:search", async () => void (app.latest = (await api.searchUpdate()) === null));

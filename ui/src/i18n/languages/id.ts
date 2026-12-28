@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Buka di aplikasi {store}",
   "button.verify": "Lihat",
   "button.owned": "Sudah kutambahkan",
+  "button.hide": "Jangan tampilkan lagi",
+  "hidden.done": "Disembunyikan: {title}",
   "button.window_open": "Jendela terbuka",
 
   "mode.label": "Mode untuk {store}",

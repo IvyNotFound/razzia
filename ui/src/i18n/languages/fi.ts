@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Avaa {store}-sovelluksessa",
   "button.verify": "Katso",
   "button.owned": "Lisäsin sen",
+  "button.hide": "Älä näytä enää",
+  "hidden.done": "Piilotettu: {title}",
   "button.window_open": "Ikkuna auki",
 
   "mode.label": "{store}-kaupan tila",

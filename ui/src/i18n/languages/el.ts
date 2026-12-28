@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Άνοιγμα στην εφαρμογή {store}",
   "button.verify": "Προβολή",
   "button.owned": "Το πρόσθεσα",
+  "button.hide": "Να μην εμφανίζεται ξανά",
+  "hidden.done": "Κρύφτηκε: {title}",
   "button.window_open": "Ανοιχτό παράθυρο",
 
   "mode.label": "Λειτουργία για το {store}",

@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Відкрити в програмі {store}",
   "button.verify": "Переглянути",
   "button.owned": "Уже додано",
+  "button.hide": "Більше не показувати",
+  "hidden.done": "Приховано: {title}",
   "button.window_open": "Вікно відкрито",
 
   "mode.label": "Режим для {store}",

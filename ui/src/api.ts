@@ -16,6 +16,9 @@ export interface Api {
   openOffer(offer: OfferId): Promise<void>;
   markOwned(offer: OfferId): Promise<void>;
   unmarkOwned(offer: OfferId): Promise<void>;
+  /** Retire une offre de l'accueil, ou l'y remet. */
+  dismissOffer(offer: OfferId): Promise<void>;
+  restoreOffer(offer: OfferId): Promise<void>;
   getDetails(offer: OfferId): Promise<GameDetails>;
   saveSettings(settings: Settings): Promise<void>;
   /** La version trouvée, ou `null` si razzia est à jour. */
@@ -41,6 +44,8 @@ export const tauriApi: Api = {
   openOffer: (offer) => invoke("open_offer", { offer }),
   markOwned: (offer) => invoke("mark_owned", { offer }),
   unmarkOwned: (offer) => invoke("unmark_owned", { offer }),
+  dismissOffer: (offer) => invoke("dismiss_offer", { offer }),
+  restoreOffer: (offer) => invoke("restore_offer", { offer }),
   getDetails: (offer) => invoke("get_details", { offer }),
   saveSettings: (settings) => invoke("save_settings", { settings }),
   searchUpdate: () => invoke("search_update"),

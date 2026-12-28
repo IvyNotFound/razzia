@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Åpne i {store}",
   "button.verify": "Ta en titt",
   "button.owned": "Jeg har det",
+  "button.hide": "Ikke vis mer",
+  "hidden.done": "Skjult: {title}",
   "button.window_open": "Vindu åpent",
 
   "mode.label": "Modus for {store}",

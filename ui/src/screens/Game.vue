@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type { AppSnapshot } from "../contract/contract";
+import type { AppSnapshot, OfferView } from "../contract/contract";
 import { language, languageName, t } from "../i18n";
 import { matchLanguage } from "../i18n/list";
 import Cover from "../lib/Cover.vue";
@@ -10,6 +10,7 @@ import { act, visit, waiting } from "../lib/task";
 import { apiErrorText, canRetry, failureText, money, needsUser, opensInClient, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { dayAndTime, dayOnly, fullDate, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
+import HideButton from "../parts/HideButton.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
 import Problem from "../parts/Problem.vue";
 import UndoButton from "../parts/UndoButton.vue";
@@ -22,7 +23,12 @@ const props = defineProps<{ id: string; snapshot: AppSnapshot }>();
 
 // Ce que razzia sait déjà s'affiche tout de suite.
 const upcoming = computed(() => props.snapshot.upcoming.find((o) => o.id === props.id));
-const offer = computed(() => upcoming.value ?? props.snapshot.current.find((o) => o.id === props.id));
+// Masquée d'ici, l'offre garde sa fiche le temps qu'elle se ferme.
+let seen: OfferView | undefined;
+const offer = computed(() => {
+  const found = upcoming.value ?? props.snapshot.current.find((o) => o.id === props.id);
+  return found ? (seen = found) : app.hidden?.id === props.id ? seen : undefined;
+});
 const item = computed(() => history.value?.items.find((i) => i.id === props.id));
 /** Dans l'historique, et plus rien à finir pour lui. */
 const acquired = computed(() => {
@@ -188,6 +194,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
             <template v-else>{{ task?.button ?? t(inClient ? "button.open_client" : "game.open", { store: STORES[known.store] }) }}<Icon name="open" /></template>
           </button>
           <OwnedButton v-if="offer && !upcoming" :offer="offer" :snapshot="snapshot" />
+          <HideButton v-if="offer && !upcoming" :offer="offer" :snapshot="snapshot" />
         </div>
       </div>
     </header>

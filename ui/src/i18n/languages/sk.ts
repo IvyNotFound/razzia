@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Otvoriť v aplikácii {store}",
   "button.verify": "Pozrieť sa",
   "button.owned": "Už ju mám",
+  "button.hide": "Už nezobrazovať",
+  "hidden.done": "Skryté: {title}",
   "button.window_open": "Okno otvorené",
 
   "mode.label": "Režim pre obchod {store}",

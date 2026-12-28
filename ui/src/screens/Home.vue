@@ -12,6 +12,7 @@ import { canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, no
 import { dayAndTime, moment, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import NoMatch from "../parts/NoMatch.vue";
+import HideButton from "../parts/HideButton.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
 import UndoButton from "../parts/UndoButton.vue";
 import Scene from "../parts/Scene.vue";
@@ -98,11 +99,16 @@ const notices = computed(() => {
         <DlcNote :item="first" />
         <h2 id="todo" class="screen-title">{{ taskText(first, snapshot).what }}</h2>
         <p class="todo">{{ taskText(first, snapshot).todo }}</p>
-        <button class="go" type="button" :aria-disabled="waiting(first, snapshot)" @click="act(first, snapshot)">
-          <template v-if="waiting(first, snapshot)">{{ t("button.window_open") }}</template>
-          <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first.store, first, snapshot)" name="open" /></template>
-        </button>
-        <OwnedButton :offer="first" :snapshot="snapshot" />
+        <div class="choice">
+          <button class="go" type="button" :aria-disabled="waiting(first, snapshot)" @click="act(first, snapshot)">
+            <template v-if="waiting(first, snapshot)">{{ t("button.window_open") }}</template>
+            <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first.store, first, snapshot)" name="open" /></template>
+          </button>
+          <div class="others">
+            <OwnedButton :offer="first" :snapshot="snapshot" />
+            <HideButton :offer="first" :snapshot="snapshot" />
+          </div>
+        </div>
         <p v-if="!hasDeadline(first)" class="dim">{{ t("home.kept") }}</p>
         <p v-else-if="first.ends_at && ended(first)" class="dim">{{ t("home.ended_at", { when: moment(first.ends_at, app.now) }) }}</p>
         <p v-else-if="first.ends_at" class="dim">
@@ -122,6 +128,7 @@ const notices = computed(() => {
             <DlcNote :item="offer" />
             <p class="dim small">{{ taskText(offer, snapshot).what }}</p>
             <OwnedButton :offer="offer" :snapshot="snapshot" row />
+            <HideButton :offer="offer" :snapshot="snapshot" row />
           </div>
           <span v-if="hasDeadline(offer)" class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button class="quiet" type="button" :aria-disabled="waiting(offer, snapshot)" @click="act(offer, snapshot)">
@@ -143,6 +150,7 @@ const notices = computed(() => {
             <p class="small prose">{{ t("sentence", { text: failureText(offer.failure, offer.store).what }) }}</p>
             <p class="dim small prose">{{ failureText(offer.failure, offer.store).todo }}</p>
             <OwnedButton :offer="offer" :snapshot="snapshot" row />
+            <HideButton :offer="offer" :snapshot="snapshot" row />
           </div>
           <span class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button
@@ -223,12 +231,15 @@ const notices = computed(() => {
 .name { overflow-wrap: anywhere; }
 .focus h2 { margin: 0.35rem 0 0.7rem; }
 .todo { max-width: 44ch; font-size: 1.07rem; text-wrap: pretty; }
-.go { margin-block: 1.4rem 1rem; margin-inline-end: 0.5rem; }
+/* Les choix discrets passent ensemble à la ligne, alignés sur le texte. */
+.choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin-block: 1.4rem 1rem; }
+.others { display: flex; flex-wrap: wrap; align-items: center; margin-inline-start: -0.7rem; }
+.others :deep(p) { flex: 1 0 100%; margin-inline-start: 0.7rem; }
 
 .rows li { display: flex; align-items: center; gap: 1rem; padding: 0.42rem 0; }
 .thumb { width: 2.9rem; border-radius: 6px; }
 .text { flex: 1; min-width: 0; }
-.rows .quiet { min-width: 8.6rem; }
+.rows .quiet { flex: none; min-width: 8.6rem; white-space: nowrap; }
 .left { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .failed { max-width: 62rem; }
 .failed li { padding: 0.7rem 0; }

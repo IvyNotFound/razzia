@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "فتح في تطبيق {store}",
   "button.verify": "إلقاء نظرة",
   "button.owned": "لقد أضفتها",
+  "button.hide": "عدم العرض مجددًا",
+  "hidden.done": "تم الإخفاء: {title}",
   "button.window_open": "النافذة مفتوحة",
 
   "mode.label": "وضع {store}",

@@ -151,6 +151,10 @@ export function canDeclare(offer: OfferView, snapshot: AppSnapshot): boolean {
   return modeOf(snapshot.settings, offer.store) === "notify" || account !== "connected";
 }
 
+/** Une offre à traiter ou en échec peut être masquée. Pas s'il suffit de se connecter : le jeu serait perdu. */
+export const canHide = (offer: OfferView, snapshot: AppSnapshot): boolean =>
+  offer.kind !== "mystery" && (offer.state === "failed" || needsUser(offer, snapshot)) && !needsLogin(offer, snapshot);
+
 /**
  * Vrai si le jeu s'ouvrira dans le logiciel de sa boutique. Même règle que le moteur (`shown_in_client`) :
  * ce que razzia doit relire après la visite reste dans sa fenêtre.

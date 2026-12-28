@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "เปิดในแอป {store}",
   "button.verify": "เปิดดู",
   "button.owned": "ฉันเพิ่มแล้ว",
+  "button.hide": "ไม่ต้องแสดงอีก",
+  "hidden.done": "ซ่อนแล้ว: {title}",
   "button.window_open": "หน้าต่างเปิดอยู่",
 
   "mode.label": "โหมดของ {store}",

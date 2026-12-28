@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Otwórz aplikację {store}",
   "button.verify": "Zobacz",
   "button.owned": "Już ją mam",
+  "button.hide": "Nie pokazuj więcej",
+  "hidden.done": "Ukryto: {title}",
   "button.window_open": "Okno otwarte",
 
   "mode.label": "Tryb dla sklepu {store}",

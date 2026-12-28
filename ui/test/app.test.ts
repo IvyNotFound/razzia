@@ -1137,3 +1137,91 @@ test("bande-annonce : un identifiant douteux n'est jamais ouvert", async () => {
     stop();
   }
 });
+
+const HIDE = "Ne plus afficher";
+const lead = () => all(".lead-title")[0]!.textContent!.replace(/\s/g, " ");
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const cards = () => all(".home [data-game]").map((card) => card.dataset.game);
+
+test("masquer : la carte part, le titre suit, le clavier passe à la suivante, puis on annule", async () => {
+  const api = await open("action_required");
+  const [first, second, third] = cards();
+  await press(HIDE);
+  await wait(40);
+  expect(api.calls).toEqual([`dismiss_offer ${first}`]);
+  expect(cards()).not.toContain(first);
+  expect(cards()[0]).toBe(second);
+  expect(lead()).toContain("6 jeux");
+  expect(document.activeElement?.closest("[data-game]")?.getAttribute("data-game")).toBe(second);
+  expect(all(".hidden-note [role=status]")[0]!.textContent).toMatch(/^Masqué.: Les Jardins de Brume$/);
+  // Dans la liste aussi : la ligne suivante.
+  const row = all(`[data-game="${third}"] button`).find((b) => b.textContent!.includes(HIDE))!;
+  const after = cards()[cards().indexOf(third) + 1];
+  row.focus();
+  row.click();
+  await wait(40);
+  expect(document.activeElement?.closest("[data-game]")?.getAttribute("data-game")).toBe(after);
+  all(".hidden-note button")[0]!.click();
+  await wait(60);
+  expect(api.calls.at(-1)).toBe(`restore_offer ${third}`);
+  expect(cards()).toContain(third);
+  expect(document.activeElement?.closest("[data-game]")?.getAttribute("data-game")).toBe(third);
+  expect(all(".hidden-note button")).toHaveLength(0);
+});
+
+test("masquer un échec, le dernier compris, et annuler au clavier", async () => {
+  await open("failures");
+  const before = cards();
+  while (all(".failed button").some((b) => b.textContent!.includes(HIDE))) {
+    all(".failed button").find((b) => b.textContent!.includes(HIDE))!.click();
+    await wait(40);
+  }
+  expect(all(".failed")).toHaveLength(0);
+  expect(lead()).not.toContain("ajouté");
+  expect(document.activeElement).not.toBe(document.body);
+  dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, cancelable: true }));
+  await wait(60);
+  expect(all(".failed li")).toHaveLength(1);
+  expect(before).toEqual(expect.arrayContaining(cards()));
+});
+
+test("masquer depuis la fiche la referme, et le clavier continue dans la liste", async () => {
+  await open("action_required");
+  const [first, second] = cards();
+  await go(`jeu/${encodeURIComponent(first!)}`);
+  all(".sheet button").find((b) => b.textContent!.includes(HIDE))!.click();
+  await wait(700);
+  expect(location.hash).toBe("#/accueil");
+  expect(cards()[0]).toBe(second);
+  expect(document.activeElement?.closest("[data-game]")?.getAttribute("data-game")).toBe(second);
+});
+
+test("masquer : refusé, rien ne part ; un jeu qui attend une connexion ne se masque pas", async () => {
+  await open("action_required", { fail: "busy" });
+  const before = cards();
+  await press(HIDE);
+  expect(cards()).toEqual(before);
+  expect(text()).toContain("Une opération est déjà en cours");
+  expect(all(".hidden-note button")).toHaveLength(0);
+  stop();
+  await open("active", { waiting: "epic", account: { epic: "disconnected" } });
+  expect(all(".focus")).toHaveLength(1);
+  expect(all("button").some((b) => b.textContent!.includes(HIDE))).toBe(false);
+});
+
+test("« Masqué » part après dix secondes, sauf sous la souris", async () => {
+  await open("action_required");
+  await press(HIDE);
+  await wait(40);
+  const note = all(".hidden-note")[0]!;
+  vi.useFakeTimers();
+  note.dispatchEvent(new Event("pointerenter"));
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(app.hidden).not.toBeNull();
+  note.dispatchEvent(new Event("pointerleave"));
+  await vi.advanceTimersByTimeAsync(9_000);
+  expect(app.hidden).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(1_500);
+  expect(app.hidden).toBeNull();
+  vi.useRealTimers();
+});

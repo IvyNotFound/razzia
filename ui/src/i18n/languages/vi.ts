@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Mở trong ứng dụng {store}",
   "button.verify": "Xem thử",
   "button.owned": "Tôi đã thêm",
+  "button.hide": "Không hiện nữa",
+  "hidden.done": "Đã ẩn: {title}",
   "button.window_open": "Cửa sổ đang mở",
 
   "mode.label": "Chế độ cho {store}",

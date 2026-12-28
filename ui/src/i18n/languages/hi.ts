@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "{store} ऐप में खोलें",
   "button.verify": "देखें",
   "button.owned": "मैंने जोड़ लिया",
+  "button.hide": "दोबारा न दिखाएँ",
+  "hidden.done": "छिपाया गया: {title}",
   "button.window_open": "विंडो खुली है",
 
   "mode.label": "{store} के लिए मोड",
