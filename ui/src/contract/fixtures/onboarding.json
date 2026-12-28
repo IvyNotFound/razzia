@@ -36,6 +36,7 @@
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "include_dlc": false,
       "language": null,
       "modes": {
         "epic": "auto",

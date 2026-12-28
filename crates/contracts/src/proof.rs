@@ -135,6 +135,7 @@ mod tests {
             starts_at: None,
             ends_at: Some(now() + TimeDelta::hours(1)),
             sources: vec![],
+            base_game: None,
         }
     }
 

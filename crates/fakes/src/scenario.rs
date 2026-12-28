@@ -209,6 +209,8 @@ impl Scenario {
                 id: OfferId::new(store, &slug(title)),
                 genre_codes: genre_codes(&OfferId::new(store, &slug(title)), title),
                 store,
+                kind: OfferKind::Game,
+                base_game: None,
                 title: title.into(),
                 cover_url: None,
                 original_price: Some(eur(minor)),
@@ -248,6 +250,7 @@ fn view(
         store,
         kind: OfferKind::Game,
         title: title.into(),
+        base_game: None,
         cover_url: None,
         original_price: Some(eur(1999)),
         starts_at: Some(now - TimeDelta::hours(2)),
@@ -290,6 +293,7 @@ pub fn offer(store: StoreId, product_ref: &str) -> Offer {
         starts_at: Some(now - TimeDelta::hours(1)),
         ends_at: Some(now + TimeDelta::hours(24)),
         sources: vec![],
+        base_game: None,
     }
 }
 
