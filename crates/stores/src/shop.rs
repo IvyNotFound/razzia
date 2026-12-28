@@ -122,6 +122,10 @@ impl<C: Connector> Store for Shop<C> {
     }
 
     async fn session(&self, account: &AccountId) -> Result<SessionStatus, StoreError> {
+        // Jamais connecté : inutile de contacter la boutique à chaque contrôle.
+        if !self.browser.knows(self.connector.site(), account) {
+            return Ok(SessionStatus::Disconnected);
+        }
         let tab = self.hidden(account, self.connector.home_url()).await?;
         let out = self.connector.session(&tab).await;
         tab.close().await;
@@ -163,6 +167,9 @@ impl<C: Connector> Store for Shop<C> {
 
     async fn owns(&self, account: &AccountId, offer: &Offer) -> Result<Ownership, StoreError> {
         self.require_offer(offer)?;
+        if !self.browser.knows(self.connector.site(), account) {
+            return Err(StoreError::Action(ActionReason::SessionExpired));
+        }
         let tab = self
             .hidden(account, self.connector.owns_url(offer)?)
             .await?;

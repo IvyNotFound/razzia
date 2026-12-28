@@ -251,7 +251,7 @@ fn only_a_user_window_is_shown_focused_and_in_the_taskbar() {
 #[test]
 fn a_language_is_established_only_when_every_sign_agrees() {
     let french = Language {
-        code: "fr",
+        codes: &["fr"],
         js: "",
         what: "langue",
     };
