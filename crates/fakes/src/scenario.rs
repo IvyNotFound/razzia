@@ -1,8 +1,9 @@
 //! États d'écran, tous fictifs. Exportés en JSON pour l'interface :
 //! `cargo test -p razzia-fakes` réécrit `ui/src/contract/fixtures/`.
 
+use crate::humble;
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{api::*, humble::HumbleStatus, money::Money, offer::*};
+use razzia_contracts::{api::*, humble::HumbleStatus, money::Money, offer::*, site::SiteId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scenario {
@@ -22,10 +23,20 @@ pub enum Scenario {
     Offline,
     /// Titres longs, sans jaquette, beaucoup d'offres.
     Crowded,
+    /// Humble activé : tous les cas d'une liste.
+    Humble,
+    HumbleEmpty,
+    HumbleDisconnected,
+    /// La dernière lecture a échoué, l'ancienne liste reste.
+    HumbleChanged,
+    /// Une clé attend, son champ n'a pas été rempli.
+    HumbleKey,
+    /// La même, dont le délai vient de passer.
+    HumbleKeyExpired,
 }
 
 impl Scenario {
-    pub const ALL: [(&'static str, Scenario); 10] = [
+    pub const ALL: [(&'static str, Scenario); 16] = [
         ("onboarding", Scenario::Onboarding),
         ("empty", Scenario::Empty),
         ("active", Scenario::Active),
@@ -36,7 +47,25 @@ impl Scenario {
         ("paused", Scenario::Paused),
         ("offline", Scenario::Offline),
         ("crowded", Scenario::Crowded),
+        ("humble", Scenario::Humble),
+        ("humble_empty", Scenario::HumbleEmpty),
+        ("humble_disconnected", Scenario::HumbleDisconnected),
+        ("humble_changed", Scenario::HumbleChanged),
+        ("humble_key", Scenario::HumbleKey),
+        ("humble_key_expired", Scenario::HumbleKeyExpired),
     ];
+
+    pub fn uses_humble(self) -> bool {
+        matches!(
+            self,
+            Scenario::Humble
+                | Scenario::HumbleEmpty
+                | Scenario::HumbleDisconnected
+                | Scenario::HumbleChanged
+                | Scenario::HumbleKey
+                | Scenario::HumbleKeyExpired
+        )
+    }
 
     pub fn snapshot(self, now: DateTime<Utc>) -> AppSnapshot {
         let first_run = self == Scenario::Onboarding;
@@ -59,16 +88,46 @@ impl Scenario {
             current: vec![],
             upcoming: vec![],
             accounts: StoreId::ALL.map(|id| account(id, connected)).into(),
-            humble: HumbleStatus::default(),
+            humble: HumbleStatus {
+                task: None,
+                key: humble::key(self, now),
+            },
             settings: Settings {
                 onboarding_done: !first_run,
                 ..Settings::default()
             },
             dry_run: false,
         };
+        if self.uses_humble() {
+            s.settings.humble_enabled = true;
+            s.settings.humble_consent_at = Some(now - TimeDelta::days(2));
+            for (site, state) in [
+                (SiteId::Humble, AccountState::Connected),
+                (SiteId::BattleNet, AccountState::Disconnected),
+            ] {
+                let expired = self == Scenario::HumbleDisconnected && site == SiteId::Humble;
+                s.accounts.push(AccountView {
+                    site,
+                    state: if expired {
+                        AccountState::Expired
+                    } else {
+                        state
+                    },
+                    checked_at: Some(now),
+                    busy: false,
+                });
+            }
+        }
         let live = |id, title, h, state| view(now, id, title, h, state);
         match self {
-            Scenario::Onboarding | Scenario::Empty => {}
+            Scenario::Onboarding
+            | Scenario::Empty
+            | Scenario::Humble
+            | Scenario::HumbleEmpty
+            | Scenario::HumbleDisconnected
+            | Scenario::HumbleChanged
+            | Scenario::HumbleKey
+            | Scenario::HumbleKeyExpired => {}
             Scenario::Active
             | Scenario::Checking
             | Scenario::Claiming
@@ -336,6 +395,10 @@ mod tests {
             let json = serde_json::json!({
                 "now": now, "details": details(&snapshot, &history),
                 "snapshot": snapshot, "history": history,
+                "humble": s.uses_humble().then(|| {
+                    let (list, refresh_error) = humble::list(s, now);
+                    serde_json::json!({ "list": list, "refresh_error": refresh_error })
+                }),
             });
             fs::write(
                 dir.join(format!("{name}.json")),

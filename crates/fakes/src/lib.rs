@@ -3,6 +3,7 @@
 mod api;
 pub mod details;
 mod discovery;
+pub mod humble;
 pub mod scenario;
 mod store;
 

@@ -1,20 +1,26 @@
-use crate::{details, scenario::Scenario};
+use crate::{details, humble, lock, scenario::Scenario};
 use async_trait::async_trait;
 use chrono::{TimeDelta, Utc};
-use razzia_contracts::{api::*, offer::*, site::SiteId};
+use razzia_contracts::{api::*, humble::*, offer::*, site::SiteId};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// `AppApi` en mémoire, pour l'interface et la lane `system`.
 pub struct FakeApi {
     snapshot: Mutex<AppSnapshot>,
     history: History,
+    humble: Mutex<HumbleList>,
+    /// Réponse à une nouvelle lecture de la liste Humble.
+    humble_error: Option<ApiError>,
     shell: Option<Arc<dyn Shell>>,
 }
 
 impl FakeApi {
     pub fn new(scenario: Scenario, shell: Option<Arc<dyn Shell>>) -> Self {
         let now = Utc::now();
+        let (humble, humble_error) = humble::list(scenario, now);
         Self {
+            humble: Mutex::new(humble),
+            humble_error,
             snapshot: Mutex::new(scenario.snapshot(now)),
             history: scenario.history(now),
             shell,
@@ -144,7 +150,97 @@ impl AppApi for FakeApi {
         if let Some(shell) = &self.shell {
             shell.set_autostart(settings.autostart);
         }
-        self.change(|s| s.settings = settings);
+        self.change(|s| {
+            let known = s.settings.humble_consent_at;
+            s.settings = settings;
+            s.settings.humble_consent_at = s
+                .settings
+                .humble_enabled
+                .then(|| known.unwrap_or_else(Utc::now));
+        });
+        Ok(())
+    }
+
+    async fn humble_list(&self, refresh: bool) -> Result<HumbleList, ApiError> {
+        self.humble_enabled()?;
+        if refresh {
+            if let Some(error) = self.humble_error {
+                return Err(error);
+            }
+            lock(&self.humble).read_at = Some(Utc::now());
+        }
+        Ok(lock(&self.humble).clone())
+    }
+
+    /// La clé apparaît aussitôt ; la fenêtre fictive se ferme deux secondes plus tard.
+    async fn humble_open(&self, item: HumbleItemId) -> Result<Redeemed, ApiError> {
+        self.humble_enabled()?;
+        if self.state().humble.task.is_some() {
+            return Err(ApiError::Busy);
+        }
+        let game = {
+            let mut list = lock(&self.humble);
+            let entry = list.entries.iter_mut().find(|e| e.item.id == item);
+            let entry = entry.ok_or(ApiError::UnknownOffer)?;
+            if !entry.item.keyless {
+                entry.state = HumbleState::ToCheck;
+            }
+            entry.item.clone()
+        };
+        self.change(|s| {
+            s.humble = HumbleStatus {
+                task: Some(HumbleTask::Opening),
+                key: (!game.keyless).then(|| KeyReady {
+                    item,
+                    platform: game.platform,
+                    expires_at: Utc::now() + KEY_LIFETIME,
+                    filled: None,
+                }),
+            }
+        });
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        self.change(|s| {
+            s.humble.task = None;
+            if let Some(key) = &mut s.humble.key {
+                key.filled = Some(game.platform != KeyPlatform::Unknown);
+            }
+        });
+        Ok(if game.keyless {
+            Redeemed::Nothing
+        } else {
+            Redeemed::ToCheck
+        })
+    }
+
+    async fn humble_copy_key(&self) -> Result<(), ApiError> {
+        self.humble_enabled()?;
+        match &self.state().humble.key {
+            Some(key) if Utc::now() < key.expires_at => Ok(()),
+            _ => Err(ApiError::KeyExpired),
+        }
+    }
+
+    async fn humble_forget_key(&self) -> Result<(), ApiError> {
+        self.change(|s| s.humble.key = None);
+        Ok(())
+    }
+
+    async fn humble_confirm(&self, item: HumbleItemId, arrived: bool) -> Result<(), ApiError> {
+        self.humble_enabled()?;
+        {
+            let mut list = lock(&self.humble);
+            let entry = list.entries.iter_mut().find(|e| e.item.id == item);
+            entry.ok_or(ApiError::UnknownOffer)?.state = if arrived {
+                HumbleState::Owned
+            } else {
+                HumbleState::Available
+            };
+        }
+        self.change(|s| {
+            if arrived && s.humble.key.as_ref().is_some_and(|k| k.item == item) {
+                s.humble.key = None;
+            }
+        });
         Ok(())
     }
 
@@ -152,12 +248,21 @@ impl AppApi for FakeApi {
         match signal {
             SystemSignal::NetworkDown => self.change(|s| s.phase = Phase::Offline),
             SystemSignal::NetworkUp => self.change(|s| s.phase = Phase::Idle),
-            SystemSignal::Resumed | SystemSignal::Locked | SystemSignal::Shutdown => {}
+            SystemSignal::Resumed | SystemSignal::Locked | SystemSignal::Shutdown => {
+                self.change(|s| s.humble.key = None);
+            }
         }
     }
 }
 
 impl FakeApi {
+    fn humble_enabled(&self) -> Result<(), ApiError> {
+        match self.state().settings.humble_enabled {
+            true => Ok(()),
+            false => Err(ApiError::Internal),
+        }
+    }
+
     fn set_account(&self, site: SiteId, state: AccountState) {
         self.change(|s| {
             for a in s.accounts.iter_mut().filter(|a| a.site == site) {
@@ -191,5 +296,44 @@ mod tests {
         }
         let unknown = api.get_details(OfferId("epic:inconnue".into())).await;
         assert_eq!(unknown, Err(ApiError::UnknownOffer));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn every_humble_scenario_answers() {
+        for (name, scenario) in Scenario::ALL {
+            let api = FakeApi::new(scenario, None);
+            let known = api.humble_list(false).await;
+            if !scenario.uses_humble() {
+                assert_eq!(known, Err(ApiError::Internal), "{name}");
+                continue;
+            }
+            let entries = known.unwrap().entries.len();
+            let read = api.humble_list(true).await.map(|l| l.entries.len());
+            let copy = api.humble_copy_key().await;
+            let (count, fresh, key) = match scenario {
+                Scenario::HumbleEmpty => (0, Ok(0), Err(ApiError::KeyExpired)),
+                Scenario::HumbleDisconnected => {
+                    (0, Err(ApiError::Disconnected), Err(ApiError::KeyExpired))
+                }
+                Scenario::HumbleChanged => {
+                    (9, Err(ApiError::StoreChanged), Err(ApiError::KeyExpired))
+                }
+                Scenario::HumbleKey => (9, Ok(9), Ok(())),
+                _ => (9, Ok(9), Err(ApiError::KeyExpired)),
+            };
+            assert_eq!((entries, read, copy), (count, fresh, key), "{name}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_fake_key_goes_from_the_page_to_the_library() {
+        let api = FakeApi::new(Scenario::Humble, None);
+        let id = HumbleItemId("phare".into());
+        assert_eq!(api.humble_open(id.clone()).await, Ok(Redeemed::ToCheck));
+        api.humble_copy_key().await.unwrap();
+        api.humble_confirm(id, true).await.unwrap();
+        assert_eq!(api.humble_copy_key().await, Err(ApiError::KeyExpired));
+        let list = api.humble_list(false).await.unwrap();
+        assert_eq!(list.entries[0].state, HumbleState::Owned);
     }
 }

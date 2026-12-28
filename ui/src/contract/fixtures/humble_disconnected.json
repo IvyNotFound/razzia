@@ -1,0 +1,173 @@
+{
+  "details": {
+    "epic:cap-sur-orion": {
+      "delay_ms": 0,
+      "details": null,
+      "error": "store_changed"
+    },
+    "epic:les-jardins-de-brume": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "epic:les-jardins-de-brume",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Les Jardins de Brume"
+      },
+      "error": null
+    },
+    "gog:le-phare": {
+      "delay_ms": 4000,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:le-phare",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Le Phare"
+      },
+      "error": null
+    }
+  },
+  "history": {
+    "items": [
+      {
+        "acquired_at": "2026-12-27T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:les-jardins-de-brume",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "store": "epic",
+        "title": "Les Jardins de Brume"
+      },
+      {
+        "acquired_at": "2026-12-20T18:00:00Z",
+        "cover_url": null,
+        "id": "gog:le-phare",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 999
+        },
+        "store": "gog",
+        "title": "Le Phare"
+      },
+      {
+        "acquired_at": "2026-12-13T18:00:00Z",
+        "cover_url": null,
+        "id": "epic:cap-sur-orion",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 2499
+        },
+        "store": "epic",
+        "title": "Cap sur Orion"
+      }
+    ],
+    "saved": [
+      {
+        "currency": "EUR",
+        "minor": 5497
+      }
+    ]
+  },
+  "humble": {
+    "list": {
+      "entries": [],
+      "read_at": null
+    },
+    "refresh_error": "disconnected"
+  },
+  "now": "2026-12-27T18:00:00Z",
+  "snapshot": {
+    "accounts": [
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "site": "epic",
+        "state": "connected"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "site": "gog",
+        "state": "connected"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "site": "steam",
+        "state": "connected"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "site": "humble",
+        "state": "expired"
+      },
+      {
+        "busy": false,
+        "checked_at": "2026-12-27T18:00:00Z",
+        "site": "battle_net",
+        "state": "disconnected"
+      }
+    ],
+    "current": [],
+    "dry_run": false,
+    "failing_stores": [],
+    "humble": {
+      "key": null,
+      "task": null
+    },
+    "last_check_at": "2026-12-27T17:48:00Z",
+    "next_check_at": "2026-12-27T23:48:00Z",
+    "phase": "idle",
+    "settings": {
+      "autostart": true,
+      "check_interval_minutes": 360,
+      "humble_consent_at": "2026-12-25T18:00:00Z",
+      "humble_enabled": true,
+      "humble_reminder": false,
+      "language": null,
+      "modes": {
+        "epic": "auto",
+        "gog": "auto",
+        "steam": "notify"
+      },
+      "notify_acquired": true,
+      "notify_action": true,
+      "onboarding_done": true
+    },
+    "upcoming": []
+  }
+}
