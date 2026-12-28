@@ -1,7 +1,7 @@
-//! Une page de boutique : lecture, états communs à toutes les boutiques, clic final.
+//! A store page: reading, states common to all stores, final click.
 //!
-//! Les scripts ne font que relever des textes et des états ; c'est Rust qui les interprète.
-//! Aucun contenu de page n'entre dans un message d'erreur ou dans le journal.
+//! Scripts only collect texts and states; Rust interprets them. No page content ever goes into an
+//! error message or the log.
 
 use async_trait::async_trait;
 use razzia_contracts::{
@@ -15,25 +15,25 @@ use tokio::time::{Instant, sleep};
 use url::Url;
 
 const POLL: Duration = Duration::from_millis(400);
-/// Écart entre deux relevés identiques avant de tenir une page pour stable.
+/// Gap between two identical reads before a page counts as settled.
 const STEADY: Duration = Duration::from_millis(1500);
-/// Temps laissé à la demande pour partir après le clic : fermer plus tôt pourrait l'annuler.
+/// Time left for the request to be sent after the click: closing earlier could cancel it.
 const AFTER_CLICK: Duration = Duration::from_secs(8);
 
-/// Relevés de langue avant de conclure : une page peut l'annoncer après son chargement.
+/// Language reads before concluding: a page may declare it after loading.
 const LANGUAGE_POLLS: u32 = 8;
 
-/// Langue dont dépendent les textes lus par un connecteur.
+/// Language that the texts read by a connector depend on.
 pub(crate) struct Language {
     pub codes: &'static [&'static str],
-    /// Rend toutes les langues que la page annonce.
+    /// Returns every language the page declares.
     pub js: &'static str,
-    /// Erreur rendue si la page reste dans une autre langue.
+    /// Error returned if the page stays in another language.
     pub what: &'static str,
 }
 
 impl Language {
-    /// Aucune annonce, ou une seule différente : la langue n'est pas établie.
+    /// No declaration, or a single one that differs: the language is not established.
     pub fn is_spoken(&self, langs: &[String]) -> bool {
         let same = |lang: &String| {
             let code = lang.split(['-', '_']).next().unwrap_or_default();
@@ -51,19 +51,19 @@ impl Language {
     }
 }
 
-/// Ce qu'une boutique a le droit d'ouvrir.
+/// What a store is allowed to open.
 pub(crate) struct Site {
     pub store: StoreId,
     pub name: &'static str,
-    /// Seul hôte sur lequel les scripts s'exécutent.
+    /// The only host scripts run on.
     pub host: &'static str,
-    /// Domaines autorisés, sous-domaines compris, authentification comprise.
+    /// Allowed domains, subdomains and authentication included.
     pub allowed: &'static [&'static str],
-    /// Segments de chemin ou de sous-domaine interdits : panier et paiement.
+    /// Forbidden path or subdomain segments: cart and payment.
     pub blocked: &'static [&'static str],
 }
 
-/// Décode `%63` en `c`, jusqu'à ce que plus rien ne change : un serveur peut décoder deux fois.
+/// Decodes `%63` into `c` until nothing changes any more: a server may decode twice.
 fn decoded(path: &str) -> String {
     let mut bytes = path.as_bytes().to_vec();
     loop {
@@ -73,7 +73,7 @@ fn decoded(path: &str) -> String {
             let hex = |at: usize| bytes.get(at).and_then(|b| char::from(*b).to_digit(16));
             match (bytes[i], hex(i + 1), hex(i + 2)) {
                 (b'%', Some(high), Some(low)) => {
-                    // Deux chiffres hexadécimaux tiennent dans un octet.
+                    // Two hexadecimal digits fit in one byte.
                     out.push((high * 16 + low) as u8);
                     i += 3;
                 }
@@ -90,12 +90,12 @@ fn decoded(path: &str) -> String {
     }
 }
 
-/// Hôte sans son point final facultatif : `www.gog.com.` désigne le même serveur.
+/// Host without its optional trailing dot: `www.gog.com.` is the same server.
 fn host(url: &Url) -> &str {
     url.host_str().unwrap_or_default().trim_end_matches('.')
 }
 
-/// Une adresse telle que le serveur la voit, donc sans son fragment.
+/// An address as the server sees it, hence without its fragment.
 pub(crate) fn without_fragment(url: &Url) -> String {
     let mut url = url.clone();
     url.set_fragment(None);
@@ -113,7 +113,7 @@ impl Site {
         })
     }
 
-    /// Panier ou paiement, d'après l'hôte et le chemin.
+    /// Cart or payment, judging by the host and the path.
     fn is_blocked(&self, url: &Url) -> bool {
         let path = decoded(url.path());
         host(url)
@@ -122,8 +122,8 @@ impl Site {
             .any(|part| self.blocked.iter().any(|b| part.eq_ignore_ascii_case(b)))
     }
 
-    /// Requête émise par une page, iframes comprises. Les autres sites restent joignables, une
-    /// boutique en a besoin ; le panier, le paiement et toute adresse en clair, non.
+    /// Request sent by a page, iframes included. Other sites stay reachable, a store needs them;
+    /// the cart, the payment and any clear-text address do not.
     pub fn allows_request(&self, raw: &str) -> bool {
         match Url::parse(raw) {
             Ok(url) => match url.scheme() {
@@ -135,7 +135,7 @@ impl Site {
         }
     }
 
-    /// Adresse que la fenêtre elle-même peut afficher.
+    /// Address the window itself may show.
     pub fn allows(&self, url: &Url) -> bool {
         url.scheme() == "https"
             && url.port().is_none()
@@ -149,11 +149,11 @@ impl Site {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum View {
     Hidden,
-    /// Comme `Visible`, sans rien afficher à l'écran.
+    /// Like `Visible`, with nothing on screen.
     #[cfg(test)]
     AsUser,
-    /// L'utilisateur agit lui-même. Seul mode où un lien « nouvelle fenêtre » est suivi, dans la
-    /// même fenêtre.
+    /// The user acts by themselves. The only mode where a "new window" link is followed, in the
+    /// same window.
     Visible,
 }
 
@@ -167,41 +167,41 @@ pub(crate) trait Browser: Send + Sync {
         view: View,
     ) -> Result<Box<dyn Page>, StoreError>;
 
-    /// Le compte a déjà servi sur cet ordinateur. Sinon, personne n'y est connecté.
-    /// Erreur si le disque ne permet pas de le dire.
+    /// The account has already been used on this computer. Otherwise, nobody is logged in to it.
+    /// Error if the disk cannot tell.
     fn knows(&self, site: &'static Site, account: &AccountId) -> Result<bool, StoreError>;
 
-    /// Efface le profil du disque. Sans effet s'il n'existe pas.
+    /// Erases the profile from disk. Does nothing if it does not exist.
     async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError>;
 }
 
-/// Une fenêtre. Sa destruction ferme tout, même si l'appelant est abandonné en cours de route.
+/// A window. Dropping it closes everything, even if the caller is abandoned halfway.
 #[async_trait]
 pub(crate) trait Page: Send + Sync {
-    /// Attend la fin du chargement. Erreur s'il ne se termine pas.
+    /// Waits for loading to finish. Error if it never does.
     async fn goto(&self, url: Url) -> Result<(), StoreError>;
-    /// Évalue une expression synchrone. `Null` si la page n'a pas répondu.
+    /// Evaluates a synchronous expression. `Null` if the page did not answer.
     async fn eval(&self, js: String) -> Value;
-    /// Se termine quand l'utilisateur ferme la fenêtre.
+    /// Completes when the user closes the window.
     async fn closed(&self);
-    /// Google a refusé la connexion dans cette fenêtre.
+    /// Google refused the login in this window.
     fn google_refused(&self) -> bool;
-    /// Ferme et attend la destruction réelle.
+    /// Closes and waits for the actual destruction.
     async fn close(&mut self);
 }
 
-/// Preuve que le clic final a eu lieu. Obtenue seulement par [`Tab::final_click`].
+/// Proof that the final click happened. Only obtained from [`Tab::final_click`].
 #[derive(Debug)]
 pub(crate) struct Clicked(());
 
-/// Sort d'un geste évalué une seule fois.
+/// Outcome of a gesture that is evaluated only once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Gesture {
     Done,
-    /// La page l'a refusé, ou n'était pas en état de le recevoir : rien n'a été cliqué.
+    /// The page refused it, or was in no state to receive it: nothing was clicked.
     Refused,
-    /// Aucune réponse à temps. Le script a pu cliquer, ou le fera encore : ne jamais recommencer,
-    /// et relire le résultat ailleurs.
+    /// No answer in time. The script may have clicked, or may still do so: never try again, and
+    /// read the result elsewhere.
     Unanswered,
 }
 
@@ -211,39 +211,39 @@ pub(crate) struct Tab {
     patience: Duration,
 }
 
-/// Relevé commun à toutes les pages.
+/// Reading common to all pages.
 #[derive(Debug, Deserialize)]
 struct Envelope {
     protocol: String,
     host: String,
     status: u16,
-    /// Page d'attente de Cloudflare. Peut se terminer seule ; on ne fait qu'attendre.
+    /// Cloudflare waiting page. It may end by itself; we only wait.
     interstitial: bool,
     captcha: bool,
     code: bool,
-    /// Absent hors de l'hôte de la boutique, ou si le script a échoué.
+    /// Missing outside the store's host, or if the script failed.
     v: Option<Value>,
 }
 
 enum Seen {
     Value(Value),
-    /// Rien d'utilisable pour l'instant, et l'erreur à rendre si cela dure.
+    /// Nothing usable for now, and the error to return if that lasts.
     Pending(StoreError),
 }
 
-/// Outils offerts à tous les scripts.
+/// Tools available to every script.
 pub(crate) const TOOLS: &str = r#"const shown = (e, min) => {
     const r = e.getBoundingClientRect();
     return r.width > min && r.height > min && r.bottom > 0 && r.right > 0
         && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 };
 const text = e => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
-// `serde_json` trie les champs, pas la page : l'ordre ne doit pas compter.
+// `serde_json` sorts the fields, the page does not: the order must not matter.
 const sorted = (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v;
 const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 "#;
 
-/// `ARGS` vient toujours de `serde_json` : aucune valeur ne peut sortir de sa chaîne.
+/// `ARGS` always comes from `serde_json`: no value can break out of its string.
 fn wrap(site: &Site, args: &Value, body: &str) -> String {
     format!(
         r#"(() => {{
@@ -265,8 +265,8 @@ return out;
     )
 }
 
-/// Enveloppe d'un script asynchrone. WebView2 n'attend pas les promesses : le résultat est
-/// déposé dans la page, puis relu par [`POLL_JS`].
+/// Wrapper for an asynchronous script. WebView2 does not await promises: the result is left in the
+/// page, then read back by [`POLL_JS`].
 fn start(body: &str) -> String {
     format!(
         r#"window.__rz = {{}};
@@ -292,7 +292,7 @@ fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
     let Ok(page) = serde_json::from_value::<Envelope>(raw) else {
         return Ok(Seen::Pending(StoreError::Network));
     };
-    // Page d'erreur de WebView2 : hôte introuvable, connexion coupée, certificat refusé.
+    // WebView2 error page: host not found, connection lost, certificate refused.
     if page.protocol == "chrome-error:" {
         return Err(StoreError::Network);
     }
@@ -309,7 +309,7 @@ fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
         return Ok(Seen::Pending(StoreError::Network));
     }
     if page.host != site.host {
-        // Un détour par la page de connexion renouvelle parfois la session sans rien demander.
+        // A detour through the login page sometimes renews the session without asking anything.
         return Ok(Seen::Pending(StoreError::Action(
             ActionReason::SessionExpired,
         )));
@@ -318,7 +318,7 @@ fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
         500..=599 => return Err(StoreError::Network),
         403 | 429 => {
             return Err(StoreError::StoreChanged {
-                what: "accès refusé par la boutique",
+                what: "access refused by the store",
             });
         }
         _ => {}
@@ -326,19 +326,19 @@ fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
     Ok(match page.v {
         Some(v) => Seen::Value(v),
         None => Seen::Pending(StoreError::StoreChanged {
-            what: "page illisible",
+            what: "unreadable page",
         }),
     })
 }
 
-/// Statut d'une réponse lue par `get` dans la page.
+/// Status of an answer read by `get` in the page.
 pub(crate) fn check_status(status: u16) -> Result<(), StoreError> {
     match status {
         200 => Ok(()),
         401 => Err(StoreError::Action(ActionReason::SessionExpired)),
         500..=599 => Err(StoreError::Network),
         _ => Err(StoreError::StoreChanged {
-            what: "réponse de la boutique",
+            what: "store answer",
         }),
     }
 }
@@ -352,11 +352,11 @@ impl Tab {
         }
     }
 
-    /// Charge une autre page. L'ancienne ne doit jamais être relue à sa place : elle est marquée
-    /// avant, et la marque doit avoir disparu après.
+    /// Loads another page. The old one must never be read in its place: it is marked before, and
+    /// the mark must be gone after.
     pub async fn goto(&self, url: Url) -> Result<(), StoreError> {
         if self.page.eval(MARK_JS.into()).await != Value::Bool(true) {
-            return Err(StoreError::Internal("page muette"));
+            return Err(StoreError::Internal("page not answering"));
         }
         self.page.goto(url).await?;
         let until = Instant::now() + self.patience;
@@ -385,7 +385,7 @@ impl Tab {
         interpret(self.site, self.page.eval(wrap(self.site, args, body)).await)
     }
 
-    /// Relit la page jusqu'à ce que `ready` soit satisfait. `what` nomme le repère attendu.
+    /// Reads the page again until `ready` is satisfied. `what` names the expected landmark.
     pub async fn read<T: DeserializeOwned>(
         &self,
         what: &'static str,
@@ -409,8 +409,8 @@ impl Tab {
         }
     }
 
-    /// Comme [`Tab::read`], mais attend deux relevés identiques : une page qui se remplit
-    /// affiche d'abord des états par défaut.
+    /// Like [`Tab::read`], but waits for two identical reads: a page that is filling in shows
+    /// default states first.
     pub async fn read_steady<T: DeserializeOwned + PartialEq + Send + Sync>(
         &self,
         what: &'static str,
@@ -447,8 +447,8 @@ impl Tab {
         Ok(langs)
     }
 
-    /// Exige la langue avant tout relevé de texte. Sinon charge `again` une seule fois, qui la
-    /// demande au site ; le compte n'est jamais modifié. Vrai si la page a été rechargée.
+    /// Requires the language before any text is read. Otherwise loads `again`, only once, which
+    /// asks the site for it; the account is never changed. True if the page was reloaded.
     pub async fn require_language(
         &self,
         language: &Language,
@@ -460,17 +460,17 @@ impl Tab {
         self.goto(again).await?;
         let langs = self.langs(language).await?;
         if let Err(e) = language.require(&langs) {
-            tracing::warn!(attendue = ?language.codes, "{}", language.what);
+            tracing::warn!(expected = ?language.codes, "{}", language.what);
             return Err(e);
         }
         tracing::info!(
-            langue = ?language.codes,
-            "page redemandée dans la langue attendue"
+            language = ?language.codes,
+            "page requested again in the expected language"
         );
         Ok(true)
     }
 
-    /// Exécute un script asynchrone, qui dispose de `get(url)`.
+    /// Runs an asynchronous script, which can use `get(url)`.
     pub async fn fetch<T: DeserializeOwned>(
         &self,
         what: &'static str,
@@ -498,10 +498,10 @@ impl Tab {
             .ok_or(StoreError::StoreChanged { what })
     }
 
-    /// Clic final. `body` revérifie la page et clique dans le même tour de script, puis rend
-    /// `true` ; il rend `false` sans cliquer si la page a changé depuis la preuve.
+    /// Final click. `body` checks the page again and clicks within the same script turn, then
+    /// returns `true`; it returns `false` without clicking if the page changed since the proof.
     ///
-    /// Évalué une seule fois. Une réponse perdue compte comme un clic : `owns` conclura.
+    /// Evaluated only once. A lost answer counts as a click: `owns` will conclude.
     pub async fn final_click(
         &self,
         args: Value,
@@ -517,13 +517,13 @@ impl Tab {
             Seen::Value(Value::Bool(true)) => Ok(Clicked(())),
             Seen::Pending(e @ StoreError::Action(_)) => Err(e),
             Seen::Value(_) | Seen::Pending(_) => Err(StoreError::StoreChanged {
-                what: "page modifiée avant le clic",
+                what: "page changed before the click",
             }),
         }
     }
 
-    /// Laisse partir la demande. Seul un captcha ou une 2FA mérite d'être signalé : tout le
-    /// reste se lira dans la bibliothèque.
+    /// Lets the request leave. Only a captcha or a 2FA is worth reporting: everything else will be
+    /// read in the library.
     pub async fn after_click(&self, clicked: &Clicked, done: &str) -> Result<(), StoreError> {
         let until = Instant::now() + AFTER_CLICK;
         while Instant::now() < until {
@@ -535,8 +535,8 @@ impl Tab {
         Ok(())
     }
 
-    /// Lit la page après le clic. `None` si elle n'a rien d'utile à dire ; captcha et 2FA
-    /// seuls remontent.
+    /// Reads the page after the click. `None` if it has nothing useful to say; only captcha and 2FA
+    /// are reported.
     pub async fn after<T: DeserializeOwned>(
         &self,
         _: &Clicked,
@@ -549,7 +549,8 @@ impl Tab {
         }
     }
 
-    /// Accepte un texte déjà reconnu, dans le prolongement du clic autorisé. Évalué une fois.
+    /// Accepts a text already recognised, as a continuation of the authorised click. Evaluated
+    /// once.
     pub async fn accept(
         &self,
         _: &Clicked,
@@ -557,13 +558,13 @@ impl Tab {
         body: &str,
     ) -> Result<Gesture, StoreError> {
         match self.act(args, body).await {
-            // Comme pour `after` : une panne ne dit rien de l'ajout déjà demandé.
+            // Same as `after`: a failure says nothing about the claim already requested.
             Err(e) if !matches!(e, StoreError::Action(_)) => Ok(Gesture::Refused),
             out => out,
         }
     }
 
-    /// Geste sans rapport avec un ajout, évalué une seule fois.
+    /// Gesture unrelated to a claim, evaluated only once.
     pub async fn act(&self, args: Value, body: &str) -> Result<Gesture, StoreError> {
         let raw = self.page.eval(wrap(self.site, &args, body)).await;
         if raw.is_null() {

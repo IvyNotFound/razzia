@@ -1,7 +1,7 @@
-//! Le trait `Store`, commun à toutes les boutiques.
+//! The `Store` trait, common to all stores.
 //!
-//! Chaque méthode ouvre une page, la confie au connecteur, puis la détruit quel que soit le
-//! résultat. Si l'appel est abandonné, la destruction de [`Tab`] ferme la fenêtre.
+//! Each method opens a page, hands it to the connector, then destroys it whatever the outcome. If
+//! the call is abandoned, dropping [`Tab`] closes the window.
 
 use crate::tab::{Browser, Site, Tab, View};
 use async_trait::async_trait;
@@ -17,15 +17,15 @@ pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 const LOGIN_PATIENCE: Duration = Duration::from_secs(5);
 const LOGIN_POLL: Duration = Duration::from_secs(3);
 const LOGIN_LIMIT: Duration = Duration::from_secs(20 * 60);
-/// WebView2 écrit les cookies sur le disque avec un léger retard.
+/// WebView2 writes cookies to disk slightly late.
 const COOKIE_FLUSH: Duration = Duration::from_secs(6);
 
-/// Ce qui est propre à une boutique. Reçoit une page déjà ouverte et ne la ferme jamais.
+/// What is specific to a store. Receives a page that is already open and never closes it.
 #[async_trait]
 pub(crate) trait Connector: Send + Sync {
     fn site(&self) -> &'static Site;
     fn login_url(&self) -> Url;
-    /// Page de départ pour lire la session.
+    /// Starting page to read the session.
     fn home_url(&self) -> Url;
     fn owns_url(&self, offer: &Offer) -> Result<Url, StoreError>;
     fn inspect_url(&self, offer: &Offer) -> Result<Url, StoreError>;
@@ -33,14 +33,14 @@ pub(crate) trait Connector: Send + Sync {
     fn settle_url(&self) -> Option<Url> {
         None
     }
-    /// Page où l'utilisateur peut terminer lui-même.
+    /// Page where the user can finish by themselves.
     fn user_url(
         &self,
         offer: Option<&Offer>,
         reason: Option<ActionReason>,
     ) -> Result<Url, StoreError>;
 
-    /// `Disconnected` seulement si la boutique le dit. Page illisible : erreur.
+    /// `Disconnected` only if the store says so. An unreadable page is an error.
     async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError>;
     async fn owns(&self, tab: &Tab, offer: &Offer) -> Result<Ownership, StoreError>;
     async fn inspect(&self, tab: &Tab, offer: &Offer) -> Result<Confirmation, StoreError>;
@@ -55,7 +55,7 @@ pub(crate) trait Connector: Send + Sync {
     }
 }
 
-/// Erreur si la session n'est pas ouverte.
+/// Error if the session is not open.
 pub(crate) async fn require_session(c: &dyn Connector, tab: &Tab) -> Result<(), StoreError> {
     match c.session(tab).await? {
         SessionStatus::Connected => Ok(()),
@@ -63,12 +63,12 @@ pub(crate) async fn require_session(c: &dyn Connector, tab: &Tab) -> Result<(), 
     }
 }
 
-/// Pour le journal.
+/// For the log.
 pub(crate) fn word(owned: &Result<Ownership, StoreError>) -> &'static str {
     match owned {
-        Ok(Ownership::Owned) => "oui",
-        Ok(Ownership::NotOwned) => "non",
-        Err(_) => "inconnue",
+        Ok(Ownership::Owned) => "yes",
+        Ok(Ownership::NotOwned) => "no",
+        Err(_) => "unknown",
     }
 }
 
@@ -91,7 +91,7 @@ impl<C: Connector> Shop<C> {
     ) -> Result<Tab, StoreError> {
         let site = self.connector.site();
         if !site.allows(&url) {
-            return Err(StoreError::Internal("adresse hors de la boutique"));
+            return Err(StoreError::Internal("address outside the store"));
         }
         let page = self.browser.open(site, account, url, view).await?;
         Ok(Tab::new(page, site, patience))
@@ -105,11 +105,11 @@ impl<C: Connector> Shop<C> {
         if offer.store == self.connector.site().store {
             Ok(())
         } else {
-            Err(StoreError::Internal("offre d'une autre boutique"))
+            Err(StoreError::Internal("offer from another store"))
         }
     }
 
-    /// Attend que l'utilisateur se connecte. Captcha, 2FA et erreurs passagères sont à lui.
+    /// Waits for the user to log in. Captcha, 2FA and passing errors are theirs to handle.
     async fn wait_for_login(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
         loop {
             sleep(LOGIN_POLL).await;
@@ -131,7 +131,7 @@ impl<C: Connector> Store for Shop<C> {
     }
 
     async fn session(&self, account: &AccountId) -> Result<SessionStatus, StoreError> {
-        // Jamais connecté : inutile de contacter la boutique à chaque contrôle.
+        // Never logged in: no need to contact the store on every check.
         if !self.browser.knows(self.connector.site(), account)? {
             return Ok(SessionStatus::Disconnected);
         }
@@ -150,7 +150,7 @@ impl<C: Connector> Store for Shop<C> {
             biased;
             () = tab.closed() => Err(StoreError::ClosedByUser),
             out = self.wait_for_login(&tab) => out,
-            () = sleep(LOGIN_LIMIT) => Err(StoreError::Internal("connexion non terminée à temps")),
+            () = sleep(LOGIN_LIMIT) => Err(StoreError::Internal("login not finished in time")),
         };
         tab.close().await;
         out
@@ -183,8 +183,8 @@ impl<C: Connector> Store for Shop<C> {
             .hidden(account, self.connector.owns_url(offer)?)
             .await?;
         let out = self.connector.owns(&tab, offer).await;
-        // Ce qui prouve un ajout : un mot, sans titre ni liste.
-        tracing::info!(store = self.id().as_str(), "possession : {}", word(&out));
+        // What proves a claim: one word, with no title and no list.
+        tracing::info!(store = self.id().as_str(), "ownership: {}", word(&out));
         tab.close().await;
         out
     }
@@ -200,8 +200,8 @@ impl<C: Connector> Store for Shop<C> {
             .hidden(account, self.connector.claim_url(offer)?)
             .await?;
         let out = self.connector.claim(&tab, offer, guard).await;
-        // Résultats et erreurs sont des constantes : aucun contenu de page.
-        tracing::info!(store = self.id().as_str(), "tentative d'ajout : {out:?}");
+        // Outcomes and errors are constants: no page content.
+        tracing::info!(store = self.id().as_str(), "claim attempt: {out:?}");
         tab.close().await;
         out
     }

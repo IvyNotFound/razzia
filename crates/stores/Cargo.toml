@@ -20,7 +20,7 @@ webview2-com.workspace = true
 windows = { workspace = true, features = ["Win32_Foundation"] }
 
 [dev-dependencies]
-# Contexte minimal pour `examples/essai.rs`, sans script de construction.
+# Minimal context for `examples/trial.rs`, without a build script.
 tauri = { workspace = true, features = ["test"] }
 tokio = { workspace = true, features = ["test-util", "rt-multi-thread"] }
 

@@ -5,14 +5,14 @@ use razzia_contracts::money::Money;
 const SLUG: &str = "jeu-1a2b3c";
 const REF: &str = "aaaa-bbbb";
 
-/// Texte public d'Epic, relevé sur la page de commande le 2026-12-27.
+/// Public Epic text, taken from the order page on 2026-12-27.
 pub(super) const TITLE: &str = "Informations sur le droit de rétractation";
 pub(super) const BODY: &str = "En sélectionnant « J'accepte », vous donnez votre consentement à la livraison immédiate ou l'accès au contenu numérique ou à l'abonnement que vous achetez. Ce faisant, vous perdrez votre droit de résiliation de 14 jours accordé par la loi, dès que la livraison ou l'accès se produit. Cela n'affecte aucun droit contractuel exprès que vous pourriez autrement avoir.";
 
-/// Mention inventée : le texte réel n'est connu que par son empreinte.
+/// Invented notice: the real text is only known by its fingerprint.
 pub(super) const NOTICE: &str = "En choisissant ce bouton, vous affirmez avoir plus de 18 ans et avoir lu le CLUF de cette boutique imaginaire.";
 
-/// Le connecteur, avec la mention des tests à la place de la vraie.
+/// The connector, with the tests' notice in place of the real one.
 pub(super) fn epic(site: &'static Site) -> Epic {
     Epic {
         site,
@@ -24,7 +24,7 @@ fn content() -> String {
     format!(r#"{BODY} <a href="https://www.epicgames.com/x" target="_blank">En savoir plus</a>"#)
 }
 
-/// Fenêtre affichée après le clic. Sa forme exacte n'a pas encore été relevée.
+/// Dialog shown after the click. Its exact shape had not been recorded yet.
 fn dialog(body: &str) -> Value {
     json!({ "windows": 1, "dialog": {
         "accepts": 1, "boxes": 0, "titles": 1, "buttons": ["Annuler", "J'accepte"],
@@ -39,7 +39,7 @@ fn edit(mut v: Value, changes: Value) -> Value {
     v
 }
 
-/// Période offerte, telle que la page la décrit.
+/// Giveaway period, as the page describes it.
 fn period(changes: Value) -> Value {
     edit(
         json!({
@@ -142,7 +142,7 @@ async fn only_a_paid_game_given_away_is_confirmed() {
     let past = (Utc::now() - TimeDelta::minutes(1)).to_rfc3339();
     let cases = [
         (
-            "gratuit en permanence",
+            "permanently free",
             current(json!({ "original": null, "end": null })),
             NotFreeToKeep,
         ),
@@ -152,18 +152,18 @@ async fn only_a_paid_game_given_away_is_confirmed() {
             NotFreeToKeep,
         ),
         (
-            "payant",
+            "paid",
             current(json!({ "price": "PAID", "raw": 1011 })),
             TotalNotZero,
         ),
-        ("expirée", current(json!({ "end": past })), Unavailable),
+        ("expired", current(json!({ "end": past })), Unavailable),
         (
-            "pas en vente",
+            "not on sale",
             current(json!({ "kind": "COMING_SOON" })),
             Unavailable,
         ),
         (
-            "page absente",
+            "missing page",
             product(json!({ "missing": true, "title": null, "buttons": [] })),
             Unavailable,
         ),
@@ -183,7 +183,7 @@ async fn a_changed_product_page_is_an_error() {
     for page in [
         json!({}),
         product(json!({ "title": null })),
-        product(json!({ "slug": "autre" })),
+        product(json!({ "slug": "other" })),
         product(json!({ "buttons": ["Autre chose"] })),
         product(json!({ "buttons": ["Obtenir", "Obtenir"] })),
         product(json!({ "timeline": [] })),
@@ -215,7 +215,7 @@ async fn ownership_is_read_on_the_product_button() {
         b.value(PRODUCT_JS, product(json!({ "buttons": [label] })));
         assert_eq!(b.shop.owns(&account, &game()).await, Ok(owned));
     }
-    // Le libellé change pendant que la page se remplit : seul l'état stable compte.
+    // The label changes while the page fills in: only the settled state counts.
     let label = |l: &str| Reply::Value(product(json!({ "buttons": [l] })));
     b.set(
         PRODUCT_JS,
@@ -431,7 +431,7 @@ async fn another_game_says_nothing_about_this_one() {
         let b = bench();
         b.value(
             PRODUCT_JS,
-            product(json!({ "slug": "autre", "buttons": [label] })),
+            product(json!({ "slug": "other", "buttons": [label] })),
         );
         let owned = b.shop.owns(&account, &game()).await;
         assert!(matches!(owned, Err(StoreError::StoreChanged { .. })));
@@ -439,7 +439,7 @@ async fn another_game_says_nothing_about_this_one() {
         assert!(matches!(claimed, Err(StoreError::StoreChanged { .. })));
         assert_eq!(b.count(CLICK_JS), 0);
     }
-    // Page retirée : ni possédé, ni non possédé.
+    // Page withdrawn: neither owned nor not owned.
     let b = bench();
     b.value(
         PRODUCT_JS,
@@ -459,7 +459,7 @@ async fn a_cookie_banner_is_refused_or_stops_the_claim_before_the_guard() {
     );
     assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
 
-    // Sans bouton de refus clair, ou si le refus reste sans effet.
+    // No clear refuse button, or a refusal that has no effect.
     for replies in [[state(true, false)], [state(true, true)]] {
         let b = bench();
         b.set(COOKIES_JS, replies);
@@ -470,7 +470,7 @@ async fn a_cookie_banner_is_refused_or_stops_the_claim_before_the_guard() {
     }
 }
 
-/// Un bandeau tardif se réessaie au contrôle suivant ; un texte à accepter, non.
+/// A late banner is retried at the next check; terms to accept are not.
 #[tokio::test(start_paused = true)]
 async fn a_late_cookie_banner_is_refused_again_and_never_taken_for_terms() {
     let with = |n| Reply::Value(order(json!({ "cookies": n })));
@@ -482,11 +482,11 @@ async fn a_late_cookie_banner_is_refused_again_and_never_taken_for_terms() {
     let b = bench();
     b.set(ORDER_JS, [with(1)]);
     let out = b.claim(&game()).await;
-    assert!(matches!(out, Err(StoreError::StoreChanged { what }) if what.contains("cookies")));
+    assert!(matches!(out, Err(StoreError::StoreChanged { what }) if what.contains("cookie")));
     assert!(b.guard.proofs.lock().unwrap().is_empty());
 }
 
-/// Un montant qui change pendant le chargement n'est jamais présenté au garde.
+/// An amount that changes during loading is never submitted to the guard.
 #[tokio::test(start_paused = true)]
 async fn the_order_is_read_once_it_stops_changing() {
     let amount = |a: &str| Reply::Value(order(json!({ "amounts": [a] })));
@@ -497,21 +497,21 @@ async fn the_order_is_read_once_it_stops_changing() {
     assert_eq!(b.guard.proofs.lock().unwrap().len(), 1);
 }
 
-/// Le journal décrit la fenêtre par des nombres, sans en citer un mot.
+/// The log describes the dialog with numbers, without quoting a word of it.
 #[test]
 fn the_window_shape_quotes_nothing() {
     let shape = |body| shape(&dialog(body)).unwrap();
     assert_eq!(
         shape(BODY),
-        "2 boutons dont 1 d'acceptation, 0 cases, 1 titres, 4 lignes, renonciation reconnue"
+        "2 buttons including 1 to accept, 0 boxes, 1 headings, 4 lines, waiver recognised"
     );
     assert_eq!(
         shape("Débit de 8,99 € pour pseudo42"),
-        "2 boutons dont 1 d'acceptation, 0 cases, 1 titres, 4 lignes, renonciation non reconnue"
+        "2 buttons including 1 to accept, 0 boxes, 1 headings, 4 lines, waiver not recognised"
     );
 }
 
-/// Titre exigé sur la page de commande, tel qu'il a été transmis au script.
+/// Title required on the order page, as it was passed to the script.
 fn expected_title(b: &Bench<Epic>) -> String {
     let world = b.world.lock().unwrap();
     let js = world.evals.iter().find(|js| js.contains(ORDER_JS)).unwrap();
@@ -521,7 +521,7 @@ fn expected_title(b: &Bench<Epic>) -> String {
     args["title"].as_str().unwrap().to_owned()
 }
 
-/// Epic traduit certains titres sur la commande, mais pas sur la page produit.
+/// Epic translates some titles on the order, but not on the product page.
 #[tokio::test(start_paused = true)]
 async fn the_order_title_comes_from_the_catalogue_for_the_exact_offer() {
     let b = bench();
@@ -534,7 +534,7 @@ async fn the_order_title_comes_from_the_catalogue_for_the_exact_offer() {
     };
     assert_eq!(seen.title, "Messager des morts");
 
-    // Autre offre, réponse vide ou panne : le titre de la page produit reste exigé.
+    // Another offer, empty answer or failure: the product page's title is still required.
     for reply in [
         Reply::Value(listed("cccc", "Autre jeu")),
         Reply::Value(edit(
@@ -552,7 +552,7 @@ async fn the_order_title_comes_from_the_catalogue_for_the_exact_offer() {
     }
 }
 
-/// La mention sous le bouton engage l'utilisateur : la même, ou c'est à lui de décider.
+/// The notice under the button binds the user: it is the same one, or the decision is theirs.
 #[tokio::test(start_paused = true)]
 async fn only_the_known_notice_lets_the_claim_go_on() {
     let changed = NOTICE.replace("plus de 18", "plus de 16");
@@ -567,27 +567,27 @@ async fn only_the_known_notice_lets_the_claim_go_on() {
     let b = bench();
     b.value(ORDER_JS, order(json!({ "notices": [] })));
     let out = b.claim(&game()).await;
-    assert!(matches!(out, Err(StoreError::StoreChanged { what }) if what.contains("mention")));
+    assert!(matches!(out, Err(StoreError::StoreChanged { what }) if what.contains("notice")));
     assert!(b.guard.proofs.lock().unwrap().is_empty());
 
-    // En production, c'est l'empreinte des contrats qui décide.
+    // In production, the fingerprint in the contracts decides.
     assert!(!(Epic::new().is_notice)(NOTICE));
 }
 
 const PRODUCT_LANGUAGE: Result<ClaimOutcome, StoreError> = Err(StoreError::StoreChanged {
-    what: "langue de la page produit Epic, français attendu",
+    what: "Epic product page language, French expected",
 });
 const ORDER_LANGUAGE: Result<ClaimOutcome, StoreError> = Err(StoreError::StoreChanged {
-    what: "langue de la commande Epic, français attendu",
+    what: "Epic order language, French expected",
 });
 
-/// Le nombre de pages demandées dans une autre langue avant que le français n'arrive.
+/// How many pages are requested in another language before French comes.
 fn foreign_pages(b: &Bench<Epic>, french_first: bool, pages: usize) {
     let mut replies = vec![];
     if french_first {
         replies.push(Reply::Value(json!(["fr"])));
     }
-    // Une page étrangère est relue huit fois avant d'être jugée.
+    // A foreign page is read eight times before being judged.
     replies.extend(vec![Reply::Value(json!(["de"])); 8 * pages]);
     replies.push(Reply::Value(json!(["fr"])));
     b.set(LANG_JS, replies);
@@ -615,7 +615,7 @@ async fn a_foreign_page_is_asked_again_in_french_once() {
     assert_eq!(b.visited(), [first.clone(), order.clone(), again.clone()]);
     assert_eq!(b.count(CLICK_JS), 1);
 
-    // Une seconde page étrangère arrête tout, même si une troisième aurait été en français.
+    // A second foreign page stops everything, even if a third one would have been in French.
     let b = bench();
     foreign_pages(&b, false, 2);
     assert_eq!(b.claim(&game()).await, PRODUCT_LANGUAGE);
@@ -626,13 +626,13 @@ async fn a_foreign_page_is_asked_again_in_french_once() {
     foreign_pages(&b, true, 2);
     assert_eq!(b.claim(&game()).await, ORDER_LANGUAGE);
     assert_eq!(b.visited(), [first, order, again]);
-    // Rien n'est touché avant la langue, pas même le bandeau de cookies.
+    // Nothing is touched before the language, not even the cookie banner.
     assert_eq!(b.count(COOKIES_JS) + b.count(ORDER_JS), 0);
     assert_eq!(b.count(CLICK_JS), 0);
     assert!(b.guard.proofs.lock().unwrap().is_empty());
 }
 
-/// La page a changé de langue entre la vérification et le relevé.
+/// The page changed language between the check and the reading.
 #[tokio::test(start_paused = true)]
 async fn what_is_read_must_be_in_french_too() {
     for langs in [json!([]), json!(["de"]), json!(["fr", "de"])] {
@@ -666,7 +666,7 @@ async fn the_session_is_read_again_on_the_french_page() {
     assert_eq!(b.claim(&game()).await, Err(expired));
 }
 
-/// Une réponse perdue n'est pas un refus : ne pas cliquer deux fois, laisser `owns` conclure.
+/// A lost answer is not a refusal: do not click twice, let `owns` conclude.
 #[tokio::test(start_paused = true)]
 async fn an_acceptance_without_an_answer_is_never_repeated() {
     let b = bench();
@@ -676,7 +676,7 @@ async fn an_acceptance_without_an_answer_is_never_repeated() {
     assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 1));
 }
 
-/// Un refus de la page veut dire qu'aucun clic n'a eu lieu : relire, puis réessayer.
+/// A refusal from the page means no click happened: read again, then retry.
 #[tokio::test(start_paused = true)]
 async fn a_window_still_changing_is_read_again_before_it_is_accepted() {
     let b = bench();
@@ -687,7 +687,7 @@ async fn a_window_still_changing_is_read_again_before_it_is_accepted() {
     );
     assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
     assert_eq!(b.count(ACCEPT_JS), 2);
-    // Toujours refusée : l'utilisateur doit finir.
+    // Still refused: the user has to finish.
     let b = bench();
     b.value(DIALOG_JS, dialog(BODY));
     b.value(ACCEPT_JS, json!(false));
@@ -695,8 +695,8 @@ async fn a_window_still_changing_is_read_again_before_it_is_accepted() {
     assert_eq!(b.claim(&game()).await, terms);
 }
 
-/// Machine très chargée : chaque lecture prend presque les 5 s permises. La renonciation reconnue ne
-/// doit pas être abandonnée parce que l'attente se termine entre sa lecture et son acceptation.
+/// Very busy machine: each read takes almost the 5 s allowed. The recognised waiver must not be
+/// given up because the wait ends between its reading and its acceptance.
 #[tokio::test(start_paused = true)]
 async fn a_known_waiver_in_sight_is_not_given_up() {
     let b = bench();
@@ -710,7 +710,7 @@ async fn a_known_waiver_in_sight_is_not_given_up() {
     assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 1));
 }
 
-/// Limite ferme : une page qui refuse sans cesse finit par être rendue à l'utilisateur.
+/// Hard limit: a page that keeps refusing is eventually handed over to the user.
 #[tokio::test(start_paused = true)]
 async fn a_known_waiver_never_accepted_ends_after_a_minute() {
     let b = bench();
@@ -721,7 +721,7 @@ async fn a_known_waiver_never_accepted_ends_after_a_minute() {
     assert_eq!(b.claim(&game()).await, terms);
     let seconds = start.elapsed().as_secs();
     assert!((60..75).contains(&seconds), "{seconds}");
-    // Une fenêtre inconnue n'a pas droit à ce délai.
+    // An unknown dialog is not entitled to that delay.
     let b = bench();
     b.value(DIALOG_JS, dialog("Autre texte."));
     let start = tokio::time::Instant::now();

@@ -14,7 +14,7 @@ fn edit(mut v: Value, changes: Value) -> Value {
 fn order(changes: Value) -> Value {
     edit(
         json!({
-            "langs": ["fr"], "path": format!("/app/{APP}/Contenu_invente/"), "gate": false, "owned": false,
+            "langs": ["fr"], "path": format!("/app/{APP}/Invented_content/"), "gate": false, "owned": false,
             "needs": 1, "forms": 1, "named": [true], "action": "https://store.steampowered.com/freelicense/addfreelicense/",
             "method": "post", "subs": [SUB], "apps": [APP], "prices": ["0,--€"], "originals": ["5,99€"], "amounts": 2, "lasting": false,
             "labels": ["Ajouter au compte"], "link": format!("javascript:addToCart({SUB});"), "asks": 0,
@@ -24,7 +24,7 @@ fn order(changes: Value) -> Value {
 }
 
 fn answer(refused: bool) -> Value {
-    let hint = if refused { "autre" } else { "aucune" };
+    let hint = if refused { "other" } else { "none" };
     json!({ "added": true, "refused": refused, "hint": hint, "length": 0, "print": "0" })
 }
 
@@ -69,7 +69,7 @@ async fn a_free_licence_is_clicked_once_after_the_guard() {
     assert_eq!(b.guard.proofs.lock().unwrap()[0], total);
     let product = format!("https://store.steampowered.com/app/{APP}/");
     assert_eq!(b.visited(), [product]);
-    // En anglais, la page se lit aussi.
+    // The page can be read in English too.
     let b = bench();
     b.value(LANG_JS, json!(["en"]));
     let english = json!({ "langs": ["en"], "labels": ["Add to Account"], "prices": ["$0.00"] });
@@ -77,14 +77,14 @@ async fn a_free_licence_is_clicked_once_after_the_guard() {
     assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
 }
 
-/// Un DLC suit le même chemin, et c'est sa possession qui compte, pas celle du jeu de base.
+/// A DLC follows the same path, and its own ownership is what counts, not the base game's.
 #[tokio::test(start_paused = true)]
 async fn a_dlc_is_added_for_itself() {
     let mut dlc = game();
     dlc.kind = OfferKind::Dlc;
     dlc.base_game = Some(BaseGame {
         product_ref: "111".into(),
-        title: "Jeu de base inventé".into(),
+        title: "Invented base game".into(),
         is_free: Some(false),
     });
     let b = bench();
@@ -108,7 +108,7 @@ async fn the_dry_run_goes_to_the_button_and_never_clicks() {
 #[tokio::test(start_paused = true)]
 async fn anything_but_the_exact_free_form_is_left_alone() {
     let cart = "https://store.steampowered.com/cart/";
-    let other = "https://autre.test/freelicense/addfreelicense/";
+    let other = "https://other.test/freelicense/addfreelicense/";
     for changes in [
         json!({ "action": cart }),
         json!({ "action": other }),
@@ -191,7 +191,7 @@ async fn an_age_page_or_a_field_is_for_the_user() {
         b.value(ORDER_JS, order(changes.clone()));
         assert_eq!(b.claim(&game()).await, Err(terms.clone()), "{changes}");
         assert_eq!((b.count(CLICK_JS), asked(&b)), (0, 0), "{changes}");
-        assert_eq!(b.visited().len(), 1, "aucune nouvelle demande");
+        assert_eq!(b.visited().len(), 1, "no new request");
     }
 }
 
@@ -219,7 +219,7 @@ async fn blocked_pages_stop_every_operation() {
         (
             json!({ "status": 403 }),
             StoreError::StoreChanged {
-                what: "accès refusé par la boutique",
+                what: "access refused by the store",
             },
         ),
     ] {
@@ -280,7 +280,7 @@ async fn the_session_needs_two_signs_that_agree() {
     }
 }
 
-/// Steam rend une bibliothèque vide à un inconnu : elle ne prouve rien.
+/// Steam returns an empty library to a stranger: it proves nothing.
 #[tokio::test(start_paused = true)]
 async fn ownership_is_read_only_when_connected() {
     let account = AccountId::default();
@@ -304,7 +304,7 @@ async fn ownership_is_read_only_when_connected() {
     assert_eq!((b.count(CLICK_JS), asked(&b)), (0, 0));
 }
 
-/// Sans compte, le mode « me prévenir » ne contacte pas Steam.
+/// Without an account, the "notify me" mode does not contact Steam.
 #[tokio::test(start_paused = true)]
 async fn an_account_never_used_opens_no_page() {
     let b = bench();
@@ -326,7 +326,7 @@ async fn a_page_that_changes_after_the_proof_is_not_clicked() {
     let out = b.claim(&game()).await;
     assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
     assert_eq!(b.count(CLICK_JS), 1);
-    // Une réponse perdue compte comme un clic : `owns` conclura.
+    // A lost answer counts as a click: `owns` will conclude.
     let b = bench();
     b.set(CLICK_JS, [Reply::Silence]);
     assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
@@ -369,7 +369,7 @@ fn cart_and_checkout_are_blocked() {
     assert!(SITE.allows_request("https://store.steampowered.com/freelicense/addfreelicense/"));
 }
 
-/// Le prix ne cesse de changer : une lecture qui tombe sur zéro ne prouve rien.
+/// The price never stops changing: a read that happens to find zero proves nothing.
 #[tokio::test(start_paused = true)]
 async fn a_price_that_keeps_changing_is_never_clicked() {
     let b = bench();
@@ -388,13 +388,13 @@ async fn a_price_that_keeps_changing_is_never_clicked() {
     assert_eq!((b.count(CLICK_JS), asked(&b)), (0, 0));
 }
 
-/// Un disque illisible n'est pas une déconnexion.
+/// An unreadable disk is not a logout.
 #[tokio::test(start_paused = true)]
 async fn an_unreadable_profile_is_an_error() {
     let b = bench();
     b.world.lock().unwrap().unreadable = true;
     let account = AccountId::default();
-    let error = StoreError::Internal("dossier du profil illisible");
+    let error = StoreError::Internal("profile folder unreadable");
     assert_eq!(b.shop.session(&account).await, Err(error.clone()));
     assert_eq!(b.shop.owns(&account, &game()).await, Err(error));
     assert_eq!(b.world.lock().unwrap().opened, 0);
@@ -417,15 +417,15 @@ fn a_blocked_address_is_logged_without_anything_private() {
             "https://a.test/*",
         ),
         ("https://a.test/pr%C3%A9nom/x", "https://a.test/*/x"),
-        ("https://nom:secret@a.test/x", "https://a.test/x"),
-        ("pas une adresse", "adresse illisible"),
+        ("https://name:secret@a.test/x", "https://a.test/x"),
+        ("not an address", "unreadable address"),
     ] {
         assert_eq!(place(url), want);
     }
 }
 
-/// Une réponse absente ou inconnue ne change rien : la possession conclura. Un refus affiché est dit.
-/// Dans tous les cas, un seul clic.
+/// A missing or unknown answer changes nothing: ownership will conclude. A refusal on screen is
+/// reported. In every case, a single click.
 #[tokio::test(start_paused = true)]
 async fn only_a_refusal_on_the_answer_page_is_reported() {
     let clicked = || Ok(ClaimOutcome::Clicked);
@@ -434,17 +434,17 @@ async fn only_a_refusal_on_the_answer_page_is_reported() {
     let null = || Reply::Value(json!(null));
     let elsewhere = edit(answer(true), json!({ "added": false }));
     for (name, replies, want) in [
-        ("muette", vec![Reply::Silence], clicked()),
-        ("illisible", vec![null()], clicked()),
-        ("sans refus", vec![Reply::Value(answer(false))], clicked()),
+        ("silent", vec![Reply::Silence], clicked()),
+        ("unreadable", vec![null()], clicked()),
+        ("no refusal", vec![Reply::Value(answer(false))], clicked()),
         (
-            "refus sur une autre page",
+            "refusal on another page",
             vec![Reply::Value(elsewhere)],
             clicked(),
         ),
-        ("refus", vec![Reply::Value(answer(true))], refused()),
+        ("refusal", vec![Reply::Value(answer(true))], refused()),
         (
-            "refus tardif",
+            "late refusal",
             vec![null(), Reply::Value(answer(true))],
             refused(),
         ),

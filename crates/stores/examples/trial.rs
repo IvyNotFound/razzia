@@ -1,11 +1,11 @@
-//! Essai réel, en lecture et en simulation. Ne clique jamais, quel que soit le réglage de
-//! l'application : son garde refuse toujours et ne délivre aucun permis.
+//! Real-world trial, reading and simulating. Never clicks, whatever the application settings: its
+//! guard always refuses and never issues a permit.
 //!
-//! cargo run -p razzia-stores --example essai -- <dossier de profils> <boutique> <action> [référence]
+//! cargo run -p razzia-stores --example trial -- <profiles folder> <store> <action> [reference]
 //!
-//! Actions : login, session, logout, owns, inspect, claim, open.
-//! `login` et `open` affichent une fenêtre : seulement après accord explicite de l'utilisateur.
-//! N'affiche ni compte, ni adresse, ni contenu de page.
+//! Actions: login, session, logout, owns, inspect, claim, open.
+//! `login` and `open` show a window: only with the user's explicit consent.
+//! Prints no account, no address and no page content.
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -16,23 +16,23 @@ use tauri::{
     test::{mock_context, noop_assets},
 };
 
-/// Applique la vraie règle de gratuité, puis refuse dans tous les cas.
+/// Applies the real free-of-charge rule, then refuses in every case.
 struct AlwaysRefuse(Offer);
 
 #[async_trait]
 impl ClaimGuard for AlwaysRefuse {
     async fn authorize_final_click(&self, proof: &FreeProof) -> Result<FinalClickPermit, Refusal> {
-        println!("preuve : {proof:?}");
+        println!("proof: {proof:?}");
         proof
             .verify(&self.0, Utc::now())
             .map_err(Refusal::NotFree)?;
-        println!("preuve acceptée, clic refusé par la simulation");
+        println!("proof accepted, click refused by the dry run");
         Err(Refusal::DryRun)
     }
 
     async fn save_recovery(&self, data: &RecoveryData) -> Result<(), Refusal> {
         let on = data.toggles.iter().filter(|t| t.enabled).count();
-        println!("abonnements : {} relevés, {on} actifs", data.toggles.len());
+        println!("subscriptions: {} read, {on} active", data.toggles.len());
         Ok(())
     }
 }
@@ -43,7 +43,7 @@ fn offer(store: StoreId, args: &[String]) -> Offer {
         id: OfferId::new(store, &product_ref),
         store,
         kind: OfferKind::Game,
-        title: "essai".into(),
+        title: "trial".into(),
         product_ref,
         claim_ref: args.get(1).cloned(),
         page_url: String::new(),
@@ -70,14 +70,14 @@ async fn run(store: &dyn Store, action: &str, rest: &[String]) -> String {
             let guard = AlwaysRefuse(offer.clone());
             format!("{:?}", store.claim(&account, &offer, &guard).await)
         }
-        _ => "action inconnue".into(),
+        _ => "unknown action".into(),
     }
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [root, store, action, rest @ ..] = args.as_slice() else {
-        eprintln!("usage : essai <dossier de profils> <epic|gog|steam> <action> [référence]");
+        eprintln!("usage: trial <profiles folder> <epic|gog|steam> <action> [reference]");
         std::process::exit(2);
     };
     let (root, store) = (PathBuf::from(root), store.clone());
@@ -88,14 +88,14 @@ fn main() {
             tauri::async_runtime::spawn(async move {
                 let stores = razzia_stores::all(&handle, root);
                 let Some(store) = stores.iter().find(|s| s.id().as_str() == store) else {
-                    eprintln!("boutique inconnue");
+                    eprintln!("unknown store");
                     return handle.exit(2);
                 };
                 let start = std::time::Instant::now();
                 let out = run(store.as_ref(), &action, &rest).await;
-                println!("{action} : {out}");
+                println!("{action}: {out}");
                 println!(
-                    "{} ms, fenêtres restantes : {}",
+                    "{} ms, windows left: {}",
                     start.elapsed().as_millis(),
                     handle.webview_windows().len()
                 );
@@ -104,7 +104,7 @@ fn main() {
             Ok(())
         })
         .build(mock_context(noop_assets()))
-        .expect("démarrage de Tauri")
+        .expect("starting Tauri")
         .run(|_, event| {
             if let RunEvent::ExitRequested {
                 api, code: None, ..

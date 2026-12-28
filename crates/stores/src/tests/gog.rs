@@ -38,7 +38,7 @@ fn memoria() -> Offer {
     offer(StoreId::Gog, ID)
 }
 
-/// Tout concorde : le clic est permis.
+/// Everything matches: the click is allowed.
 fn bench() -> Bench<Gog> {
     let b = Bench::new(Gog);
     b.value(SESSION_JS, json!({ "status": 200, "logged": true }));
@@ -73,7 +73,7 @@ async fn a_concordant_giveaway_is_clicked_once_after_saving_the_toggles() {
         serde_json::to_value(&recovery[0].toggles).unwrap(),
         toggles([true, false, false])
     );
-    // Le clic revérifie exactement le bandeau qui a servi de preuve.
+    // The click checks again exactly the banner that served as proof.
     let evals = &b.world.lock().unwrap().evals;
     let click = evals.iter().find(|js| js.contains(CLICK_JS)).unwrap();
     assert!(click.contains(r#""link":["https://www.gog.com/en/game/memoria"]"#));
@@ -99,41 +99,41 @@ async fn without_a_saved_recovery_the_guard_is_not_even_asked() {
     assert_eq!(b.count(CLICK_JS), 0);
 }
 
-/// GOG n'affiche pas de total : un lien de paiement dans le bandeau en tient lieu.
+/// GOG shows no total: a payment link in the banner stands in for one.
 #[tokio::test(start_paused = true)]
 async fn anything_but_the_announced_giveaway_is_refused() {
     let mismatch = FailureReason::ProofMismatch;
     let past = (Utc::now() - TimeDelta::minutes(1)).to_rfc3339();
-    let other = "Giveaway: Claim Autre and don't miss the best GOG offers!";
+    let other = "Giveaway: Claim Other and don't miss the best GOG offers!";
     let cases = [
         ("payant", json!({}), json!({ "payment": true }), mismatch),
         (
-            "mauvais jeu annoncé",
+            "wrong game announced",
             json!({ "id": "7" }),
             json!({}),
             mismatch,
         ),
         (
-            "mauvais jeu affiché",
+            "wrong game displayed",
             json!({}),
-            json!({ "header": [other], "link": ["https://www.gog.com/en/game/autre"] }),
+            json!({ "header": [other], "link": ["https://www.gog.com/en/game/other"] }),
             mismatch,
         ),
         (
-            "mauvais lien",
+            "wrong link",
             json!({}),
-            json!({ "link": ["https://www.gog.com/en/game/autre"] }),
+            json!({ "link": ["https://www.gog.com/en/game/other"] }),
             mismatch,
         ),
-        ("deux cadeaux", json!({ "count": 2 }), json!({}), mismatch),
+        ("two giveaways", json!({ "count": 2 }), json!({}), mismatch),
         (
-            "expirée",
+            "expired",
             json!({ "end": past }),
             json!({}),
             FailureReason::Unavailable,
         ),
         (
-            "aucun cadeau",
+            "no giveaway",
             json!({ "count": 0 }),
             json!({}),
             FailureReason::Unavailable,
@@ -178,7 +178,7 @@ async fn a_changed_or_unreadable_page_stops_before_the_guard() {
         assert!(changed(b.claim(&memoria()).await), "{api}");
         assert_eq!(b.count(CLICK_JS), 0, "{api}");
     }
-    // Sans l'état des abonnements, impossible de les rétablir ensuite.
+    // Without the state of the subscriptions, they could not be restored afterwards.
     let b = bench();
     b.value(TOGGLES_JS, json!([]));
     assert!(changed(b.claim(&memoria()).await));
@@ -227,7 +227,7 @@ async fn an_owned_game_is_left_alone() {
     b.assert_closed();
 }
 
-/// Chaque état de page, pour chaque opération.
+/// Every page state, for every operation.
 #[tokio::test(start_paused = true)]
 async fn blocked_pages_stop_every_operation() {
     let action = StoreError::Action;
@@ -331,23 +331,23 @@ async fn settle_unticks_what_the_claim_ticked_then_reads_again() {
         let untick = evals.iter().find(|js| js.contains(UNTICK_JS)).unwrap();
         assert!(untick.contains(r#"{"key":"bbbbbbbb"}"#));
     }
-    // Rejoué : rien à faire, donc aucun geste.
+    // Replayed: nothing to do, hence no gesture.
     assert_eq!(b.shop.settle(&account, &before(clean)).await, Ok(()));
     assert_eq!(b.count(UNTICK_JS), 1);
 
-    // GOG n'a pas enregistré le retrait.
+    // GOG did not save the change.
     let b = bench();
     b.set(TOGGLES_JS, [now(dirty)]);
     assert_eq!(b.shop.settle(&account, &before(clean)).await, marketing);
 
-    // Le rechargement échoue : la page déjà décochée ne prouve rien.
+    // Reloading fails: the page already unticked proves nothing.
     let b = bench();
     b.world.lock().unwrap().stuck = true;
     b.set(TOGGLES_JS, [now(dirty), now(dirty), now(clean)]);
     let out = b.shop.settle(&account, &before(clean)).await;
     assert_eq!(out, Err(StoreError::Network));
 
-    // Case disparue ou introuvable.
+    // Checkbox gone or not found.
     let b = bench();
     b.value(TOGGLES_JS, json!([{ "key": "aaaaaaaa", "enabled": true }]));
     assert_eq!(b.shop.settle(&account, &before(clean)).await, marketing);
@@ -357,7 +357,7 @@ async fn settle_unticks_what_the_claim_ticked_then_reads_again() {
     assert_eq!(b.shop.settle(&account, &before(clean)).await, marketing);
     b.assert_closed();
 
-    // Rien relevé avant l'ajout : aucune page ouverte.
+    // Nothing read before the claim: no page opened.
     let b = bench();
     let nothing = RecoveryData::default();
     assert_eq!(b.shop.settle(&account, &nothing).await, Ok(()));
@@ -367,10 +367,10 @@ async fn settle_unticks_what_the_claim_ticked_then_reads_again() {
 #[tokio::test(start_paused = true)]
 async fn the_giveaway_is_only_read_in_english() {
     const LANGUAGE: Result<ClaimOutcome, StoreError> = Err(StoreError::StoreChanged {
-        what: "langue de la page GOG, anglais attendu",
+        what: "GOG page language, English expected",
     });
     const HOME: &str = "https://www.gog.com/en/";
-    // Une page étrangère est relue huit fois avant d'être jugée.
+    // A foreign page is read eight times before being judged.
     let foreign = |pages: usize| {
         let mut replies = vec![Reply::Value(json!(["de"])); 8 * pages];
         replies.push(Reply::Value(json!(["en-US"])));
@@ -381,7 +381,7 @@ async fn the_giveaway_is_only_read_in_english() {
     assert_eq!(b.claim(&memoria()).await, Ok(ClaimOutcome::Clicked));
     assert_eq!(b.visited()[1..], [HOME, HOME]);
 
-    // Une seconde page étrangère arrête tout.
+    // A second foreign page stops everything.
     let b = bench();
     b.set(LANG_JS, foreign(2));
     assert_eq!(b.claim(&memoria()).await, LANGUAGE);
@@ -389,7 +389,7 @@ async fn the_giveaway_is_only_read_in_english() {
     assert_eq!(b.count(BANNER_JS) + b.count(CLICK_JS), 0);
     assert!(b.guard.proofs.lock().unwrap().is_empty());
 
-    // La page a changé de langue entre la vérification et le relevé.
+    // The page changed language between the check and the reading.
     let b = bench();
     b.value(BANNER_JS, banner(json!({ "langs": ["de"] })));
     assert_eq!(b.claim(&memoria()).await, LANGUAGE);
@@ -397,7 +397,7 @@ async fn the_giveaway_is_only_read_in_english() {
     assert!(b.guard.proofs.lock().unwrap().is_empty());
 }
 
-/// Décoché, mais la réponse s'est perdue : la relecture tranche, dans les deux sens.
+/// Unticked, but the answer was lost: reading again settles it, both ways.
 #[tokio::test(start_paused = true)]
 async fn an_untick_without_an_answer_is_settled_by_reading_again() {
     let data = RecoveryData {
@@ -407,7 +407,7 @@ async fn an_untick_without_an_answer_is_settled_by_reading_again() {
     for (after, done) in [([true, false, false], true), ([true, true, false], false)] {
         let b = bench();
         let ticked = Reply::Value(toggles([true, true, false]));
-        // Deux relevés identiques avant le geste, puis ceux d'après.
+        // Two identical reads before the gesture, then those after it.
         let replies = [ticked.clone(), ticked, Reply::Value(toggles(after))];
         b.set(TOGGLES_JS, replies);
         b.set(UNTICK_JS, [Reply::Silence]);

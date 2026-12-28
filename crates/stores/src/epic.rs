@@ -1,11 +1,11 @@
-//! Epic : page produit, puis page de commande, en français.
+//! Epic: product page, then order page, both in French.
 //!
-//! La page produit dit si le jeu est offert (et non gratuit en permanence) et si le compte le
-//! possède. La page de commande donne le total et le texte de renonciation au droit de
-//! rétractation, vérifié avant le clic, puis de nouveau dans la fenêtre affichée ensuite.
+//! The product page says whether the game is given away (rather than permanently free) and whether
+//! the account owns it. The order page gives the total and the withdrawal waiver text, which is
+//! checked before the click, then again in the dialog shown afterwards.
 //!
-//! La commande suit la langue du navigateur, pas celle de la page produit. Les deux sont donc
-//! vérifiées, et redemandées en français une fois au plus par le paramètre `lang` du site.
+//! The order follows the browser language, not the product page's. Both are therefore checked, and
+//! requested again in French at most once through the site's own `lang` parameter.
 
 use crate::{
     shop::{Connector, require_session},
@@ -42,28 +42,27 @@ pub(crate) static SITE: Site = Site {
     blocked: &["cart"],
 };
 
-/// Sans langue, comme toute page montrée à l'utilisateur : Epic suit celle du navigateur.
+/// No language, as on every page shown to the user: Epic follows the browser.
 const LOGIN: &str =
     "https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fstore.epicgames.com%2F";
 
 const OWNED: &str = "Dans la bibliothèque";
-/// Libellés d'un produit que le compte ne possède pas.
+/// Labels of a product the account does not own.
 const NOT_OWNED: [&str; 3] = ["Obtenir", "Acheter maintenant", "Précommander"];
 const FINAL_BUTTON: &str = "Ajouter à la bibliothèque";
 const CANCEL: &str = "Annuler";
 const LEARN_MORE: &str = "En savoir plus";
-/// La renonciation s'affiche juste après le clic.
+/// The waiver appears right after the click.
 const WAIVER_WAIT: Duration = Duration::from_secs(12);
-/// Fin de l'attente quand la renonciation est affichée et reconnue. Sur une machine chargée, chaque
-/// lecture prend plusieurs secondes : s'arrêter à [`WAIVER_WAIT`] ferait échouer l'ajout alors qu'il ne
-/// manque qu'un geste.
+/// How long to wait once the waiver is on screen and recognised. On a busy machine each read takes
+/// several seconds: stopping at [`WAIVER_WAIT`] would fail the claim one gesture short.
 const WAIVER_LIMIT: Duration = Duration::from_secs(60);
-/// Temps laissé à l'acceptation pour partir.
+/// Time left for the acceptance to be sent.
 const AFTER_ACCEPT: Duration = Duration::from_secs(8);
 const WAIVER_POLL: Duration = Duration::from_millis(400);
 
-/// Langues annoncées : le document, les données de la page produit et celles de la commande. Cette
-/// dernière n'a pas toujours d'attribut `lang`.
+/// Declared languages: the document, the product page data and the order data. The order does not
+/// always have a `lang` attribute.
 macro_rules! langs {
     () => {
         r#"
@@ -81,15 +80,15 @@ pub(crate) const LANG_JS: &str = concat!(langs!(), "return langs;");
 const PRODUCT_LANGUAGE: Language = Language {
     codes: &["fr"],
     js: LANG_JS,
-    what: "langue de la page produit Epic, français attendu",
+    what: "Epic product page language, French expected",
 };
 const ORDER_LANGUAGE: Language = Language {
     codes: &["fr"],
     js: LANG_JS,
-    what: "langue de la commande Epic, français attendu",
+    what: "Epic order language, French expected",
 };
 
-/// Deux indices indépendants : s'ils se contredisent, la page est en train de changer.
+/// Two independent signs: if they disagree, the page is still changing.
 pub(crate) const SESSION_JS: &str = r#"
 return {
     nav: document.querySelector('egs-navigation')?.getAttribute('isloggedin') ?? null,
@@ -121,7 +120,7 @@ return {
 };"#
 );
 
-/// Bandeau de cookies, à ne jamais confondre avec un texte à accepter.
+/// Cookie banner, never to be mistaken for terms to accept.
 macro_rules! cookies {
     () => {
         r#"
@@ -131,8 +130,8 @@ const buttons = [...document.querySelectorAll('button')].filter(b => shown(b, 4)
     };
 }
 
-/// Rend `asked` tant qu'un bandeau est affiché. Ne fait que refuser, et seulement si un unique
-/// bouton le dit sans ambiguïté.
+/// Returns `asked` while a banner is shown. It only ever refuses, and only when a single button
+/// says so unambiguously.
 pub(crate) const COOKIES_JS: &str = concat!(
     cookies!(),
     r#"
@@ -142,8 +141,8 @@ if (ARGS.refuse && refuse.length === 1) refuse[0].click();
 return { asked, refusable: refuse.length === 1 };"#
 );
 
-/// Titre français de l'offre exacte, dans le catalogue public d'Epic. La page produit garde parfois
-/// le titre d'origine alors que la commande affiche la traduction. Demandé sans cookie.
+/// French title of the exact offer, from Epic's public catalogue. The product page sometimes keeps
+/// the original title while the order shows the translation. Requested without cookies.
 pub(crate) const CATALOG_JS: &str = r#"
 const query = 'query offer($n: String!, $i: String!) { Catalog { catalogOffer(namespace: $n, id: $i, locale: "fr") { id namespace title } } }';
 let r;
@@ -156,13 +155,13 @@ try {
 const found = r.ok ? (await r.json())?.data?.Catalog?.catalogOffer : null;
 return { sandbox: found?.namespace ?? null, offer: found?.id ?? null, title: found?.title ?? null };"#;
 
-/// Relevé de la commande, partagé par la lecture et par la revérification avant le clic.
+/// Reading of the order, shared by the read and by the check made again before the click.
 ///
-/// La règle est inversée : tout chiffre et toute devise affichés doivent être expliqués, sinon la
-/// commande est refusée. Sont expliqués le montant, seul sur sa ligne, et, loin de toute devise :
-/// le titre exact du jeu, une adresse e-mail ou un nom de compte seuls sur leur ligne, l'année
-/// d'une ligne de copyright. Le reste est seulement compté dans `unknown`, par motif : son texte
-/// ne sort pas de la page.
+/// The rule is inverted: every digit and every currency on screen must be explained, or the order
+/// is refused. What counts as explained: the amount, alone on its line; and, away from any
+/// currency, the exact title of the game, an email address or an account name alone on its line,
+/// and the year of a copyright line. Anything else is only counted in `unknown`, by reason: its
+/// text never leaves the page.
 macro_rules! order {
     () => {
         concat!(
@@ -181,26 +180,26 @@ const title = clean(ARGS.title);
 
 const private = /wallet|solde|carte|card|paypal|visa|mastercard|paiement|payment|prélev|débit|récompense|reward|@/i;
 const amount = /^(?:[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*(?:--)?\s?(?:\p{Sc}|[A-Z]{3})|(?:\p{Sc}|[A-Z]{3})\s?[-\u2212]?\d[\d.,\u0020\u00a0\u202f]*)$/u;
-// En lettres, un mot entier seulement : « Europe » n'est pas une devise, « 12euros » en est une.
+// In letters, whole words only: "Europe" is not a currency, "12euros" holds one.
 const money = /\p{Sc}|(?<!\p{L})(?:euros?|dollars?|centimes?|EUR|USD|GBP|CHF|CAD|AUD|NZD|PLN|SEK|NOK|DKK|CZK|HUF|RON|BGN|TRY|JPY|CNY|KRW|BRL|MXN|kr|zł|kč|ft|lei|лв)(?!\p{L})/iu;
 const priced = new RegExp(`\\p{Sc}|\\p{N}\\s*(?:${money.source})|(?:${money.source})\\s*\\p{N}|\\d[.,]\\d`, 'iu');
-// *Euro Truck Simulator 2* contient une devise, mais aucun montant.
+// *Euro Truck Simulator 2* holds a currency, but no amount.
 const isTitle = s => s === title && !priced.test(s);
 const wording = /^(?:sous|total|prix|montant|reste|pay|paiement|somme|solde|carte|livraison|abonnement|frais|taxe|tva|remise|achat|facture|commande|mensu|annu|price|amount|due|fee|tax|sub)/i;
 const account = /^\p{L}{4,}[\p{L}\p{N}_-]*$/u;
 const email = /^[a-z0-9][a-z0-9._+-]*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
 const copyright = /^(?:copyright\s*)?©\s*(?:19|20)\d\d(?:\s*[-–]\s*(?:19|20)\d\d)?(?![\p{N}.]|,\p{N})\P{N}*$/iu;
-// Une ligne faite de plusieurs éléments collés n'est pas un nom : `Sous-total` et `12` se
-// lisent « Sous-total12 ». Chaque texte de la page est donc aussi relevé séparément, sans tenir
-// compte de la casse : la ligne est lue telle que le style l'affiche.
+// A line made of several glued elements is not a name: `Sous-total` and `12` read as
+// "Sous-total12". Every text of the page is therefore also collected separately, ignoring case:
+// the line is read as the style displays it.
 const alone = new Set();
 for (const root of roots) {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) alone.add(clean(walk.currentNode.data).toLowerCase());
 }
 const near = (i, test) => [lines[i - 1], lines[i + 1]].some(l => l !== undefined && test(l));
-// Seule exception à `TRY`, la livre turque : le bouton « TRY AGAIN » de la vraie page. Écrit une
-// fois de plus que de boutons, le texte vient d'ailleurs et redevient une devise.
+// The only exception to `TRY`, the Turkish lira: the real page's "TRY AGAIN" button. Written once
+// more than there are buttons, the text comes from elsewhere and is a currency again.
 const RETRY = 'TRY AGAIN';
 const retries = every.filter(e => e.localName === 'button' && text(e) === RETRY && shown(e, 0)).length;
 const onlyRetries = page.split(RETRY).length - 1 === retries;
@@ -214,29 +213,29 @@ const known = (line, i) => {
     return copyright.test(line) || (alone.has(line.toLowerCase()) && (email.test(line) || (account.test(line) && !wording.test(line))));
 };
 
-// Mention légale qui engage l'utilisateur (âge, CLUF). Son texte est rendu entier, pour être
-// comparé mot pour mot ; son nombre n'est toléré ici que parce que cette comparaison est exigée.
+// Legal notice that binds the user (age, EULA). Its text is returned in full, to be compared word
+// for word; its number is only tolerated here because that comparison is required.
 const isNotice = line => line.length >= 60 && /\bans\b|\bâge|CLUF|licence|affirm|certif/i.test(line);
 const notices = lines.filter(isNotice).map(line =>
     every.some(e => clean(e.innerText ?? '') === line && shown(e, 0)) ? line.slice(0, 2000) : '');
 
-// Raison d'un refus pour le journal : balise, forme et condition manquante, jamais le texte. Le mot
-// d'une devise vient de la liste ci-dessus.
-const tag = e => !e ? '?' : e.localName.includes('-') ? 'composant' : e.localName;
+// Reason of a refusal for the log: tag, shape and missing condition, never the text. The word of a
+// currency comes from the list above.
+const tag = e => !e ? '?' : e.localName.includes('-') ? 'component' : e.localName;
 const why = (line, i) => {
-    const from = `texte <${tag(every.findLast(e => clean(e.innerText ?? '') === line))}>`;
+    const from = `text <${tag(every.findLast(e => clean(e.innerText ?? '') === line))}>`;
     const coin = money.exec(line);
-    if (coin) return `${from} devise ${coin[0].toLowerCase()}`;
-    if (!account.test(line) && !email.test(line)) return `${from} nombre`;
-    const lack = wording.test(line) || wording.test(lines[i - 1] ?? '') ? 'libellé'
-        : near(i, l => money.test(l)) ? 'devise voisine' : 'plusieurs textes';
-    return `${from} nom, ${lack}`;
+    if (coin) return `${from} currency ${coin[0].toLowerCase()}`;
+    if (!account.test(line) && !email.test(line)) return `${from} number`;
+    const lack = wording.test(line) || wording.test(lines[i - 1] ?? '') ? 'label'
+        : near(i, l => money.test(l)) ? 'nearby currency' : 'several texts';
+    return `${from} name, ${lack}`;
 };
 
 const amounts = [];
-// Des nombres par motif, sans contenu : de quoi comprendre un refus sans lire la page.
+// Numbers by reason, without content: enough to understand a refusal without reading the page.
 const unknown = {};
-// `samples` ne sort pas : seul le relevé de diagnostic s'en sert, après masquage.
+// `samples` never leaves: only the diagnostic probe uses it, once masked.
 const samples = [];
 const odd = (why, sample = '') => { unknown[why] = (unknown[why] ?? 0) + 1; samples.push([why, sample]); };
 if (/[\p{Cf}\p{Co}\p{Cn}]/u.test(page)) odd('invisible');
@@ -249,8 +248,8 @@ lines.forEach((line, i) => {
 });
 
 const opaque = e => {
-    // Un composant fermé ne se laisse pas lire. Un élément ordinaire affiche ce qu'on y met ;
-    // l'hôte d'un composant, non. L'ajout est retiré dans le même tour, sans être affiché.
+    // A closed component cannot be read. An ordinary element displays what is put in it; the host
+    // of a component does not. The addition is removed in the same turn, without being displayed.
     if (e.shadowRoot || !shown(e, 0)) return false;
     if (e.localName.includes('-')) return e.matches(':defined');
     if (!/^(?:article|aside|blockquote|div|footer|h[1-6]|header|main|nav|p|section|span)$/.test(e.localName) || clean(e.innerText)) return false;
@@ -264,17 +263,17 @@ const opaque = e => {
 };
 for (const e of every) {
     const style = getComputedStyle(e);
-    if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd(`texte barré <${tag(e)}>`, e.textContent);
+    if (style.textDecorationLine.includes('line-through') && shown(e, 0) && digit.test(e.textContent)) odd(`struck text <${tag(e)}>`, e.textContent);
     for (const side of ['::before', '::after', '::marker']) {
         const content = getComputedStyle(e, side).content;
         if (/counter|attr\(/.test(content) || digit.test(content.replace(/^url\(.*\)$/, '')) || money.test(content)) odd(`css ${side} <${tag(e)}>`, content);
     }
     if (e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select') && shown(e, 0)
-        && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd(`champ <${tag(e)}>`, e.value || e.placeholder);
-    if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd(`replié <${tag(e)}>`, e.textContent);
-    if (e.localName === 'img' && money.test(e.alt) && !isTitle(clean(e.alt))) odd('attribut alt <img>', e.alt);
-    if (e.localName === 'canvas' && shown(e, 0)) odd('dessin <canvas>');
-    if (opaque(e)) odd(`fermé <${tag(e)}>`);
+        && (digit.test(e.value ?? '') || digit.test(e.placeholder ?? ''))) odd(`field <${tag(e)}>`, e.value || e.placeholder);
+    if (e.localName === 'details' && !e.open && (digit.test(e.textContent) || money.test(e.textContent))) odd(`collapsed <${tag(e)}>`, e.textContent);
+    if (e.localName === 'img' && money.test(e.alt) && !isTitle(clean(e.alt))) odd('alt attribute <img>', e.alt);
+    if (e.localName === 'canvas' && shown(e, 0)) odd('drawing <canvas>');
+    if (opaque(e)) odd(`closed <${tag(e)}>`);
 }
 
 const finals = [...document.querySelectorAll('button')].filter(b => text(b) === ARGS.button);
@@ -299,17 +298,17 @@ const order = {
 
 pub(crate) const ORDER_JS: &str = concat!(order!(), "return order;");
 
-/// Relevé de diagnostic pour `examples/releve-epic.js` : le script ci-dessus, répété pendant huit
-/// secondes, avec la forme masquée de chaque ligne. Ne clique pas.
+/// Diagnostic probe for `examples/probe-epic.js`: the script above, repeated for eight seconds,
+/// with the masked shape of every line. Never clicks.
 #[cfg(test)]
 pub(crate) fn diagnostic_js() -> String {
     [
-        r#"// Généré depuis `src/epic.rs`, ne pas modifier : RAZZIA_RELEVE=1 cargo test -p razzia-stores releve
-// Relevé de la page de commande Epic, en lecture seule. Aucun clic.
+        r#"// Generated from `src/epic.rs`, do not edit: RAZZIA_PROBE=1 cargo test -p razzia-stores probe
+// Probe of the Epic order page, read-only. No click.
 //
-// Corps de fonction asynchrone, à exécuter sur store.epicgames.com/purchase. Rend chaque état
-// différent de la page, avec son heure en millisecondes. Les textes sont masqués : lettres en x ou
-// X, chiffres en 9 (0 reste 0), e-mails retirés. Ajouter le titre français du jeu s'il manque.
+// Asynchronous function body, to be run on store.epicgames.com/purchase. Returns every distinct
+// state of the page, with its time in milliseconds. Texts are masked: letters as x or X, digits as
+// 9 (0 stays 0), email addresses removed. Add the French title of the game if it is missing.
 const TITLES = ['Bunnyhop', 'Together After Dark', 'Wondering Heart', 'Messager des morts', 'Pinlody Midnight Gold'];
 "#,
         crate::tab::TOOLS,
@@ -319,15 +318,15 @@ const TITLES = ['Bunnyhop', 'Together After Dark', 'Wondering Heart', 'Messager 
     .replace(/[1-9]/g, '9')
     .replace(/[^\P{N}0-9]/gu, 'N')
     .replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, c => '<U+' + c.codePointAt(0).toString(16) + '>')
-    .replace(/@/g, '<e-mail>');
-// Même calcul que `proof::fingerprint`.
+    .replace(/@/g, '<email>');
+// Same computation as `proof::fingerprint`.
 const fnv = s => new TextEncoder().encode(s).reduce((h, b) => BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n), 0xcbf29ce484222325n).toString(16).padStart(16, '0');
 const look = ARGS => {
 "#,
         order!(),
         r#"
 return {
-    order: { ...order, offers: order.offers.length, notices: order.notices.map(n => ({ caracteres: [...n].length, empreinte: fnv(n), forme: mask(n) })) },
+    order: { ...order, offers: order.offers.length, notices: order.notices.map(n => ({ length: [...n].length, fingerprint: fnv(n), form: mask(n) })) },
     unexplained: samples.map(([rule, sample]) => {
         const i = lines.indexOf(sample);
         const e = every.findLast(e => clean(e.innerText ?? '') === sample);
@@ -346,12 +345,12 @@ const start = performance.now();
 while (performance.now() - start < 8000) {
     const title = TITLES.find(t => document.body.innerText.split('\n').some(l => l.trim() === t)) ?? '';
     let state;
-    try { state = { titre: TITLES.indexOf(title), ...look({ title, button: 'Ajouter à la bibliothèque' }) }; }
-    catch (e) { state = { erreur: e.name }; }
+    try { state = { title: TITLES.indexOf(title), ...look({ title, button: 'Ajouter à la bibliothèque' }) }; }
+    catch (e) { state = { error: e.name }; }
     if (JSON.stringify(state) !== JSON.stringify(states.at(-1)?.state)) states.push({ ms: Math.round(performance.now() - start), state });
     await new Promise(r => setTimeout(r, 400));
 }
-return { largeur: innerWidth, hauteur: innerHeight, langue: document.documentElement.lang, visibilite: document.visibilityState, depuis: Math.round(start), etats: states };
+return { width: innerWidth, height: innerHeight, language: document.documentElement.lang, visibility: document.visibilityState, since: Math.round(start), states };
 "#,
     ]
     .concat()
@@ -365,7 +364,7 @@ finals[0].click();
 return true;"#
 );
 
-/// Textes de la page, présents dans ses scripts avant même le clic.
+/// Page texts, present in its scripts even before the click.
 pub(crate) const WAIVER_JS: &str = r#"
 const found = {};
 for (const script of document.scripts) {
@@ -376,8 +375,8 @@ for (const script of document.scripts) {
 }
 return { title: found.title ?? null, content: found.content ?? null };"#;
 
-/// Fenêtre affichée après le clic : la plus petite zone visible qui contient un bouton
-/// d'acceptation et un titre. Le bandeau de cookies n'en est pas une.
+/// Dialog shown after the click: the smallest visible area holding both an accept button and a
+/// heading. The cookie banner is not one.
 macro_rules! dialog {
     () => {
         concat!(
@@ -413,8 +412,9 @@ accepts[0].click();
 return true;"#
 );
 
-/// Nombre de messages de fin affichés, chacun seul sur sa ligne. Un mot trouvé dans une phrase ne
-/// compte pas, et un message déjà présent avant le clic non plus : c'est à l'appelant de comparer.
+/// Number of completion messages on screen, each alone on its line. A word found inside a sentence
+/// does not count, nor does a message already there before the click: comparing is up to the
+/// caller.
 pub(crate) const DONE_JS: &str = r#"
 const ends = ['Merci', 'Merci !', 'Merci pour votre commande', 'Merci pour votre commande !', 'Merci pour votre achat', 'Merci pour votre achat !', 'Ajouté à votre bibliothèque'];
 return document.body.innerText.split('\n').filter(l => ends.includes(l.replace(/\s+/g, ' ').trim())).length;"#;
@@ -449,7 +449,7 @@ pub(crate) struct Product {
     buttons: Vec<String>,
 }
 
-/// Une période de vente. La page annonce celle en cours et les suivantes.
+/// A sales period. The page announces the current one and the next ones.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 struct Period {
     kind: Option<String>,
@@ -472,7 +472,7 @@ struct Listed {
 }
 
 impl Listed {
-    /// Seulement si la réponse porte sur l'offre demandée.
+    /// Only if the answer is about the requested offer.
     fn title_of(&self, sandbox: &str, offer: &str) -> Option<String> {
         let same = self.sandbox.as_deref() == Some(sandbox) && self.offer.as_deref() == Some(offer);
         let title = self.title.as_deref().filter(|_| same)?;
@@ -481,7 +481,7 @@ impl Listed {
     }
 }
 
-/// Ce que la page produit établit pour un jeu offert.
+/// What the product page establishes about a game given away.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Gift {
     title: String,
@@ -501,7 +501,7 @@ fn is_slug(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// « 13,49 € » en centimes. `None` au moindre doute.
+/// "13,49 €" in cents. `None` at the slightest doubt.
 fn cents(raw: &str) -> Option<u32> {
     let text: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
     let (whole, cents) = text.strip_suffix('€')?.split_once(',')?;
@@ -520,7 +520,7 @@ fn cover(raw: &str) -> Option<String> {
 }
 
 impl Product {
-    /// La page a fini de se remplir.
+    /// The page has finished filling in.
     fn complete(&self) -> bool {
         self.missing || (self.title.is_some() && self.buttons.len() == 1)
     }
@@ -530,23 +530,23 @@ impl Product {
             [label] if label == OWNED => Ok(true),
             [label] if NOT_OWNED.contains(&label.as_str()) => Ok(false),
             _ => Err(StoreError::StoreChanged {
-                what: "bouton du produit en français",
+                what: "product button in French",
             }),
         }
     }
 
-    /// Offert pour toujours à qui le prend maintenant, et payant le reste du temps.
+    /// Kept forever by whoever takes it now, and paid for the rest of the time.
     fn gift(&self, now: DateTime<Utc>) -> Result<Gift, FailureReason> {
         let (kept, changed) = (FailureReason::NotFreeToKeep, FailureReason::StoreChanged);
         if self.missing {
             return Err(FailureReason::Unavailable);
         }
-        // Une édition contient le jeu ; un DLC ou un lot, pas forcément.
+        // An edition contains the game; a DLC or a bundle may not.
         if !matches!(self.offer_type.as_deref(), Some("BASE_GAME" | "EDITION")) {
             return Err(kept);
         }
         let started = |p: &&Period| p.since.is_some_and(|since| since <= now);
-        // Horloge locale en retard : la première période est celle en cours.
+        // Local clock running late: the first period is the current one.
         let current = self
             .timeline
             .iter()
@@ -559,7 +559,7 @@ impl Product {
         if current.price.as_deref() != Some("CLAIM") || current.raw != Some(0) {
             return Err(FailureReason::TotalNotZero);
         }
-        // Sans prix barré, le jeu est gratuit en permanence.
+        // Without a struck-out price, the game is permanently free.
         let original = current.original.as_deref().ok_or(kept)?;
         let end = current.end.ok_or(kept)?;
         if end <= now {
@@ -599,30 +599,30 @@ impl Product {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Order {
-    /// Revérifiées au moment du clic, comme tout le relevé.
+    /// Checked again at click time, like the whole reading.
     langs: Vec<String>,
     offers: Vec<String>,
     titled: bool,
-    /// Montants seuls sur leur ligne.
+    /// Amounts alone on their line.
     amounts: Vec<String>,
-    /// Ce que rien n'explique, compté par motif. Jamais lu.
+    /// What nothing explains, counted by reason. Never read.
     unknown: BTreeMap<String, u32>,
-    /// Mentions légales affichées, texte entier. Jamais journalisées.
+    /// Legal notices on screen, full text. Never logged.
     notices: Vec<String>,
-    /// Cadres affichés, dont le contenu ne peut pas être lu. Le captcha connu n'en fait pas partie.
+    /// Frames on screen, whose content cannot be read. The known captcha is not one of them.
     frames: u32,
     buttons: u32,
     enabled: bool,
     boxes: u32,
-    /// Boutons d'un bandeau de cookies encore affiché.
+    /// Buttons of a cookie banner still on screen.
     cookies: u32,
-    /// Boutons « accepter » déjà affichés avant le clic, hors cookies.
+    /// "Accept" buttons already on screen before the click, cookies aside.
     asks: u32,
 }
 
 impl Order {
-    /// Texte brut à soumettre au garde : l'unique montant d'une page où tout est expliqué. Un
-    /// montant non nul est rendu dans tous les cas, pour que le refus dise pourquoi.
+    /// Raw text to submit to the guard: the only amount of a page where everything is explained. A
+    /// non-zero amount is always returned, so that the refusal says why.
     pub fn total(&self) -> Option<String> {
         if let Some(due) = self.amounts.iter().find(|a| !is_exactly_zero(a)) {
             return Some(due.clone());
@@ -631,9 +631,9 @@ impl Order {
             [only] if self.unknown.is_empty() && self.frames == 0 => Some(only.clone()),
             amounts => {
                 tracing::warn!(
-                    montants = amounts.len(),
-                    cadres = self.frames,
-                    "commande Epic refusée, non expliqué : {:?}",
+                    amounts = amounts.len(),
+                    frames = self.frames,
+                    "Epic order refused, unexplained: {:?}",
                     self.unknown
                 );
                 None
@@ -663,7 +663,7 @@ impl Waiver {
     }
 }
 
-/// Retire le balisage et le lien « En savoir plus », qui ne font pas partie du texte accepté.
+/// Strips the markup and the "En savoir plus" link, which are not part of the accepted text.
 fn without_link(content: &str) -> String {
     let mut text = String::new();
     let mut inside = false;
@@ -690,29 +690,29 @@ pub(crate) struct Dialog {
 #[derive(Deserialize)]
 struct DialogReply {
     dialog: Option<Dialog>,
-    /// Fenêtres affichées, même sans bouton d'acceptation.
+    /// Dialogs on screen, even without an accept button.
     windows: u32,
 }
 
 impl Dialog {
-    /// Description pour le journal : des nombres, jamais un texte de la page.
+    /// Description for the log: numbers, never any page text.
     fn shape(&self) -> String {
         format!(
-            "{} boutons dont {} d'acceptation, {} cases, {} titres, {} lignes, renonciation {}",
+            "{} buttons including {} to accept, {} boxes, {} headings, {} lines, waiver {}",
             self.buttons.len(),
             self.accepts,
             self.boxes,
             self.titles,
             self.text.lines().filter(|l| !l.trim().is_empty()).count(),
             if self.is_waiver() {
-                "reconnue"
+                "recognised"
             } else {
-                "non reconnue"
+                "not recognised"
             }
         )
     }
 
-    /// La fenêtre ne contient que la renonciation : un titre, le texte, deux boutons.
+    /// The dialog holds the waiver and nothing else: a heading, the text, two buttons.
     fn is_waiver(&self) -> bool {
         let accept = |b: &str| matches!(b, "J'accepte" | "J’accepte");
         let known = match self.buttons.as_slice() {
@@ -736,20 +736,20 @@ impl Dialog {
     }
 }
 
-/// Demande la page en français, sans toucher au compte ni au navigateur.
+/// Requests the page in French, without touching the account or the browser.
 fn in_french(mut page: Url) -> Url {
     page.query_pairs_mut().append_pair("lang", "fr");
     page
 }
 
 fn url(raw: &'static str) -> Url {
-    Url::parse(raw).expect("adresse constante")
+    Url::parse(raw).expect("constant address")
 }
 
-/// Le site est un paramètre pour que les tests jouent le parcours entier sur des pages locales.
+/// The site is a parameter so that tests can run the whole path on local pages.
 pub(crate) struct Epic {
     pub site: &'static Site,
-    /// Seule mention légale sous laquelle cliquer est permis.
+    /// The only legal notice under which clicking is allowed.
     pub is_notice: fn(&str) -> bool,
 }
 
@@ -763,17 +763,17 @@ impl Epic {
 
     fn page(&self, path: &str) -> Url {
         let mut page = url("https://store.epicgames.com/");
-        page.set_host(Some(self.site.host)).expect("hôte constant");
+        page.set_host(Some(self.site.host)).expect("constant host");
         page.set_path(path);
         page
     }
 
-    /// `prefix` vaut `/fr` pour lire la page, rien pour la montrer à l'utilisateur.
+    /// `prefix` is `/fr` to read the page, empty to show it to the user.
     fn product_url(&self, prefix: &str, offer: &Offer) -> Result<Url, StoreError> {
         if is_slug(&offer.product_ref) {
             Ok(self.page(&format!("{prefix}/p/{}", offer.product_ref)))
         } else {
-            Err(StoreError::Internal("référence Epic invalide"))
+            Err(StoreError::Internal("invalid Epic reference"))
         }
     }
 
@@ -784,16 +784,16 @@ impl Epic {
         page
     }
 
-    /// La page doit être celle du jeu demandé : un bouton ne vaut que pour son jeu.
+    /// The page must be the requested game's: a button only counts for its own game.
     async fn product(&self, tab: &Tab, offer: &Offer) -> Result<Product, StoreError> {
         let again = in_french(self.product_url("", offer)?);
         if tab.require_language(&PRODUCT_LANGUAGE, again).await? {
-            // Page neuve : ses boutons ne valent qu'une fois la session relue.
+            // New page: its buttons only count once the session has been read again.
             require_session(self, tab).await?;
         }
         let product: Product = tab
             .read_steady(
-                "page produit Epic",
+                "Epic product page",
                 Value::Null,
                 PRODUCT_JS,
                 Product::complete,
@@ -804,20 +804,20 @@ impl Epic {
             Ok(product)
         } else {
             Err(StoreError::StoreChanged {
-                what: "page d'un autre jeu",
+                what: "page of another game",
             })
         }
     }
 
-    /// Titre que la commande affichera. À demander depuis la page produit. Sans réponse utilisable,
-    /// celui de la page produit reste exigé : rien n'est assoupli.
+    /// Title the order will show. To be requested from the product page. Without a usable answer,
+    /// the product page's title is still required: nothing is relaxed.
     async fn title(&self, tab: &Tab, gift: &Gift) -> Result<String, StoreError> {
         let Some((sandbox, offer)) = gift.claim_ref.split_once('-') else {
             return Ok(gift.title.clone());
         };
         let args = json!({ "sandbox": sandbox, "offer": offer });
         let listed = tab
-            .fetch::<Listed>("catalogue Epic", args, CATALOG_JS)
+            .fetch::<Listed>("Epic catalogue", args, CATALOG_JS)
             .await;
         let title = match listed {
             Err(e @ StoreError::Action(_)) => return Err(e),
@@ -825,18 +825,18 @@ impl Epic {
             Ok(listed) => listed.title_of(sandbox, offer),
         };
         if title.is_none() {
-            tracing::warn!("titre français Epic introuvable, titre de la page produit gardé");
+            tracing::warn!("French Epic title not found, product page title kept");
         }
         Ok(title.unwrap_or_else(|| gift.title.clone()))
     }
 
-    /// Relevé d'une page stable, sans bandeau de cookies. Il peut s'afficher en retard : dans ce
-    /// cas, un second et dernier essai.
+    /// Reading of a settled page, with no cookie banner. The banner may show up late: in that case,
+    /// a second and last attempt.
     async fn order(&self, tab: &Tab, args: &Value) -> Result<Order, StoreError> {
         for _ in 0..2 {
             self.clear_cookies(tab).await?;
             let order: Order = tab
-                .read_steady("bouton de commande", args.clone(), ORDER_JS, |o: &Order| {
+                .read_steady("order button", args.clone(), ORDER_JS, |o: &Order| {
                     o.cookies != 0 || (o.enabled && !o.amounts.is_empty())
                 })
                 .await?;
@@ -845,13 +845,13 @@ impl Epic {
             }
         }
         Err(StoreError::StoreChanged {
-            what: "bandeau de cookies",
+            what: "cookie banner",
         })
     }
 
-    /// Écarte le bandeau de cookies en refusant, jamais en acceptant.
+    /// Dismisses the cookie banner by refusing, never by accepting.
     pub async fn clear_cookies(&self, tab: &Tab) -> Result<(), StoreError> {
-        let what = "bandeau de cookies";
+        let what = "cookie banner";
         let look = |refuse| (json!({ "refuse": refuse }), COOKIES_JS);
         let (args, js) = look(false);
         let seen: Cookies = tab.read(what, args, js, |_| true).await?;
@@ -868,13 +868,13 @@ impl Epic {
         Ok(())
     }
 
-    /// Après le clic : accepter la renonciation si c'est bien elle, et elle seule. `before` compte
-    /// les messages de fin déjà affichés avant le clic. Sans message nouveau et exact, attendre la
-    /// renonciation jusqu'au bout.
+    /// After the click: accept the waiver if it is the waiver, and nothing else. `before` counts
+    /// the completion messages already on screen before the click. Without a new, exact message,
+    /// wait for the waiver until the end.
     async fn finish(&self, tab: &Tab, clicked: &Clicked, before: u32) -> Result<(), StoreError> {
         let start = Instant::now();
         let mut windows = 0;
-        // Dernière fenêtre d'acceptation vue, encore affichée et non acceptée.
+        // Last acceptance dialog seen, still on screen and not accepted.
         let mut waiting: Option<Dialog> = None;
         loop {
             let known = waiting.as_ref().is_some_and(Dialog::is_waiver);
@@ -890,13 +890,13 @@ impl Epic {
             let Some(dialog) = reply.dialog else {
                 waiting = None;
                 if finished(tab, clicked, before).await? {
-                    tracing::info!("commande Epic terminée sans renonciation");
+                    tracing::info!("Epic order finished without a waiver");
                     return Ok(());
                 }
                 continue;
             };
-            // Une page lente affiche sa fenêtre par morceaux : elle n'est jugée étrangère qu'au bout
-            // de l'attente, et n'est acceptée que complète et inchangée.
+            // A slow page draws its dialog piece by piece: it is only judged foreign once the wait
+            // is over, and only accepted when complete and unchanged.
             let known = dialog.is_waiver() && waiting.as_ref() == Some(&dialog);
             if !known {
                 waiting = Some(dialog);
@@ -906,9 +906,11 @@ impl Epic {
             let args = json!({ "dialog": dialog });
             match tab.accept(clicked, args, ACCEPT_JS).await? {
                 Gesture::Refused => continue,
-                Gesture::Done => tracing::info!("renonciation Epic acceptée : {shape}"),
+                Gesture::Done => tracing::info!("Epic waiver accepted: {shape}"),
                 Gesture::Unanswered => {
-                    tracing::warn!("renonciation Epic sans réponse, possession à relire : {shape}");
+                    tracing::warn!(
+                        "Epic waiver without an answer, ownership to be read again: {shape}"
+                    );
                 }
             }
             let until = Instant::now() + AFTER_ACCEPT;
@@ -918,10 +920,10 @@ impl Epic {
             return Ok(());
         }
         if let Some(dialog) = waiting {
-            tracing::warn!("fenêtre Epic non acceptée : {}", dialog.shape());
+            tracing::warn!("Epic dialog not accepted: {}", dialog.shape());
             return Err(StoreError::Action(ActionReason::AcceptTerms));
         }
-        tracing::warn!("aucune renonciation Epic après le clic, {windows} autres fenêtres");
+        tracing::warn!("no Epic waiver after the click, {windows} other dialogs");
         Ok(())
     }
 }
@@ -970,7 +972,7 @@ impl Connector for Epic {
     }
 
     async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
-        let what = "session Epic";
+        let what = "Epic session";
         tab.read(what, Value::Null, SESSION_JS, |s: &Session| {
             s.status().is_some()
         })
@@ -982,7 +984,7 @@ impl Connector for Epic {
     async fn owns(&self, tab: &Tab, offer: &Offer) -> Result<Ownership, StoreError> {
         require_session(self, tab).await?;
         let product = self.product(tab, offer).await?;
-        // Une page retirée de la vente ne dit rien de la possession.
+        // A page withdrawn from sale says nothing about ownership.
         Ok(if product.owned()? {
             Ownership::Owned
         } else {
@@ -997,7 +999,7 @@ impl Connector for Epic {
             Ok(gift) => gift,
             Err(FailureReason::StoreChanged) => {
                 return Err(StoreError::StoreChanged {
-                    what: "offre de la page produit",
+                    what: "product page offer",
                 });
             }
             Err(reason) => return Ok(Confirmation::Rejected(reason)),
@@ -1038,7 +1040,7 @@ impl Connector for Epic {
         let title = self.title(tab, &gift).await?;
         let page = self.order_url(&gift.claim_ref);
         tab.goto(page.clone()).await?;
-        // Avant le bandeau de cookies, dont les textes dépendent aussi de la langue.
+        // Before the cookie banner, whose texts also depend on the language.
         tab.require_language(&ORDER_LANGUAGE, in_french(page))
             .await?;
         let args = json!({ "title": title, "button": FINAL_BUTTON });
@@ -1047,53 +1049,53 @@ impl Connector for Epic {
         let same_offer = order.offers == [format!("1-{}", gift.claim_ref)];
         if !same_offer || !order.titled {
             tracing::warn!(
-                offre = same_offer,
-                titre = order.titled,
-                "commande Epic d'un autre jeu"
+                offer = same_offer,
+                title = order.titled,
+                "Epic order for another game"
             );
             return refuse(FailureReason::ProofMismatch);
         }
-        // Une case à cocher est un consentement que personne n'a validé.
+        // A checkbox is a consent nobody has given.
         let terms = StoreError::Action(ActionReason::AcceptTerms);
         if order.boxes != 0 || order.asks != 0 {
             tracing::warn!(
-                cases = order.boxes,
-                boutons = order.asks,
-                "commande Epic avec un texte à accepter"
+                boxes = order.boxes,
+                buttons = order.asks,
+                "Epic order with a text to accept"
             );
             return Err(terms);
         }
-        // Cliquer vaut acceptation de cette mention. `CLICK_JS` la revérifie avec tout le relevé.
+        // Clicking means accepting this notice. `CLICK_JS` checks it again with the whole reading.
         match order.notices.as_slice() {
             [] => {
                 return Err(StoreError::StoreChanged {
-                    what: "mention légale de la commande",
+                    what: "legal notice of the order",
                 });
             }
             [notice] if (self.is_notice)(notice) => {}
             other => {
                 tracing::warn!(
-                    mentions = other.len(),
-                    caracteres = other.iter().map(|n| n.chars().count()).sum::<usize>(),
-                    "mention légale Epic non reconnue"
+                    notices = other.len(),
+                    characters = other.iter().map(|n| n.chars().count()).sum::<usize>(),
+                    "Epic legal notice not recognised"
                 );
                 return Err(terms);
             }
         }
         let waiver: Waiver = tab
-            .read("texte de renonciation", Value::Null, WAIVER_JS, |_| true)
+            .read("waiver text", Value::Null, WAIVER_JS, |_| true)
             .await?;
         if !waiver.recognised() {
             tracing::warn!(
-                titre = waiver.title.is_some(),
-                texte = waiver.content.is_some(),
-                "renonciation Epic non reconnue avant le clic"
+                title = waiver.title.is_some(),
+                text = waiver.content.is_some(),
+                "Epic waiver not recognised before the click"
             );
             return Err(terms);
         }
 
         let before: u32 = tab
-            .read("page de commande", Value::Null, DONE_JS, |_| true)
+            .read("order page", Value::Null, DONE_JS, |_| true)
             .await?;
 
         let proof = FreeProof::Total { raw: order.total() };
@@ -1109,7 +1111,7 @@ impl Connector for Epic {
     }
 }
 
-/// Pour les tests qui lisent la fenêtre dans un vrai document.
+/// For the tests that read the dialog in a real document.
 #[cfg(test)]
 fn dialog_of(reply: &Value) -> Option<Dialog> {
     serde_json::from_value::<DialogReply>(reply.clone())
