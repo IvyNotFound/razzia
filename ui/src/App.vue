@@ -27,13 +27,17 @@ watch(
 );
 
 const page = ref<HTMLElement>();
+/** Au début de l'écran : sous le volet quand la fenêtre est trop étroite pour les mettre côte à côte. */
+function toTop(screen: HTMLElement | undefined): void {
+  if (page.value && screen) page.value.scrollTo(0, page.value.scrollTop + screen.getBoundingClientRect().top - page.value.getBoundingClientRect().top);
+}
 const main = ref<HTMLElement>();
 watch(route, async (name) => {
   app.problem = null;
   app.tour = false;
   if (name === "historique") void loadHistory();
   await nextTick();
-  page.value?.scrollTo(0, 0);
+  toTop(main.value);
   main.value?.focus({ preventScroll: true });
 });
 
@@ -49,7 +53,7 @@ watch(game, async (id, before) => {
   }
   await nextTick();
   if (id) {
-    page.value?.scrollTo(0, 0);
+    toTop(sheet.value);
     sheet.value?.focus({ preventScroll: true });
   } else if (before && origin === route.value) {
     page.value?.scrollTo(0, kept);

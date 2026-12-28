@@ -2,16 +2,23 @@
 import { computed } from "vue";
 import type { AppSnapshot } from "../contract/contract";
 import { t } from "../i18n";
+import Icon from "../lib/Icon.vue";
 import { useSettings } from "../lib/settings";
 import { STORE_IDS, STORES } from "../lib/text";
 import EpicConsent from "../parts/EpicConsent.vue";
 import LanguagePicker from "../parts/LanguagePicker.vue";
+import SteamOptions from "../parts/SteamOptions.vue";
+import StoreLogo from "../parts/StoreLogo.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import { app } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
 const { draft, outcome, save } = useSettings(() => props.snapshot);
+
+/** Mention demandée telle quelle par Valve pour l'usage du logo Steam. */
+const VALVE =
+  "©2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.";
 
 const INTERVALS = [60, 180, 360, 720, 1440];
 const intervals = computed(() => [...new Set([...INTERVALS, draft.value.check_interval_minutes])]);
@@ -27,8 +34,9 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 <template>
   <header>
     <h1 class="screen-title">{{ t("nav.reglages") }}</h1>
-    <p class="dim" role="status">{{ t(`settings.${outcome || "intro"}`) }}</p>
+    <p class="dim">{{ t("settings.intro") }}</p>
   </header>
+  <div class="saved" role="status"><p v-if="outcome"><Icon :name="outcome === 'saved' ? 'check' : 'alert'" />{{ t(`settings.${outcome}`) }}</p></div>
 
   <LanguagePicker v-model="draft.language" class="lone" @update:model-value="save" />
 
@@ -37,11 +45,21 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
     <ul>
       <li v-for="store in STORE_IDS" :key="store">
         <div>
-          <p>{{ STORES[store] }}</p>
+          <p class="store"><StoreLogo :store="store" quiet />{{ STORES[store] }}</p>
           <p v-if="store === 'steam'" class="dim small">{{ t("settings.steam") }}</p>
           <EpicConsent v-if="store === 'epic'" class="small consent" />
         </div>
         <ModePicker v-model="draft.modes[store]" :store="store" :aria-describedby="store === 'epic' ? 'epic-consent' : undefined" @update:model-value="save" />
+        <SteamOptions v-if="store === 'steam'" class="wide" :draft="draft" @save="save" />
+      </li>
+      <li>
+        <div>
+          <label for="open-in">{{ t("settings.open_in") }}</label>
+          <p id="open-in-note" class="dim small">{{ t("settings.open_in.note") }}</p>
+        </div>
+        <select id="open-in" aria-describedby="open-in-note" v-model="draft.open_in" @change="save">
+          <option v-for="where in ['client', 'web'] as const" :key="where" :value="where">{{ t(`settings.open_in.${where}`) }}</option>
+        </select>
       </li>
     </ul>
   </section>
@@ -81,6 +99,7 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
     <p class="prose">
       {{ t("settings.about.text") }} {{ source[0] }}<a href="https://www.gamerpower.com/">GamerPower.com</a>{{ source[1] }}
     </p>
+    <p class="prose dim small brands">{{ t("settings.about.brands") }} <span lang="en" dir="ltr">{{ VALVE }}</span></p>
     <button class="quiet tour" type="button" @click="app.tour = true">{{ t("settings.tour") }}</button>
   </section>
 </template>
@@ -89,6 +108,13 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 header p { margin-top: 0.4rem; }
 section, header { max-width: 50rem; }
 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.4rem; min-height: 3.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+/* Suit le défilement, sans prendre de place : la réponse se voit où que soit le réglage. */
+.saved { position: sticky; top: 1rem; z-index: 2; align-self: flex-end; height: 0; margin-block: -1rem; }
+.saved p { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border: 1px solid var(--edge); border-radius: 8px; background: var(--side); }
+.saved .icon { color: var(--accent); }
+.wide { flex: 1 0 100%; padding-inline-start: 1.9rem; }
+.store { display: flex; align-items: center; gap: 0.6rem; }
+.brands { margin-top: 0.7rem; }
 .tour { margin-top: 1.1rem; }
 li > label { flex: 1; }
 li > div { flex: 1; min-width: 9rem; text-wrap: balance; }

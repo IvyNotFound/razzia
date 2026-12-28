@@ -105,6 +105,9 @@ main:focus-visible { outline: none; }
   padding: 1.8rem clamp(1.8rem, 3.6vw, 6rem);
 }
 
+/* Avec des filtres, la page reste en haut : leur barre ne bouge pas sous la souris quand la liste raccourcit. */
+.stage:has(.filters) { justify-content: flex-start; }
+
 /* La fiche part du haut : ce qui arrive ensuite ne déplace jamais ce qu'on lit déjà. */
 .sheet { position: relative; isolation: isolate; justify-content: flex-start; }
 
@@ -130,6 +133,8 @@ main:focus-visible { outline: none; }
 }
 .section-title { margin-bottom: 0.8rem; color: var(--dim); }
 .item-title { font: 600 1rem/1.25 var(--display); overflow-wrap: anywhere; }
+/* Un texte prévu en milieu de phrase, affiché seul. */
+.starts::first-letter { text-transform: uppercase; }
 .dim { color: var(--dim); }
 .small { font-size: 0.93rem; }
 .prose { max-width: 60ch; text-wrap: pretty; }

@@ -6,6 +6,7 @@ import { useSettings } from "../lib/settings";
 import { accountText, canLogin, type Message, STORES } from "../lib/text";
 import { moment } from "../lib/time";
 import EpicConsent from "../parts/EpicConsent.vue";
+import StoreLogo from "../parts/StoreLogo.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import { app, login, logout } from "../store";
 
@@ -51,7 +52,7 @@ function confirm(): void {
   </header>
   <ul class="accounts">
     <li v-for="account in snapshot.accounts" :key="account.store" :class="{ declares: declares(account) }">
-      <h2 class="screen-title">{{ STORES[account.store] }}</h2>
+      <h2><StoreLogo :store="account.store" /></h2>
       <div class="text">
         <p>{{ describe(account).what }}</p>
         <p class="dim small">{{ describe(account).todo }}</p>
@@ -102,10 +103,12 @@ function confirm(): void {
 <style scoped>
 header p { margin-top: 0.5rem; }
 .accounts { max-width: 58rem; }
-li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 1.4rem; align-items: center; min-height: 6.4rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: 1.4rem; align-items: center; min-height: 6.4rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 li:last-child { border-bottom: 1px solid var(--line); }
 .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .buttons .go { padding: 0.5rem 0.9rem; font-size: 1rem; }
+h2 { --logo: clamp(2.5rem, 2.1rem + 0.9vw, 3.4rem); line-height: 0; }
+h2 .small { line-height: 1.3; }
 .declares { align-items: start; }
 .declares .text { grid-column: 2 / -1; }
 .declares .buttons { grid-column: 2 / -1; justify-content: flex-start; }

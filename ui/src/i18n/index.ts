@@ -64,5 +64,5 @@ export function t<K extends Key>(key: K, ...[values]: Arguments<K>): string {
     return LANGUAGES[language].rtl ? `\u2068${value}\u2069` : String(value);
   });
   const rule = BEFORE_VOWEL[language];
-  return rule && "store" in given ? filled.replace(...rule) : filled;
+  return rule && ("store" in given || "game" in given) ? filled.replace(...rule) : filled;
 }

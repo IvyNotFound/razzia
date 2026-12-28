@@ -6,6 +6,7 @@ import type {
   AppSnapshot,
   FailureReason,
   Money,
+  OfferKind,
   OfferView,
   Settings,
   StoreId,
@@ -133,11 +134,25 @@ export function canDeclare(offer: OfferView, snapshot: AppSnapshot): boolean {
   return modeOf(snapshot.settings, offer.store) === "notify" || account !== "connected";
 }
 
+/**
+ * Vrai si le jeu s'ouvrira dans le logiciel de sa boutique. Même règle que le moteur (`shown_in_client`) :
+ * ce que razzia doit relire après la visite reste dans sa fenêtre.
+ */
+export function opensInClient(game: { store: StoreId; kind: OfferKind; offer?: OfferView | undefined; upcoming?: boolean }, snapshot: AppSnapshot): boolean {
+  const { settings, clients } = snapshot;
+  if (settings.open_in !== "client" || game.kind === "mystery" || !clients.includes(game.store)) return false;
+  if (game.upcoming || (game.store === "steam" && modeOf(settings, "steam") !== "auto")) return true;
+  const { offer } = game;
+  return !offer || (["acquired", "already_owned"].includes(offer.state) && offer.action !== "marketing_opt_out");
+}
+
 export function taskText(offer: OfferView, snapshot: AppSnapshot): Message & { button: string } {
   if (offer.action && !isManual(offer, snapshot)) return actionText(offer.action, offer.store, modeOf(snapshot.settings, offer.store));
   const store = STORES[offer.store];
   if (lacksAccount(offer, snapshot))
     return { what: t("task.no_account.what", { store }), todo: t("task.no_account.todo", { store }), button: t("button.login") };
+  if (opensInClient({ ...offer, offer }, snapshot))
+    return { what: t("task.client.what", { store }), todo: t("task.client.todo", { store }), button: t("button.open_client", { store }) };
   return { what: t("task.manual.what", { store }), todo: t("task.manual.todo"), button: t("button.open", { store }) };
 }
 
@@ -196,7 +211,10 @@ export function headline(snapshot: AppSnapshot, now: number): { title: string; d
       };
     case "idle": {
       const quiet = last === null ? "state.first" : snapshot.failing_stores.length > 0 ? "state.partial" : "state.fine";
-      return { title: tasks ?? failuresTitle(snapshot) ?? accountsTitle(snapshot) ?? t(quiet), detail: nextCheck(snapshot, now), more: [] };
+      // « Tout est à jour » ne doit pas cacher une boutique où razzia ne peut rien ajouter.
+      const idle = noAccount(snapshot) ? [] : snapshot.accounts.filter((a) => canLogin(a.store) && a.state === "disconnected" && modeOf(snapshot.settings, a.store) === "auto");
+      const more = idle.map((a) => t("state.unlinked", { store: STORES[a.store] }));
+      return { title: tasks ?? failuresTitle(snapshot) ?? accountsTitle(snapshot) ?? t(quiet), detail: nextCheck(snapshot, now), more };
     }
   }
 }

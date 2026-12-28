@@ -1,5 +1,6 @@
-import type { Api } from "../api";
-import type { AccountState, ApiError, AppSnapshot, GameDetails, History, StoreId, StoreMode } from "../contract/contract";
+import { type Api, toApiError } from "../api";
+import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, StoreId, StoreMode } from "../contract/contract";
+import { opensInClient, STORE_IDS } from "../lib/text";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
 export type Fixture = { now: string; snapshot: AppSnapshot; history: History };
@@ -24,8 +25,17 @@ export type Options = {
   /** Erreur ou attente sans fin au chargement. */
   load?: ApiError | "wait" | undefined;
   history?: ApiError | "wait" | undefined;
-  /** Fiche d'un jeu : erreur, attente, à moitié vide, vide, ou dans une autre langue. */
-  sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | undefined;
+  /** `false` : jeux sans genre connu. */
+  genres?: boolean;
+  /** Le jeu Steam est un DLC. */
+  dlc?: boolean;
+  /** Logiciels de boutique installés, et choix de la page web. */
+  clients?: StoreId[];
+  web?: boolean;
+  /** Jeux ajoutés à l'historique. */
+  games?: number;
+  /** Fiche d'un jeu : erreur, attente, incomplète, vide, sans capture, longue, ou dans une autre langue. */
+  sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | "long" | "arabic" | "no_shots" | undefined;
   /** Durée des opérations, en ms. */
   delay?: number;
 };
@@ -38,13 +48,17 @@ const PALETTES = [
   ["#4a2c17", "#a5602b", "#e0b04c", "#fbf0cf"],
 ] as const;
 
-function fakeCover(id: string, shape: "tall" | "wide"): string {
+function fakeCover(id: string, shape: "tall" | "wide" | "shot"): string {
   const palette = PALETTES[(hash(id) >>> 9) % PALETTES.length] ?? PALETTES[0];
   const paths = motif(id).map((s) => {
     const fill = `fill="${palette[s.tone]}"`;
     return s.c ? `<circle ${fill} cx="${s.c[0]}" cy="${s.c[1]}" r="${s.c[2]}"/>` : `<path ${fill} d="${s.d}"/>`;
   });
-  const size = shape === "tall" ? `viewBox="${MOTIF_VIEW}" width="600" height="750"` : `viewBox="0 38 100 46.7" width="460" height="215"`;
+  const size = {
+    tall: `viewBox="${MOTIF_VIEW}" width="600" height="750"`,
+    wide: `viewBox="0 38 100 46.7" width="460" height="215"`,
+    shot: `viewBox="0 36 100 56.25" width="640" height="360"`,
+  }[shape];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${size}><path fill="${palette[0]}" d="M0 0h100v125H0z"/>${paths.join("")}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
@@ -58,19 +72,40 @@ const FOREIGN = [
   "The mist has settled over the valley, and silence with it. You are the last gardener of the estate: light the greenhouses again one by one, bring back what had vanished, and find out why everyone left.",
   "<b>Every plant has a mind of its own.</b> Some only like the rain, others remember the people who planted them.",
 ];
+/** La forme des vraies fiches : intertitres en majuscules, listes à puces, beaucoup de texte. */
+const LONG = [
+  "EMBARQUEZ POUR UNE VALLÉE QUI CHANGE À CHAQUE MARÉE",
+  STORY[0],
+  "Le domaine s’étend sur sept jardins suspendus, reliés par des canaux que la brume a figés. À vous de détourner l’eau, de tourner les ponts et de faire pivoter les tours pour ouvrir un passage là où il n’y en avait pas.",
+  "CARACTÉRISTIQUES",
+  "• Des énigmes d’architecture qui se résolvent en regardant autrement, jamais contre la montre.\n• Plus de soixante plantes à faire renaître, chacune avec son caractère et sa mélodie.\n• Un herbier dessiné à la main qui se remplit au fil de votre partie, avec les souvenirs des anciens jardiniers.\n• Une bande originale jouée en direct, qui suit vos gestes.",
+  "UN MONDE QUI SE SOUVIENT",
+  STORY[1],
+  "Les habitants aussi changent. Certains vous attendent depuis des années, d’autres ne savent plus pourquoi ils sont là. Leurs histoires se croisent, et la fin de la vôtre dépend de celles que vous aurez pris le temps d’écouter.",
+  "JOUEZ À DEUX",
+  "Une deuxième personne peut vous rejoindre à tout moment sur le même écran. Chacune tient une lanterne, et certaines portes ne s’ouvrent que si les deux lumières se rencontrent.",
+  STORY[2],
+  "ACCESSIBILITÉ",
+  "• Textes agrandis et contrastes renforcés\n• Aucune action à répéter rapidement\n• Indices progressifs, à demander quand vous voulez",
+];
+const ARABIC = [
+  "انحسر الضباب عن الوادي وحلّ معه الصمت. أنت آخر بستاني في المزرعة: أعد إضاءة البيوت الزجاجية واحدًا تلو الآخر، وأعد الحياة إلى ما اختفى، واكتشف لماذا رحل الجميع.",
+  "• أكثر من ستين نبتة، ولكل منها طباعها ولحنها.\n• ألغاز معمارية تُحل بتغيير زاوية النظر، بلا سباق مع الوقت.\n• دفتر مرسوم باليد يمتلئ كلما تقدمت في اللعبة.",
+  "لكل نبتة طباعها. بعضها لا يحب إلا المطر، وبعضها يتذكر من زرعه. أصغِ إليها لتفتح دروبًا جديدة وتوقظ آلات قديمة وتلتقي بسكان غريبي الأطوار.",
+];
 function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetails {
-  const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], released: null, screenshots: [] };
+  const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [] };
   if (kind === "empty") return empty;
   if (kind === "partial") return { ...empty, developer: "Atelier Sureau", genres: ["Aventure"] };
   return {
     ...empty,
-    description: (kind === "foreign" ? FOREIGN : STORY).join("\n\n"),
-    language: kind === "foreign" ? "en" : "fr",
+    description: ({ foreign: FOREIGN, long: LONG, arabic: ARABIC }[kind as string] ?? STORY).join("\n\n"),
+    language: { foreign: "en", arabic: "ar" }[kind as string] ?? "fr",
     developer: "Atelier Sureau",
     publisher: "Lanterne Éditions",
     genres: ["Aventure", "Exploration", "Indépendant"],
     released: "2024-03-14",
-    screenshots: Array.from({ length: 6 }, (_, i) => fakeCover(`${id}-${i}`, "wide")),
+    screenshots: Array.from({ length: kind === "no_shots" ? 0 : 6 }, (_, i) => fakeCover(`${id}-${i}`, "shot")),
   };
 }
 
@@ -91,6 +126,22 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
     else if (state) account.state = state;
   }
   for (const offer of snapshot.current) if (offer.store === options.waiting) offer.state = "confirmed";
+  const CODES: Genre[] = ["action", "adventure", "rpg", "strategy", "puzzle", "racing", "narrative"];
+  if (options.genres === false) for (const item of [...snapshot.current, ...history.items]) item.genre_codes = [];
+  for (let i = 0; i < (options.games ?? 0); i++) {
+    const [store, title, minor] = [STORE_IDS[i % 3]!, `Partie ${i + 1}`, 999 + i * 100];
+    history.items.push({
+      id: `${store}:partie-${i}`, store, kind: "game", title, base_game: null, cover_url: null, original_price: { minor, currency: "EUR" },
+      acquired_at: new Date(now - (i + 10) * 5 * 86_400_000).toISOString(), genre_codes: i % 9 > 6 ? [] : [CODES[i % 9]!],
+    });
+    if (history.saved[0]) history.saved[0].minor += minor;
+  }
+  if (options.dlc)
+    for (const item of [...snapshot.current, ...history.items])
+      if (item.store === "steam")
+        Object.assign(item, { kind: "dlc", title: "Les Terres du Nord", base_game: { product_ref: "1", title: "Turbo Taupe", is_free: false } });
+  if (options.clients) snapshot.clients = options.clients;
+  if (options.web) snapshot.settings.open_in = "web";
   if (options.covers)
     for (const item of [...snapshot.current, ...snapshot.upcoming, ...history.items])
       if (!("kind" in item) || item.kind === "game")
@@ -151,6 +202,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
     openOffer: command("open_offer", async (id: string) => {
       const offer = snapshot.current.find((o) => o.id === id);
       if (!offer) throw "unknown_offer" satisfies ApiError;
+      if (opensInClient({ ...offer, offer }, snapshot)) return;
       await wait();
       change(() => Object.assign(offer, { state: "acquired", action: null, failure: null }));
     }),
@@ -167,7 +219,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       const about = [...snapshot.current, ...snapshot.upcoming, ...history.items].find((o) => o.id === id);
       if (!about) throw "unknown_offer" satisfies ApiError;
       const kind = options.sheet;
-      if (kind && kind !== "partial" && kind !== "empty" && kind !== "foreign") throw kind;
+      if (kind && toApiError(kind) === kind) throw kind;
       return fakeSheet(id, about.title, kind);
     },
     saveSettings: command("save_settings", (settings: AppSnapshot["settings"]) => change(() => (snapshot.settings = settings))),

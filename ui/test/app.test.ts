@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "vue";
 import App from "../src/App.vue";
 import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
+import { clearFilter, filters } from "../src/lib/filter";
 import { ROUTES } from "../src/router";
 import { setLanguage } from "../src/i18n";
 import { connect } from "../src/store";
@@ -47,6 +48,8 @@ beforeEach(async () => {
   document.body.innerHTML = "";
   warnings.length = 0;
   localStorage.clear();
+  clearFilter(filters.accueil);
+  clearFilter(filters.historique);
   vi.stubGlobal("scrollTo", () => {});
 });
 afterEach(() => {
@@ -94,15 +97,15 @@ test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
   await press("Ouvrir Epic");
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
   expect(text()).toContain("5 jeux attendent");
-  expect(all("#todo")[0]!.textContent).toBe("Gratuit sur Steam, à vous de l’ajouter");
-  expect(document.activeElement?.textContent).toContain("Ouvrir Steam");
+  expect(all("#todo")[0]!.textContent).toBe("À récupérer dans Steam");
+  expect(document.activeElement?.textContent).toContain("Ouvrir dans Steam");
 });
 
 test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () => {
   await open("active", { account: { epic: "expired" } });
   expect(text()).toContain("Epic a fermé votre session");
   stop();
-  const api = await open("action_required");
+  const api = await open("action_required", { web: true });
   expect(text()).not.toContain("Se reconnecter");
   api.openOffer = async () => {};
   await press("Ouvrir Steam");
@@ -415,7 +418,7 @@ test("jaquette en erreur : le dessin la remplace", async () => {
   for (const image of all(".shelf img")) image.dispatchEvent(new Event("error"));
   await settle();
   expect(all(".shelf img")).toHaveLength(0);
-  expect(all(".shelf .cover svg")).toHaveLength(before);
+  expect(all(".shelf .cover > svg")).toHaveLength(before);
 });
 
 test("le raton : un par écran, et il rit si on le chatouille", async () => {
@@ -547,7 +550,7 @@ test("fiche : ce que razzia sait s'affiche avant la réponse, puis chaque manque
     await open("active", options);
     await go("jeu/gog%3Amemento-quest");
     await settle();
-    expect(text()).toContain("GOG · encore 1 j 17 h");
+    expect(text()).toContain("encore 1 j 17 h GOG");
     expect(text()).toContain(words);
     expect(button("Ouvrir sur GOG")).toBeTruthy();
     await go("accueil");
@@ -585,5 +588,195 @@ test("fiche : une seule action, celle de l'état, et une capture qui s'agrandit"
   await press("Fermer");
   await press("Ouvrir Epic");
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
+  await go("accueil");
+});
+
+test("fiche : captures avant le texte, et rien de réservé quand il n'y en a pas", async () => {
+  await open("active", { sheet: "long" });
+  await go("jeu/gog%3Amemento-quest");
+  await settle();
+  expect(all(".split-view")).toHaveLength(1);
+  expect(all(".shots")[0]!.compareDocumentPosition(all(".story")[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(all(".story h3").map((h) => h.textContent)).toContain("CARACTÉRISTIQUES");
+  expect(all(".story li")[0]!.textContent).toMatch(/^Des énigmes/);
+  await go("accueil");
+  stop();
+  await open("active", { sheet: "no_shots" });
+  await go("jeu/gog%3Amemento-quest");
+  await settle();
+  expect(all(".split-view, .shots")).toHaveLength(0);
+  expect(text()).toContain("Atelier Sureau");
+  await go("accueil");
+});
+
+test("filtres : absents tant que la liste est courte ou uniforme", async () => {
+  await open("active", {}, "historique");
+  expect(all(".filters")).toHaveLength(0);
+  await go("accueil");
+  expect(all(".filters")).toHaveLength(0);
+});
+
+test("filtres de l'historique : boutique et genre, total ajusté, choix gardés au retour", async () => {
+  await open("active", { games: 12 }, "historique");
+  const cards = () => all(".grid li").length;
+  expect(cards()).toBe(15);
+  expect(all(".filters .chip").map((b) => b.textContent!.trim())).toEqual(["Epic", "GOG", "Steam", "Genres"]);
+  const before = all("h1")[0]!.textContent;
+  await press("Steam");
+  expect(button("Steam").getAttribute("aria-pressed")).toBe("true");
+  expect(cards()).toBe(4);
+  expect(all("h1")[0]!.textContent).not.toBe(before);
+  expect(text()).toContain("Avec ces filtres : 4 sur 15");
+  await press("Genres");
+  expect(all("#genres label").length).toBeGreaterThan(1);
+  all("#genres input")[0]!.click();
+  await settle();
+  expect(button("Genres").textContent).toContain("1");
+  button("Genres").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await settle();
+  expect(all("#genres")).toHaveLength(0);
+  await go("comptes");
+  await go("historique");
+  expect(text()).toContain("Avec ces filtres");
+  await press("Tout afficher");
+  expect(cards()).toBe(15);
+  expect(document.activeElement?.closest(".filters")).toBeTruthy();
+});
+
+test("filtre sans résultat : c'est dit, avec un seul raton", async () => {
+  await open("active", { games: 12 }, "historique");
+  filters.historique.genres.push("fighting");
+  await settle();
+  expect(text()).toContain("Aucun jeu avec ces filtres");
+  expect(all("img.mascot").map((m) => m.className)).toEqual([expect.stringContaining("perdu")]);
+  await press("Tout afficher");
+  expect(text()).not.toContain("Aucun jeu avec ces filtres");
+});
+
+test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché", async () => {
+  await open("failures");
+  filters.accueil.stores.push("gog");
+  await settle();
+  expect(all(".failed li")).toHaveLength(5);
+  stop();
+  await open("action_required");
+  expect(all(".focus, .rows li").length).toBe(6);
+  stop();
+  await open("crowded");
+  expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["gog"]));
+});
+
+test("filtres : sans genre connu, seules les boutiques se choisissent", async () => {
+  await open("crowded", { genres: false });
+  expect(all(".filters .chip")).toHaveLength(3);
+});
+
+test("Steam dans son logiciel : pas de fausse alerte, un rappel de « Je l'ai ajouté »", async () => {
+  const api = await open("action_required");
+  await press("Ouvrir dans Steam");
+  expect(api.calls).toEqual(["open_offer steam:turbo-taupe"]);
+  expect(all('[role="alert"]')).toHaveLength(0);
+  expect(text()).toContain("C’est fait dans Steam ? Cliquez sur « Je l’ai ajouté ».");
+  await press("Je l’ai ajouté");
+  expect(text()).not.toContain("C’est fait dans Steam");
+  expect(text()).not.toContain("À récupérer dans Steam");
+});
+
+test("fiche : le bouton dit où le jeu s'ouvrira vraiment", async () => {
+  const label = async (scenario: string, id: string, options: Options = {}) => {
+    await open(scenario, options);
+    await go(`jeu/${encodeURIComponent(id)}`);
+    await settle();
+    const found = all(".sheet .buttons button")[0]!.textContent!.trim();
+    await go("accueil");
+    stop();
+    return found;
+  };
+  expect(await label("active", "epic:les-jardins-de-brume")).toBe("Ouvrir dans Epic");
+  expect(await label("active", "epic:les-jardins-de-brume", { web: true })).toBe("Ouvrir sur Epic");
+  expect(await label("active", "epic:les-jardins-de-brume", { clients: [] })).toBe("Ouvrir sur Epic");
+  // Un jeu que razzia doit encore ajouter ou finir reste dans sa fenêtre.
+  expect(await label("active", "gog:memento-quest", { clients: ["gog"] })).toBe("Ouvrir sur GOG");
+  expect(await label("action_required", "epic:les-jardins-de-brume")).toBe("Ouvrir Epic");
+});
+
+test("DLC : option, mention, jeu de base et filtre", async () => {
+  const api = await open("active", { dlc: true });
+  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC de Turbo Taupe"))).toHaveLength(1);
+  await go("reglages");
+  all("#dlc")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings.include_dlc).toBe(true);
+  // Steam désactivé : la case reste visible, grisée, et garde son choix.
+  all('input[name="mode-steam"][value="off"]')[0]!.click();
+  await settle();
+  expect((all("#dlc")[0] as HTMLInputElement).disabled).toBe(true);
+  expect(api.snapshot().settings.include_dlc).toBe(true);
+  const where = all("#open-in")[0] as HTMLSelectElement;
+  where.value = "web";
+  where.dispatchEvent(new Event("change"));
+  await settle();
+  expect(api.snapshot().settings.open_in).toBe("web");
+  stop();
+  await open("crowded", { dlc: true });
+  await press("DLC");
+  expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["steam"]));
+});
+
+test("tutoriel : l'option DLC est à l'étape Steam, décochée", async () => {
+  localStorage.setItem("razzia.tutoriel", "4");
+  const api = await open("onboarding");
+  const box = all("#dlc")[0] as HTMLInputElement;
+  expect(box.checked).toBe(false);
+  box.click();
+  await settle();
+  expect(api.snapshot().settings).toMatchObject({ include_dlc: true, onboarding_done: false });
+});
+
+test("historique : relu quand un état identique annonce des genres", async () => {
+  const api = await open("active", {}, "historique");
+  const read = vi.spyOn(api, "getHistory");
+  await api.saveSettings(structuredClone(api.snapshot().settings));
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+test("fiche : Epic ne s'ouvre jamais sans la déclaration, quel que soit l'état du jeu", async () => {
+  for (const [scenario, id] of [["failures", "epic:cap-sur-orion"], ["active", "epic:les-jardins-de-brume"]] as const) {
+    localStorage.clear();
+    const api = await open(scenario, { web: true, account: { epic: "disconnected" } });
+    await go(`jeu/${encodeURIComponent(id)}`);
+    await settle();
+    all(".sheet .buttons button")[0]!.click();
+    await settle();
+    expect(api.calls).toEqual([]);
+    expect(location.hash).toBe("#/comptes");
+    dispatchEvent(new Event("hashchange"));
+    await settle();
+    await go("accueil");
+    stop();
+  }
+});
+
+test("« Tout est à jour » nomme la boutique automatique qui n'est pas connectée", async () => {
+  await open("active", { account: { epic: "disconnected" } });
+  expect(all(".side .status")[0]!.textContent).toContain("Epic n’est pas connecté");
+  stop();
+  await open("active", { account: { epic: "disconnected" }, mode: { epic: "notify" } });
+  expect(all(".side .status")[0]!.textContent).not.toContain("Epic n’est pas connecté");
+});
+
+test("fiche : « Réessayer » garde le clavier dans la fiche, historique en erreur compris", async () => {
+  const api = await open("active", { sheet: "internal" });
+  await go("jeu/gog%3Amemento-quest");
+  await settle();
+  api.getDetails = async (id) => ({ id, title: "", description: "Voilà.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [] });
+  await press("Réessayer");
+  await vi.waitFor(() => expect(document.activeElement?.closest(".sheet")).toBeTruthy());
+  await go("accueil");
+  stop();
+  await open("active", { history: "storage" });
+  await go("jeu/epic%3Arien");
+  expect(text()).toContain("Les données de razzia sont illisibles");
+  expect(all(".sheet button").map((b) => b.textContent!.trim())).toContain("Réessayer");
   await go("accueil");
 });

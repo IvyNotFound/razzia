@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import type { OfferId, OfferKind } from "../contract/contract";
+import type { OfferId, OfferKind, StoreId } from "../contract/contract";
+import StoreLogo from "../parts/StoreLogo.vue";
 import { motif, MOTIF_VIEW } from "./motif";
 
-/** `whole` : une image en largeur est montrée entière au lieu d'être rognée. */
-const props = defineProps<{ id: OfferId; url: string | null; kind?: OfferKind; whole?: boolean }>();
+/** `whole` : une image en largeur est montrée entière au lieu d'être rognée. `store` : son logo, sur le bas de l'image. */
+const props = defineProps<{ id: OfferId; url: string | null; kind?: OfferKind; whole?: boolean; store?: StoreId }>();
 const broken = ref(false);
 const wide = ref(false);
 watch(
@@ -40,13 +41,29 @@ const shapes = computed(() => motif(props.id));
         <path v-else :class="`t${shape.tone}`" :d="shape.d" />
       </template>
     </svg>
+    <span v-if="store" class="shade"><StoreLogo :store="store" quiet /></span>
   </span>
 </template>
 
 <style scoped>
-.cover { display: block; flex: none; overflow: hidden; aspect-ratio: 4 / 5; border-radius: 10px; background: var(--cover-0); }
-.cover > * { display: block; width: 100%; height: 100%; object-fit: cover; }
-.wide > img { object-fit: contain; }
+.cover { position: relative; display: block; flex: none; overflow: hidden; aspect-ratio: 3 / 4; border-radius: 10px; background: var(--cover-0); }
+.cover > img, .cover > svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; } /* le titre est presque toujours en haut */
+.wide > img { object-fit: contain; object-position: center; }
+/*
+ * Le bas s'assombrit juste assez : même sur une image blanche, le haut du logo garde un contraste de 3.
+ * Le dégradé finit au quart de l'image, ou un peu au-dessus du logo sur les plus petites.
+ */
+.shade {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  height: max(25%, 3.4rem);
+  padding: 0.75rem;
+  background: linear-gradient(to top, rgb(22 23 24 / 0.66), rgb(22 23 24 / 0.62) 30%, rgb(22 23 24 / 0.54) 62%, rgb(22 23 24 / 0.2) 84%, transparent);
+  color: var(--text);
+}
 .t1 { fill: var(--cover-1); }
 .t2 { fill: var(--cover-2); }
 .t3 { fill: var(--cover-3); }

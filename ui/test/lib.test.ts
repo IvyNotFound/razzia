@@ -4,6 +4,7 @@ import type { AccountState, ActionReason, ApiError, FailureReason, StoreId } fro
 import { FIXTURES } from "../src/dev/fake";
 import { accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
 import { setLanguage } from "../src/i18n";
+import { readStory } from "../src/lib/story";
 import { clock, moment, month, remaining } from "../src/lib/time";
 import { parseRoute } from "../src/router";
 
@@ -127,4 +128,18 @@ test("aucun ajout promis quand il n'aura pas lieu", () => {
   expect(statusText(offer, { ...snapshot, phase: "offline" }).text).toBe("Ajout au retour d’internet");
   snapshot.settings.modes.gog = "off";
   expect(statusText(offer, snapshot).text).toBe("GOG est désactivé");
+});
+
+test("description de boutique : intertitres, listes et paragraphes, texte inchangé", () => {
+  expect(readStory("EMBARQUEZ À 2 !\nUn voyage.\nSuite.\n\nCONTENU\n• Des énigmes\n• De l’eau\n\n• Une fin\n\nVoilà.\n\n…")).toEqual([
+    { kind: "heading", text: "EMBARQUEZ À 2 !" },
+    { kind: "text", text: "Un voyage.\nSuite." },
+    { kind: "heading", text: "CONTENU" },
+    { kind: "list", items: ["Des énigmes", "De l’eau", "Une fin"] },
+    { kind: "text", text: "Voilà." },
+    { kind: "text", text: "…" },
+  ]);
+  // Ni une écriture sans majuscules, ni un nombre, ni un long passage crié ne sont des intertitres.
+  for (const text of ["これはゲームです", "لعبة جديدة", "2024", "OK", "A".repeat(91)]) expect(readStory(text)).toEqual([{ kind: "text", text }]);
+  expect(readStory("- <b>gras</b>")).toEqual([{ kind: "list", items: ["<b>gras</b>"] }]);
 });

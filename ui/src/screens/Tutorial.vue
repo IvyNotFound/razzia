@@ -12,6 +12,7 @@ import LanguagePicker from "../parts/LanguagePicker.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import Problem from "../parts/Problem.vue";
 import Scene from "../parts/Scene.vue";
+import SteamOptions from "../parts/SteamOptions.vue";
 import Simulation from "../parts/Simulation.vue";
 import Tray from "../parts/Tray.vue";
 import { app, checkNow, login } from "../store";
@@ -164,6 +165,7 @@ function recap(store: StoreId): string {
             <h1 id="step-title" class="lead-title">{{ t("tour.steam.title") }}</h1>
             <p class="pitch">{{ t("tour.steam.text") }}</p>
             <p class="dim prose">{{ t("tour.steam.note") }}</p>
+            <SteamOptions class="steam-options" :draft="draft" @save="save" />
           </template>
 
           <template v-else-if="step === 'horloge'">
@@ -265,6 +267,7 @@ ol .mascot { width: 100%; max-width: 13rem; height: auto; margin-bottom: 0.7rem;
 ol h2 { font-size: 1.2rem; }
 ol p { margin-top: 0.25rem; text-wrap: pretty; }
 
+.steam-options { max-width: 30rem; margin-top: 1.3rem; padding: 0.7rem 0; border-block: 1px solid var(--line); }
 .choices { max-width: 30rem; margin-top: 1.3rem; }
 .choices li { display: flex; align-items: center; gap: 1rem; min-height: 3rem; border-top: 1px solid var(--line); }
 .choices li:last-child { border-bottom: 1px solid var(--line); }
