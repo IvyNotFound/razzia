@@ -54,6 +54,10 @@ const CANCEL: &str = "Annuler";
 const LEARN_MORE: &str = "En savoir plus";
 /// La renonciation s'affiche juste après le clic.
 const WAIVER_WAIT: Duration = Duration::from_secs(12);
+/// Fin de l'attente quand la renonciation est affichée et reconnue. Sur une machine chargée, chaque
+/// lecture prend plusieurs secondes : s'arrêter à [`WAIVER_WAIT`] ferait échouer l'ajout alors qu'il ne
+/// manque qu'un geste.
+const WAIVER_LIMIT: Duration = Duration::from_secs(60);
 /// Temps laissé à l'acceptation pour partir.
 const AFTER_ACCEPT: Duration = Duration::from_secs(8);
 const WAIVER_POLL: Duration = Duration::from_millis(400);
@@ -868,11 +872,16 @@ impl Epic {
     /// les messages de fin déjà affichés avant le clic. Sans message nouveau et exact, attendre la
     /// renonciation jusqu'au bout.
     async fn finish(&self, tab: &Tab, clicked: &Clicked, before: u32) -> Result<(), StoreError> {
-        let until = Instant::now() + WAIVER_WAIT;
+        let start = Instant::now();
         let mut windows = 0;
         // Dernière fenêtre d'acceptation vue, encore affichée et non acceptée.
         let mut waiting: Option<Dialog> = None;
-        while Instant::now() < until {
+        loop {
+            let known = waiting.as_ref().is_some_and(Dialog::is_waiver);
+            let wait = if known { WAIVER_LIMIT } else { WAIVER_WAIT };
+            if start.elapsed() >= wait {
+                break;
+            }
             sleep(WAIVER_POLL).await;
             let Some(reply) = tab.after::<DialogReply>(clicked, DIALOG_JS).await? else {
                 continue;

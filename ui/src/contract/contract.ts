@@ -13,7 +13,7 @@ export type AccountView = { store: StoreId, state: AccountState, checked_at: str
  */
 busy: boolean, };
 
-export type ActionReason = "session_expired" | "captcha" | "two_factor" | "accept_terms" | "check_possession" | "marketing_opt_out";
+export type ActionReason = "session_expired" | "captcha" | "two_factor" | "accept_terms" | "store_refused" | "check_possession" | "marketing_opt_out";
 
 /**
  * L'interface traduit ces codes en « ce qui s'est passé, quoi faire ».
@@ -85,7 +85,12 @@ released: string | null,
 /**
  * Six au plus, sur les domaines d'images des boutiques.
  */
-screenshots: Array<string>, };
+screenshots: Array<string>, 
+/**
+ * Première bande-annonce que donne la boutique du jeu. Clé absente du JSON : fiche retenue
+ * avant ce champ. Clé à `null` : la boutique n'en donne pas.
+ */
+trailer: Trailer | null, };
 
 /**
  * Genre commun à toutes les boutiques, pour filtrer. Les noms affichés viennent de l'interface.
@@ -206,6 +211,11 @@ export type StoreId = "epic" | "gog" | "steam";
 export type StoreMode = "auto" | "notify" | "off";
 
 export type StoreModes = { epic: StoreMode, gog: StoreMode, steam: StoreMode, };
+
+/**
+ * Bande-annonce. Rien n'est chargé avant le clic, sauf `poster`.
+ */
+export type Trailer = { "kind": "stream", url: string, poster: string | null, } | { "kind": "youtube", video_id: string, };
 
 export type UpdateStage = "idle" | "searching" | "downloading" | "installing";
 

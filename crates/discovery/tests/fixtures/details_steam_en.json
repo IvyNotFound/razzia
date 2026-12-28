@@ -34,6 +34,17 @@
           "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/4dcf17f75c238678d4bb9e6909b6dbc13869f758/ss_4dcf17f75c238678d4bb9e6909b6dbc13869f758.600x338.jpg?t=1797530043",
           "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/4dcf17f75c238678d4bb9e6909b6dbc13869f758/ss_4dcf17f75c238678d4bb9e6909b6dbc13869f758.1920x1080.jpg?t=1797530043"
         }
+      ],
+      "movies": [
+        {
+          "id": 257220528,
+          "name": "Train Simulator Classic - Launch Trailer - 2025",
+          "thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257220528/283effac161aad182b8cbc81a52827b084e31620/movie_600x337.jpg?t=1761152492",
+          "dash_av1": "https://video.akamai.steamstatic.com/store_trailers/24010/1458853278/67dde5e1bd0d23d4562b593712eb93621471cf21/1761057137/dash_av1.mpd?t=1761152492",
+          "dash_h264": "https://video.akamai.steamstatic.com/store_trailers/24010/1458853278/67dde5e1bd0d23d4562b593712eb93621471cf21/1761057137/dash_h264.mpd?t=1761152492",
+          "hls_h264": "https://video.akamai.steamstatic.com/store_trailers/24010/1458853278/67dde5e1bd0d23d4562b593712eb93621471cf21/1761057137/hls_264_master.m3u8?t=1761152492",
+          "highlight": true
+        }
       ]
     }
   }

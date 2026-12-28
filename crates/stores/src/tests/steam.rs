@@ -23,6 +23,11 @@ fn order(changes: Value) -> Value {
     )
 }
 
+fn answer(refused: bool) -> Value {
+    let hint = if refused { "autre" } else { "aucune" };
+    json!({ "added": true, "refused": refused, "hint": hint, "length": 0, "print": "0" })
+}
+
 fn game() -> Offer {
     let mut game = offer(StoreId::Steam, APP);
     game.claim_ref = Some(SUB.into());
@@ -40,6 +45,7 @@ fn bench() -> Bench<Steam> {
         "return !location.pathname.startsWith('/app/');",
         json!(true),
     );
+    b.value(ANSWER_JS, answer(false));
     *b.guard.offer.lock().unwrap() = Some(game());
     b
 }
@@ -415,5 +421,43 @@ fn a_blocked_address_is_logged_without_anything_private() {
         ("pas une adresse", "adresse illisible"),
     ] {
         assert_eq!(place(url), want);
+    }
+}
+
+/// Une réponse absente ou inconnue ne change rien : la possession conclura. Un refus affiché est dit.
+/// Dans tous les cas, un seul clic.
+#[tokio::test(start_paused = true)]
+async fn only_a_refusal_on_the_answer_page_is_reported() {
+    let clicked = || Ok(ClaimOutcome::Clicked);
+    let refused = || Err(StoreError::Action(ActionReason::StoreRefused));
+    let captcha = page("store.steampowered.com", json!({ "captcha": true }));
+    let null = || Reply::Value(json!(null));
+    let elsewhere = edit(answer(true), json!({ "added": false }));
+    for (name, replies, want) in [
+        ("muette", vec![Reply::Silence], clicked()),
+        ("illisible", vec![null()], clicked()),
+        ("sans refus", vec![Reply::Value(answer(false))], clicked()),
+        (
+            "refus sur une autre page",
+            vec![Reply::Value(elsewhere)],
+            clicked(),
+        ),
+        ("refus", vec![Reply::Value(answer(true))], refused()),
+        (
+            "refus tardif",
+            vec![null(), Reply::Value(answer(true))],
+            refused(),
+        ),
+        (
+            "captcha",
+            vec![captcha],
+            Err(StoreError::Action(ActionReason::Captcha)),
+        ),
+    ] {
+        let b = bench();
+        b.set(ANSWER_JS, replies);
+        assert_eq!(b.claim(&game()).await, want, "{name}");
+        assert_eq!((b.count(CLICK_JS), asked(&b)), (1, 1), "{name}");
+        assert!(b.count(ANSWER_JS) <= 10, "{name}");
     }
 }

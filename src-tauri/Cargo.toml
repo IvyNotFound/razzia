@@ -15,6 +15,7 @@ razzia-contracts.workspace = true
 razzia-core.workspace = true
 razzia-discovery.workspace = true
 razzia-stores.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tauri.workspace = true
 tauri-plugin-updater.workspace = true
@@ -26,6 +27,7 @@ windows = { workspace = true, features = [
     "Data_Xml_Dom",
     "Foundation",
     "UI_Notifications",
+    "Wdk_System_SystemServices",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",
@@ -36,6 +38,7 @@ windows = { workspace = true, features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Power",
     "Win32_System_Registry",
+    "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell",

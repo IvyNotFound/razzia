@@ -13,7 +13,7 @@ use std::{sync::Arc, time::Duration};
 use tokio::time::sleep;
 use url::Url;
 
-const PATIENCE: Duration = Duration::from_secs(30);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 const LOGIN_PATIENCE: Duration = Duration::from_secs(5);
 const LOGIN_POLL: Duration = Duration::from_secs(3);
 const LOGIN_LIMIT: Duration = Duration::from_secs(20 * 60);
@@ -60,6 +60,15 @@ pub(crate) async fn require_session(c: &dyn Connector, tab: &Tab) -> Result<(), 
     match c.session(tab).await? {
         SessionStatus::Connected => Ok(()),
         SessionStatus::Disconnected => Err(StoreError::Action(ActionReason::SessionExpired)),
+    }
+}
+
+/// Pour le journal.
+pub(crate) fn word(owned: &Result<Ownership, StoreError>) -> &'static str {
+    match owned {
+        Ok(Ownership::Owned) => "oui",
+        Ok(Ownership::NotOwned) => "non",
+        Err(_) => "inconnue",
     }
 }
 
@@ -174,6 +183,8 @@ impl<C: Connector> Store for Shop<C> {
             .hidden(account, self.connector.owns_url(offer)?)
             .await?;
         let out = self.connector.owns(&tab, offer).await;
+        // Ce qui prouve un ajout : un mot, sans titre ni liste.
+        tracing::info!(store = self.id().as_str(), "possession : {}", word(&out));
         tab.close().await;
         out
     }

@@ -14,6 +14,8 @@ export const app = reactive({
   version: "",
   loadError: null as ApiError | null,
   historyError: null as ApiError | null,
+  /** Base illisible : une version plus récente peut la réparer. `offline` si la recherche a échoué faute de réseau. */
+  rescue: null as { version: string } | "offline" | null,
   /** Dernière commande refusée, affichée en haut de l'écran. */
   problem: null as ApiError | "unchanged" | "unseen" | null,
   /** Tutoriel rouvert depuis les réglages. */
@@ -32,7 +34,7 @@ export function connect(source: Api): () => void {
   api = source;
   snapshot.value = null;
   history.value = null;
-  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false, version: "", latest: false });
+  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false, version: "", latest: false, rescue: null });
   app.pending.clear();
   app.visited.clear();
   details.clear();
@@ -59,7 +61,23 @@ export async function load(): Promise<void> {
     // Un événement arrivé entre-temps est plus récent.
     if (api === source) snapshot.value ??= first;
   } catch (error) {
-    if (api === source) app.loadError = toApiError(error);
+    if (api !== source) return;
+    app.loadError = toApiError(error);
+    void findRescue();
+  }
+}
+
+/** Sans état lisible, le moteur ne sait plus que chercher et installer une version. */
+export async function findRescue(): Promise<void> {
+  const source = api;
+  app.rescue = null;
+  for (;;) {
+    const found = await source.searchUpdate().catch(toApiError);
+    if (api !== source || snapshot.value) return;
+    // La recherche automatique est en cours.
+    if (found === "busy") await new Promise((done) => setTimeout(done, 3_000));
+    else return void (app.rescue = found === "offline" ? found : found === null || found === "internal" ? null : { version: found });
+    if (api !== source || snapshot.value) return;
   }
 }
 

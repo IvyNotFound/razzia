@@ -23,8 +23,11 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         unmark_owned,
         get_details,
         save_settings,
+        crate::about::get_version,
+        crate::about::open_link,
         search_update,
         install_update,
+        crate::about::open_trailer,
     ])
 }
 

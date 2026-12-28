@@ -31,7 +31,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Dernier Tram"
+        "title": "Le Dernier Tram",
+        "trailer": null
       },
       "error": null
     },
@@ -61,7 +62,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Jardins de Brume"
+        "title": "Les Jardins de Brume",
+        "trailer": null
       },
       "error": null
     },
@@ -91,7 +93,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Petite Forge"
+        "title": "Petite Forge",
+        "trailer": null
       },
       "error": null
     },
@@ -121,7 +124,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Phare"
+        "title": "Le Phare",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -141,7 +148,46 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Memento Quest"
+        "title": "Memento Quest",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
+      },
+      "error": null
+    },
+    "steam:le-phare-des-glaces": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "steam:le-phare-des-glaces",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Le Phare des Glaces",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -157,7 +203,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Turbo Taupe"
+        "title": "Turbo Taupe",
+        "trailer": null
       },
       "error": null
     }
@@ -371,6 +418,28 @@
         "state": "action_required",
         "store": "epic",
         "title": "Le Dernier Tram"
+      },
+      {
+        "action": "store_refused",
+        "base_game": null,
+        "cover_url": null,
+        "declared": false,
+        "ends_at": "2026-12-31T18:00:00Z",
+        "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
+        "id": "steam:le-phare-des-glaces",
+        "kind": "game",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "starts_at": "2026-12-27T16:00:00Z",
+        "state": "action_required",
+        "store": "steam",
+        "title": "Le Phare des Glaces"
       }
     ],
     "dry_run": false,

@@ -69,6 +69,7 @@ Ajout réel d'un jeu Steam (seul un DLC a été essayé), session après redéma
 | 2026-12-28 | Barre de titre verte dessinée par l'application ; décor « petite île », un lieu par menu ; le raton bouge d'un seul bloc |
 | 2026-12-28 | Humble Bundle : lecture de la page Bibliothèque du site (l'ancienne API interne répond 404), pour le compte de l'auteur, informé que Humble interdit les outils automatiques. Prototype en lecture seule d'abord ; désactivé par défaut, révélation seulement sur clic |
 | 2026-12-28 | Licence MIT |
+| 2026-12-28 | Le nom affiché s'écrit « Razzia ». Identifiant, dossiers, exécutable et dépôt gardent `razzia` |
 | 2026-12-28 | Steam : ajout automatique voulu par l'utilisateur, informé de la section 4.C. « Me prévenir » reste le défaut, avertissement à l'activation. Premier ajout réel avec lui, sur un DLC offert jusqu'au 4 janvier 19 h |
 | 2026-12-28 | Option « Inclure les DLC », Steam seulement, désactivée par défaut, proposée dans le tuto et indépendante du mode : signalés avec « Me prévenir », ajoutés avec « Ajouter automatiquement » |
 | 2026-12-28 | Première release publique sur GitHub sans Humble, qui reste sur la branche `humble` |

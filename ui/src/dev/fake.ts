@@ -1,5 +1,5 @@
 import { type Api, toApiError } from "../api";
-import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, OfferView, StoreId, StoreMode, UpdateView } from "../contract/contract";
+import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, OfferView, StoreId, StoreMode, Trailer, UpdateView } from "../contract/contract";
 import { opensInClient, STORE_IDS } from "../lib/text";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
@@ -40,6 +40,8 @@ export type Options = {
   update?: Partial<UpdateView> | null;
   /** La recherche ne trouve rien. */
   latest?: boolean;
+  /** Bande-annonce de la fiche ; par défaut comme les vraies boutiques : Steam en vidéo, GOG sur YouTube, Epic sans. */
+  trailer?: Trailer | null;
   /** Durée des opérations, en ms. */
   delay?: number;
 };
@@ -97,8 +99,12 @@ const ARABIC = [
   "• أكثر من ستين نبتة، ولكل منها طباعها ولحنها.\n• ألغاز معمارية تُحل بتغيير زاوية النظر، بلا سباق مع الوقت.\n• دفتر مرسوم باليد يمتلئ كلما تقدمت في اللعبة.",
   "لكل نبتة طباعها. بعضها لا يحب إلا المطر، وبعضها يتذكر من زرعه. أصغِ إليها لتفتح دروبًا جديدة وتوقظ آلات قديمة وتلتقي بسكان غريبي الأطوار.",
 ];
+function fakeTrailer(id: string): Trailer | null {
+  if (id.startsWith("steam:")) return { kind: "stream", url: "/fictif/bande-annonce.m3u8", poster: fakeCover(`${id}-film`, "shot") };
+  return id.startsWith("gog:") ? { kind: "youtube", video_id: "fictif-0000" } : null;
+}
 function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetails {
-  const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [] };
+  const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [], trailer: null };
   if (kind === "empty") return empty;
   if (kind === "partial") return { ...empty, developer: "Atelier Sureau", genres: ["Aventure"] };
   return {
@@ -109,6 +115,7 @@ function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetai
     publisher: "Lanterne Éditions",
     genres: ["Aventure", "Exploration", "Indépendant"],
     released: "2024-03-14",
+    trailer: fakeTrailer(id),
     screenshots: Array.from({ length: kind === "no_shots" ? 0 : 6 }, (_, i) => fakeCover(`${id}-${i}`, "shot")),
   };
 }
@@ -157,6 +164,8 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   const wait = (ms = options.delay ?? 0) => new Promise<void>((done) => setTimeout(done, ms));
   const change = (edit: () => void): void => {
     edit();
+    // Base illisible : aucun état ne part.
+    if (options.load) return;
     for (const listener of listeners) listener(structuredClone(snapshot));
   };
   async function answer<T>(fault: ApiError | "wait" | undefined, value: T): Promise<T> {
@@ -236,7 +245,8 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       if (!about) throw "unknown_offer" satisfies ApiError;
       const kind = options.sheet;
       if (kind && toApiError(kind) === kind) throw kind;
-      return fakeSheet(id, about.title, kind);
+      const found = fakeSheet(id, about.title, kind);
+      return options.trailer === undefined ? found : { ...found, trailer: options.trailer };
     },
     searchUpdate: async () => {
       calls.push("search_update");

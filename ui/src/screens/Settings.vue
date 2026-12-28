@@ -108,7 +108,7 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 
   <section>
     <h2 class="section-title">{{ t("settings.about") }}</h2>
-    <p v-if="app.version" class="version" dir="ltr">razzia <bdi>{{ app.version }}</bdi></p>
+    <p v-if="app.version" class="version" dir="ltr">Razzia <bdi>{{ app.version }}</bdi></p>
     <ul v-if="snapshot.update" class="updates">
       <li>
         <UpdateNotice v-if="snapshot.update.available" class="grow" :snapshot="snapshot" />

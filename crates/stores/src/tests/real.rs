@@ -7,7 +7,7 @@
 use super::TestGuard;
 use crate::{
     epic, gog,
-    shop::Shop,
+    shop::{PATIENCE, Shop},
     tab::{Browser, Site, Tab, View},
     webview::{ALIVE, FAULTS, Fault, Webviews},
 };
@@ -115,7 +115,8 @@ impl Lab {
 
     async fn tab_in(&self, view: View, url: Url) -> Tab {
         let page = self.browser.open(&SITE, &self.account, url, view);
-        Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(5))
+        // Celle de l'application : une seule réponse perdue prend déjà 5 s.
+        Tab::new(page.await.unwrap(), &SITE, PATIENCE)
     }
 
     fn profile(&self) -> PathBuf {
@@ -1654,7 +1655,9 @@ async fn steam_walk(
         let mut pages = PAGES.lock().unwrap();
         let pages = pages.get_or_insert_default();
         pages.insert(format!("/app/{app}/"), steam_page(app, edit));
-        pages.insert("/freelicense/addfreelicense/".into(), "<p>x</p>".into());
+        // La réponse dépend du produit : l'adresse est la même pour tous.
+        let answer = "<body></body><script>if (String(localStorage.lot).startsWith('9016')) document.body.innerHTML = '<div id=error_box><span class=error>Refus inventé</span></div>';</script>";
+        pages.insert("/freelicense/addfreelicense/".into(), answer.into());
         let owned = r#"{ "rgOwnedApps": [1, 2], "rgOwnedPackages": [3] }"#;
         pages.insert("/dynamicstore/userdata/".into(), owned.into());
     }
@@ -1673,7 +1676,7 @@ async fn steam_walk(
         .browser
         .open(&STEAM, &lab.account, url, View::Hidden)
         .await;
-    let tab = Tab::new(page.unwrap(), &STEAM, Duration::from_secs(5));
+    let tab = Tab::new(page.unwrap(), &STEAM, PATIENCE);
     let seen = value(
         &tab,
         "return [localStorage.clics ?? '0', localStorage.lot ?? null];",
@@ -1696,6 +1699,9 @@ async fn the_whole_steam_path_clicks_the_free_licence_once() {
     let (out, seen) = steam_walk("9002", true, |form| form).await;
     let dry = Ok(ClaimOutcome::Stopped(Refusal::DryRun));
     assert_eq!((out, seen), (dry, json!(["0", null])));
+    let (out, seen) = steam_walk("9016", false, |form| form).await;
+    let refused = StoreError::Action(razzia_contracts::offer::ActionReason::StoreRefused);
+    assert_eq!((out, seen), (Err(refused), json!(["1", "90167"])));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1909,5 +1915,65 @@ async fn a_profile_exists_only_once_it_was_used() {
     assert!(lab.browser.knows(&SITE, &AccountId("../x".into())).is_err());
     lab.browser.erase(&SITE, &lab.account).await.unwrap();
     assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(false));
+    lab.done().await;
+}
+
+/// Le bloc d'erreur vient de la page publique de Steam, ouverte sans compte ni produit.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_steam_refusal_is_recognised_without_quoting_it() {
+    use crate::steam::ANSWER_JS;
+    let lab = Lab::new("reponse-steam");
+    let error = |said: &str| {
+        format!(
+            "<h2 class=pageheader>Oups !</h2><div id=error_box>Une erreur est survenue lors du traitement de votre requête<br><br><span class=error>{said}</span></div>"
+        )
+    };
+    for (n, (body, refused, hint)) in [
+        (
+            error("Le lien suivant ne semble pas être un URL valide."),
+            true,
+            "adresse invalide",
+        ),
+        (
+            error("This content requires the base game."),
+            true,
+            "jeu de base",
+        ),
+        (error("Texte jamais vu."), true, "autre"),
+        (
+            "<h2>Merci</h2><p>Une erreur de jeu de base, écrite ailleurs.</p>".into(),
+            false,
+            "aucune",
+        ),
+        (
+            error("Texte caché.").replace("<div", "<div style='display:none'"),
+            false,
+            "aucune",
+        ),
+        ("<div id=error_box></div>".into(), false, "aucune"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let tab = lab
+            .tab(publish(&format!("/freelicense/essai-{n}"), &body))
+            .await;
+        let seen = value(&tab, ANSWER_JS).await;
+        assert_eq!(
+            (&seen["refused"], &seen["hint"], &seen["added"]),
+            (&json!(refused), &json!(hint), &json!(true)),
+            "{body}"
+        );
+        let text = seen.to_string();
+        for quoted in ["Texte", "Merci", "erreur", "lien"] {
+            assert!(!text.contains(quoted), "{text}");
+        }
+        tab.close().await;
+    }
+    // La page du produit elle-même n'est pas une réponse.
+    let tab = lab.tab(publish("/app/9020/", &error("x"))).await;
+    let js = format!("return (() => {{ {ANSWER_JS} }})() === null;");
+    assert_eq!(value(&tab, &js).await, json!(true));
+    tab.close().await;
     lab.done().await;
 }

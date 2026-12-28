@@ -152,3 +152,93 @@ Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documen
 ## Premier ajout automatique Epic par l'application (2026-12-28)
 
 *Bunnyhop*, build d'essai limité à cette offre, auteur présent. Total `0,00 €` vérifié, clic unique, renonciation reconnue (2 boutons, 1 titre, 4 lignes) et acceptée, possession relue 9 s après la fin de la tentative. Aucun captcha. Les quatre autres offres sont restées en simulation.
+
+## Premier ajout automatique Steam par l'application (2026-12-28)
+
+*The Holiday Express* (DLC, `222621`, lot `1998885`), build d'essai limité à cette offre, auteur présent. Un seul clic, notification d'ajout environ 6 s plus tard. Avant cela, la simulation avec le vrai compte s'était arrêtée au même endroit sur les trois DLC offerts.
+
+| Question | Réponse |
+|---|---|
+| La connexion passe-t-elle dans la fenêtre de razzia ? | Oui, sans rien débloquer sous `checkout.steampowered.com` |
+| La page d'un compte connecté diffère-t-elle de la page publique ? | Non pour l'encadré : un formulaire gratuit, deux montants, un bouton, aucun champ |
+| Une page d'âge ou un captcha apparaît-il ? | Non, sur cet essai. Un seul essai ne garantit rien pour la suite |
+| Que se passe-t-il au clic ? | La page du produit est quittée. Le texte de la réponse n'est pas relevé |
+
+- L'encadré gratuit est `form[name=add_to_cart_<subid>]`, vers `freelicense/addfreelicense/`. Les encadrés voisins sont payants (« Acheter avec les DLC requis »).
+- **Piège** : le bouton appelle `addToCart(<subid>)`. Si ce formulaire manque ou n'est pas gratuit, la même fonction ajoute au panier par `IAccountCartService`, sans passer par `/cart`. Le connecteur exige le formulaire par son nom et bloque ce service.
+- La page affiche un avis « nécessite le jeu de base ». Elle ne dit pas si le compte le possède ; l'ajout sans jeu de base n'est donc pas établi.
+- Possession : `dynamicstore/userdata`, par `rgOwnedApps` ou `rgOwnedPackages`. Laquelle des deux a répondu n'est pas journalisé.
+
+## Steam : ce que la boutique répond après le clic (2026-12-28)
+
+- `freelicense/addfreelicense` ouvert sans compte ni produit affiche « Oups ! » et un bloc `#error_box` contenant `.error`, en français comme en anglais. Le connecteur y lit un refus, sans citer le texte.
+- Refus observé le 2026-12-28, clic fait par l'auteur sur `5557680` : page « Oups ! », « Un problème est survenu lors de l'ajout de ce produit à votre compte Steam. » Aucune raison donnée. La forme d'une réussite est inconnue ; seule la possession la prouve.
+- `5557680` (lot `1999404`), cliqué par la 0.1.9 : page quittée, aucune possession après cinq minutes. Cause inconnue. `222621` et `4680240` sont passés, alors que leur page affiche le même avis « nécessite le jeu de base ». Aucun DLC n'est donc écarté d'avance.
+- L'API publique donne le jeu de base (`appdetails`, champ `fullgame`), mais aucune condition propre au lot gratuit (`packagedetails`).
+
+## Bandes-annonces (2026-12-28)
+
+Étude seule, rien n'est développé. Requêtes en HTTP simple, sans compte ni cookie.
+
+**Recommandation :** lire dans la fiche la bande-annonce Steam, au clic, avec une simple balise `<video>` et sans bibliothèque. Pour GOG, proposer seulement « Voir sur YouTube » dans le navigateur. Pour Epic, ne rien afficher pour l'instant.
+
+### Ce que donnent les boutiques
+
+| | Steam | GOG | Epic |
+|---|---|---|---|
+| Source | `appdetails`, déjà lue : ajouter `movies` à `filters` | `api.gog.com/v2/games/<id>`, déjà lue | catalogue, déjà lu, plus deux requêtes |
+| Champ | `movies[].hls_h264`, `dash_h264`, `dash_av1` | `_embedded.videos[]` : `provider`, `videoId` | `keyImages[]` de type `heroCarouselVideo` |
+| Format | HLS et DASH, H.264 ou AV1, son compris | YouTube seulement | WebM VP8, MP4 H.264, HLS ; image et son séparés |
+| Tailles | 360p à 1080p (720p au plus pour une vidéo ancienne) | celles de YouTube | 480p, 720p, 1080p |
+| Aperçu | `movies[].thumbnail`, 600 × 337 ou 293 × 165 | `img.youtube.com` | paramètre `cover` de l'adresse, sur `cdn1.epicgames.com` |
+| Domaine vidéo | `video.akamai.steamstatic.com` | `www.youtube.com` | `media-cdn.epicgames.com` |
+
+- **Steam, extrait :** `GetItems` avec `include_trailers` donne aussi un `microtrailer` de 6 s, muet, 480p, en WebM ou MP4 (2,4 et 2,0 Mo sur celui mesuré).
+- **Steam, anciens fichiers `movie480.mp4` :** présents pour une vidéo ancienne, 404 pour une récente. Ne pas s'en servir.
+- **Epic, ancienne forme** `com.epicgames.video://<id>` : `Video.fetchVideoByLocale(videoId, locale)` donne des `mediaRefId`, puis `Media.getMediaRef(mediaRefId)` les adresses.
+- **Epic, nouvelle forme** `com.epicgames.video.qs://<id>` : ces requêtes échouent (erreurs 500 et 400) et aucune adresse publique n'a été trouvée. Un des serveurs essayés répond 403 : on s'arrête là.
+
+### Poids des vidéos Steam, son non compris
+
+| Vidéo | Durée | 1080p | 720p | 480p | 360p |
+|---|---|---|---|---|---|
+| *Train Simulator Classic* | 30 s | 21 Mo | 9,5 Mo | 5,1 Mo | 3,7 Mo |
+| *Tagah Character Pack* | 99 s | 72 Mo | 33 Mo | 18 Mo | 13 Mo |
+| *The Holiday Express* | 82 s | aucune | 27 Mo | 15 Mo | 11 Mo |
+
+Le son ajoute 0,7 à 2,4 Mo. Pour comparer, une vidéo Epic de 20 s pèse 1,5 Mo (480p), 3 Mo (720p) ou 6 Mo (1080p) en WebM, sans le son.
+
+### Lecture dans WebView2
+
+Essai dans un vrai WebView2 159 (`wry`, fenêtre invisible, son coupé), avec `default-src 'none'` et `media-src` seul.
+
+| Source | `<video>` seule |
+|---|---|
+| Steam HLS | oui, en 1080p avec le son. Environ 7 Mo chargés pour 4 s lues : le lecteur prend de l'avance |
+| Steam `microtrailer` | oui, muet |
+| Steam DASH | non, il faudrait une bibliothèque |
+| Epic HLS | non, malgré la lecture native. Cause non établie |
+| Epic WebM | oui, mais sans le son, livré dans un autre fichier. Le réunir demanderait du code (Media Source Extensions) |
+| GOG | non, lecteur YouTube obligatoire |
+
+- `preload="none"` : la vidéo reste inactive jusqu'au clic. L'image d'aperçu, elle, se charge avec la fiche.
+- La lecture HLS native date de Chromium 142, selon la presse et non une note officielle. WebView2 se met à jour seul ; sur un poste figé à une version antérieure, la vidéo ne se lirait pas : prévoir de masquer le bouton après une erreur, ou d'ouvrir la page Steam.
+- Pas de réglage simple de la qualité : le lecteur choisit. Les listes par taille de Steam n'ont pas le son.
+
+### Offres du moment (12, sans l'emplacement « Mystery Game »)
+
+| Boutique | Offres | Vidéo annoncée | Lisible au clic, avec le son |
+|---|---|---|---|
+| Epic | 8 | 6 | 0 (2 lisibles sans le son, 4 sans adresse trouvée) |
+| GOG | 1 | 0 | 0 |
+| Steam | 3 DLC | 2 | 2 |
+
+Jeux connus : 7 sur 7 ont une vidéo chez Steam, 7 sur 7 chez GOG. L'apport viendra donc surtout de Steam ; pour les offres Epic, les plus nombreuses, il est nul aujourd'hui.
+
+### Sécurité et vie privée
+
+- **CSP pour Steam :** ajouter `media-src https://*.steamstatic.com`. Ni `connect-src` ni `frame-src`. L'image d'aperçu passe déjà par `img-src`. Seul `video.akamai` a été observé ; l'astérisque suit la règle des images.
+- **Vie privée pour Steam :** aucun cookie déposé pendant l'essai. Steam voit l'adresse IP, comme pour les captures déjà affichées.
+- **YouTube intégré, avant tout clic :** environ 1,3 Mo et neuf domaines, dont `doubleclick.net`, et cinq cookies, dont quatre gardés 180 jours.
+- **`youtube-nocookie.com`, avant tout clic :** aucun cookie ni `doubleclick.net`, mais autant de poids et sept domaines, dont `www.google.com`. Après lecture : non mesuré.
+- **Conclusion :** on peut s'en passer. Garder `frame-src` fermé et ouvrir `https://www.youtube.com/watch?v=<videoId>` dans le navigateur, après avoir vérifié `provider: youtube` et la forme de l'identifiant. Ne pas afficher l'aperçu de `img.youtube.com`, qui contacterait Google dès l'ouverture de la fiche.
