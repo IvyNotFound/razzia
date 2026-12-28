@@ -1,7 +1,10 @@
 //! Relie l'enveloppe au moteur, à la recherche et aux boutiques.
 
-use crate::{paths, win32};
-use razzia_contracts::api::{ApiError, AppApi, Shell};
+use crate::{paths, update, win32};
+use razzia_contracts::{
+    api::{ApiError, AppApi, Shell},
+    update::Updater,
+};
 use razzia_core::{Config, Db, Engine};
 use std::sync::Arc;
 use tauri::AppHandle;
@@ -30,6 +33,7 @@ fn engine(app: &AppHandle, shell: Arc<dyn Shell>) -> Result<Arc<Engine>, ApiErro
     let mut config = Config::new(env!("CARGO_PKG_VERSION"));
     // Le réglage de l'utilisateur passe avant ; sans langue connue, le moteur prend l'anglais.
     config.language = win32::ui_languages().into_iter().next().unwrap_or_default();
+    config.updater = update::updater(app).map(|u| Arc::new(u) as Arc<dyn Updater>);
     let engine = Engine::new(db, Arc::new(discovery), stores, shell, config)?;
     Ok(Arc::new(engine))
 }

@@ -1,6 +1,5 @@
 //! Mise à jour depuis les releases GitHub, par le module officiel de Tauri. L'adresse et la clé
 //! publique sont dans `tauri.conf.json`, donc dans l'exécutable. Rien ici ne décide quand : `core`.
-#![expect(dead_code, reason = "branché quand `core` recevra un `Updater`")]
 
 use crate::{autostart, toast, window};
 use async_trait::async_trait;
