@@ -42,7 +42,7 @@ L'affichage passe par WebView2, déjà présent dans Windows 11, et seulement qu
 - **Il ne voit jamais votre mot de passe.** Vous vous connectez sur la vraie page de la boutique. La session reste sur votre PC.
 - **Il ne contourne aucun captcha.** Il s'arrête et vous passe la main.
 - **Un seul clic final par offre**, même après un plantage.
-- **Ni compte, ni pistage.** Razzia ne contacte que les boutiques, GamerPower et GitHub. Une bande-annonce GOG est une vidéo YouTube, chargée seulement si vous la lancez.
+- **Ni compte, ni pistage.** Razzia ne contacte que les boutiques, GamerPower et GitHub. Une bande-annonce GOG est une vidéo YouTube, chargée seulement si vous la lancez. [Vie privée](PRIVACY.md).
 
 ## Installation
 
@@ -65,6 +65,13 @@ L'application n'est pas signée par un certificat Windows, qui peut donc affiche
 - **Un doute ? Choisissez « Notification seule »** pour chaque boutique dans les Réglages.
 
 Un bug ? Utilisez **Signaler un bug** dans les Réglages, ou [ouvrez un ticket](https://github.com/IvyNotFound/razzia/issues/new/choose). N'y mettez jamais de mot de passe, de clé ni de page de commande.
+
+## Politique de signature
+
+Les versions ne portent pas encore de certificat Windows. Razzia a déposé une demande auprès de la SignPath Foundation ; si elle est acceptée, ceci s'appliquera : Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- Développement, relecture et approbation : [IvyNotFound](https://github.com/IvyNotFound). Chaque version est approuvée à la main.
+- Vie privée : voir [PRIVACY.md](PRIVACY.md) (en anglais).
 
 ## Compiler
 
