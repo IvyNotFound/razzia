@@ -16,7 +16,7 @@ fn order(changes: Value) -> Value {
         json!({
             "langs": ["fr"], "path": format!("/app/{APP}/Contenu_invente/"), "gate": false, "owned": false,
             "needs": 1, "forms": 1, "named": [true], "action": "https://store.steampowered.com/freelicense/addfreelicense/",
-            "method": "post", "subs": [SUB], "apps": [APP], "prices": ["0,--€"], "originals": 1, "amounts": 2,
+            "method": "post", "subs": [SUB], "apps": [APP], "prices": ["0,--€"], "originals": ["5,99€"], "amounts": 2, "lasting": false,
             "labels": ["Ajouter au compte"], "link": format!("javascript:addToCart({SUB});"), "asks": 0,
         }),
         changes,
@@ -108,6 +108,7 @@ async fn anything_but_the_exact_free_form_is_left_alone() {
         json!({ "action": other }),
         json!({ "action": null }),
         json!({ "method": "get" }),
+        json!({ "owned": true }),
         json!({ "forms": 2 }),
         json!({ "named": [] }),
         json!({ "named": [false] }),
@@ -146,7 +147,12 @@ async fn only_one_zero_price_without_any_other_amount_is_free() {
         (json!({ "prices": ["Gratuit"] }), TotalUnreadable),
         (json!({ "prices": [] }), TotalUnreadable),
         (json!({ "prices": ["0,--€", "0,--€"] }), TotalUnreadable),
-        (json!({ "originals": 0 }), TotalUnreadable),
+        (json!({ "originals": [] }), TotalUnreadable),
+        (json!({ "originals": ["Gratuit"] }), TotalUnreadable),
+        (json!({ "originals": ["0,--€"] }), TotalUnreadable),
+        (json!({ "originals": ["5,99"] }), TotalUnreadable),
+        (json!({ "originals": ["5,99€", "3,99€"] }), TotalUnreadable),
+        (json!({ "lasting": true }), TotalUnreadable),
         (json!({ "amounts": 3 }), TotalUnreadable),
         (json!({ "amounts": 1 }), TotalUnreadable),
         (
@@ -355,4 +361,59 @@ fn cart_and_checkout_are_blocked() {
     let service = "https://api.steampowered.com/IAccountCartService/AddItemsToCart/v1";
     assert!(!SITE.allows_request(service));
     assert!(SITE.allows_request("https://store.steampowered.com/freelicense/addfreelicense/"));
+}
+
+/// Le prix ne cesse de changer : une lecture qui tombe sur zéro ne prouve rien.
+#[tokio::test(start_paused = true)]
+async fn a_price_that_keeps_changing_is_never_clicked() {
+    let b = bench();
+    let due = Reply::Value(order(json!({ "prices": ["5,99€"] })));
+    let free = Reply::Value(order(json!({})));
+    let mut replies = vec![];
+    for _ in 0..200 {
+        replies.extend([due.clone(), free.clone()]);
+    }
+    b.set(ORDER_JS, replies);
+    let out = b.claim(&game()).await;
+    assert!(
+        matches!(out, Err(StoreError::StoreChanged { .. })),
+        "{out:?}"
+    );
+    assert_eq!((b.count(CLICK_JS), asked(&b)), (0, 0));
+}
+
+/// Un disque illisible n'est pas une déconnexion.
+#[tokio::test(start_paused = true)]
+async fn an_unreadable_profile_is_an_error() {
+    let b = bench();
+    b.world.lock().unwrap().unreadable = true;
+    let account = AccountId::default();
+    let error = StoreError::Internal("dossier du profil illisible");
+    assert_eq!(b.shop.session(&account).await, Err(error.clone()));
+    assert_eq!(b.shop.owns(&account, &game()).await, Err(error));
+    assert_eq!(b.world.lock().unwrap().opened, 0);
+}
+
+#[test]
+fn a_blocked_address_is_logged_without_anything_private() {
+    use crate::webview::place;
+    for (url, want) in [
+        (
+            "https://checkout.steampowered.com/login/settoken?nonce=secret#x",
+            "https://checkout.steampowered.com/login/settoken",
+        ),
+        (
+            "https://steamcommunity.com/profiles/76561190000000000/edit",
+            "https://steamcommunity.com/profiles/*/edit",
+        ),
+        (
+            "https://a.test/abcdefghijklmnopqrstuvwxyzabcdefghij",
+            "https://a.test/*",
+        ),
+        ("https://a.test/pr%C3%A9nom/x", "https://a.test/*/x"),
+        ("https://nom:secret@a.test/x", "https://a.test/x"),
+        ("pas une adresse", "adresse illisible"),
+    ] {
+        assert_eq!(place(url), want);
+    }
 }

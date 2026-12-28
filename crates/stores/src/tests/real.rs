@@ -1709,6 +1709,28 @@ async fn a_steam_box_with_anything_unexpected_is_never_clicked() {
     assert_eq!((out, seen), (Ok(ClaimOutcome::Stopped(unreadable)), none()));
     let (out, seen) = steam_walk("9004", false, swap("0,--€", "0,99€")).await;
     assert_eq!((out, seen), (Ok(ClaimOutcome::Stopped(not_zero)), none()));
+    // La devise en lettres, puis un paiement qui revient, puis un prix d'origine sans montant.
+    for (app, from, to) in [
+        ("9011", "pour le garder", "puis 5Euros pour le garder"),
+        ("9012", "pour le garder", "puis 5 eur pour le garder"),
+        ("9013", "pour le garder", "et par mois pour le garder"),
+        ("9014", "5,99€", "Prix"),
+    ] {
+        let unreadable = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalUnreadable);
+        let (out, seen) = steam_walk(app, false, swap(from, to)).await;
+        assert_eq!(
+            (out, seen),
+            (Ok(ClaimOutcome::Stopped(unreadable)), none()),
+            "{to}"
+        );
+    }
+    let owned = "<div class=game_area_already_owned>Déjà dans la bibliothèque</div><h2";
+    let (out, seen) = steam_walk("9015", false, swap("<h2", owned)).await;
+    assert!(
+        matches!(out, Err(StoreError::StoreChanged { .. })),
+        "{out:?}"
+    );
+    assert_eq!(seen, none());
     // Une case à cocher, puis un second bouton, puis un formulaire de panier.
     let (out, seen) = steam_walk("9005", false, swap("<h2", "<input type=checkbox><h2")).await;
     let terms = StoreError::Action(razzia_contracts::offer::ActionReason::AcceptTerms);
@@ -1805,5 +1827,41 @@ async fn steam_ownership_matches_the_product_or_its_package() {
         assert_eq!(r, json!({ "status": 200, "owned": owned }), "{app} {sub}");
     }
     tab.close().await;
+    lab.done().await;
+}
+
+/// Pour comprendre une connexion qui échoue : le domaine et le chemin, une seule fois, et seulement
+/// dans une fenêtre où l'utilisateur agit.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blocked_address_is_told_only_in_a_user_window() {
+    let lab = Lab::new("bloquees");
+    let page = publish("/bloquees", "<p>x</p>");
+    for (view, path) in [
+        (View::AsUser, "checkout/vue"),
+        (View::Hidden, "checkout/cachee"),
+    ] {
+        let tab = lab.tab_in(view, page.clone()).await;
+        let js = format!(
+            "for (const n of [1, 2]) fetch('/{path}?jeton=secret' + n).catch(() => 0); return 1;"
+        );
+        value(&tab, &js).await;
+        wait(800).await;
+        tab.close().await;
+    }
+    let told = crate::webview::TOLD.lock().unwrap().clone();
+    let mine: Vec<_> = told.iter().filter(|t| t.contains("/checkout/")).collect();
+    assert_eq!(mine, ["https://fixture.localhost/checkout/vue"]);
+    lab.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_exists_only_once_it_was_used() {
+    let lab = Lab::new("connu");
+    assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(false));
+    lab.tab(publish("/connu", "x")).await.close().await;
+    assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(true));
+    assert!(lab.browser.knows(&SITE, &AccountId("../x".into())).is_err());
+    lab.browser.erase(&SITE, &lab.account).await.unwrap();
+    assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(false));
     lab.done().await;
 }

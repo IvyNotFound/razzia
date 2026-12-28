@@ -168,7 +168,8 @@ pub(crate) trait Browser: Send + Sync {
     ) -> Result<Box<dyn Page>, StoreError>;
 
     /// Le compte a déjà servi sur cet ordinateur. Sinon, personne n'y est connecté.
-    fn knows(&self, site: &'static Site, account: &AccountId) -> bool;
+    /// Erreur si le disque ne permet pas de le dire.
+    fn knows(&self, site: &'static Site, account: &AccountId) -> Result<bool, StoreError>;
 
     /// Efface le profil du disque. Sans effet s'il n'existe pas.
     async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError>;
