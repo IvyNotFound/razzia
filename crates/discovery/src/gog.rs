@@ -107,6 +107,7 @@ impl Giveaway {
             starts_at: None,
             ends_at: Some(end),
             sources: vec![SourceId::GogSections],
+            base_game: None,
         })
     }
 }

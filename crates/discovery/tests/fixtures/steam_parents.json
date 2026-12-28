@@ -1,0 +1,77 @@
+{
+  "response": {
+    "store_items": [
+      {
+        "item_type": 0,
+        "id": 24010,
+        "success": 1,
+        "visible": true,
+        "name": "Train Simulator Classic",
+        "appid": 24010,
+        "type": 0,
+        "is_free": true,
+        "is_free_temporarily": true,
+        "purchase_options": [
+          {
+            "packageid": 1300437,
+            "final_price_in_cents": "599",
+            "original_price_in_cents": "2999",
+            "formatted_original_price": "29,99€"
+          },
+          {
+            "packageid": 1046865,
+            "final_price_in_cents": "769",
+            "original_price_in_cents": "1099",
+            "formatted_original_price": "10,99€"
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 2424420,
+        "success": 1,
+        "visible": true,
+        "name": "Avatar Legends: The Fighting Game",
+        "appid": 2424420,
+        "type": 0,
+        "purchase_options": [
+          {
+            "packageid": 1764013,
+            "final_price_in_cents": "1942",
+            "original_price_in_cents": "2899",
+            "formatted_original_price": "28,99€"
+          },
+          {
+            "packageid": 1764014,
+            "final_price_in_cents": "3429",
+            "original_price_in_cents": "4899",
+            "formatted_original_price": "48,99€"
+          }
+        ]
+      },
+      {
+        "item_type": 0,
+        "id": 4678800,
+        "success": 1,
+        "visible": true,
+        "name": "Train Sim World® 7 ",
+        "appid": 4678800,
+        "type": 0,
+        "purchase_options": [
+          {
+            "packageid": 1628681,
+            "final_price_in_cents": "3249",
+            "original_price_in_cents": "4999",
+            "formatted_original_price": "49,99€"
+          },
+          {
+            "packageid": 1875272,
+            "final_price_in_cents": "3599",
+            "original_price_in_cents": "4499",
+            "formatted_original_price": "44,99€"
+          }
+        ]
+      }
+    ]
+  }
+}
