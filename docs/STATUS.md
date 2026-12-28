@@ -68,6 +68,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarra
 | 2026-12-28 | Interface en 32 langues ; Epic et GOG restent lus en français et en anglais en arrière-plan |
 | 2026-12-28 | Barre de titre verte dessinée par l'application ; décor « petite île », un lieu par menu ; le raton bouge d'un seul bloc |
 | 2026-12-28 | Humble Bundle : lecture des clés par l'API interne du site, pour le compte de l'auteur, informé que Humble interdit les outils automatiques. Prototype en lecture seule d'abord ; désactivé par défaut, révélation seulement sur clic |
+| 2026-12-28 | Licence MIT |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
