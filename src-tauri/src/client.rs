@@ -1,11 +1,8 @@
 //! Logiciels des boutiques : présents ou non, et ouverts sur la fiche d'un jeu. Jamais pour lancer ni
 //! installer quoi que ce soit.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "branché quand `Shell` aura client_installed et open_client"
-    )
+#![expect(
+    dead_code,
+    reason = "branché quand `Shell` aura client_installed et open_client"
 )]
 
 use crate::win32::{self, registry};
