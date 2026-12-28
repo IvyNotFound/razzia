@@ -18,12 +18,14 @@ mod db;
 mod details;
 mod engine;
 mod guard;
+mod rescue;
 mod schedule;
 mod update;
 
 pub use clock::{Clock, SystemClock};
 pub use db::{Db, DbError};
 pub use engine::{Config, Engine};
+pub use rescue::Rescue;
 
 #[cfg(test)]
 mod tests;

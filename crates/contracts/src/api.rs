@@ -306,6 +306,9 @@ pub trait AppApi: Send + Sync {
     /// « Rechercher ». La version trouvée, ou `None` si razzia est à jour. `Offline` si les releases
     /// sont injoignables, `Busy` si une recherche ou une installation est en cours, `Internal` si
     /// [`AppSnapshot::update`] vaut `None`. Fonctionne aussi avec `search_updates` à faux.
+    ///
+    /// Base illisible (`get_snapshot` rend `Storage`) : cette commande et `install_update` marchent
+    /// quand même, et sont les seules.
     async fn search_update(&self) -> Result<Option<String>, ApiError> {
         Err(ApiError::Internal)
     }
