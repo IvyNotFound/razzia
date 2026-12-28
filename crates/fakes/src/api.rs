@@ -1,4 +1,4 @@
-use crate::scenario::Scenario;
+use crate::{details, scenario::Scenario};
 use async_trait::async_trait;
 use chrono::{TimeDelta, Utc};
 use razzia_contracts::{api::*, offer::*};
@@ -118,6 +118,23 @@ impl AppApi for FakeApi {
         Ok(())
     }
 
+    /// Voir [`details::CASES`] : le jeu choisit la fiche.
+    async fn get_details(&self, offer: OfferId) -> Result<GameDetails, ApiError> {
+        let title = {
+            let s = self.state();
+            let offers = s.current.iter().chain(&s.upcoming);
+            offers
+                .map(|o| (&o.id, &o.title))
+                .chain(self.history.items.iter().map(|i| (&i.id, &i.title)))
+                .find(|(id, _)| **id == offer)
+                .map(|(_, title)| title.clone())
+                .ok_or(ApiError::UnknownOffer)?
+        };
+        let fake = details::of(&offer, &title);
+        tokio::time::sleep(fake.delay).await;
+        fake.answer
+    }
+
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {
         if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
             .contains(&settings.check_interval_minutes)
@@ -148,5 +165,31 @@ impl FakeApi {
                 a.checked_at = Some(Utc::now());
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::details::{CASES, Case, SLOW};
+    use tokio::time::Instant;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_active_scenario_shows_every_kind_of_details() {
+        let api = FakeApi::new(Scenario::Active, None);
+        for (id, case) in CASES {
+            let start = Instant::now();
+            let answer = api.get_details(OfferId(id.into())).await;
+            let slow = start.elapsed() >= SLOW;
+            assert_eq!(slow, case == Case::Slow, "{id}");
+            match case {
+                Case::Failing => assert_eq!(answer, Err(ApiError::StoreChanged)),
+                Case::Full | Case::Slow => assert_eq!(answer.unwrap().screenshots.len(), 6),
+                Case::Partial => assert!(answer.unwrap().screenshots.is_empty()),
+                Case::Empty => assert_eq!(answer.unwrap().description, None),
+            }
+        }
+        let unknown = api.get_details(OfferId("epic:inconnue".into())).await;
+        assert_eq!(unknown, Err(ApiError::UnknownOffer));
     }
 }

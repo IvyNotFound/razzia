@@ -288,6 +288,7 @@ pub fn offer(store: StoreId, product_ref: &str) -> Offer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::details;
     use std::{fs, path::Path};
 
     #[test]
@@ -304,13 +305,37 @@ mod tests {
         }
     }
 
+    /// Une fiche ou une erreur par jeu, et le temps de réponse.
+    fn details(snapshot: &AppSnapshot, history: &History) -> serde_json::Value {
+        let offers = snapshot.current.iter().chain(&snapshot.upcoming);
+        let games = offers
+            .map(|o| (&o.id, &o.title))
+            .chain(history.items.iter().map(|i| (&i.id, &i.title)));
+        games
+            .map(|(id, title)| {
+                let fake = details::of(id, title);
+                let answer = serde_json::json!({
+                    "delay_ms": fake.delay.as_millis() as u64,
+                    "details": fake.answer.as_ref().ok(),
+                    "error": fake.answer.as_ref().err(),
+                });
+                (id.0.clone(), answer)
+            })
+            .collect::<serde_json::Map<_, _>>()
+            .into()
+    }
+
     #[test]
     fn export_fixtures() {
         let now = "2026-12-27T18:00:00Z".parse().unwrap();
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/contract/fixtures");
         fs::create_dir_all(&dir).unwrap();
         for (name, s) in Scenario::ALL {
-            let json = serde_json::json!({ "now": now, "snapshot": s.snapshot(now), "history": s.history(now) });
+            let (snapshot, history) = (s.snapshot(now), s.history(now));
+            let json = serde_json::json!({
+                "now": now, "details": details(&snapshot, &history),
+                "snapshot": snapshot, "history": history,
+            });
             fs::write(
                 dir.join(format!("{name}.json")),
                 serde_json::to_string_pretty(&json).unwrap() + "\n",

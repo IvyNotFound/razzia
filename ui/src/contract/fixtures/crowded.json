@@ -1,4 +1,487 @@
 {
+  "details": {
+    "epic:cap-sur-orion": {
+      "delay_ms": 0,
+      "details": null,
+      "error": "store_changed"
+    },
+    "epic:jeu-3": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "epic:jeu-3",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 3"
+      },
+      "error": null
+    },
+    "epic:jeu-6": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "epic:jeu-6",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 6"
+      },
+      "error": null
+    },
+    "epic:jeu-9": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "epic:jeu-9",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 9"
+      },
+      "error": null
+    },
+    "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-0": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-0",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 0"
+      },
+      "error": null
+    },
+    "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-12": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-12",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 12"
+      },
+      "error": null
+    },
+    "epic:les-jardins-de-brume": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "epic:les-jardins-de-brume",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Les Jardins de Brume"
+      },
+      "error": null
+    },
+    "epic:mystery-game-24": {
+      "delay_ms": 0,
+      "details": {
+        "description": null,
+        "developer": null,
+        "genres": [],
+        "id": "epic:mystery-game-24",
+        "language": null,
+        "publisher": null,
+        "released": null,
+        "screenshots": [],
+        "title": "Mystery Game 24"
+      },
+      "error": null
+    },
+    "epic:mystery-game-48": {
+      "delay_ms": 0,
+      "details": {
+        "description": null,
+        "developer": null,
+        "genres": [],
+        "id": "epic:mystery-game-48",
+        "language": null,
+        "publisher": null,
+        "released": null,
+        "screenshots": [],
+        "title": "Mystery Game 48"
+      },
+      "error": null
+    },
+    "epic:mystery-game-72": {
+      "delay_ms": 0,
+      "details": {
+        "description": null,
+        "developer": null,
+        "genres": [],
+        "id": "epic:mystery-game-72",
+        "language": null,
+        "publisher": null,
+        "released": null,
+        "screenshots": [],
+        "title": "Mystery Game 72"
+      },
+      "error": null
+    },
+    "epic:mystery-game-96": {
+      "delay_ms": 0,
+      "details": {
+        "description": null,
+        "developer": null,
+        "genres": [],
+        "id": "epic:mystery-game-96",
+        "language": null,
+        "publisher": null,
+        "released": null,
+        "screenshots": [],
+        "title": "Mystery Game 96"
+      },
+      "error": null
+    },
+    "gog:jeu-1": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:jeu-1",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 1"
+      },
+      "error": null
+    },
+    "gog:jeu-10": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:jeu-10",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 10"
+      },
+      "error": null
+    },
+    "gog:jeu-13": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:jeu-13",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 13"
+      },
+      "error": null
+    },
+    "gog:jeu-7": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:jeu-7",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 7"
+      },
+      "error": null
+    },
+    "gog:le-phare": {
+      "delay_ms": 4000,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:le-phare",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Le Phare"
+      },
+      "error": null
+    },
+    "gog:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-4": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-4",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 4"
+      },
+      "error": null
+    },
+    "steam:jeu-11": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "steam:jeu-11",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 11"
+      },
+      "error": null
+    },
+    "steam:jeu-2": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "steam:jeu-2",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 2"
+      },
+      "error": null
+    },
+    "steam:jeu-5": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "steam:jeu-5",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Jeu 5"
+      },
+      "error": null
+    },
+    "steam:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-8": {
+      "delay_ms": 0,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Atelier du Héron",
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "steam:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-8",
+        "language": "fr",
+        "publisher": "Éditions Fictives",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fictif/capture-1.jpg",
+          "/fictif/capture-2.jpg",
+          "/fictif/capture-3.jpg",
+          "/fictif/capture-4.jpg",
+          "/fictif/capture-5.jpg",
+          "/fictif/capture-6.jpg"
+        ],
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 8"
+      },
+      "error": null
+    }
+  },
   "history": {
     "items": [
       {
