@@ -81,8 +81,9 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
-      # Une version livrée n'a jamais droit au clic final. Le programme livré est vérifié plus loin.
-      - name: Aucun clic réel possible
+      # La version livrée ajoute les jeux elle-même : aucun compte ne doit exister ici. Le programme
+      # livré est vérifié plus loin.
+      - name: Politique de clic et comptes
         run: |
           ./scripts/garde-essai.ps1 -Sources
           ./scripts/garde-essai.ps1 -Preuves
