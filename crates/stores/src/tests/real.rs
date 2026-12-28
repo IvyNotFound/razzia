@@ -1838,6 +1838,7 @@ async fn steam_ownership_matches_the_product_or_its_package() {
     }
     tab.close().await;
     lab.done().await;
+}
 
 /// Sur une machine lente, la réponse au clic sur « J'accepte » arrive trop tard. Le clic a eu lieu :
 /// ne pas dire à l'utilisateur qu'il lui reste un texte à accepter.
