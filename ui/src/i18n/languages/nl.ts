@@ -28,7 +28,7 @@ export default language({
   "button.open": "Open {store}",
   "button.open_client": "Openen in {store}",
   "button.verify": "Bekijken",
-  "button.owned": "Ik heb het spel",
+  "button.owned": "Ik heb het",
   "button.window_open": "Venster open",
 
   "mode.label": "Modus voor {store}",
@@ -185,8 +185,8 @@ export default language({
   "error.store_changed.what": "De pagina van de winkel is veranderd",
   "error.store_changed.todo":
     "razzia herkent de pagina niet meer en stopt liever. Gebruik de website van de winkel tot er een update is.",
-  "error.claim_pending.what": "Een toegevoegd spel is nog niet bevestigd",
-  "error.claim_pending.todo": "razzia controleert eerst of het spel van jou is. Probeer het opnieuw na de volgende check.",
+  "error.claim_pending.what": "Iets wat is toegevoegd, is nog niet bevestigd",
+  "error.claim_pending.todo": "razzia controleert eerst of het van jou is. Probeer het opnieuw na de volgende check.",
   "error.update_refused.what": "De update is geweigerd",
   "error.update_refused.todo": "razzia kon niet vaststellen dat de update echt is. Er is niets geïnstalleerd. Probeer het later opnieuw.",
   "error.storage.what": "De gegevens van razzia zijn onleesbaar",

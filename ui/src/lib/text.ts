@@ -48,7 +48,9 @@ type Counted = { kind: OfferKind }[];
 export function quantity(items: Counted): string {
   const dlc = items.filter((item) => item.kind === "dlc").length;
   const games = items.length - dlc;
-  return listFormat().format([...(games ? [t("note.games", { n: games })] : []), ...(dlc ? [t("note.dlc", { n: dlc })] : [])]);
+  // Le nombre ne quitte pas son nom en fin de ligne.
+  const parts = [...(games ? [t("note.games", { n: games })] : []), ...(dlc ? [t("note.dlc", { n: dlc })] : [])];
+  return listFormat().format(parts.map((part) => part.replace(/ /g, "\u00a0")));
 }
 /** Des jeux seuls ont leur phrase ; avec un DLC, un libellé puis le détail, sans rien à accorder. */
 const counted = (key: "state.tasks" | "state.manual" | "state.failures", items: Counted): string =>

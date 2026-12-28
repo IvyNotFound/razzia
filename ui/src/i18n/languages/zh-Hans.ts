@@ -147,7 +147,7 @@ export default language({
   "action.accept_terms.what": "{store} 要求接受一份条款",
   "action.accept_terms.todo":
     "razzia 不认识这份条款，已停止操作。请打开页面仔细阅读，如果您同意，再完成添加。",
-  "action.check_possession.what": "{store} 没有确认游戏已添加",
+  "action.check_possession.what": "{store} 没有确认已添加",
   "action.check_possession.todo": "请打开页面，看看是否已经属于您。",
   "action.marketing_opt_out.what": "游戏已归您，但 {store} 为您订阅了营销邮件",
   "action.marketing_opt_out.todo": "razzia 未能为您退订。请在您的 {store} 账号设置中取消勾选这些邮件。",
@@ -157,7 +157,7 @@ export default language({
   "failure.total_not_zero.what": "订单总额不为 0",
   "failure.total_not_zero.todo": "razzia 已放弃操作，没有支付任何费用。添加之前，请先核对页面上的价格。",
   "failure.proof_mismatch.what": "{store} 的几个页面显示的赠品不一致",
-  "failure.proof_mismatch.todo": "为谨慎起见，没有添加任何游戏。请在页面上核对赠送内容。",
+  "failure.proof_mismatch.todo": "为谨慎起见，没有添加任何内容。请在页面上核对赠送内容。",
   "failure.not_free_to_keep.what": "这项优惠不能永久保留",
   "failure.not_free_to_keep.todo": "这是试玩、演示版或附加内容。您无需做任何事。",
   "failure.unavailable.what": "赠送已不可用",
@@ -184,8 +184,8 @@ export default language({
   "error.store_changed.what": "商店的页面有变化",
   "error.store_changed.todo":
     "razzia 已无法识别，为安全起见停止了操作。在更新推出之前，请使用商店的网站。",
-  "error.claim_pending.what": "有游戏尚未确认入库",
-  "error.claim_pending.todo": "razzia 会先确认游戏已归您所有。请在下次检查后重试。",
+  "error.claim_pending.what": "有内容尚未确认入库",
+  "error.claim_pending.todo": "razzia 会先确认它已归您所有。请在下次检查后重试。",
   "error.update_refused.what": "更新被拒绝",
   "error.update_refused.todo": "razzia 无法确认该更新是真实的。未安装任何内容。请稍后重试。",
   "error.storage.what": "无法读取 razzia 的数据",

@@ -72,7 +72,7 @@ export default {
   "state.tasks": { one: "Un jeu attend une action de votre part", other: "{n} jeux attendent une action de votre part" },
   "state.tasks.items": "Une action vous attend\u00a0: {items}",
   "state.manual": { one: "Un jeu à récupérer vous-même", other: "{n} jeux à récupérer vous-même" },
-  "state.manual.items": "À récupérer vous-même\u00a0: {items}",
+  "state.manual.items": "À vous d’ajouter\u00a0: {items}",
   "state.failures": { one: "Un jeu n’a pas été ajouté", other: "{n} jeux n’ont pas été ajoutés" },
   "state.failures.items": "Pas ajoutés\u00a0: {items}",
   "state.relogin": "{store} est à reconnecter",
@@ -205,7 +205,7 @@ export default {
   "error.store_changed.todo":
     "razzia ne la reconnaît plus et préfère s’arrêter. Passez par le site de la boutique en attendant une mise à jour.",
   "error.claim_pending.what": "Un ajout n’est pas encore confirmé",
-  "error.claim_pending.todo": "razzia vérifie d’abord que le jeu est bien à vous. Réessayez après le prochain contrôle.",
+  "error.claim_pending.todo": "razzia vérifie d’abord que l’ajout a bien eu lieu. Réessayez après le prochain contrôle.",
   "error.update_refused.what": "La mise à jour a été refusée",
   "error.update_refused.todo": "razzia n’a pas pu vérifier qu’elle est authentique. Rien n’a été installé. Réessayez plus tard.",
   "error.storage.what": "Les données de razzia sont illisibles",

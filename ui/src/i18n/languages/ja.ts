@@ -83,7 +83,7 @@ export default language({
   "note.none_connected": "未接続",
 
   "home.next": "次にやること",
-  "home.failed": "追加できなかったゲーム",
+  "home.failed": "追加できなかったもの",
   "home.current": "配布中",
   "home.upcoming": "近日配布",
   "home.mystery": "シークレットゲーム",
@@ -156,7 +156,7 @@ export default language({
   "failure.total_unreadable.todo": "razziaは手続きを中止し、支払いは発生していません。ページの合計が確かに0なら、ご自分で追加してください。",
   "failure.total_not_zero.what": "注文の合計金額が0ではありませんでした",
   "failure.total_not_zero.todo": "razziaは手続きを中止し、支払いは発生していません。追加する前に、ページで価格を確認してください。",
-  "failure.proof_mismatch.what": "{store}のページどうしで、配布中のゲームが一致しません",
+  "failure.proof_mismatch.what": "{store}のページどうしで、配布中の内容が一致しません",
   "failure.proof_mismatch.todo": "念のため、何も追加していません。ページで配布内容を確認してください。",
   "failure.not_free_to_keep.what": "この特典は、ずっと自分のものにはなりません",
   "failure.not_free_to_keep.todo": "試用版、体験版、または追加コンテンツです。何もする必要はありません。",
@@ -184,8 +184,8 @@ export default language({
   "error.store_changed.what": "ストアのページが変わりました",
   "error.store_changed.todo":
     "razziaがページを認識できないため、安全のため中止しました。アップデートが出るまでは、ストアのサイトをご利用ください。",
-  "error.claim_pending.what": "追加したゲームがまだ確認できていません",
-  "error.claim_pending.todo": "まずゲームがあなたのものになったことを確かめます。次のチェックの後でもう一度お試しください。",
+  "error.claim_pending.what": "追加がまだ確認できていません",
+  "error.claim_pending.todo": "まずあなたのものになったことを確かめます。次のチェックの後でもう一度お試しください。",
   "error.update_refused.what": "更新が拒否されました",
   "error.update_refused.todo": "正規の更新であることを確認できませんでした。何もインストールされていません。後でもう一度お試しください。",
   "error.storage.what": "razziaのデータを読み取れません",

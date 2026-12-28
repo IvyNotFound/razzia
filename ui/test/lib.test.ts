@@ -158,10 +158,10 @@ test("une offre à venir nomme toujours son jour, minuit compris", () => {
 
 test("jeux et DLC se comptent à part", async () => {
   const of = (games: number, dlc: number) => [...Array(games).fill({ kind: "game" }), ...Array(dlc).fill({ kind: "dlc" })] as { kind: "game" | "dlc" }[];
-  expect(quantity(of(3, 0))).toBe("3 jeux");
-  expect(quantity(of(0, 3))).toBe("3 DLC");
-  expect(quantity(of(2, 1))).toBe("2 jeux et 1 DLC");
+  expect(quantity(of(3, 0)).replace(/\s/g, " ")).toBe("3 jeux");
+  expect(quantity(of(0, 3)).replace(/\s/g, " ")).toBe("3 DLC");
+  expect(quantity(of(2, 1)).replace(/\s/g, " ")).toBe("2 jeux et 1 DLC");
   await setLanguage("pl");
-  expect(quantity(of(5, 2))).toBe("5 gier i 2 DLC");
+  expect(quantity(of(5, 2)).replace(/\s/g, " ")).toBe("5 gier i 2 DLC");
   await setLanguage("fr");
 });
