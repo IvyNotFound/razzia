@@ -105,4 +105,4 @@ try {
   if ($LASTEXITCODE) { throw 'brouillon non créé' }
 }
 finally { Remove-Item $fichierNotes }
-Write-Host "`nBrouillon prêt, rien n'est publié. À relire puis publier à la main : https://github.com/$depot/releases" -ForegroundColor Green
+Write-Host "`nBrouillon prêt, rien n'est publié. À relire puis publier à la main : https://github.com/$depot/releases`nEnsuite, vérifier : ./scripts/verifier-release.ps1 $version" -ForegroundColor Green
