@@ -200,6 +200,9 @@ pub enum ActionReason {
     TwoFactor,
     /// La boutique demande d'accepter un texte que l'application ne reconnaît pas.
     AcceptTerms,
+    /// La boutique affiche un refus après le clic final. La cause n'est pas connue avec certitude :
+    /// ne pas l'inventer. Jamais recliqué, et une possession prouvée l'emporte.
+    StoreRefused,
     /// Clic effectué mais possession non relue, par exemple après un crash.
     CheckPossession,
     /// GOG : un abonnement marketing activé par l'ajout n'a pas pu être retiré.
