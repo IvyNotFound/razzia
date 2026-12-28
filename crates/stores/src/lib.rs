@@ -1,10 +1,11 @@
-//! Sessions, ajout et preuve de possession, un module par boutique.
+//! Sessions, claims and proof of ownership, one module per store.
 //!
-//! - [`shop`] : le trait `Store`, commun aux boutiques. Seul endroit qui ouvre et ferme une page.
-//! - [`tab`] : lecture d'une page, états communs (réseau, captcha, session) et clic final.
-//! - [`webview`] : la vraie fenêtre WebView2.
-//! - [`filter`] : blocage des requêtes vers le panier et le paiement.
-//! - un module par boutique : ses adresses, ses sélecteurs et leur interprétation.
+//! - [`shop`]: the `Store` trait, common to all stores. The only place that opens and closes a
+//!   page.
+//! - [`tab`]: reading a page, common states (network, captcha, session) and the final click.
+//! - [`webview`]: the real WebView2 window.
+//! - [`filter`]: blocks requests to the cart and the payment.
+//! - one module per store: its addresses, its selectors and how to interpret them.
 
 mod epic;
 mod filter;
@@ -20,10 +21,10 @@ mod tests;
 use razzia_contracts::store::Store;
 use std::{path::PathBuf, sync::Arc};
 
-/// Boutiques prêtes à l'emploi. `profiles` reçoit un dossier par boutique et par compte.
+/// Stores, ready to use. `profiles` receives one folder per store and per account.
 ///
-/// L'enveloppe ne doit accorder aucune capacité aux fenêtres `store-*`, ni s'arrêter à la
-/// fermeture de la dernière fenêtre.
+/// The shell must not grant any capability to the `store-*` windows, nor exit when the last window
+/// closes.
 pub fn all(app: &tauri::AppHandle, profiles: PathBuf) -> Vec<Arc<dyn Store>> {
     let browser: Arc<dyn tab::Browser> = Arc::new(webview::Webviews::new(app.clone(), profiles));
     vec![

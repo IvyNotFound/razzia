@@ -1,5 +1,5 @@
-//! Seulement pour l'exemple et les tests : Tauri demande la version 6 des contrôles communs de
-//! Windows, que `tauri-build` déclare d'ordinaire pour l'application.
+//! Only for the example and the tests: Tauri needs version 6 of the Windows common controls, which
+//! `tauri-build` usually declares for the application.
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");

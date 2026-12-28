@@ -1,8 +1,8 @@
-//! GOG : le cadeau de la page d'accueil, sans panier ni total.
+//! GOG: the giveaway of the home page, with no cart and no total.
 //!
-//! Le prix affiché reste payant pendant le cadeau. La preuve est donc la concordance entre
-//! l'annonce de l'API et le bandeau de la page. L'ajout active des abonnements marketing, que
-//! `settle` retire ensuite.
+//! The displayed price stays a paid one during the giveaway. The proof is therefore the agreement
+//! between the API announcement and the page banner. Claiming turns on marketing subscriptions,
+//! which `settle` removes afterwards.
 
 use crate::{
     shop::{Connector, require_session},
@@ -35,11 +35,11 @@ pub(crate) static SITE: Site = Site {
     blocked: &["checkout", "cart", "payment", "payments"],
 };
 
-/// En anglais : les libellés lus ci-dessous en dépendent.
+/// In English: the labels read below depend on it.
 const HOME: &str = "https://www.gog.com/en/";
-/// Les cases y sont reconnues par identifiant : aucun texte lu, donc aucune langue exigée.
+/// Its checkboxes are recognised by identifier: no text is read, so no language is required.
 const SUBSCRIPTIONS: &str = "https://www.gog.com/en/account/settings/subscriptions";
-/// Pages montrées à l'utilisateur, sans langue : GOG choisit la sienne.
+/// Pages shown to the user, with no language: GOG picks its own.
 const LOGIN: &str = "https://www.gog.com/##openlogin";
 const GIVEAWAY: &str = "https://www.gog.com/#giveaway";
 const USER_SUBSCRIPTIONS: &str = "https://www.gog.com/account/settings/subscriptions";
@@ -47,7 +47,7 @@ const USER_SUBSCRIPTIONS: &str = "https://www.gog.com/account/settings/subscript
 const BUTTON: &str = "Add to library";
 const HEADER_START: &str = "Giveaway: Claim ";
 const HEADER_END: &str = " and don't miss the best GOG offers!";
-/// Temps laissé à GOG pour enregistrer une case décochée.
+/// Time GOG needs to save an unticked checkbox.
 const TOGGLE_SAVE: Duration = Duration::from_millis(2500);
 
 macro_rules! langs {
@@ -61,14 +61,14 @@ pub(crate) const LANG_JS: &str = concat!(langs!(), "return langs;");
 const LANGUAGE: Language = Language {
     codes: &["en"],
     js: LANG_JS,
-    what: "langue de la page GOG, anglais attendu",
+    what: "GOG page language, English expected",
 };
 
 pub(crate) const SESSION_JS: &str = r#"
 const r = await get('/userData.json');
 return { status: r.status, logged: r.json?.isLoggedIn ?? null };"#;
 
-/// Seule la réponse pour ce jeu quitte la page, pas la bibliothèque.
+/// Only the answer for this game leaves the page, not the library.
 pub(crate) const OWNED_JS: &str = r#"
 const r = await get('/user/data/games?t=' + Date.now());
 const owned = r.json?.owned;
@@ -86,7 +86,7 @@ return {
     id: p?.product?.id ?? null, title: p?.product?.title ?? null, slug: p?.product?.slug ?? null, end: p?.endDate ?? null,
 };"#;
 
-/// Relevé du bandeau, partagé par la lecture et par la revérification avant le clic.
+/// Reading of the banner, shared by the read and by the check made again before the click.
 macro_rules! banner {
     () => {
         concat!(
@@ -122,7 +122,7 @@ return true;"#
 
 const CLICK_DONE_JS: &str = r#"return !!document.querySelector('[selenium-id="giveawayHeaderSuccess"], [selenium-id="giveawayClaimingError"]');"#;
 
-/// Chaque abonnement a un identifiant stable dans l'attribut de changement de sa case.
+/// Each subscription has a stable identifier in the change attribute of its checkbox.
 macro_rules! toggles {
     () => {
         r#"
@@ -139,7 +139,7 @@ pub(crate) const TOGGLES_JS: &str = concat!(
     "return boxes.map(b => ({ key: b.key, enabled: b.box.checked }));"
 );
 
-/// Ne sait que décocher.
+/// Can only untick.
 pub(crate) const UNTICK_JS: &str = concat!(
     toggles!(),
     r#"
@@ -173,7 +173,7 @@ pub(crate) struct Announced {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub(crate) struct Banner {
-    /// Revérifiée au moment du clic, comme tout le bandeau.
+    /// Checked again at click time, like the whole banner.
     langs: Vec<String>,
     sections: u32,
     buttons: Vec<String>,
@@ -182,7 +182,7 @@ pub(crate) struct Banner {
     payment: bool,
 }
 
-/// Titre du jeu dans « Giveaway: Claim <titre> and don't miss the best GOG offers! ».
+/// Title of the game in "Giveaway: Claim <title> and don't miss the best GOG offers!".
 fn banner_title(header: &str) -> Option<&str> {
     header
         .strip_prefix(HEADER_START)?
@@ -201,11 +201,11 @@ fn banner_slug(link: &str) -> Option<String> {
     }
 }
 
-/// `None` : aucun cadeau en cours.
+/// `None`: no giveaway at the moment.
 fn proof(announced: &Announced, banner: &Banner) -> Result<Option<FreeProof>, StoreError> {
     let changed = |what| StoreError::StoreChanged { what };
     check_status(announced.status)?;
-    let count = announced.count.ok_or(changed("annonce du cadeau"))?;
+    let count = announced.count.ok_or(changed("giveaway announcement"))?;
     if count == 0 {
         return Ok(None);
     }
@@ -215,16 +215,16 @@ fn proof(announced: &Announced, banner: &Banner) -> Result<Option<FreeProof>, St
         &announced.slug,
         &announced.end,
     ) else {
-        return Err(changed("annonce du cadeau"));
+        return Err(changed("giveaway announcement"));
     };
     let ends_at = DateTime::parse_from_rfc3339(end)
-        .map_err(|_| changed("fin du cadeau"))?
+        .map_err(|_| changed("end of the giveaway"))?
         .with_timezone(&Utc);
     if banner.sections != 1 || banner.buttons != [BUTTON] {
-        return Err(changed("bouton du cadeau en anglais"));
+        return Err(changed("giveaway button in English"));
     }
     let ([header], [link]) = (banner.header.as_slice(), banner.link.as_slice()) else {
-        return Err(changed("bandeau du cadeau"));
+        return Err(changed("giveaway banner"));
     };
     Ok(Some(FreeProof::GogGiveaway {
         announced_product_id: id.clone(),
@@ -233,15 +233,15 @@ fn proof(announced: &Announced, banner: &Banner) -> Result<Option<FreeProof>, St
         ends_at,
         giveaway_count: count,
         banner_title: banner_title(header)
-            .ok_or(changed("titre du bandeau en anglais"))?
+            .ok_or(changed("banner title in English"))?
             .to_owned(),
-        banner_slug: banner_slug(link).ok_or(changed("lien du bandeau"))?,
+        banner_slug: banner_slug(link).ok_or(changed("banner link"))?,
         banner_has_payment_link: banner.payment,
     }))
 }
 
-/// Ce que l'ajout a activé : inactif avant, actif maintenant. Rien d'autre n'est touché.
-/// `None` si un abonnement relevé avant n'est plus lisible.
+/// What the claim turned on: off before, on now. Nothing else is touched. `None` if a subscription
+/// read before can no longer be read.
 fn to_untick(before: &[Toggle], now: &[Toggle]) -> Option<Vec<String>> {
     let mut keys = Vec::new();
     for toggle in before.iter().filter(|t| !t.enabled) {
@@ -260,14 +260,14 @@ fn distinct(toggles: &[Toggle]) -> bool {
 }
 
 fn url(raw: &'static str) -> Url {
-    Url::parse(raw).expect("adresse constante")
+    Url::parse(raw).expect("constant address")
 }
 
 pub(crate) struct Gog;
 
 impl Gog {
     async fn owned(&self, tab: &Tab, offer: &Offer) -> Result<bool, StoreError> {
-        let what = "bibliothèque GOG";
+        let what = "GOG library";
         let r: Owned = tab
             .fetch(what, json!({ "id": offer.product_ref }), OWNED_JS)
             .await?;
@@ -277,7 +277,7 @@ impl Gog {
 
     async fn toggles(&self, tab: &Tab) -> Result<Vec<Toggle>, StoreError> {
         tab.read_steady(
-            "abonnements GOG",
+            "GOG subscriptions",
             Value::Null,
             TOGGLES_JS,
             |t: &Vec<Toggle>| distinct(t),
@@ -285,10 +285,10 @@ impl Gog {
         .await
     }
 
-    /// L'annonce, puis le bandeau. À lire sur la page d'accueil.
+    /// The announcement, then the banner. To be read on the home page.
     async fn giveaway(&self, tab: &Tab) -> Result<Option<(FreeProof, Banner)>, StoreError> {
         let announced: Announced = tab
-            .fetch("annonce du cadeau", Value::Null, ANNOUNCED_JS)
+            .fetch("giveaway announcement", Value::Null, ANNOUNCED_JS)
             .await?;
         check_status(announced.status)?;
         if announced.count == Some(0) {
@@ -296,7 +296,7 @@ impl Gog {
         }
         tab.require_language(&LANGUAGE, url(HOME)).await?;
         let banner = tab
-            .read("bouton du cadeau", Value::Null, BANNER_JS, |b: &Banner| {
+            .read("giveaway button", Value::Null, BANNER_JS, |b: &Banner| {
                 !b.buttons.is_empty()
             })
             .await?;
@@ -327,7 +327,7 @@ impl Connector for Gog {
         Ok(url(HOME))
     }
 
-    /// Les abonnements d'abord : leur état doit être relevé avant l'ajout.
+    /// Subscriptions first: their state must be read before the claim.
     fn claim_url(&self, _: &Offer) -> Result<Url, StoreError> {
         Ok(url(SUBSCRIPTIONS))
     }
@@ -345,7 +345,7 @@ impl Connector for Gog {
     }
 
     async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
-        let what = "session GOG";
+        let what = "GOG session";
         let r: Session = tab.fetch(what, Value::Null, SESSION_JS).await?;
         check_status(r.status)?;
         match r.logged {
@@ -417,13 +417,13 @@ impl Connector for Gog {
             return Ok(());
         }
         for key in &keys {
-            // Sans réponse, la relecture ci-dessous tranche.
+            // Without an answer, the read below settles it.
             if tab.act(json!({ "key": key }), UNTICK_JS).await? == Gesture::Refused {
                 return Err(failed);
             }
             sleep(TOGGLE_SAVE).await;
         }
-        // La case décochée ne prouve rien : relire ce que GOG a enregistré.
+        // The unticked checkbox proves nothing: read back what GOG saved.
         tab.goto(url(SUBSCRIPTIONS)).await?;
         let after = self.toggles(tab).await?;
         match to_untick(&data.toggles, &after) {
@@ -488,7 +488,7 @@ mod tests {
             to_untick(&before, &set([true, true, false])),
             Some(vec!["b".into()])
         );
-        // L'utilisateur a pu en retirer un lui-même : ne rien recocher.
+        // The user may have turned one off themselves: never tick it back.
         assert_eq!(
             to_untick(&before, &set([false, false, false])),
             Some(vec![])

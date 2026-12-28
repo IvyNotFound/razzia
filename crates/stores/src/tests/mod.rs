@@ -1,5 +1,5 @@
-//! Une fausse page à la place de WebView2. Chaque script du connecteur reçoit une réponse
-//! préparée, réduite et sans donnée personnelle ; les clics et les fenêtres sont comptés.
+//! A fake page in place of WebView2. Each connector script gets a prepared answer, minimal and
+//! without personal data; clicks and windows are counted.
 
 mod common;
 mod epic;
@@ -23,20 +23,20 @@ use url::Url;
 
 #[derive(Clone)]
 pub(crate) enum Reply {
-    /// Le script a rendu cette valeur.
+    /// The script returned this value.
     Value(Value),
-    /// La page entière est dans cet état : captcha, erreur réseau, autre hôte.
+    /// The whole page is in this state: captcha, network error, another host.
     Page(Value),
-    /// `fetch` a échoué dans la page.
+    /// `fetch` failed in the page.
     Offline,
-    /// Aucune réponse.
+    /// No answer.
     Silence,
 }
 
 #[derive(Default)]
 pub(crate) struct World {
     replies: HashMap<&'static str, VecDeque<Reply>>,
-    /// Remplace toutes les réponses.
+    /// Replaces every answer.
     everywhere: Option<Reply>,
     pending: Value,
     evals: Vec<String>,
@@ -45,16 +45,16 @@ pub(crate) struct World {
     pub opened: usize,
     pub shown: usize,
     pub erased: usize,
-    /// La navigation échoue sans quitter la page précédente.
+    /// Navigation fails without leaving the previous page.
     pub stuck: bool,
     marked: bool,
-    /// Script dont chaque réponse tarde.
+    /// Script whose every answer is slow.
     pub slow: Option<(&'static str, std::time::Duration)>,
     pub user_closes: bool,
     pub google_refused: bool,
-    /// Aucun profil sur le disque.
+    /// No profile on disk.
     pub unknown: bool,
-    /// Dossier des profils illisible.
+    /// Profiles folder unreadable.
     pub unreadable: bool,
 }
 
@@ -80,7 +80,7 @@ fn envelope(host: &str, v: Value) -> Value {
     })
 }
 
-/// État de page différent de la normale, par exemple `{"captcha": true}`.
+/// Page state that differs from normal, for example `{"captcha": true}`.
 pub(crate) fn page(host: &str, changes: Value) -> Reply {
     let mut page = envelope(host, Value::Null);
     for (key, value) in changes.as_object().unwrap() {
@@ -112,7 +112,7 @@ impl Browser for FakeBrowser {
     fn knows(&self, _: &'static Site, _: &AccountId) -> Result<bool, StoreError> {
         let world = self.0.lock().unwrap();
         if world.unreadable {
-            return Err(StoreError::Internal("dossier du profil illisible"));
+            return Err(StoreError::Internal("profile folder unreadable"));
         }
         Ok(!world.unknown)
     }
@@ -163,8 +163,8 @@ impl Page for FakePage {
                     .iter_mut()
                     .find(|(script, _)| js.contains(**script))
                     .map(|(_, queue)| queue)
-                    .expect("script sans réponse préparée");
-                // La dernière réponse se répète.
+                    .expect("script without a prepared answer");
+                // The last answer repeats.
                 if queue.len() > 1 {
                     queue.pop_front().unwrap()
                 } else {
@@ -240,8 +240,8 @@ impl<C: Connector> Bench<C> {
 
     pub fn assert_closed(&self) {
         let world = self.world.lock().unwrap();
-        assert!(world.opened > 0, "aucune page ouverte");
-        assert_eq!(world.open, 0, "page laissée ouverte");
+        assert!(world.opened > 0, "no page opened");
+        assert_eq!(world.open, 0, "page left open");
     }
 
     pub async fn claim(&self, offer: &Offer) -> Result<ClaimOutcome, StoreError> {
@@ -254,7 +254,7 @@ impl<C: Connector> Bench<C> {
     }
 }
 
-/// Décide comme le garde de `core` : `FreeProof::verify`, puis la simulation.
+/// Decides like the `core` guard: `FreeProof::verify`, then the dry run.
 #[derive(Default)]
 pub(crate) struct TestGuard {
     pub dry_run: bool,
@@ -269,7 +269,7 @@ impl ClaimGuard for TestGuard {
     async fn authorize_final_click(&self, proof: &FreeProof) -> Result<FinalClickPermit, Refusal> {
         self.proofs.lock().unwrap().push(proof.clone());
         let offer = self.offer.lock().unwrap();
-        let offer = offer.as_ref().expect("offre du garde");
+        let offer = offer.as_ref().expect("offer of the guard");
         proof.verify(offer, Utc::now()).map_err(Refusal::NotFree)?;
         if self.dry_run {
             return Err(Refusal::DryRun);

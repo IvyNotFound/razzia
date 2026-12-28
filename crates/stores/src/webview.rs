@@ -1,7 +1,7 @@
-//! La vraie fenêtre WebView2, par Tauri.
+//! The real WebView2 window, through Tauri.
 //!
-//! Aucune capacité n'est accordée à ces fenêtres : Tauri refuse toute commande appelée depuis
-//! une origine distante. La navigation, redirections comprises, passe par [`Site::allows`].
+//! No capability is granted to these windows: Tauri refuses any command called from a remote
+//! origin. Navigation, redirects included, goes through [`Site::allows`].
 
 use crate::{
     filter,
@@ -36,10 +36,10 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(45);
 const FILTER_TIMEOUT: Duration = Duration::from_secs(10);
 const EVAL_TIMEOUT: Duration = Duration::from_secs(5);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
-/// Les processus de WebView2 gardent le profil ouvert un instant après la fermeture.
+/// WebView2 processes keep the profile open for a moment after closing.
 const ERASE_TRIES: u32 = 60;
 const ERASE_PAUSE: Duration = Duration::from_millis(250);
-/// Ceux de wry, sans l'autorisation de lire du son sans geste de l'utilisateur.
+/// Those of wry, minus the permission to play sound without a user gesture.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
 static NEXT_LABEL: AtomicU64 = AtomicU64::new(0);
@@ -55,7 +55,7 @@ impl Webviews {
     }
 }
 
-/// `<racine>/<boutique>/<compte>`. Le nom du compte ne peut pas sortir du dossier.
+/// `<root>/<store>/<account>`. The account name cannot escape the folder.
 pub(crate) fn profile_dir(
     root: &Path,
     site: &Site,
@@ -69,11 +69,11 @@ pub(crate) fn profile_dir(
     if safe {
         Ok(root.join(site.store.as_str()).join(name))
     } else {
-        Err(StoreError::Internal("identifiant de compte invalide"))
+        Err(StoreError::Internal("invalid account identifier"))
     }
 }
 
-/// Google refuse les navigateurs intégrés par une page d'erreur reconnaissable.
+/// Google refuses embedded browsers with a recognisable error page.
 pub(crate) fn is_google_refusal(url: &Url) -> bool {
     url.host_str() == Some("accounts.google.com")
         && (url.path().contains("/rejected")
@@ -89,17 +89,17 @@ struct Shared {
     loads: watch::Sender<u64>,
     closed: watch::Sender<bool>,
     google_refused: AtomicBool,
-    /// Navigations refusées, à arrêter aussi quand leur requête se présente.
+    /// Refused navigations, to be stopped again when their request shows up.
     refused: Mutex<HashSet<String>>,
-    /// Adresses bloquées déjà journalisées, une seule fois chacune.
+    /// Blocked addresses already logged, each only once.
     told: Mutex<HashSet<String>>,
 }
 
-/// Domaine et chemin d'une adresse, pour le journal. Ni paramètre, ni fragment ; un segment qui
-/// pourrait porter un identifiant ou un jeton est masqué.
+/// Domain and path of an address, for the log. No query, no fragment; a segment that could hold an
+/// identifier or a token is masked.
 pub(crate) fn place(raw: &str) -> String {
     let Ok(url) = Url::parse(raw) else {
-        return "adresse illisible".into();
+        return "unreadable address".into();
     };
     let hide = |part: &str| {
         let digits = part.bytes().filter(u8::is_ascii_digit).count();
@@ -111,12 +111,12 @@ pub(crate) fn place(raw: &str) -> String {
         .split('/')
         .map(|part| if hide(part) { "*" } else { part })
         .collect();
-    let host = url.host_str().unwrap_or("sans domaine");
+    let host = url.host_str().unwrap_or("no domain");
     format!("{}://{host}{}", url.scheme(), path.join("/"))
 }
 
 impl Shared {
-    /// Devant l'utilisateur, une adresse bloquée peut expliquer une connexion qui échoue.
+    /// In front of the user, a blocked address may explain a login that fails.
     fn tell(&self, url: &str) {
         if self.view == View::Hidden {
             return;
@@ -124,10 +124,7 @@ impl Shared {
         let place = place(url);
         let mut told = self.told.lock().unwrap_or_else(|e| e.into_inner());
         if told.insert(place.clone()) {
-            tracing::warn!(
-                store = self.site.store.as_str(),
-                "adresse bloquée : {place}"
-            );
+            tracing::warn!(store = self.site.store.as_str(), "blocked address: {place}");
             #[cfg(test)]
             TOLD.lock().unwrap_or_else(|e| e.into_inner()).push(place);
         }
@@ -145,8 +142,8 @@ impl Shared {
     }
 }
 
-/// Ce que l'utilisateur voit d'une fenêtre. Séparé de sa création pour être vérifié sans rien
-/// afficher.
+/// What the user sees of a window. Kept apart from its creation so that it can be checked without
+/// showing anything.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Look {
     pub visible: bool,
@@ -174,7 +171,7 @@ fn builder<'a>(
     let look = Look::of(shared.view);
     let nav = shared.clone();
     WebviewWindowBuilder::new(app, label, WebviewUrl::External(blank()))
-        .title(format!("razzia : {}", site.name))
+        .title(format!("razzia: {}", site.name))
         .inner_size(1180.0, 860.0)
         .visible(look.visible)
         .focused(look.focused)
@@ -182,7 +179,7 @@ fn builder<'a>(
         .data_directory(shared.profile.clone())
         .additional_browser_args(BROWSER_ARGS)
         .general_autofill_enabled(false)
-        // Les tests servent leurs pages par un protocole de l'application, en https.
+        // Tests serve their pages through an application protocol, over https.
         .use_https_scheme(cfg!(test))
         .on_navigation(move |url| {
             if is_google_refusal(url) {
@@ -196,7 +193,7 @@ fn builder<'a>(
                 tracing::debug!(
                     store = site.store.as_str(),
                     host = url.host_str(),
-                    "navigation bloquée"
+                    "navigation blocked"
                 );
             }
             ok
@@ -206,25 +203,25 @@ fn builder<'a>(
 }
 
 fn blank() -> Url {
-    Url::parse("about:blank").expect("adresse constante")
+    Url::parse("about:blank").expect("constant address")
 }
 
-/// Fenêtres encore vivantes en mémoire, pour vérifier que rien ne survit à leur fermeture.
+/// Windows still alive in memory, to check that nothing survives their closing.
 #[cfg(test)]
 pub(crate) static ALIVE: Mutex<Vec<(PathBuf, std::sync::Weak<dyn Send + Sync>)>> =
     Mutex::new(Vec::new());
 
-/// Ce que le journal a reçu.
+/// What the log received.
 #[cfg(test)]
 pub(crate) static TOLD: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// Pannes provoquées par les tests, par profil.
+/// Failures triggered by the tests, per profile.
 #[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Fault {
-    /// Le filtre ne s'installe pas.
+    /// The filter cannot be installed.
     Install,
-    /// La réponse 403 ne peut pas être créée.
+    /// The 403 answer cannot be created.
     Refusal,
 }
 
@@ -232,7 +229,7 @@ pub(crate) enum Fault {
 pub(crate) static FAULTS: Mutex<std::collections::BTreeMap<PathBuf, Fault>> =
     Mutex::new(std::collections::BTreeMap::new());
 
-/// Vrai si le filtre est en place. Sans lui, la fenêtre ne doit rien charger.
+/// True if the filter is in place. Without it, the window must not load anything.
 fn guard_requests(window: &WebviewWindow, shared: &Arc<Shared>) -> bool {
     let (tx, rx) = mpsc::channel();
     let shared = shared.clone();
@@ -262,7 +259,7 @@ fn guard_requests(window: &WebviewWindow, shared: &Arc<Shared>) -> bool {
             _ => refusal(),
         };
         let allows = move |url: &str| shared.allows_request(url);
-        // Un refus impossible à répondre laisserait partir la requête : la fenêtre se ferme.
+        // A refusal that cannot be answered would let the request through: the window closes.
         let done = filter::install(&webview, allows, refusal, move || {
             let _ = doomed.destroy();
         });
@@ -271,9 +268,9 @@ fn guard_requests(window: &WebviewWindow, shared: &Arc<Shared>) -> bool {
     asked.is_ok() && rx.recv_timeout(FILTER_TIMEOUT) == Ok(true)
 }
 
-/// La fenêtre s'ouvre vide : le filtre est posé avant la première requête.
+/// The window opens empty: the filter is in place before the first request.
 ///
-/// À appeler hors du fil principal : la création attend la boucle d'événements.
+/// Call it off the main thread: creation waits for the event loop.
 fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
     let on_load = shared.clone();
     let on_popup = shared.clone();
@@ -291,9 +288,9 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
             }
         })
         .on_new_window(move |url, _| {
-            // Jamais de fenêtre fille : en créer une depuis ce gestionnaire peut figer toute
-            // l'application. La page demandée s'ouvre à la place de celle-ci, hors du fil
-            // principal, si l'utilisateur est devant. `on_navigation` la vérifie.
+            // Never a child window: creating one from this handler can freeze the whole
+            // application. The requested page opens in place of this one, off the main thread, if
+            // the user is watching. `on_navigation` checks it.
             if on_popup.view != View::Hidden {
                 let (app, label) = (popup_app.clone(), popup_label.clone());
                 tauri::async_runtime::spawn(async move {
@@ -305,7 +302,7 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
             NewWindowResponse::Deny
         })
         .build()
-        .map_err(|_| StoreError::Internal("ouverture de la fenêtre"))?;
+        .map_err(|_| StoreError::Internal("opening the window"))?;
     let on_close = shared.clone();
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
@@ -319,11 +316,11 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
     if guard_requests(&window.window, shared) {
         Ok(window)
     } else {
-        Err(StoreError::Internal("filtre des requêtes absent"))
+        Err(StoreError::Internal("request filter missing"))
     }
 }
 
-/// Détruit la fenêtre dans tous les cas, abandon compris.
+/// Destroys the window in every case, abandonment included.
 struct Window {
     window: WebviewWindow,
     shared: Arc<Shared>,
@@ -358,19 +355,19 @@ impl Browser for Webviews {
         });
         let mut loads = shared.loads.subscribe();
         let app = self.app.clone();
-        // Si l'appel est abandonné ici, la valeur rendue est détruite, donc la fenêtre aussi.
+        // If the call is abandoned here, the returned value is dropped, and so is the window.
         let window = spawn_blocking(move || {
             std::fs::create_dir_all(&shared.profile)
-                .map_err(|_| StoreError::Internal("dossier du profil"))?;
+                .map_err(|_| StoreError::Internal("profile folder"))?;
             create(&app, &shared)
         })
         .await
-        .map_err(|_| StoreError::Internal("ouverture de la fenêtre"))??;
-        // La page vide du départ ne produit aucun chargement.
+        .map_err(|_| StoreError::Internal("opening the window"))??;
+        // The initial blank page does not trigger any load.
         window
             .window
             .navigate(url)
-            .map_err(|_| StoreError::Internal("fenêtre fermée"))?;
+            .map_err(|_| StoreError::Internal("window closed"))?;
         if view == View::Hidden {
             let _ = timeout(LOAD_TIMEOUT, loads.wait_for(|n| *n > 0)).await;
         }
@@ -380,7 +377,7 @@ impl Browser for Webviews {
     fn knows(&self, site: &'static Site, account: &AccountId) -> Result<bool, StoreError> {
         profile_dir(&self.root, site, account)?
             .try_exists()
-            .map_err(|_| StoreError::Internal("dossier du profil illisible"))
+            .map_err(|_| StoreError::Internal("profile folder unreadable"))
     }
 
     async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError> {
@@ -393,7 +390,7 @@ impl Browser for Webviews {
                 _ => sleep(ERASE_PAUSE).await,
             }
         }
-        Err(StoreError::Internal("profil encore utilisé, non effacé"))
+        Err(StoreError::Internal("profile still in use, not erased"))
     }
 }
 
@@ -401,13 +398,13 @@ impl Browser for Webviews {
 impl Page for Window {
     async fn goto(&self, url: Url) -> Result<(), StoreError> {
         if !self.shared.site.allows(&url) {
-            return Err(StoreError::Internal("adresse hors de la boutique"));
+            return Err(StoreError::Internal("address outside the store"));
         }
         let mut loads = self.shared.loads.subscribe();
         let before = *loads.borrow_and_update();
         self.window
             .navigate(url)
-            .map_err(|_| StoreError::Internal("fenêtre fermée"))?;
+            .map_err(|_| StoreError::Internal("window closed"))?;
         match timeout(LOAD_TIMEOUT, loads.wait_for(|n| *n > before)).await {
             Ok(Ok(_)) => Ok(()),
             _ => Err(StoreError::Network),

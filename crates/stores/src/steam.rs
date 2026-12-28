@@ -1,9 +1,9 @@
-//! Steam : page du produit, dont le formulaire gratuit porte le `subid` annoncé.
+//! Steam: product page, whose free form carries the announced `subid`.
 //!
-//! La page affiche plusieurs encadrés d'achat (jeu de base, DLC requis, lots). Seul celui dont le
-//! formulaire vaut `freelicense/addfreelicense` pour ce `subid` est lu, en entier : son unique prix,
-//! son unique bouton et rien d'autre. Le clic est celui du bouton de la page ; aucune requête n'est
-//! fabriquée. La liste des jeux du compte ne quitte pas la page.
+//! The page shows several purchase boxes (base game, required DLC, bundles). Only the one whose
+//! form points to `freelicense/addfreelicense` for this `subid` is read, and in full: its single
+//! price, its single button and nothing else. The click is that of the page's own button; no
+//! request is forged. The list of the account's games never leaves the page.
 
 use crate::{
     shop::{Connector, require_session},
@@ -27,25 +27,25 @@ pub(crate) static SITE: Site = Site {
     name: "Steam",
     host: "store.steampowered.com",
     allowed: &["steampowered.com", "steamcommunity.com"],
-    // Le service est celui du panier : le site l'appelle sans passer par `/cart`.
+    // This is the cart service: the site calls it without going through `/cart`.
     blocked: &["checkout", "cart", "IAccountCartService"],
 };
 
-/// La page de réponse peut finir de se charger après le clic.
+/// The answer page may still be loading after the click.
 const ANSWER_READS: u32 = 10;
 const ANSWER_PAUSE: Duration = Duration::from_millis(500);
 
-/// Libellés du bouton d'ajout, en français et en anglais. Tout autre texte arrête l'ajout.
+/// Labels of the claim button, in French and in English. Any other text stops the claim.
 const BUTTONS: [&str; 2] = ["Ajouter au compte", "Add to Account"];
 
-/// Deux indices indépendants. Seuls des booléens quittent la page, pas l'identifiant du compte.
+/// Two independent signs. Only booleans leave the page, not the account identifier.
 pub(crate) const SESSION_JS: &str = r#"
 let info = null;
 try { info = JSON.parse(document.querySelector('[data-userinfo]').getAttribute('data-userinfo')).logged_in; } catch {}
 const id = window.g_AccountID;
 return { info: typeof info === 'boolean' ? info : null, id: typeof id === 'number' ? id > 0 : null };"#;
 
-/// Le produit lui-même, ou le lot gratuit qui le contient. Rien d'autre ne quitte la page.
+/// The product itself, or the free package that contains it. Nothing else leaves the page.
 pub(crate) const OWNED_JS: &str = r#"
 const r = await get('/dynamicstore/userdata/?t=' + Date.now());
 const apps = r.json?.rgOwnedApps, packages = r.json?.rgOwnedPackages;
@@ -58,13 +58,13 @@ pub(crate) const LANG_JS: &str =
 const LANGUAGE: Language = Language {
     codes: &["fr", "en"],
     js: LANG_JS,
-    what: "langue de la page Steam, français ou anglais attendu",
+    what: "Steam page language, French or English expected",
 };
 
-/// Relevé de l'encadré, partagé par la lecture et par la revérification avant le clic.
+/// Reading of the box, shared by the read and by the check made again before the click.
 ///
-/// Tout chiffre accolé à une devise y est compté : le prix d'origine et le prix final, pas un de
-/// plus. Le reste de la page n'est pas jugé, il propose légitimement d'autres achats.
+/// Every number next to a currency is counted: the original price and the final price, not one
+/// more. The rest of the page is not judged: it legitimately offers other purchases.
 macro_rules! order {
     () => {
         r#"
@@ -74,7 +74,7 @@ const form = forms.length === 1 ? forms[0] : null, box = form?.closest('.game_ar
 const inside = css => box ? [...box.querySelectorAll(css)].filter(drawn) : [];
 const field = name => form ? [...form.elements].filter(i => i.name === name).map(i => i.value) : [];
 const buttons = inside('a, button, input[type=submit], input[type=button], [role=button]').filter(b => !b.matches('.tooltip'));
-// Le titre est écarté : « DLC 2 » n'est pas un montant.
+// The title is left out: "DLC 2" is not an amount.
 let words = '';
 if (box) {
     const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
@@ -83,7 +83,7 @@ if (box) {
         if (!e.closest('h1, h2, script, style, noscript') && drawn(e)) words += ' ' + walk.currentNode.data;
     }
 }
-// Sans tenir compte des majuscules, et collé ou non au nombre : « 5eur », « 5 euros », « EUR 5 ».
+// Case-insensitive, and glued to the number or not: "5eur", "5 euros", "EUR 5".
 const coin = '(?:\\p{Sc}|(?<!\\p{L})(?:euros?|dollars?|EUR|USD|GBP|CHF|CAD|AUD|NZD|PLN|SEK|NOK|DKK|CZK|HUF|RON|TRY|JPY|CNY|KRW|BRL|MXN|zł|kr|руб)(?!\\p{L}))';
 const amount = new RegExp(`${coin}\\s*\\d[\\d.,]*(?:--)?|\\d[\\d.,]*(?:--)?\\s*${coin}`, 'giu');
 const lasting = /par (?:mois|an|semaine)|\/\s*(?:mois|an|month|mo|year)(?!\p{L})|mensuel|annuel|abonnement|per (?:month|year|week)|monthly|yearly|subscription/iu;
@@ -94,7 +94,7 @@ const order = {
     owned: [...document.querySelectorAll('.game_area_already_owned')].some(drawn),
     needs: [...document.querySelectorAll('.game_area_dlc_bubble')].filter(drawn).length,
     forms: forms.length,
-    // La fonction du site retrouve le formulaire par ce nom. Sans lui, elle remplit le panier.
+    // The site's own function finds the form by this name. Without it, it fills the cart.
     named: [...document.querySelectorAll('form')].filter(f => f.getAttribute('name') === 'add_to_cart_' + ARGS.sub).map(f => f === form),
     action: form ? form.getAttribute('action') : null,
     method: form ? form.method : null,
@@ -122,39 +122,40 @@ buttons[0].click();
 return true;"#
 );
 
-/// Le formulaire a mené ailleurs.
+/// The form led somewhere else.
 const CLICK_DONE_JS: &str = "return !location.pathname.startsWith('/app/');";
 
-/// Réponse de Steam à l'ajout. Un refus s'affiche dans `#error_box .error`, le même bloc dans toutes
-/// les langues : la page peut être en français ou en anglais, son texte ne sert donc que de piste. Une
-/// adresse jugée invalide a la même forme, mais ne dit rien du produit. La forme d'une réussite n'est pas connue : seule la possession la prouve.
+/// Steam's answer to the claim. A refusal shows in `#error_box .error`, the same block in every
+/// language: the page may be in French or in English, so its text is only a hint. An address judged
+/// invalid has the same shape but says nothing about the product. What a success looks like is not
+/// known: only ownership proves it.
 ///
-/// Rien de la page n'en sort : une piste choisie dans une liste, une longueur et une empreinte, pour
-/// reconnaître plus tard un texte déjà vu sans l'avoir écrit.
+/// Nothing from the page leaves it: a hint chosen from a list, a length and a fingerprint, to
+/// recognise later a text already seen without having written it down.
 pub(crate) const ANSWER_JS: &str = r#"
 if (location.pathname.startsWith('/app/')) return null;
 const drawn = e => e.getClientRects().length > 0 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 const boxes = [...document.querySelectorAll('#error_box')].filter(e => drawn(e) && [...e.querySelectorAll('.error')].some(s => drawn(s) && text(s)));
 const said = boxes.map(text).join(' ');
 const hints = [
-    ['ajout refusé', /lors de l'ajout de ce produit à votre compte Steam/iu],
-    ['jeu de base', /jeu de base|base game|require\w* ownership|nécessite/iu],
-    ['région', /région|region|pays|country/iu],
-    ['déjà possédé', /déjà|already/iu],
-    ['plus tard', /plus tard|réessay|later|try again/iu],
-    ['adresse invalide', /url valide|valid url/iu],
+    ['claim refused', /lors de l'ajout de ce produit à votre compte Steam/iu],
+    ['base game', /jeu de base|base game|require\w* ownership|nécessite/iu],
+    ['region', /région|region|pays|country/iu],
+    ['already owned', /déjà|already/iu],
+    ['later', /plus tard|réessay|later|try again/iu],
+    ['invalid address', /url valide|valid url/iu],
 ];
 const print = s => new TextEncoder().encode(s).reduce((h, b) => BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n), 0xcbf29ce484222325n).toString(16).padStart(16, '0');
-const hint = boxes.length ? hints.find(([, seen]) => seen.test(said))?.[0] ?? 'autre' : 'aucune';
+const hint = boxes.length ? hints.find(([, seen]) => seen.test(said))?.[0] ?? 'other' : 'none';
 return {
     added: location.pathname.startsWith('/freelicense/'),
-    refused: boxes.length > 0 && hint !== 'adresse invalide', hint,
+    refused: boxes.length > 0 && hint !== 'invalid address', hint,
     length: [...said].length, print: print(said || text(document.querySelector('h2.pageheader, h1, h2'))),
 };"#;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct Answer {
-    /// La page est bien celle qui répond à l'ajout.
+    /// The page really is the one that answers the claim.
     added: bool,
     refused: bool,
     hint: String,
@@ -188,36 +189,36 @@ struct Owned {
 pub(crate) struct Order {
     langs: Vec<String>,
     path: String,
-    /// Âge demandé. À l'utilisateur de répondre.
+    /// Age requested. Up to the user to answer.
     gate: bool,
     owned: bool,
-    /// Avis « nécessite le jeu de base » affichés. Notés, jamais interprétés.
+    /// "Requires the base game" notices on screen. Recorded, never interpreted.
     needs: u32,
     forms: u32,
-    /// Formulaires que le bouton enverrait : un seul, celui qui vient d'être lu.
+    /// Forms the button would send: exactly one, the one that was just read.
     named: Vec<bool>,
     action: Option<String>,
     method: Option<String>,
     subs: Vec<String>,
     apps: Vec<String>,
     prices: Vec<String>,
-    /// Prix hors promotion : un vrai montant, sans quoi le produit est gratuit en permanence.
+    /// Price outside the promotion: a real amount, otherwise the product is permanently free.
     originals: Vec<String>,
     amounts: u32,
-    /// L'encadré parle d'un paiement qui revient.
+    /// The box mentions a recurring payment.
     lasting: bool,
     labels: Vec<String>,
     link: Option<String>,
-    /// Champs ou cases à remplir dans l'encadré.
+    /// Fields or checkboxes to fill in inside the box.
     asks: u32,
 }
 
-/// Ce que l'encadré permet.
+/// What the box allows.
 #[derive(Debug, PartialEq, Eq)]
 enum Verdict {
-    /// Total brut, à soumettre au garde.
+    /// Raw total, to submit to the guard.
     Total(Option<String>),
-    /// Plus de formulaire gratuit pour ce `subid`.
+    /// No free form left for this `subid`.
     Gone,
 }
 
@@ -233,27 +234,27 @@ impl Order {
         }
         LANGUAGE.require(&self.langs)?;
         if !is_product(&self.path, app) {
-            return changed("page d'un autre produit Steam");
+            return changed("page of another Steam product");
         }
         if self.forms == 0 {
             return Ok(Verdict::Gone);
         }
-        // Possédé et encore à prendre : la page se contredit.
+        // Owned and still up for grabs: the page contradicts itself.
         if self.owned {
-            return changed("produit Steam déjà possédé");
+            return changed("Steam product already owned");
         }
         let free = format!("https://{}/freelicense/addfreelicense/", site.host);
         let post = self.method.as_deref() == Some("post");
-        // Deux formulaires pour le même `subid`, ou un achat : aucun n'est choisi.
+        // Two forms for the same `subid`, or a purchase: none is chosen.
         if self.forms != 1
             || self.named != [true]
             || !post
             || self.action.as_deref() != Some(free.as_str())
         {
-            return changed("formulaire gratuit de Steam");
+            return changed("Steam free form");
         }
         if self.subs != [sub] || self.apps != [app] {
-            return changed("références du formulaire Steam");
+            return changed("Steam form references");
         }
         if self.asks != 0 {
             return Err(StoreError::Action(ActionReason::AcceptTerms));
@@ -261,9 +262,9 @@ impl Order {
         let known = matches!(self.labels.as_slice(), [one] if BUTTONS.contains(&one.as_str()));
         let link = format!("javascript:addToCart({sub});");
         if !known || self.link.as_deref() != Some(link.as_str()) {
-            return changed("bouton d'ajout de Steam");
+            return changed("Steam claim button");
         }
-        // Un seul prix d'origine et un seul prix final. Un montant de plus reste inexpliqué.
+        // A single original price and a single final price. One more amount stays unexplained.
         let paid = matches!(self.originals.as_slice(), [one] if is_due(one));
         let alone = paid && self.amounts == 2 && !self.lasting;
         Ok(Verdict::Total(match self.prices.as_slice() {
@@ -273,14 +274,14 @@ impl Order {
     }
 }
 
-/// Un montant dû : une devise, et au moins un chiffre qui n'est pas zéro.
+/// An amount due: a currency, and at least one digit that is not zero.
 fn is_due(price: &str) -> bool {
     let coin = price.chars().any(|c| matches!(c, '€' | '$' | '£'))
         || ["EUR", "USD", "GBP"].iter().any(|c| price.contains(c));
     coin && price.chars().any(|c| matches!(c, '1'..='9'))
 }
 
-/// `/app/<id>`, suivi ou non du nom du produit.
+/// `/app/<id>`, followed or not by the product name.
 fn is_product(path: &str, app: &str) -> bool {
     let mut parts = path.split('/').filter(|part| !part.is_empty());
     parts.next() == Some("app") && parts.next() == Some(app)
@@ -292,7 +293,7 @@ fn number(text: &str) -> bool {
         && !text.starts_with('0')
 }
 
-/// Le site est un paramètre pour que les tests jouent le parcours entier sur des pages locales.
+/// The site is a parameter so that tests can run the whole path on local pages.
 pub(crate) struct Steam {
     pub site: &'static Site,
 }
@@ -303,8 +304,8 @@ impl Steam {
     }
 
     fn page(&self, path: &str) -> Url {
-        let mut page = Url::parse("https://store.steampowered.com/").expect("adresse constante");
-        page.set_host(Some(self.site.host)).expect("hôte constant");
+        let mut page = Url::parse("https://store.steampowered.com/").expect("constant address");
+        page.set_host(Some(self.site.host)).expect("constant host");
         page.set_path(path);
         page
     }
@@ -313,11 +314,11 @@ impl Steam {
         if number(&offer.product_ref) {
             Ok(self.page(&format!("/app/{}/", offer.product_ref)))
         } else {
-            Err(StoreError::Internal("référence Steam invalide"))
+            Err(StoreError::Internal("invalid Steam reference"))
         }
     }
 
-    /// Réponse affichée après le clic. `None` si la page n'a pas été quittée ou reste illisible.
+    /// Answer shown after the click. `None` if the page was not left or stays unreadable.
     async fn answer(&self, tab: &Tab, clicked: &Clicked) -> Result<Option<Answer>, StoreError> {
         for _ in 0..ANSWER_READS {
             if let Some(answer) = tab.after::<Answer>(clicked, ANSWER_JS).await? {
@@ -329,34 +330,34 @@ impl Steam {
     }
 
     async fn owned(&self, tab: &Tab, offer: &Offer) -> Result<bool, StoreError> {
-        let what = "bibliothèque Steam";
+        let what = "Steam library";
         let args = json!({ "app": offer.product_ref, "sub": offer.claim_ref });
         let r: Owned = tab.fetch(what, args, OWNED_JS).await?;
         check_status(r.status)?;
         r.owned.ok_or(StoreError::StoreChanged { what })
     }
 
-    /// L'encadré gratuit de la page déjà ouverte, dans une langue connue.
+    /// The free box of the page already open, in a known language.
     async fn order(&self, tab: &Tab, offer: &Offer, sub: &str) -> Result<Order, StoreError> {
         let mut again = self.product_url(offer)?;
         again.query_pairs_mut().append_pair("l", "french");
-        // Une page d'âge n'est pas celle du produit : la recharger ne servirait à rien.
+        // An age page is not the product page: reloading it would be pointless.
         let args = json!({ "sub": sub });
         let first: Order = tab
-            .read("page produit Steam", args.clone(), ORDER_JS, |_| true)
+            .read("Steam product page", args.clone(), ORDER_JS, |_| true)
             .await?;
         if !first.gate && tab.require_language(&LANGUAGE, again).await? {
             require_session(self, tab).await?;
         }
         let order: Result<Order, _> = tab
-            .read_steady("formulaire Steam", args.clone(), ORDER_JS, Order::settled)
+            .read_steady("Steam form", args.clone(), ORDER_JS, Order::settled)
             .await;
         match order {
-            // Rien à attendre de plus si la page n'a aucun formulaire gratuit. Avec un formulaire,
-            // elle n'a pas cessé de changer : une lecture de plus ne prouverait rien.
+            // Nothing more to wait for if the page has no free form. With a form, it never stopped
+            // changing: one more read would prove nothing.
             Err(unsettled @ StoreError::StoreChanged { .. }) => {
                 let last: Order = tab
-                    .read("page produit Steam", args, ORDER_JS, |_| true)
+                    .read("Steam product page", args, ORDER_JS, |_| true)
                     .await?;
                 if last.forms == 0 {
                     Ok(last)
@@ -379,7 +380,7 @@ impl Connector for Steam {
         self.page("/login/")
     }
 
-    /// Page légère, qui porte les deux indices de session.
+    /// Light page, which carries both session signs.
     fn home_url(&self) -> Url {
         self.page("/about/")
     }
@@ -410,7 +411,7 @@ impl Connector for Steam {
     }
 
     async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
-        let what = "session Steam";
+        let what = "Steam session";
         tab.read(what, Value::Null, SESSION_JS, |s: &Signs| {
             s.status().is_some()
         })
@@ -420,7 +421,7 @@ impl Connector for Steam {
     }
 
     async fn owns(&self, tab: &Tab, offer: &Offer) -> Result<Ownership, StoreError> {
-        // Steam rend une bibliothèque vide à un inconnu : sans session, elle ne prouve rien.
+        // Steam returns an empty library to a stranger: without a session, it proves nothing.
         require_session(self, tab).await?;
         Ok(if self.owned(tab, offer).await? {
             Ownership::Owned
@@ -463,16 +464,16 @@ impl Connector for Steam {
             return Ok(ClaimOutcome::AlreadyOwned);
         }
         let order = self.order(tab, offer, sub).await?;
-        // Des nombres et des booléens : aucun texte de la page.
+        // Numbers and booleans: no page text.
         tracing::info!(
-            formulaires = order.forms,
-            montants = order.amounts,
-            boutons = order.labels.len(),
-            champs = order.asks,
-            avis_jeu_de_base = order.needs,
-            age = order.gate,
-            deja_possede = order.owned,
-            "page Steam avant l'ajout"
+            forms = order.forms,
+            amounts = order.amounts,
+            buttons = order.labels.len(),
+            fields = order.asks,
+            base_game_notices = order.needs,
+            age_gate = order.gate,
+            already_owned = order.owned,
+            "Steam page before the claim"
         );
         let raw = match order.judge(self.site, &offer.product_ref, sub)? {
             Verdict::Total(raw) => raw,
@@ -488,16 +489,16 @@ impl Connector for Steam {
         let answer = self.answer(tab, &clicked).await?;
         match &answer {
             Some(a) => tracing::info!(
-                page_attendue = a.added,
-                refus = a.refused,
-                piste = a.hint.as_str(),
-                caracteres = a.length,
-                empreinte = a.print.as_str(),
-                "clic Steam envoyé"
+                expected_page = a.added,
+                refused = a.refused,
+                hint = a.hint.as_str(),
+                characters = a.length,
+                fingerprint = a.print.as_str(),
+                "Steam click sent"
             ),
-            None => tracing::warn!("clic Steam envoyé, aucune réponse lisible"),
+            None => tracing::warn!("Steam click sent, no readable answer"),
         }
-        // Refus affiché : `core` relit une fois la possession, qui l'emporte, puis le dit.
+        // Refusal on screen: `core` reads ownership once more, which prevails, then reports it.
         if answer.is_some_and(|a| a.added && a.refused) {
             return Err(StoreError::Action(ActionReason::StoreRefused));
         }

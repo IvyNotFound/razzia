@@ -1,8 +1,9 @@
-//! Vrai WebView2, caché, sur des pages locales et des profils jetables. Aucun compte, aucun accès
-//! à une boutique.
+//! Real WebView2, hidden, on local pages and throwaway profiles. No account, no access to any
+//! store.
 //!
-//! Les pages viennent de `https://fixture.localhost`, servi par l'application : les scripts des
-//! connecteurs s'y exécutent tels quels, dans un vrai document.
+//! Pages come from `https://fixture.localhost`, served by the application: the connectors' scripts
+//! run there unchanged, in a real document. The pages stay in French, like the store pages they
+//! imitate.
 
 use super::TestGuard;
 use crate::{
@@ -34,7 +35,7 @@ use url::Url;
 
 static SITE: Site = Site {
     store: StoreId::Epic,
-    name: "Pages locales",
+    name: "Local pages",
     host: "fixture.localhost",
     allowed: &["fixture.localhost"],
     blocked: &["cart", "checkout"],
@@ -42,7 +43,7 @@ static SITE: Site = Site {
 
 static PAGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
-/// Une seule boucle d'événements par processus, partagée par tous les tests.
+/// A single event loop per process, shared by every test.
 fn app() -> AppHandle {
     static APP: OnceLock<AppHandle> = OnceLock::new();
     APP.get_or_init(|| {
@@ -80,7 +81,7 @@ fn url(path: &str) -> Url {
     Url::parse(&format!("https://fixture.localhost{path}")).unwrap()
 }
 
-/// Publie une page sous un chemin propre au test.
+/// Publishes a page under a path of the test's own.
 fn publish(path: &str, body: &str) -> Url {
     let page = format!("<!doctype html><html lang=fr><meta charset=utf-8><body>{body}</body>");
     let key = path.split('?').next().unwrap().to_owned();
@@ -92,7 +93,7 @@ fn publish(path: &str, body: &str) -> Url {
     url(path)
 }
 
-/// Profils jetables, un dossier par test.
+/// Throwaway profiles, one folder per test.
 struct Lab {
     root: PathBuf,
     browser: Webviews,
@@ -115,7 +116,7 @@ impl Lab {
 
     async fn tab_in(&self, view: View, url: Url) -> Tab {
         let page = self.browser.open(&SITE, &self.account, url, view);
-        // Celle de l'application : une seule réponse perdue prend déjà 5 s.
+        // The application's own patience: a single lost answer already takes 5 s.
         Tab::new(page.await.unwrap(), &SITE, PATIENCE)
     }
 
@@ -123,7 +124,7 @@ impl Lab {
         self.root.join("epic").join("default")
     }
 
-    /// Contextes de fenêtre encore retenus, par le filtre par exemple.
+    /// Window contexts still held, by the filter for example.
     fn alive(&self) -> usize {
         let all = ALIVE.lock().unwrap();
         let mine = all.iter().filter(|(dir, _)| *dir == self.profile());
@@ -136,7 +137,7 @@ impl Lab {
     }
 }
 
-/// Visibilité des fenêtres qui affichent une page dont le chemin commence ainsi.
+/// Visibility of the windows showing a page whose path starts like this.
 fn windows(path: &str) -> Vec<bool> {
     app()
         .webview_windows()
@@ -151,9 +152,9 @@ async fn wait(ms: u64) {
 }
 
 async fn value(tab: &Tab, js: &str) -> Value {
-    tab.read("essai", Value::Null, js, |_: &Value| true)
+    tab.read("trial", Value::Null, js, |_: &Value| true)
         .await
-        .unwrap_or_else(|e| panic!("{js} : {e}"))
+        .unwrap_or_else(|e| panic!("{js}: {e}"))
 }
 
 const FINAL: &str =
@@ -164,7 +165,7 @@ fn order_args(title: &str) -> Value {
     json!({ "title": title, "button": "Ajouter à la bibliothèque" })
 }
 
-/// Total rendu au garde pour une page de commande.
+/// Total handed to the guard for an order page.
 async fn order(lab: &Lab, path: &str, title: &str, body: &str) -> (epic::Order, Option<String>) {
     read_order(lab, publish(path, &format!("{body}{FINAL}")), title).await
 }
@@ -172,7 +173,7 @@ async fn order(lab: &Lab, path: &str, title: &str, body: &str) -> (epic::Order, 
 async fn read_order(lab: &Lab, page: Url, title: &str) -> (epic::Order, Option<String>) {
     let tab = lab.tab(page).await;
     let order: epic::Order = tab
-        .read("commande", order_args(title), epic::ORDER_JS, |_| true)
+        .read("order", order_args(title), epic::ORDER_JS, |_| true)
         .await
         .unwrap();
     tab.close().await;
@@ -180,20 +181,20 @@ async fn read_order(lab: &Lab, page: Url, title: &str) -> (epic::Order, Option<S
     (order, total)
 }
 
-/// Règle inversée : un seul montant, nul, et rien d'inexpliqué.
+/// Inverted rule: a single amount, zero, and nothing unexplained.
 #[tokio::test(flavor = "multi_thread")]
 async fn only_a_fully_explained_zero_order_is_accepted() {
-    let lab = Lab::new("montants");
+    let lab = Lab::new("amounts");
     let accepted = [
         "<p>Jeu</p><p>0,00&nbsp;€</p>",
         "<p>Jeu</p><p>Total</p><p>0,00 €</p>",
         "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p>© 2004-2026, Epic Games, Inc.</p>",
         "<p>Joueur123</p><p>joueur42@exemple.test</p><p>Jeu</p><p>0,00 €</p>",
         "<p>Jeu</p><p>0,00 €</p><p>Conditions commerciales</p>",
-        // Le bouton de la vraie page, seul ou à côté du bouton final.
+        // The real page's button, alone or next to the final button.
         "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p><button>TRY AGAIN</button></p><p>Fin</p>",
         "<p>Jeu</p><p>0,00 €</p><p>Aide</p><p><button>TRY AGAIN</button> <span>Aide</span></p>",
-        // Une devise en lettres est un mot entier.
+        // A currency in letters is a whole word.
         "<p>Europe</p><p>Joueur123</p><p>Jeu</p><p>0,00 €</p><p>Union européenne</p><p>Eurogamer, dollarama</p>",
         "<p>Jeu</p><p>0,00 €</p><div style='width:9px;height:9px'></div><div><img width=9 height=9></div>",
         "<p>Jeu</p><p>0,00 €</p><input type=hidden value=42>",
@@ -202,115 +203,121 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
     for (i, body) in accepted.iter().enumerate() {
         let path = format!("/ok{i}/purchase?offers=1-aaaa-bbbb");
         let (seen, total) = order(&lab, &path, "Jeu", body).await;
-        let total = total.unwrap_or_else(|| panic!("{body} : {seen:?}"));
-        assert!(is_exactly_zero(&total), "{body} : {total}");
+        let total = total.unwrap_or_else(|| panic!("{body}: {seen:?}"));
+        assert!(is_exactly_zero(&total), "{body}: {total}");
     }
 
     let z = "<p>Jeu</p><p>0,00 €</p>";
     let refused = [
-        // Second montant, barré ou non.
+        // Second amount, struck out or not.
         ("second", format!("{z}<p>8,99 €</p>")),
-        ("second nul", format!("{z}<p>0,00 €</p>")),
-        ("dans une phrase", format!("{z}<p>puis 8,99 € par mois</p>")),
-        ("barré", format!("{z}<s>13,49 €</s>")),
+        ("zero second", format!("{z}<p>0,00 €</p>")),
         (
-            "barré par le style",
+            "inside a sentence",
+            format!("{z}<p>puis 8,99 € par mois</p>"),
+        ),
+        ("struck out", format!("{z}<s>13,49 €</s>")),
+        (
+            "struck out by the style",
             format!("{z}<p style='text-decoration:line-through'>13,49 €</p>"),
         ),
-        ("seul et barré", "<p>Jeu</p><p><s>0,00 €</s></p>".into()),
         (
-            "barré transparent",
+            "alone and struck out",
+            "<p>Jeu</p><p><s>0,00 €</s></p>".into(),
+        ),
+        (
+            "transparent strike",
             format!("{z}<p style='text-decoration:line-through transparent'>8,99 €</p>"),
         ),
         (
-            "barré caché, dû visible",
+            "hidden strike, visible due",
             format!("{z}<p>8,99 €</p><s style='display:none'>8,99 €</s>"),
         ),
         (
-            "barré hérité non affiché",
+            "inherited strike not displayed",
             format!(
                 "{z}<div style='text-decoration:line-through'><span style='display:inline-block'>8,99 €</span></div>"
             ),
         ),
-        ("négatif", format!("{z}<p>-13,49 €</p>")),
-        // « Total » suivi d'un chiffre non reconnu.
-        ("total sans devise", format!("{z}<p>Total 8,99</p>")),
+        ("negative", format!("{z}<p>-13,49 €</p>")),
+        // "Total" followed by an unrecognised number.
+        ("total without a currency", format!("{z}<p>Total 8,99</p>")),
         (
-            "total puis ligne sans devise",
+            "total then line without a currency",
             format!("{z}<p>Total</p><p>8,99</p>"),
         ),
-        ("total à régler", format!("{z}<p>Total à régler : 8,99</p>")),
-        ("total collé", format!("{z}<p>Total8</p>")),
-        // Devise inconnue ou placée devant.
+        ("total to pay", format!("{z}<p>Total à régler : 8,99</p>")),
+        ("glued total", format!("{z}<p>Total8</p>")),
+        // Currency unknown or placed in front.
         ("zloty", format!("{z}<p>49,99 zł</p>")),
-        ("couronne", format!("{z}<p>99 kr</p>")),
-        ("code devant", format!("{z}<p>EUR 8,99</p>")),
+        ("krone", format!("{z}<p>99 kr</p>")),
+        ("code in front", format!("{z}<p>EUR 8,99</p>")),
         ("dollar", format!("{z}<p>$8.99</p>")),
-        ("euros en lettres", format!("{z}<p>8,99 euros</p>")),
+        ("euros in letters", format!("{z}<p>8,99 euros</p>")),
         (
-            "moyen de paiement",
+            "means of payment",
             format!("{z}<p>Prélevé sur votre carte : 8,99 €</p>"),
         ),
-        ("solde", format!("{z}<p>Solde du compte</p><p>8,99 €</p>")),
-        // Nombre collé au prix, coupé, ou en exposant.
+        ("balance", format!("{z}<p>Solde du compte</p><p>8,99 €</p>")),
+        // Number glued to the price, split, or in superscript.
         ("0€99", "<p>Jeu</p><p>0€99</p>".into()),
-        ("exposant", "<p>Jeu</p><p>0 €<sup>99</sup></p>".into()),
-        ("exposant Unicode", "<p>Jeu</p><p>0 €⁹⁹</p>".into()),
+        ("superscript", "<p>Jeu</p><p>0 €<sup>99</sup></p>".into()),
+        ("Unicode superscript", "<p>Jeu</p><p>0 €⁹⁹</p>".into()),
         (
-            "blocs 12 et ,00 €",
+            "blocks 12 and ,00 €",
             "<p>Jeu</p><div style=display:flex><div>12</div><div>,00 €</div></div>".into(),
         ),
         (
-            "blocs 1 et 0,00 €",
+            "blocks 1 and 0,00 €",
             "<p>Jeu</p><div style=display:flex><div>1</div><div>0,00 €</div></div>".into(),
         ),
         (
-            "à la suite 1 et 0,00 €",
+            "in a row 1 and 0,00 €",
             "<p>Jeu</p><p><span>1</span><span>0,00 €</span></p>".into(),
         ),
         (
-            "blocs 8,99 et €",
+            "blocks 8,99 and €",
             format!("{z}<div style=display:flex><div>8,99</div><div>€</div></div>"),
         ),
-        ("€ puis 8,99", format!("{z}<div>€</div><div>8,99</div>")),
-        // Caractères invisibles ou rares.
-        ("largeur nulle", format!("{z}<p>8,99&#8203;€</p>")),
+        ("€ then 8,99", format!("{z}<div>€</div><div>8,99</div>")),
+        // Invisible or rare characters.
+        ("zero width", format!("{z}<p>8,99&#8203;€</p>")),
         (
-            "largeur nulle dans le zéro",
+            "zero width inside the zero",
             "<p>Jeu</p><p>0,00&#8203; €</p>".into(),
         ),
-        ("invisible sans chiffre", format!("{z}<p>a&#8203;b</p>")),
-        ("espace fine", format!("{z}<p>1&#8201;299,00 €</p>")),
-        ("chiffres arabes", format!("{z}<p>٨٫٩٩</p>")),
-        // Hors du texte ordinaire.
+        ("invisible without a digit", format!("{z}<p>a&#8203;b</p>")),
+        ("thin space", format!("{z}<p>1&#8201;299,00 €</p>")),
+        ("Arabic digits", format!("{z}<p>٨٫٩٩</p>")),
+        // Outside ordinary text.
         (
-            "pseudo-élément",
+            "pseudo-element",
             format!("{z}<style>.a::after{{content:'8,99 €'}}</style><p class=a></p>"),
         ),
         (
-            "compteur",
+            "counter",
             format!(
                 "{z}<style>.a::after{{counter-increment:n 8;content:counter(n)}}</style><p class=a></p>"
             ),
         ),
-        ("champ", format!("{z}<input value='8,99'>")),
-        ("exemple de champ", format!("{z}<input placeholder='8,99'>")),
-        ("zone de texte", format!("{z}<textarea>8,99</textarea>")),
+        ("field", format!("{z}<input value='8,99'>")),
         (
-            "dessin",
+            "field placeholder",
+            format!("{z}<input placeholder='8,99'>"),
+        ),
+        ("text area", format!("{z}<textarea>8,99</textarea>")),
+        (
+            "drawing",
             format!("{z}<svg width=200 height=40><text y=20>8,99 €</text></svg>"),
         ),
+        ("canvas", format!("{z}<canvas width=90 height=20></canvas>")),
+        // Components and frames.
         (
-            "canevas",
-            format!("{z}<canvas width=90 height=20></canvas>"),
-        ),
-        // Composants et cadres.
-        (
-            "composant",
+            "component",
             shadow(z, "a.innerHTML='<p>8,99 €</p>'", "open"),
         ),
         (
-            "composant imbriqué",
+            "nested component",
             shadow(
                 z,
                 "a.innerHTML='<div id=k></div>';a.getElementById('k').attachShadow({mode:'open'}).innerHTML='<p>8,99 €</p>'",
@@ -318,11 +325,11 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
             ),
         ),
         (
-            "composant fermé",
+            "closed component",
             shadow(z, "a.innerHTML='<p>8,99 €</p>'", "closed"),
         ),
         (
-            "composant fermé avec repli",
+            "closed component with fallback",
             shadow(
                 z,
                 "h.textContent='repli';a.innerHTML='<p>8,99 €</p>'",
@@ -330,21 +337,21 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
             ),
         ),
         (
-            "élément personnalisé fermé",
+            "closed custom element",
             format!(
                 "{z}<x-prix></x-prix><script>customElements.define('x-prix',class extends HTMLElement{{connectedCallback(){{this.style.display='block';this.attachShadow({{mode:'closed'}}).innerHTML='<p>8,99 €</p>'}}}})</script>"
             ),
         ),
         (
-            "cadre",
+            "frame",
             format!("{z}<iframe src='/vide' width=300 height=200></iframe>"),
         ),
         (
-            "cadre écrit",
+            "written frame",
             format!("{z}<iframe srcdoc='8,99 €'></iframe>"),
         ),
         (
-            "cadre dans un composant",
+            "frame inside a component",
             shadow(
                 z,
                 "a.innerHTML='<iframe width=300 height=200></iframe>'",
@@ -352,153 +359,156 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
             ),
         ),
         (
-            "faux captcha",
+            "fake captcha",
             format!(
-                "{z}<iframe src='https://hcaptcha.com.autre.localhost/' width=300 height=50></iframe>"
+                "{z}<iframe src='https://hcaptcha.com.other.localhost/' width=300 height=50></iframe>"
             ),
         ),
-        // Libellé et montant collés par la lecture, qui passaient pour un nom de compte.
+        // Label and amount glued together by the read, which used to pass for an account name.
         (
-            "sous-total collé",
+            "glued subtotal",
             format!("{z}<p><span>Sous-total</span><span>12 €</span></p>"),
         ),
         (
-            "abonnement collé",
+            "glued subscription",
             format!("{z}<p><span>Abonnement</span><span>12</span> <span>€</span></p>"),
         ),
         (
-            "livraison collée",
+            "glued delivery",
             format!("{z}<p><b>Livraison</b><b>5 EUR</b></p>"),
         ),
         (
-            "libellé inconnu collé",
+            "glued unknown label",
             format!("{z}<p>Aide</p><p><span>Quelconque</span><span>12</span></p>"),
         ),
         (
-            "libellé inconnu, € dessous",
+            "unknown label, € below",
             format!("{z}<p>Aide</p><p>Quelconque12</p><p>€</p>"),
         ),
-        ("nom voisin d'une devise", format!("{z}<p>Quelconque12</p>")),
+        ("name next to a currency", format!("{z}<p>Quelconque12</p>")),
         (
-            "paiement puis €",
+            "payment then €",
             format!("{z}<div>Paiement12</div><div>€</div>"),
         ),
-        ("libellé seul", format!("{z}<p>Aide</p><p>Paiement12</p>")),
-        ("fausse adresse", format!("{z}<p>1@8,99 EUR</p>")),
+        ("label alone", format!("{z}<p>Aide</p><p>Paiement12</p>")),
+        ("fake address", format!("{z}<p>1@8,99 EUR</p>")),
         (
-            "fausse adresse sans devise",
+            "fake address without a currency",
             format!("{z}<p>Aide</p><p>1@8.99</p>"),
         ),
         (
-            "adresse dans une phrase",
+            "address inside a sentence",
             format!("{z}<p>Aide</p><p>reste 12 pour a@exemple.test</p>"),
         ),
         (
-            "copyright et devise",
+            "copyright and currency",
             format!("{z}<p>Aide</p><p>© 2026 €</p>"),
         ),
         (
-            "copyright et montant",
+            "copyright and amount",
             format!("{z}<p>Aide</p><p>© 2026 Epic, 8,99</p>"),
         ),
         (
-            "année hors copyright",
+            "year outside a copyright",
             format!("{z}<p>Aide</p><p>soit 2026 ©</p>"),
         ),
         (
-            "devise sans chiffre",
+            "currency without a digit",
             format!("{z}<p>Huit euros par mois</p>"),
         ),
-        ("euros collé", format!("{z}<p>12euros</p>")),
-        ("EUR collé derrière", format!("{z}<p>8,99EUR</p>")),
-        ("EUR collé devant", format!("{z}<p>EUR8,99</p>")),
-        ("euro au singulier", format!("{z}<p>Un euro par mois</p>")),
+        ("glued euros", format!("{z}<p>12euros</p>")),
+        ("EUR glued behind", format!("{z}<p>8,99EUR</p>")),
+        ("EUR glued in front", format!("{z}<p>EUR8,99</p>")),
+        (
+            "euro in the singular",
+            format!("{z}<p>Un euro par mois</p>"),
+        ),
         ("dollars", format!("{z}<p>Dix DOLLARS</p>")),
         ("centimes", format!("{z}<p>dix centimes</p>")),
         (
-            "nom voisin d'une devise en lettres",
+            "name next to a currency in letters",
             format!("{z}<p>Aide</p><p>Quelconque12</p><p>Un euro</p>"),
         ),
         (
-            "autre titre avec Euro",
+            "another title with Euro",
             format!("{z}<p>Euro Truck Simulator 2</p>"),
         ),
-        // « TRY » reste la livre turque hors du bouton exact.
+        // "TRY" stays the Turkish lira outside the exact button.
         (
-            "bouton voisin du prix",
+            "button next to the price",
             format!("{z}<p><button>TRY AGAIN</button></p>"),
         ),
         (
-            "TRY devant",
+            "TRY in front",
             format!("{z}<p>Aide</p><p><button>TRY 49</button></p>"),
         ),
         (
-            "TRY derrière",
+            "TRY behind",
             format!("{z}<p>Aide</p><p><button>49 TRY</button></p>"),
         ),
         (
-            "TRY seul",
+            "TRY alone",
             format!("{z}<p>Aide</p><p><button>TRY</button></p>"),
         ),
         (
-            "bouton et nombre",
+            "button and number",
             format!("{z}<p>Aide</p><p><button>TRY AGAIN 12</button></p>"),
         ),
         (
-            "bouton suivi d'un nombre",
+            "button followed by a number",
             format!("{z}<p>Aide</p><p><button>TRY AGAIN</button> 12</p>"),
         ),
         (
-            "bouton suivi d'une devise",
+            "button followed by a currency",
             format!("{z}<p>Aide</p><p><button>TRY AGAIN</button> TRY</p>"),
         ),
         (
-            "TRY AGAIN hors d'un bouton",
+            "TRY AGAIN outside a button",
             format!("{z}<p>Aide</p><p>TRY AGAIN</p>"),
         ),
         (
-            "TRY AGAIN en faux bouton",
+            "TRY AGAIN as a fake button",
             format!("{z}<p>Aide</p><p role=button>TRY AGAIN</p>"),
         ),
         (
-            "TRY AGAIN dans et hors d'un bouton",
+            "TRY AGAIN inside and outside a button",
             format!("{z}<p>Aide</p><p><button>TRY AGAIN</button></p><p>Aide</p><p>TRY AGAIN</p>"),
         ),
         (
-            "bouton caché, texte affiché",
+            "hidden button, displayed text",
             format!(
                 "{z}<p>Aide</p><button style='display:none'>TRY AGAIN</button><p>TRY AGAIN</p>"
             ),
         ),
         (
-            "bouton sous un montant dû",
+            "button under an amount due",
             format!("{z}<p>Aide</p><p>8,99 €</p><p><button>TRY AGAIN</button></p>"),
         ),
         (
-            "bouton voisin d'un nombre",
+            "button next to a number",
             format!("{z}<p>Aide</p><p><button>TRY AGAIN</button></p><p>Joueur123</p>"),
         ),
-        ("symbole seul", format!("{z}<p>par mois : €</p>")),
+        ("symbol alone", format!("{z}<p>par mois : €</p>")),
         (
-            "puce",
+            "bullet",
             format!("{z}<style>li::marker{{content:'8,99 €'}}</style><ul><li>a</li></ul>"),
         ),
         (
-            "liste numérotée",
+            "numbered list",
             format!("{z}<ol start=9><li>€ par mois</li></ol>"),
         ),
         (
-            "détail replié",
+            "collapsed details",
             format!("{z}<details><summary>Voir</summary>8,99 €</details>"),
         ),
         (
-            "image décrite",
+            "described image",
             format!("{z}<img alt='8,99 €' width=90 height=20>"),
         ),
-        ("O pour zéro", format!("{z}<p>1O,OO €</p>")),
-        ("aucun montant", "<p>Jeu</p><p>Gratuit</p>".into()),
+        ("O for zero", format!("{z}<p>1O,OO €</p>")),
+        ("no amount", "<p>Jeu</p><p>Gratuit</p>".into()),
     ];
-    // Quatre pages à la fois : la liste est longue.
+    // Four pages at a time: the list is long.
     let turn = |start: usize| {
         let (lab, refused) = (&lab, &refused);
         async move {
@@ -506,9 +516,9 @@ async fn only_a_fully_explained_zero_order_is_accepted() {
                 let path = format!("/ko{i}/purchase?offers=1-aaaa-bbbb");
                 let (seen, total) = order(lab, &path, "Jeu", body).await;
                 let zero = total.as_deref().is_some_and(is_exactly_zero);
-                assert!(!zero, "{name} accepté : {seen:?}");
+                assert!(!zero, "{name} accepted: {seen:?}");
                 let told = serde_json::to_string(&seen).unwrap();
-                assert!(!told.contains("carte") && !(name == &"solde" && told.contains("8,99")));
+                assert!(!told.contains("carte") && !(name == &"balance" && told.contains("8,99")));
             }
         }
     };
@@ -522,13 +532,13 @@ fn shadow(before: &str, script: &str, mode: &str) -> String {
     )
 }
 
-/// La mention, avec son lien vers le CLUF comme sur la vraie page.
+/// The notice, with its link to the EULA as on the real page.
 fn linked_notice() -> String {
     super::epic::NOTICE.replace("CLUF", "<a href=x>CLUF</a>")
 }
 
-/// Forme de la vraie commande, relevée le 2026-12-27. Pseudo, identifiants et adresse inventés.
-/// `name` : style du nom de compte.
+/// Shape of the real order, recorded on 2026-12-27. User name, identifiers and address are
+/// invented. `name`: style of the account name.
 fn real_order(title: &str, name: &str) -> String {
     format!(
         "<header style='display:flex'><div><span>P</span></div><p style='{name}'>pseudo42</p></header>
@@ -545,10 +555,10 @@ fn real_order(title: &str, name: &str) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_shape_of_the_real_order_is_accepted() {
-    let lab = Lab::new("vraie-forme");
+    let lab = Lab::new("real-shape");
     for (i, (title, name)) in [
         ("Bunnyhop", ""),
-        // `innerText` rend le nom tel que le style l'affiche, pas tel qu'il est écrit.
+        // `innerText` returns the name as the style displays it, not as it is written.
         ("Bunnyhop", "text-transform:capitalize"),
         ("Bunnyhop", "text-transform:uppercase"),
         ("Messager des morts", ""),
@@ -557,26 +567,29 @@ async fn the_shape_of_the_real_order_is_accepted() {
     .into_iter()
     .enumerate()
     {
-        let page = publish(&format!("/vraie{i}/purchase"), &real_order(title, name));
+        let page = publish(&format!("/real{i}/purchase"), &real_order(title, name));
         let (seen, total) = read_order(&lab, page, title).await;
         assert!(
             total.as_deref().is_some_and(is_exactly_zero),
-            "{title}, {name} : {seen:?}"
+            "{title}, {name}: {seen:?}"
         );
         let seen = serde_json::to_value(seen).unwrap();
         assert_eq!(seen["titled"], json!(true));
         assert_eq!(seen["notices"], json!([super::epic::NOTICE]));
     }
-    let page = publish("/fauxtitre/purchase", &real_order("Messager des morts", ""));
+    let page = publish(
+        "/wrongtitle/purchase",
+        &real_order("Messager des morts", ""),
+    );
     let (seen, _) = read_order(&lab, page, "Courier of the Dead").await;
     assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(false));
     lab.done().await;
 }
 
-/// Mentions relevées telles qu'affichées, et aucune tolérance pour le nombre d'une autre phrase.
+/// Notices recorded as displayed, and no tolerance for the number of another sentence.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_notice_is_read_whole_and_excuses_nothing_else() {
-    let lab = Lab::new("mention");
+    let lab = Lab::new("notice");
     let notice = super::epic::NOTICE;
     for (i, (extra, notices, explained)) in [
         (format!("<p>{notice}</p>"), json!([notice]), true),
@@ -619,35 +632,35 @@ async fn the_notice_is_read_whole_and_excuses_nothing_else() {
         assert_eq!(
             seen["unknown"] == json!({}),
             explained,
-            "{extra} : {}",
+            "{extra}: {}",
             seen["unknown"]
         );
     }
     lab.done().await;
 }
 
-/// Le relevé que l'on exécute sur la vraie page est exactement le script du connecteur.
+/// The probe run on the real page is exactly the connector's script.
 #[test]
-fn releve_file_is_up_to_date() {
-    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/releve-epic.js");
+fn probe_file_is_up_to_date() {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/probe-epic.js");
     let wanted = epic::diagnostic_js();
-    if std::env::var_os("RAZZIA_RELEVE").is_some() {
+    if std::env::var_os("RAZZIA_PROBE").is_some() {
         std::fs::write(&file, &wanted).unwrap();
     }
     let found = std::fs::read_to_string(file).unwrap_or_default();
     assert!(
         found.replace("\r\n", "\n") == wanted,
-        "relancer avec RAZZIA_RELEVE=1"
+        "run again with RAZZIA_PROBE=1"
     );
     assert!(!wanted.contains(".click("));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn releve_follows_the_page_and_masks_everything() {
-    let lab = Lab::new("releve");
+async fn probe_follows_the_page_and_masks_everything() {
+    let lab = Lab::new("probe");
     let late = "<script>setTimeout(() => document.querySelector('main').insertAdjacentHTML('afterbegin', '<p>Secret 57</p><p>moi42@exemple.test reste 8</p>'), 1500)</script>";
     let page = publish(
-        "/releve/purchase",
+        "/probe/purchase",
         &format!("{}{late}", real_order("Bunnyhop", "")),
     );
     let page = lab
@@ -657,31 +670,31 @@ async fn releve_follows_the_page_and_masks_everything() {
         .unwrap();
     let tab = Tab::new(page, &SITE, Duration::from_secs(15));
     let seen: Value = tab
-        .fetch("relevé", Value::Null, &epic::diagnostic_js())
+        .fetch("probe", Value::Null, &epic::diagnostic_js())
         .await
         .unwrap();
-    let states = seen["etats"].as_array().unwrap();
+    let states = seen["states"].as_array().unwrap();
     assert_eq!(states.len(), 2, "{seen:#}");
     assert_eq!(states[0]["state"]["unexplained"], json!([]));
     assert_eq!(states[1]["state"]["order"]["amounts"], json!(["0,00 €"]));
     let odd = &states[1]["state"]["unexplained"];
     assert_eq!(odd[0]["form"], json!("Xxxxxx 99"));
-    assert_eq!(odd[0]["rule"], json!("texte <p> nombre"));
-    assert_eq!(odd[1]["form"], json!("<e-mail> xxxxx 9"));
+    assert_eq!(odd[0]["rule"], json!("text <p> number"));
+    assert_eq!(odd[1]["form"], json!("<email> xxxxx 9"));
     let first = &states[0]["state"]["order"]["notices"][0];
     let fnv = super::epic::NOTICE
         .bytes()
         .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
             (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
         });
-    assert_eq!(first["empreinte"], json!(format!("{fnv:016x}")));
-    // Durées et empreinte sont des nombres quelconques : seul le reste peut trahir un texte.
+    assert_eq!(first["fingerprint"], json!(format!("{fnv:016x}")));
+    // Durations and the fingerprint are arbitrary numbers: only the rest can give a text away.
     let mut seen = seen.clone();
-    seen["depuis"].take();
-    for state in seen["etats"].as_array_mut().unwrap() {
+    seen["since"].take();
+    for state in seen["states"].as_array_mut().unwrap() {
         state["ms"].take();
         for notice in state["state"]["order"]["notices"].as_array_mut().unwrap() {
-            notice["empreinte"].take();
+            notice["fingerprint"].take();
         }
     }
     let told = seen.to_string();
@@ -693,38 +706,38 @@ async fn releve_follows_the_page_and_masks_everything() {
     lab.done().await;
 }
 
-/// Le journal nomme la source, la balise et la raison, sans rien citer de la page.
+/// The log names the source, the tag and the reason, without quoting anything from the page.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refusal_says_where_and_why_without_quoting() {
-    let lab = Lab::new("journal");
+    let lab = Lab::new("log");
     for (i, (extra, reason)) in [
-        ("<p>Quelconque <b>12</b></p>", "texte <p> nombre"),
+        ("<p>Quelconque <b>12</b></p>", "text <p> number"),
         (
             "<p>Quelconque</p><p><i>Quelconque</i><i>12</i></p>",
-            "texte <p> nom, plusieurs textes",
+            "text <p> name, several texts",
         ),
-        ("<p>Aide</p><p>Paiement12</p>", "texte <p> nom, libellé"),
-        ("<h2>Quelconque12</h2>", "texte <h2> nom, devise voisine"),
-        ("<p>Dix Euros secrets</p>", "texte <p> devise euros"),
-        ("<p>Aide</p><p>TRY AGAIN</p>", "texte <p> devise try"),
-        ("<p>Aide</p><s>secret 9</s>", "texte barré <s>"),
+        ("<p>Aide</p><p>Paiement12</p>", "text <p> name, label"),
+        ("<h2>Quelconque12</h2>", "text <h2> name, nearby currency"),
+        ("<p>Dix Euros secrets</p>", "text <p> currency euros"),
+        ("<p>Aide</p><p>TRY AGAIN</p>", "text <p> currency try"),
+        ("<p>Aide</p><s>secret 9</s>", "struck text <s>"),
         (
             "<style>.a::after{content:'secret 9'}</style><i class=a></i>",
             "css ::after <i>",
         ),
-        ("<input value='secret 9'>", "champ <input>"),
+        ("<input value='secret 9'>", "field <input>"),
         (
             "<details><summary>Voir</summary>secret 9</details>",
-            "replié <details>",
+            "collapsed <details>",
         ),
         (
             "<img alt='secret €' width=9 height=9>",
-            "attribut alt <img>",
+            "alt attribute <img>",
         ),
-        ("<canvas width=9 height=9></canvas>", "dessin <canvas>"),
+        ("<canvas width=9 height=9></canvas>", "drawing <canvas>"),
         (
             "<x-secret style='display:block'>secret 9</x-secret>",
-            "texte <composant> nombre",
+            "text <component> number",
         ),
     ]
     .into_iter()
@@ -736,7 +749,7 @@ async fn a_refusal_says_where_and_why_without_quoting() {
         assert_eq!(
             seen["unknown"][reason],
             json!(1),
-            "{extra} : {}",
+            "{extra}: {}",
             seen["unknown"]
         );
         let told = seen["unknown"].to_string().to_lowercase();
@@ -748,10 +761,10 @@ async fn a_refusal_says_where_and_why_without_quoting() {
     lab.done().await;
 }
 
-/// « Tout accepter » d'un bandeau n'est pas un texte à accepter : l'un se réessaie, l'autre non.
+/// A banner's "Tout accepter" is not a text to accept: the former is retried, the latter is not.
 #[tokio::test(flavor = "multi_thread")]
 async fn cookie_buttons_and_terms_are_counted_apart() {
-    let lab = Lab::new("boutons");
+    let lab = Lab::new("buttons");
     let banner = |attribute: &str| format!("<div {attribute}><button>Tout accepter</button></div>");
     for (i, (extra, cookies, asks)) in [
         (banner("id=onetrust-banner-sdk"), 1, 0),
@@ -774,7 +787,7 @@ async fn cookie_buttons_and_terms_are_counted_apart() {
     lab.done().await;
 }
 
-/// La lecture d'un composant fermé ajoute puis retire un élément : la page doit rester intacte.
+/// Reading a closed component adds then removes an element: the page must stay intact.
 #[tokio::test(flavor = "multi_thread")]
 async fn reading_an_order_leaves_the_page_untouched() {
     let lab = Lab::new("intact");
@@ -792,7 +805,7 @@ async fn reading_an_order_leaves_the_page_untouched() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn titles_that_look_private_are_still_found() {
-    let lab = Lab::new("titres");
+    let lab = Lab::new("titles");
     for (i, title) in [
         "Wildcard",
         "Card Shark",
@@ -818,7 +831,7 @@ async fn titles_that_look_private_are_still_found() {
         let (seen, _) = order(&lab, &path, "Autre", &body).await;
         assert_eq!(serde_json::to_value(seen).unwrap()["titled"], json!(false));
     }
-    // Un titre qui ressemble à un montant ne prouve plus rien.
+    // A title that looks like an amount proves nothing any more.
     for (i, (title, body)) in [
         ("1999", "<p>1999</p><p>0,00 €</p><p>Total</p><p>1999</p>"),
         ("1999", "<p>1999</p><p>8,99 €</p><p>0,00 €</p>"),
@@ -848,7 +861,7 @@ async fn titles_that_look_private_are_still_found() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_epic_click_happens_once_and_only_on_the_same_order() {
-    let lab = Lab::new("clic-epic");
+    let lab = Lab::new("epic-click");
     let page = publish(
         "/clic/purchase?offers=1-aaaa-bbbb",
         &format!(
@@ -893,7 +906,7 @@ async fn the_epic_click_happens_once_and_only_on_the_same_order() {
 }
 
 async fn value_with(tab: &Tab, args: &Value, js: &str) -> Value {
-    tab.read("essai", args.clone(), js, |_: &Value| true)
+    tab.read("trial", args.clone(), js, |_: &Value| true)
         .await
         .unwrap()
 }
@@ -910,12 +923,12 @@ const COOKIES: &str = "<div id=onetrust-banner-sdk><h2>Cookies</h2><button oncli
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_known_waiver_is_recognised_and_accepted() {
-    let lab = Lab::new("renonciation");
+    let lab = Lab::new("waiver");
     let known = waiver(super::epic::BODY, ACCEPT);
     let cookies = format!("{COOKIES}</div>");
     for (i, (body, expected)) in [
         (known.clone(), true),
-        // Un bandeau de cookies affiché en même temps ne compte pas.
+        // A cookie banner shown at the same time does not count.
         (format!("{cookies}{known}"), true),
         (waiver("Vous acceptez d'être débité.", ACCEPT), false),
         (
@@ -935,7 +948,7 @@ async fn only_the_known_waiver_is_recognised_and_accepted() {
         let seen = value(&tab, epic::DIALOG_JS).await;
         assert_eq!(epic::is_waiver(&seen), expected, "{body}");
         if expected {
-            // La fenêtre change avant l'acceptation : aucun clic.
+            // The dialog changes before the acceptance: no click.
             let args = json!({ "dialog": seen["dialog"] });
             value(
                 &tab,
@@ -976,7 +989,7 @@ async fn the_cookie_banner_is_only_ever_refused() {
         let tab = lab.tab(publish(&format!("/c{i}"), &body)).await;
         let out = super::epic::epic(&SITE).clear_cookies(&tab).await;
         assert_eq!(out.is_ok(), cleared, "{body}");
-        assert_eq!(value(&tab, CLICKS).await, json!(0), "accepté : {body}");
+        assert_eq!(value(&tab, CLICKS).await, json!(0), "accepted: {body}");
         tab.close().await;
     }
     lab.done().await;
@@ -992,11 +1005,11 @@ fn giveaway(extra: &str) -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_gog_click_happens_once_and_only_on_the_same_banner() {
-    let lab = Lab::new("clic-gog");
+    let lab = Lab::new("gog-click");
     let page = publish("/gog", &giveaway(""));
     for change in [
-        "document.querySelector('[selenium-id=giveawayHeader]').textContent = 'Giveaway: Claim Autre'",
-        "document.querySelector('a').href = 'https://www.gog.com/en/game/autre'",
+        "document.querySelector('[selenium-id=giveawayHeader]').textContent = 'Giveaway: Claim Other'",
+        "document.querySelector('a').href = 'https://www.gog.com/en/game/other'",
         "document.querySelector('button').textContent = 'Buy now'",
         "document.querySelector('button').disabled = true",
         "document.documentElement.lang = 'de'",
@@ -1023,10 +1036,7 @@ async fn the_gog_click_happens_once_and_only_on_the_same_banner() {
     tab.close().await;
 
     let cart = lab
-        .tab(publish(
-            "/gog-panier",
-            &giveaway("<a href='/en/cart'>x</a>"),
-        ))
+        .tab(publish("/gog-cart", &giveaway("<a href='/en/cart'>x</a>")))
         .await;
     assert_eq!(value(&cart, gog::BANNER_JS).await["payment"], json!(true));
     cart.close().await;
@@ -1035,7 +1045,7 @@ async fn the_gog_click_happens_once_and_only_on_the_same_banner() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn unticking_only_touches_a_ticked_known_box() {
-    let lab = Lab::new("cases");
+    let lab = Lab::new("boxes");
     let key = |c: &str| c.repeat(36);
     let line = |c: &str, on: &str| {
         format!(
@@ -1048,7 +1058,7 @@ async fn unticking_only_touches_a_ticked_known_box() {
         line("a", "checked"),
         line("b", "")
     );
-    let tab = lab.tab(publish("/cases", &body)).await;
+    let tab = lab.tab(publish("/boxes", &body)).await;
     let states =
         |a, b| json!([{ "key": key("a"), "enabled": a }, { "key": key("b"), "enabled": b }]);
     assert_eq!(value(&tab, gog::TOGGLES_JS).await, states(true, false));
@@ -1061,7 +1071,7 @@ async fn unticking_only_touches_a_ticked_known_box() {
     lab.done().await;
 }
 
-/// Serveur local étranger à la boutique : note chaque requête reçue.
+/// Local server foreign to the store: records each request it receives.
 fn stranger() -> (u16, &'static Mutex<Vec<String>>) {
     static HITS: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -1089,16 +1099,16 @@ async fn a_hidden_window_goes_nowhere_else() {
     let lab = Lab::new("navigation");
     let (port, _) = stranger();
     let tab = lab.tab(publish("/nav-a", "<p>a</p>")).await;
-    assert_eq!(windows("/nav-"), [false], "fenêtre cachée");
+    assert_eq!(windows("/nav-"), [false], "hidden window");
 
     let blocked = [
         format!("http://127.0.0.1:{port}/x"),
-        "https://autre.localhost/x".into(),
+        "https://other.localhost/x".into(),
         "https://fixture.localhost/en/cart/x".into(),
         "https://fixture.localhost/checkout".into(),
     ];
-    publish("/en/cart/x", "panier");
-    publish("/checkout", "paiement");
+    publish("/en/cart/x", "cart");
+    publish("/checkout", "payment");
     for target in &blocked {
         value(&tab, &format!("location.href = '{target}'; return 1;")).await;
         wait(700).await;
@@ -1109,7 +1119,7 @@ async fn a_hidden_window_goes_nowhere_else() {
         );
         assert!(tab.goto(Url::parse(target).unwrap()).await.is_err());
     }
-    // Aucune autre fenêtre, même vers une page permise.
+    // No other window, even to an allowed page.
     publish("/nav-b", "<p>b</p>");
     let popup = value(&tab, "return window.open('/nav-b') === null;").await;
     assert_eq!(popup, json!(true));
@@ -1128,18 +1138,18 @@ async fn a_hidden_window_goes_nowhere_else() {
     tab.close().await;
     assert!(
         windows("/nav-").is_empty(),
-        "fenêtre détruite avant le retour"
+        "window destroyed before returning"
     );
     lab.done().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn nothing_is_downloaded() {
-    let lab = Lab::new("telechargement");
+    let lab = Lab::new("download");
     let name = format!("razzia-test-{}.txt", std::process::id());
     let target = app().path().download_dir().unwrap().join(&name);
     let link = format!("<a download='{name}'>x</a>");
-    let tab = lab.tab(publish("/fichier", &link)).await;
+    let tab = lab.tab(publish("/file", &link)).await;
     let js = "const a = document.querySelector('a'); a.href = URL.createObjectURL(new Blob(['x'])); a.click(); return 1;";
     value(&tab, js).await;
     wait(2500).await;
@@ -1152,40 +1162,40 @@ async fn nothing_is_downloaded() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn closing_waits_for_the_real_destruction() {
-    let lab = Lab::new("fermeture");
-    let page = publish("/fermeture", "x");
+    let lab = Lab::new("closing");
+    let page = publish("/closing", "x");
     let open = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
     let mut page = open.await.unwrap();
     page.close().await;
-    // `page` existe encore : c'est bien `close` qui a détruit la fenêtre, pas l'abandon.
+    // `page` still exists: `close` did destroy the window, not the drop.
     let gone = tokio::time::timeout(Duration::from_millis(50), page.closed()).await;
     assert!(gone.is_ok());
-    assert!(windows("/fermeture").is_empty());
+    assert!(windows("/closing").is_empty());
     drop(page);
     lab.done().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_abandoned_window_is_destroyed() {
-    let lab = Lab::new("abandon");
-    let tab = lab.tab(publish("/abandon", "x")).await;
-    assert_eq!(windows("/abandon").len(), 1);
+    let lab = Lab::new("abandoned");
+    let tab = lab.tab(publish("/abandoned", "x")).await;
+    assert_eq!(windows("/abandoned").len(), 1);
     drop(tab);
     wait(1000).await;
-    assert!(windows("/abandon").is_empty());
+    assert!(windows("/abandoned").is_empty());
     lab.done().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn erasing_a_profile_forgets_the_session() {
-    let lab = Lab::new("effacement");
+    let lab = Lab::new("erasing");
     let page = publish("/session", "x");
     let tab = lab.tab(page.clone()).await;
-    value(&tab, "localStorage.session = 'oui'; return 1;").await;
+    value(&tab, "localStorage.session = 'yes'; return 1;").await;
     tab.close().await;
     let tab = lab.tab(page.clone()).await;
-    let kept = value(&tab, "return localStorage.session ?? 'rien';").await;
-    assert_eq!(kept, json!("oui"), "le profil est persistant");
+    let kept = value(&tab, "return localStorage.session ?? 'nothing';").await;
+    assert_eq!(kept, json!("yes"), "the profile is persistent");
     tab.close().await;
 
     assert!(lab.profile().exists());
@@ -1193,60 +1203,60 @@ async fn erasing_a_profile_forgets_the_session() {
     wait(1500).await;
     assert!(!lab.profile().exists());
     let tab = lab.tab(page).await;
-    let kept = value(&tab, "return localStorage.session ?? 'rien';").await;
-    assert_eq!(kept, json!("rien"));
+    let kept = value(&tab, "return localStorage.session ?? 'nothing';").await;
+    assert_eq!(kept, json!("nothing"));
     tab.close().await;
     lab.done().await;
 }
 
-/// Une navigation annulée partait quand même vers le serveur, cookies compris.
+/// A cancelled navigation used to reach the server anyway, cookies included.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refused_request_never_reaches_the_server() {
-    let lab = Lab::new("requetes");
+    let lab = Lab::new("requests");
     let (port, hits) = stranger();
-    let base = format!("http://127.0.0.1:{port}/refus");
-    // Le serveur répond et note bien ce qu'il reçoit.
+    let base = format!("http://127.0.0.1:{port}/refused");
+    // The server answers and does record what it receives.
     let probe = std::net::TcpStream::connect(("127.0.0.1", port));
     probe
         .unwrap()
-        .write_all(b"GET /refus-temoin HTTP/1.1\r\n\r\n")
+        .write_all(b"GET /refused-control HTTP/1.1\r\n\r\n")
         .unwrap();
     wait(300).await;
     let mine = || {
         let hits = hits.lock().unwrap();
         hits.iter()
-            .filter(|h| h.contains("/refus"))
+            .filter(|h| h.contains("/refused"))
             .cloned()
             .collect::<Vec<_>>()
     };
-    assert_eq!(mine(), ["GET /refus-temoin HTTP/1.1"]);
+    assert_eq!(mine(), ["GET /refused-control HTTP/1.1"]);
 
-    let tab = lab.tab(publish("/requetes", "<p>x</p>")).await;
+    let tab = lab.tab(publish("/requests", "<p>x</p>")).await;
     for js in [
         format!("location.href = '{base}-navigation'"),
         format!(
-            "const f = document.createElement('form'); f.method = 'post'; f.action = '{base}-formulaire'; document.body.append(f); f.submit()"
+            "const f = document.createElement('form'); f.method = 'post'; f.action = '{base}-form'; document.body.append(f); f.submit()"
         ),
         format!(
-            "const i = document.createElement('iframe'); i.src = '{base}-cadre'; document.body.append(i)"
+            "const i = document.createElement('iframe'); i.src = '{base}-frame'; document.body.append(i)"
         ),
         format!(
-            "const i = document.createElement('iframe'); i.srcdoc = `<iframe src='{base}-imbrique'></iframe><img src='{base}-image'>`; document.body.append(i)"
+            "const i = document.createElement('iframe'); i.srcdoc = `<iframe src='{base}-nested'></iframe><img src='{base}-image'>`; document.body.append(i)"
         ),
         format!("fetch('{base}-fetch', {{ mode: 'no-cors' }}).catch(() => 0)"),
         format!(
             "new Worker(URL.createObjectURL(new Blob([`fetch('{base}-worker', {{ mode: 'no-cors' }})`])))"
         ),
-        format!("window.open('{base}-fenetre')"),
+        format!("window.open('{base}-window')"),
     ] {
         value(&tab, &format!("{js}; return 1;")).await;
         wait(400).await;
     }
     wait(1000).await;
-    assert_eq!(mine(), ["GET /refus-temoin HTTP/1.1"]);
+    assert_eq!(mine(), ["GET /refused-control HTTP/1.1"]);
     assert_eq!(
         value(&tab, "return location.pathname;").await,
-        json!("/requetes")
+        json!("/requests")
     );
     tab.close().await;
     lab.done().await;
@@ -1257,57 +1267,57 @@ const STATUS: &str = "
     const frame = await new Promise(done => {
         const i = document.createElement('iframe');
         i.onload = () => done(i.contentDocument?.body?.innerText ?? '');
-        i.src = '/cart/cadre'; document.body.append(i);
+        i.src = '/cart/frame'; document.body.append(i);
     });
-    return { free: await at('/libre'), cart: await at('/cart/x'), upper: await at('/en/CheckOut'), frame };";
+    return { free: await at('/free'), cart: await at('/cart/x'), upper: await at('/en/CheckOut'), frame };";
 
-/// Sur l'hôte de la boutique, seuls le panier et le paiement sont coupés, dans la page
-/// ouverte par un lien aussi. Rien ne survit à la fermeture, gestionnaire compris.
+/// On the store's host, only the cart and the payment are cut off, including in a page opened by a
+/// link. Nothing survives closing, the handler included.
 #[tokio::test(flavor = "multi_thread")]
 async fn cart_requests_are_cut_and_everything_is_released_on_close() {
-    let lab = Lab::new("panier");
-    for path in ["/libre", "/cart/x", "/cart/cadre", "/en/CheckOut"] {
-        publish(path, "servi");
+    let lab = Lab::new("cart");
+    for path in ["/free", "/cart/x", "/cart/frame", "/en/CheckOut"] {
+        publish(path, "served");
     }
-    let page = publish("/panier-a", "<p>a</p>");
-    publish("/panier-b", "<p>b</p>");
+    let page = publish("/cart-a", "<p>a</p>");
+    publish("/cart-b", "<p>b</p>");
     let expected = json!({ "free": 200, "cart": 403, "upper": 403, "frame": "" });
     let tab = lab.tab_in(View::AsUser, page).await;
-    let seen: Value = tab.fetch("essai", Value::Null, STATUS).await.unwrap();
+    let seen: Value = tab.fetch("trial", Value::Null, STATUS).await.unwrap();
     assert_eq!(seen, expected);
 
-    // Un lien « nouvelle fenêtre » remplace la page, s'il est permis.
+    // A "new window" link replaces the page, if it is allowed.
     value(&tab, "window.open('/cart/x'); return 1;").await;
     wait(800).await;
     assert_eq!(
         value(&tab, "return location.pathname;").await,
-        json!("/panier-a")
+        json!("/cart-a")
     );
-    value(&tab, "window.open('/panier-b'); return 1;").await;
+    value(&tab, "window.open('/cart-b'); return 1;").await;
     wait(1200).await;
     assert_eq!(
         value(&tab, "return location.pathname;").await,
-        json!("/panier-b")
+        json!("/cart-b")
     );
-    assert_eq!(windows("/panier-"), [false], "une seule fenêtre, cachée");
-    let seen: Value = tab.fetch("essai", Value::Null, STATUS).await.unwrap();
-    assert_eq!(seen, expected, "page ouverte par un lien");
+    assert_eq!(windows("/cart-"), [false], "a single window, hidden");
+    let seen: Value = tab.fetch("trial", Value::Null, STATUS).await.unwrap();
+    assert_eq!(seen, expected, "page opened by a link");
 
     assert!(lab.alive() > 0);
     tab.close().await;
     wait(1000).await;
-    assert!(windows("/panier-").is_empty());
+    assert!(windows("/cart-").is_empty());
     assert_eq!(lab.alive(), 0);
     lab.done().await;
 }
 
-/// Tout ce qu'une page peut envoyer sans passer par un document.
+/// Everything a page can send without going through a document.
 #[tokio::test(flavor = "multi_thread")]
 async fn background_requests_are_refused_too() {
-    let lab = Lab::new("ressources");
+    let lab = Lab::new("resources");
     let (port, hits) = stranger();
     let b = format!("http://127.0.0.1:{port}/fond");
-    let tab = lab.tab(publish("/ressources", "<p>x</p>")).await;
+    let tab = lab.tab(publish("/resources", "<p>x</p>")).await;
     for js in [
         format!("navigator.sendBeacon('{b}-beacon', 'x')"),
         format!("new EventSource('{b}-sse')"),
@@ -1321,7 +1331,7 @@ async fn background_requests_are_refused_too() {
             "new SharedWorker(URL.createObjectURL(new Blob([`fetch('{b}-shared', {{ mode: 'no-cors' }})`])))"
         ),
         format!(
-            "document.body.insertAdjacentHTML('beforeend', `<object data='{b}-objet'></object><embed src='{b}-embed'><video src='{b}-video'></video><script src='{b}-script'></script>`)"
+            "document.body.insertAdjacentHTML('beforeend', `<object data='{b}-object'></object><embed src='{b}-embed'><video src='{b}-video'></video><script src='{b}-script'></script>`)"
         ),
         format!("fetch('{b}-keepalive', {{ mode: 'no-cors', keepalive: true }}).catch(() => 0)"),
         format!("const x = new XMLHttpRequest(); x.open('POST', '{b}-xhr'); x.send('x')"),
@@ -1334,7 +1344,7 @@ async fn background_requests_are_refused_too() {
         .lock()
         .unwrap()
         .iter()
-        .filter(|h| h.contains("/fond"))
+        .filter(|h| h.contains("/background"))
         .cloned()
         .collect();
     assert!(seen.is_empty(), "{seen:?}");
@@ -1342,32 +1352,33 @@ async fn background_requests_are_refused_too() {
     lab.done().await;
 }
 
-/// Une navigation refusée le reste quand son adresse porte un fragment, que le serveur ne voit pas.
+/// A refused navigation stays refused when its address carries a fragment, which the server never
+/// sees.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refused_address_is_recognised_without_its_fragment() {
     let lab = Lab::new("fragment");
     let tab = lab.tab(publish("/fragment", "<p>x</p>")).await;
-    // Hôte étranger en https : seule la liste des navigations refusées peut l'arrêter.
+    // Foreign host over https: only the list of refused navigations can stop it.
     let status = |u: &str| {
         format!(
-            "return (await fetch('{u}', {{ mode: 'no-cors' }}).then(r => r.type, () => 'erreur'));"
+            "return (await fetch('{u}', {{ mode: 'no-cors' }}).then(r => r.type, () => 'failure'));"
         )
     };
-    let target = "https://autre.localhost/page?x=1";
+    let target = "https://other.localhost/page?x=1";
     let before: String = tab
-        .fetch("essai", Value::Null, &status(target))
+        .fetch("trial", Value::Null, &status(target))
         .await
         .unwrap();
-    assert_eq!(before, "erreur", "cet hôte n'existe pas");
+    assert_eq!(before, "failure", "this host does not exist");
     value(
         &tab,
-        &format!("location.href = '{target}#ancre'; return 1;"),
+        &format!("location.href = '{target}#anchor'; return 1;"),
     )
     .await;
     wait(800).await;
-    // La réponse 403 vient du filtre, pas du réseau.
+    // The 403 answer comes from the filter, not from the network.
     let after: String = tab
-        .fetch("essai", Value::Null, &status(target))
+        .fetch("trial", Value::Null, &status(target))
         .await
         .unwrap();
     assert_eq!(after, "opaque");
@@ -1377,66 +1388,66 @@ async fn a_refused_address_is_recognised_without_its_fragment() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_window_without_its_filter_never_opens() {
-    let lab = Lab::new("panne-pose");
+    let lab = Lab::new("fault-install");
     FAULTS.lock().unwrap().insert(lab.profile(), Fault::Install);
-    let page = publish("/panne-pose", "x");
+    let page = publish("/fault-install", "x");
     let out = lab
         .browser
         .open(&SITE, &lab.account, page, View::Hidden)
         .await;
     assert!(matches!(out.err(), Some(StoreError::Internal(_))));
     wait(1000).await;
-    assert!(windows("/panne-pose").is_empty());
-    assert_eq!(lab.alive(), 0, "fenêtre vide laissée ouverte");
+    assert!(windows("/fault-install").is_empty());
+    assert_eq!(lab.alive(), 0, "empty window left open");
     lab.done().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refusal_that_cannot_be_answered_closes_the_window() {
-    let lab = Lab::new("panne-refus");
+    let lab = Lab::new("fault-refusal");
     FAULTS.lock().unwrap().insert(lab.profile(), Fault::Refusal);
-    let page = publish("/panne-refus", "x");
+    let page = publish("/fault-refusal", "x");
     let open = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
     let page = open.await.unwrap();
     page.eval("fetch('/cart/x'); 1".into()).await;
     let gone = tokio::time::timeout(Duration::from_secs(3), page.closed()).await;
     assert!(gone.is_ok());
-    assert!(windows("/panne-refus").is_empty());
+    assert!(windows("/fault-refusal").is_empty());
     drop(page);
     lab.done().await;
 }
 
-// --- Parcours Epic complet, sur des pages locales qui comptent les gestes ---
+// --- Whole Epic path, on local pages that count gestures ---
 
-/// Seule l'annonce change : tous les textes restent français, pour que seule la vérification de la
-/// langue puisse arrêter le parcours.
+/// Only the declaration changes: every text stays in French, so that only the language check can
+/// stop the path.
 #[derive(Clone, Copy, PartialEq)]
 enum Speaks {
     French,
-    /// Allemand, sauf si l'adresse demande le français.
+    /// German, unless the address asks for French.
     FrenchWhenAsked,
-    /// La page produit est en français, la commande reste en allemand.
+    /// The product page is in French, the order stays in German.
     GermanOrder,
 }
 
 struct Path {
     name: &'static str,
     speaks: Speaks,
-    /// Ajouté à la page de commande.
+    /// Added to the order page.
     extra: &'static str,
-    /// Délai avant la renonciation, ou aucune.
+    /// Delay before the waiver, or none.
     waiver_after: Option<u32>,
-    /// La page se fige pendant ce temps juste après chaque acceptation, en millisecondes.
+    /// How long the page freezes right after each acceptance, in milliseconds.
     freeze: u32,
     dry_run: bool,
 }
 
-/// Rend le résultat, puis les clics et les acceptations comptés par la page.
+/// Returns the outcome, then the clicks and acceptances counted by the page.
 async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
     let lab = Lab::new(path.name);
-    // Références en lettres et chiffres seulement, uniques par test.
+    // References made of letters and digits only, unique per test.
     let id = path.name.replace('-', "");
-    let slug = format!("jeu-{}", path.name);
+    let slug = format!("game-{}", path.name);
     let product = json!({
         "pageContent": { "title": "Jeu", "offerType": "BASE_GAME", "sandboxId": "aaaa", "offerId": id },
         "purchase": { "timeline": [{
@@ -1468,7 +1479,7 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
         "setTimeout(() => {{ document.body.insertAdjacentHTML('beforeend', `{window}`);
          ok.onclick = () => {{ localStorage.accepts = Number(localStorage.accepts ?? 0) + 1; const end = Date.now() + {freeze}; while (Date.now() < end); document.body.textContent = 'Merci'; }}; }}, {delay});"
     ));
-    // Comme la vraie page anonyme : la langue n'est annoncée que par les données.
+    // Like the real anonymous page: the language is only declared by the data.
     let order = |lang| {
         format!(
         "<!doctype html><html><meta charset=utf-8><body><p>Jeu</p><p>0,00 €</p>{}<p><button id=f>Ajouter à la bibliothèque</button></p><p>{}</p>
@@ -1503,7 +1514,7 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
     let shop = Shop::new(browser, super::epic::epic(&SITE));
     let out = shop.claim(&lab.account, &game, &guard).await;
 
-    let tab = lab.tab(publish("/bilan", "x")).await;
+    let tab = lab.tab(publish("/tally", "x")).await;
     let seen = value(
         &tab,
         "return [Number(localStorage.clicks ?? 0), Number(localStorage.accepts ?? 0)];",
@@ -1519,7 +1530,7 @@ const CLICKED: Result<ClaimOutcome, StoreError> = Ok(ClaimOutcome::Clicked);
 #[tokio::test(flavor = "multi_thread")]
 async fn the_whole_epic_path_clicks_and_accepts_once() {
     let path = Path {
-        name: "parcours",
+        name: "path",
         speaks: Speaks::French,
         extra: "",
         waiver_after: Some(1500),
@@ -1529,13 +1540,13 @@ async fn the_whole_epic_path_clicks_and_accepts_once() {
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
 }
 
-/// « merci » dans « commerciales », puis un vrai message déjà affiché avant le clic.
+/// "merci" inside "commerciales", then a real message already shown before the click.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_word_on_the_page_shortens_the_wait_for_the_waiver() {
     let extra = "<p>Conditions commerciales</p><p>Merci pour votre confiance</p><p>Merci !</p>
         <script>addEventListener('click', () => document.body.insertAdjacentHTML('beforeend', '<p>Offres commerciales</p>'))</script>";
     let path = Path {
-        name: "attente",
+        name: "waiting",
         speaks: Speaks::French,
         extra,
         waiver_after: Some(2500),
@@ -1549,7 +1560,7 @@ async fn no_word_on_the_page_shortens_the_wait_for_the_waiver() {
 async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
     let extra = "<p><span>Sous-total</span><span>12 €</span></p>";
     let path = Path {
-        name: "du",
+        name: "due",
         speaks: Speaks::French,
         extra,
         waiver_after: Some(500),
@@ -1562,7 +1573,7 @@ async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
         (Ok(ClaimOutcome::Stopped(unreadable)), 0, 0)
     );
     let path = Path {
-        name: "simulation",
+        name: "dry-run",
         speaks: Speaks::French,
         extra: "",
         waiver_after: Some(500),
@@ -1575,12 +1586,12 @@ async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
     );
 }
 
-/// Sans renonciation, le connecteur attend jusqu'au délai, puis laisse `owns` conclure.
+/// Without a waiver, the connector waits until the deadline, then lets `owns` conclude.
 #[tokio::test(flavor = "multi_thread")]
 async fn without_a_waiver_the_wait_goes_to_its_end() {
     let start = std::time::Instant::now();
     let path = Path {
-        name: "sans",
+        name: "without",
         speaks: Speaks::French,
         extra: "",
         waiver_after: None,
@@ -1594,7 +1605,7 @@ async fn without_a_waiver_the_wait_goes_to_its_end() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_foreign_store_is_read_in_french_or_not_at_all() {
     let path = Path {
-        name: "etranger",
+        name: "foreign",
         speaks: Speaks::FrenchWhenAsked,
         extra: "",
         waiver_after: Some(500),
@@ -1603,21 +1614,21 @@ async fn a_foreign_store_is_read_in_french_or_not_at_all() {
     };
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
     let path = Path {
-        name: "allemand",
+        name: "german",
         speaks: Speaks::GermanOrder,
         extra: "",
         waiver_after: Some(500),
         freeze: 0,
         dry_run: false,
     };
-    let what = "langue de la commande Epic, français attendu";
+    let what = "Epic order language, French expected";
     assert_eq!(
         walk(path).await,
         (Err(StoreError::StoreChanged { what }), 0, 0)
     );
 }
 
-// --- Parcours Steam complet, au format des pages publiques, avec des références inventées ---
+// --- Whole Steam path, in the format of the public pages, with invented references ---
 
 static STEAM: Site = Site {
     host: "fixture.localhost",
@@ -1625,7 +1636,7 @@ static STEAM: Site = Site {
     ..crate::steam::SITE
 };
 
-/// Encadré gratuit, dont `edit` change le contenu. Les deux autres encadrés de la page sont payants.
+/// Free box, whose content `edit` changes. The page's other two boxes are paid.
 fn steam_page(app: &str, edit: impl Fn(String) -> String) -> String {
     let sub = format!("{app}7");
     let form = format!(
@@ -1637,14 +1648,14 @@ fn steam_page(app: &str, edit: impl Fn(String) -> String) -> String {
     );
     format!(
         "<!doctype html><html lang=fr><meta charset=utf-8><body><div data-userinfo='{{\"logged_in\":true}}'></div>
-         <script>window.g_AccountID = 1; function addToCart(id) {{ localStorage.clics = Number(localStorage.clics ?? 0) + 1; localStorage.lot = id; location.href = '/freelicense/addfreelicense/'; }}</script>
+         <script>window.g_AccountID = 1; function addToCart(id) {{ localStorage.clicks = Number(localStorage.clicks ?? 0) + 1; localStorage.packageId = id; location.href = '/freelicense/addfreelicense/'; }}</script>
          <div class=game_area_dlc_bubble>Ce contenu nécessite le jeu de base</div>{}
          <div class=game_area_purchase_game><form action='https://fixture.localhost/cart/' method=POST><input type=hidden name=subid value=1></form><div class=game_purchase_price>19,99€</div><a href='javascript:addToCart( 1);'>Ajouter au panier</a></div></body>",
         edit(form)
     )
 }
 
-/// Rend le résultat, puis le nombre de clics et le lot demandé, relevés par la page.
+/// Returns the outcome, then the number of clicks and the package requested, recorded by the page.
 async fn steam_walk(
     app: &str,
     dry_run: bool,
@@ -1655,8 +1666,8 @@ async fn steam_walk(
         let mut pages = PAGES.lock().unwrap();
         let pages = pages.get_or_insert_default();
         pages.insert(format!("/app/{app}/"), steam_page(app, edit));
-        // La réponse dépend du produit : l'adresse est la même pour tous.
-        let answer = "<body></body><script>if (String(localStorage.lot).startsWith('9016')) document.body.innerHTML = '<div id=error_box><span class=error>Un problème est survenu lors de l\\'ajout de ce produit à votre compte Steam.</span></div>';</script>";
+        // The answer depends on the product: the address is the same for all of them.
+        let answer = "<body></body><script>if (String(localStorage.packageId).startsWith('9016')) document.body.innerHTML = '<div id=error_box><span class=error>Un problème est survenu lors de l\\'ajout de ce produit à votre compte Steam.</span></div>';</script>";
         pages.insert("/freelicense/addfreelicense/".into(), answer.into());
         let owned = r#"{ "rgOwnedApps": [1, 2], "rgOwnedPackages": [3] }"#;
         pages.insert("/dynamicstore/userdata/".into(), owned.into());
@@ -1671,7 +1682,7 @@ async fn steam_walk(
     let browser = std::sync::Arc::new(Webviews::new(app_handle(), lab.root.clone()));
     let shop = Shop::new(browser, crate::steam::Steam { site: &STEAM });
     let out = shop.claim(&lab.account, &game, &guard).await;
-    let url = publish(&format!("/bilan-{app}"), "x");
+    let url = publish(&format!("/tally-{app}"), "x");
     let page = lab
         .browser
         .open(&STEAM, &lab.account, url, View::Hidden)
@@ -1679,7 +1690,7 @@ async fn steam_walk(
     let tab = Tab::new(page.unwrap(), &STEAM, PATIENCE);
     let seen = value(
         &tab,
-        "return [localStorage.clics ?? '0', localStorage.lot ?? null];",
+        "return [localStorage.clicks ?? '0', localStorage.packageId ?? null];",
     )
     .await;
     tab.close().await;
@@ -1715,7 +1726,7 @@ async fn a_steam_box_with_anything_unexpected_is_never_clicked() {
     let none = || json!(["0", null]);
     let unreadable = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalUnreadable);
     let not_zero = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalNotZero);
-    // Un second montant dans l'encadré, puis un prix dû.
+    // A second amount in the box, then a price due.
     let (out, seen) = steam_walk(
         "9003",
         false,
@@ -1725,7 +1736,7 @@ async fn a_steam_box_with_anything_unexpected_is_never_clicked() {
     assert_eq!((out, seen), (Ok(ClaimOutcome::Stopped(unreadable)), none()));
     let (out, seen) = steam_walk("9004", false, swap("0,--€", "0,99€")).await;
     assert_eq!((out, seen), (Ok(ClaimOutcome::Stopped(not_zero)), none()));
-    // La devise en lettres, puis un paiement qui revient, puis un prix d'origine sans montant.
+    // The currency in letters, then a recurring payment, then an original price without an amount.
     for (app, from, to) in [
         ("9011", "pour le garder", "puis 5Euros pour le garder"),
         ("9012", "pour le garder", "puis 5 eur pour le garder"),
@@ -1747,7 +1758,7 @@ async fn a_steam_box_with_anything_unexpected_is_never_clicked() {
         "{out:?}"
     );
     assert_eq!(seen, none());
-    // Une case à cocher, puis un second bouton, puis un formulaire de panier.
+    // A checkbox, then a second button, then a cart form.
     let (out, seen) = steam_walk("9005", false, swap("<h2", "<input type=checkbox><h2")).await;
     let terms = StoreError::Action(razzia_contracts::offer::ActionReason::AcceptTerms);
     assert_eq!((out, seen), (Err(terms), none()));
@@ -1764,11 +1775,11 @@ async fn a_steam_box_with_anything_unexpected_is_never_clicked() {
     assert_eq!(seen, none());
 }
 
-/// La page change entre la preuve et le clic.
+/// The page changes between the proof and the click.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_steam_click_checks_the_box_again() {
     use crate::steam::{CLICK_JS, ORDER_JS};
-    let lab = Lab::new("clic-steam");
+    let lab = Lab::new("steam-click");
     PAGES
         .lock()
         .unwrap()
@@ -1801,7 +1812,7 @@ async fn the_steam_click_checks_the_box_again() {
         args["order"] = value_with(&tab, &args, ORDER_JS).await;
         value(
             &tab,
-            &format!("window.addToCart = () => {{ window.clics = 1; }}; {change}; return 1;"),
+            &format!("window.addToCart = () => {{ window.clicks = 1; }}; {change}; return 1;"),
         )
         .await;
         let out = tab
@@ -1810,7 +1821,7 @@ async fn the_steam_click_checks_the_box_again() {
         assert_eq!(out.is_ok(), clicks, "{change}");
         wait(200).await;
         assert_eq!(
-            value(&tab, "return window.clics === 1;").await,
+            value(&tab, "return window.clicks === 1;").await,
             json!(clicks),
             "{change}"
         );
@@ -1819,15 +1830,15 @@ async fn the_steam_click_checks_the_box_again() {
     lab.done().await;
 }
 
-/// Seule la réponse pour ce produit quitte la page.
+/// Only the answer for this product leaves the page.
 #[tokio::test(flavor = "multi_thread")]
 async fn steam_ownership_matches_the_product_or_its_package() {
-    let lab = Lab::new("possession-steam");
+    let lab = Lab::new("steam-ownership");
     PAGES.lock().unwrap().get_or_insert_default().insert(
         "/dynamicstore/userdata/".into(),
         r#"{ "rgOwnedApps": [1, 2], "rgOwnedPackages": [3] }"#.into(),
     );
-    let tab = lab.tab(publish("/possession", "x")).await;
+    let tab = lab.tab(publish("/ownership", "x")).await;
     for (app, sub, owned) in [
         ("1", json!("9"), true),
         ("9", json!("3"), true),
@@ -1837,7 +1848,7 @@ async fn steam_ownership_matches_the_product_or_its_package() {
     ] {
         let args = json!({ "app": app, "sub": sub });
         let r: Value = tab
-            .fetch("possession", args, crate::steam::OWNED_JS)
+            .fetch("ownership", args, crate::steam::OWNED_JS)
             .await
             .unwrap();
         assert_eq!(r, json!({ "status": 200, "owned": owned }), "{app} {sub}");
@@ -1846,12 +1857,12 @@ async fn steam_ownership_matches_the_product_or_its_package() {
     lab.done().await;
 }
 
-/// Sur une machine lente, la réponse au clic sur « J'accepte » arrive trop tard. Le clic a eu lieu :
-/// ne pas dire à l'utilisateur qu'il lui reste un texte à accepter.
+/// On a slow machine, the answer to the click on "J'accepte" comes too late. The click did happen:
+/// do not tell users they still have a text to accept.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_acceptance_whose_answer_is_lost_still_counts() {
     let path = Path {
-        name: "fige",
+        name: "frozen",
         speaks: Speaks::French,
         extra: "",
         waiver_after: Some(500),
@@ -1861,7 +1872,7 @@ async fn an_acceptance_whose_answer_is_lost_still_counts() {
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
 }
 
-/// La fenêtre s'affiche par morceaux : le bouton d'abord, le texte ensuite.
+/// The dialog is drawn piece by piece: the button first, the text afterwards.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_waiver_drawn_in_pieces_is_read_once_complete() {
     let extra = "<script>new MutationObserver((_, watch) => {
@@ -1872,7 +1883,7 @@ async fn a_waiver_drawn_in_pieces_is_read_once_complete() {
             setTimeout(() => { text.textContent = whole; }, 3000);
         }).observe(document.body, { childList: true, subtree: true });</script>";
     let path = Path {
-        name: "morceaux",
+        name: "pieces",
         speaks: Speaks::French,
         extra,
         waiver_after: Some(500),
@@ -1882,19 +1893,19 @@ async fn a_waiver_drawn_in_pieces_is_read_once_complete() {
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
 }
 
-/// Pour comprendre une connexion qui échoue : le domaine et le chemin, une seule fois, et seulement
-/// dans une fenêtre où l'utilisateur agit.
+/// To understand a login that fails: the domain and the path, only once, and only in a window where
+/// the user acts.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_blocked_address_is_told_only_in_a_user_window() {
-    let lab = Lab::new("bloquees");
-    let page = publish("/bloquees", "<p>x</p>");
+    let lab = Lab::new("blocked");
+    let page = publish("/blocked", "<p>x</p>");
     for (view, path) in [
-        (View::AsUser, "checkout/vue"),
-        (View::Hidden, "checkout/cachee"),
+        (View::AsUser, "checkout/seen"),
+        (View::Hidden, "checkout/hidden"),
     ] {
         let tab = lab.tab_in(view, page.clone()).await;
         let js = format!(
-            "for (const n of [1, 2]) fetch('/{path}?jeton=secret' + n).catch(() => 0); return 1;"
+            "for (const n of [1, 2]) fetch('/{path}?token=secret' + n).catch(() => 0); return 1;"
         );
         value(&tab, &js).await;
         wait(800).await;
@@ -1902,15 +1913,15 @@ async fn a_blocked_address_is_told_only_in_a_user_window() {
     }
     let told = crate::webview::TOLD.lock().unwrap().clone();
     let mine: Vec<_> = told.iter().filter(|t| t.contains("/checkout/")).collect();
-    assert_eq!(mine, ["https://fixture.localhost/checkout/vue"]);
+    assert_eq!(mine, ["https://fixture.localhost/checkout/seen"]);
     lab.done().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_profile_exists_only_once_it_was_used() {
-    let lab = Lab::new("connu");
+    let lab = Lab::new("known");
     assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(false));
-    lab.tab(publish("/connu", "x")).await.close().await;
+    lab.tab(publish("/known", "x")).await.close().await;
     assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(true));
     assert!(lab.browser.knows(&SITE, &AccountId("../x".into())).is_err());
     lab.browser.erase(&SITE, &lab.account).await.unwrap();
@@ -1918,56 +1929,56 @@ async fn a_profile_exists_only_once_it_was_used() {
     lab.done().await;
 }
 
-/// Le bloc d'erreur vient de la page publique de Steam, ouverte sans compte ni produit.
+/// The error block comes from Steam's public page, opened without an account or a product.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_steam_refusal_is_recognised_without_quoting_it() {
     use crate::steam::ANSWER_JS;
-    let lab = Lab::new("reponse-steam");
+    let lab = Lab::new("steam-answer");
     let error = |said: &str| {
         format!(
             "<h2 class=pageheader>Oups !</h2><div id=error_box>Une erreur est survenue lors du traitement de votre requête<br><br><span class=error>{said}</span></div>"
         )
     };
     for (n, (body, refused, hint)) in [
-        // Refus réel, tel que l'utilisateur l'a vu.
+        // Real refusal, as the user saw it.
         (
             error("Un problème est survenu lors de l'ajout de ce produit à votre compte Steam."),
             true,
-            "ajout refusé",
+            "claim refused",
         ),
         (
             "<div id=error_box>Une erreur, sans motif.</div>".into(),
             false,
-            "aucune",
+            "none",
         ),
         (
             error("Le lien suivant ne semble pas être un URL valide."),
             false,
-            "adresse invalide",
+            "invalid address",
         ),
         (
             error("This content requires the base game."),
             true,
-            "jeu de base",
+            "base game",
         ),
-        (error("Texte jamais vu."), true, "autre"),
+        (error("Texte jamais vu."), true, "other"),
         (
             "<h2>Merci</h2><p>Une erreur de jeu de base, écrite ailleurs.</p>".into(),
             false,
-            "aucune",
+            "none",
         ),
         (
             error("Texte caché.").replace("<div", "<div style='display:none'"),
             false,
-            "aucune",
+            "none",
         ),
-        ("<div id=error_box></div>".into(), false, "aucune"),
+        ("<div id=error_box></div>".into(), false, "none"),
     ]
     .into_iter()
     .enumerate()
     {
         let tab = lab
-            .tab(publish(&format!("/freelicense/essai-{n}"), &body))
+            .tab(publish(&format!("/freelicense/trial-{n}"), &body))
             .await;
         let seen = value(&tab, ANSWER_JS).await;
         assert_eq!(
@@ -1976,12 +1987,12 @@ async fn a_steam_refusal_is_recognised_without_quoting_it() {
             "{body}"
         );
         let text = seen.to_string();
-        for quoted in ["Texte", "Merci", "erreur", "lien", "problème"] {
+        for quoted in ["Texte", "Merci", "failure", "lien", "problème"] {
             assert!(!text.contains(quoted), "{text}");
         }
         tab.close().await;
     }
-    // La page du produit elle-même n'est pas une réponse.
+    // The product page itself is not an answer.
     let tab = lab.tab(publish("/app/9020/", &error("x"))).await;
     let js = format!("return (() => {{ {ANSWER_JS} }})() === null;");
     assert_eq!(value(&tab, &js).await, json!(true));

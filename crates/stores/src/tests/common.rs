@@ -1,4 +1,4 @@
-//! Règles communes : domaines, profils, connexion, abandon en cours de route.
+//! Common rules: domains, profiles, login, calls abandoned halfway.
 
 use super::*;
 use crate::{
@@ -33,7 +33,7 @@ fn navigation_stays_on_the_listed_domains() {
         "https://tauri.localhost/",
         "file:///C:/",
         "data:text/html,x",
-        // Panier et paiement.
+        // Cart and payment.
         "https://www.gog.com/en/checkout/manual/x",
         "https://www.gog.com/cart",
         "https://www.gog.com/en/Cart/x",
@@ -130,7 +130,7 @@ async fn open_for_user_returns_when_the_window_closes() {
     b.assert_closed();
 }
 
-/// `core` abandonne un appel trop long : la fenêtre ne doit pas lui survivre.
+/// `core` abandons a call that takes too long: the window must not outlive it.
 #[tokio::test(start_paused = true)]
 async fn an_abandoned_call_closes_its_window() {
     let b = bench();
@@ -155,8 +155,8 @@ async fn an_offer_from_another_store_is_refused() {
     assert_eq!(b.world.lock().unwrap().opened, 0);
 }
 
-/// Aucune fenêtre ne s'affiche sans un geste de l'utilisateur : seuls `login` et
-/// `open_for_user` ont ce droit, même quand la page demande un captcha ou une connexion.
+/// No window appears without a user gesture: only `login` and `open_for_user` may do so, even when
+/// the page asks for a captcha or a login.
 async fn background_calls_stay_hidden(connector: impl Connector, host: &str) {
     let store = connector.site().store;
     let b = Bench::new(connector);
@@ -170,7 +170,7 @@ async fn background_calls_stay_hidden(connector: impl Connector, host: &str) {
     for state in [
         json!({ "captcha": true }),
         json!({ "code": true }),
-        json!({ "host": "autre.test" }),
+        json!({ "host": "other.test" }),
         json!({}),
     ] {
         b.everywhere(page(host, state));
@@ -183,7 +183,7 @@ async fn background_calls_stay_hidden(connector: impl Connector, host: &str) {
     {
         let world = b.world.lock().unwrap();
         assert!(world.opened >= 16);
-        assert_eq!(world.shown, 0, "fenêtre affichée sans geste");
+        assert_eq!(world.shown, 0, "window shown without a gesture");
     }
     b.world.lock().unwrap().user_closes = true;
     let _ = b.shop.login(&account).await;
@@ -205,7 +205,7 @@ fn requests_are_blocked_by_default_when_unreadable() {
         "https://www.gog.com/carts",
         "https://www.gog.com/100%/x",
         "https://newassets.hcaptcha.com/x",
-        "https://autre.test/cart/x",
+        "https://other.test/cart/x",
         "blob:https://www.gog.com/1",
         "data:text/plain,x",
     ] {
@@ -213,7 +213,7 @@ fn requests_are_blocked_by_default_when_unreadable() {
     }
     for ko in [
         "",
-        "pas une adresse",
+        "not an address",
         "https://",
         "http://www.gog.com/",
         "file:///C:/x",
@@ -235,7 +235,7 @@ fn requests_are_blocked_by_default_when_unreadable() {
     }
 }
 
-/// Vérifié sur la configuration : les tests n'affichent jamais de fenêtre.
+/// Checked on the configuration: tests never show a window.
 #[test]
 fn only_a_user_window_is_shown_focused_and_in_the_taskbar() {
     let look = |shown| Look {
@@ -253,7 +253,7 @@ fn a_language_is_established_only_when_every_sign_agrees() {
     let french = Language {
         codes: &["fr"],
         js: "",
-        what: "langue",
+        what: "language",
     };
     let spoken = |langs: &[&str]| {
         let langs: Vec<String> = langs.iter().map(|l| (*l).to_owned()).collect();
@@ -274,7 +274,7 @@ fn a_language_is_established_only_when_every_sign_agrees() {
     }
 }
 
-/// L'utilisateur lit dans sa langue ; seules les pages lues par razzia en imposent une.
+/// Users read in their own language; only the pages read by razzia impose one.
 #[test]
 fn pages_shown_to_the_user_impose_no_language() {
     let imposes = |url: Url| {
@@ -290,7 +290,7 @@ fn pages_shown_to_the_user_impose_no_language() {
         Some(ActionReason::MarketingOptOut),
     ];
     for connector in [&Gog as &dyn Connector, &Epic::new()] {
-        let offer = offer(connector.site().store, "jeu-1");
+        let offer = offer(connector.site().store, "game-1");
         assert!(!imposes(connector.login_url()));
         for reason in reasons {
             for offer in [None, Some(&offer)] {
@@ -308,10 +308,8 @@ fn pages_shown_to_the_user_impose_no_language() {
 #[test]
 fn ownership_is_logged_in_one_word() {
     use crate::shop::word;
-    assert_eq!(word(&Ok(Ownership::Owned)), "oui");
-    assert_eq!(word(&Ok(Ownership::NotOwned)), "non");
-    let failed = Err(StoreError::StoreChanged {
-        what: "bibliothèque",
-    });
-    assert_eq!(word(&failed), "inconnue");
+    assert_eq!(word(&Ok(Ownership::Owned)), "yes");
+    assert_eq!(word(&Ok(Ownership::NotOwned)), "no");
+    let failed = Err(StoreError::StoreChanged { what: "library" });
+    assert_eq!(word(&failed), "unknown");
 }
