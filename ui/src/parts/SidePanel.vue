@@ -36,7 +36,6 @@ const notes = computed(() => {
 
 <template>
   <header class="side">
-    <p class="brand">razzia</p>
     <Simulation v-if="snapshot.dry_run" />
     <Mascot v-if="pose" class="pose" :pose="pose" />
     <div class="status">

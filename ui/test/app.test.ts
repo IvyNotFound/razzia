@@ -452,3 +452,14 @@ test("ni v-html, ni style écrit dans un gabarit", () => {
   expect(Object.keys(sources).length).toBeGreaterThan(10);
   for (const source of Object.values(sources)) expect(source).not.toMatch(/v-html|innerHTML|[\s"]style="/);
 });
+
+test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async () => {
+  await open("active");
+  const buttons = all(".bar button");
+  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réduire", "Agrandir", "Fermer"]);
+  for (const b of buttons) b.click();
+  expect(all("[data-tauri-drag-region]")).toHaveLength(1);
+  dispatchEvent(new Event("blur"));
+  await settle();
+  expect(all(".bar")[0]!.className).toContain("asleep");
+});
