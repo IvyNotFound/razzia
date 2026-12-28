@@ -1,6 +1,6 @@
 import type { AppSnapshot } from "../contract/contract";
 import type { RouteName } from "../router";
-import { expiredStores, failureText, isManual, needsUser, noAccount } from "./text";
+import { canRetry, expiredStores, isManual, needsUser, noAccount } from "./text";
 
 export type Pose =
   | "a_toi" | "ajout" | "collection" | "debranche" | "desole" | "dort" | "mystere" | "patiente" | "pause"
@@ -24,7 +24,7 @@ export function statePose(snapshot: AppSnapshot, now: number): Pose {
       const tasks = current.filter((o) => needsUser(o, snapshot));
       if (tasks.some((o) => o.action !== "marketing_opt_out" && isSoon(o.ends_at, now))) return "presse";
       if (tasks.length > 0) return tasks.every((o) => isManual(o, snapshot)) ? "a_toi" : "pointe";
-      if (current.some((o) => o.failure && failureText(o.failure, o.store).open)) return "desole";
+      if (current.some(canRetry)) return "desole";
       if (expiredStores(snapshot).length > 0 || noAccount(snapshot)) return "pointe";
       if (snapshot.failing_stores.length > 0) return "perdu";
       if (current.length === 0 && upcoming.some((o) => o.kind === "mystery")) return "mystere";

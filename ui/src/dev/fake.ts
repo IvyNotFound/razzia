@@ -11,6 +11,8 @@ export const FIXTURES: Record<string, Fixture> = Object.fromEntries(
 
 export type Options = {
   dry?: boolean;
+  /** Langue enregistrée ; par défaut celle du navigateur. */
+  language?: string | undefined;
   /** Images fictives, en hauteur ou en largeur, ou adresse cassée. */
   covers?: "tall" | "wide" | "broken" | undefined;
   mode?: Partial<Record<StoreId, StoreMode>>;
@@ -53,6 +55,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   const calls: string[] = [];
   const listeners = new Set<(snapshot: AppSnapshot) => void>();
 
+  snapshot.settings.language = options.language ?? null;
   snapshot.dry_run ||= options.dry ?? false;
   Object.assign(snapshot.settings.modes, options.mode);
   for (const account of snapshot.accounts) {

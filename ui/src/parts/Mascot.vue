@@ -43,7 +43,7 @@ const shown = computed(() => (laughing.value ? "rigole" : props.pose));
 </template>
 
 <style scoped>
-.mascot { display: block; object-fit: contain; object-position: left bottom; transform-origin: 50% 100%; user-select: none; animation: settle 0.2s ease-out; }
+.mascot { display: block; object-fit: contain; object-position: left bottom; scale: var(--forward) 1; transform-origin: 50% 100%; user-select: none; animation: settle 0.2s ease-out; }
 @keyframes settle { from { opacity: 0; } }
 .dort { animation: settle 0.2s ease-out, breathe 4.5s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.008, 1.022); } }

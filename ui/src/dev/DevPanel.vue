@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, watch } from "vue";
 import type { ApiError } from "../contract/contract";
+import { LANGUAGES } from "../i18n/list";
 import { connect } from "../store";
 import { fakeApi, FIXTURES, type Options } from "./fake";
 
@@ -11,6 +12,7 @@ const pick = reactive({
   scenario: url.get("s") ?? "active",
   dry: url.has("dry"),
   covers: url.get("covers") ?? "",
+  language: url.get("language") ?? "",
   fail: url.get("fail") ?? "",
   load: url.get("load") ?? "",
   history: url.get("history") ?? "",
@@ -25,6 +27,7 @@ watch(
     stop = connect(
       fakeApi(pick.scenario, {
         dry: pick.dry,
+        language: pick.language || undefined,
         covers: (pick.covers || undefined) as Options["covers"],
         fail: (pick.fail || undefined) as Options["fail"],
         load: (pick.load || undefined) as Options["load"],
@@ -48,6 +51,7 @@ const bare = url.has("bare");
     <label>Jaquettes
       <select v-model="pick.covers"><option value="">absentes</option><option value="tall">en hauteur</option><option value="wide">en largeur</option><option value="broken">cassées</option></select>
     </label>
+    <label>Langue <select v-model="pick.language"><option value="">navigateur</option><option v-for="(_, tag) in LANGUAGES" :key="tag">{{ tag }}</option></select></label>
     <label>Commandes <select v-model="pick.fail"><option value="">réussies</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
     <label>Chargement <select v-model="pick.load"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
     <label>Historique <select v-model="pick.history"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>

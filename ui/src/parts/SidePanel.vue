@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { AppSnapshot } from "../contract/contract";
+import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 import { panelPose } from "../lib/mascot";
 import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
@@ -23,12 +24,14 @@ const notes = computed(() => {
   const saved = history.value?.saved ?? [];
   return {
     accueil: "",
-    historique: saved.length > 1 ? `${history.value?.items.length} jeux` : saved.length === 1 ? `${total(saved)} économisés` : "",
-    comptes: expired[0]
-      ? `${expired.length > 1 ? expired.length : STORES[expired[0]].name} à reconnecter`
-      : connected === 0
-        ? "Aucun connecté"
-        : `${connected} connecté${connected > 1 ? "s" : ""}`,
+    historique: saved.length > 1 ? t("note.games", { n: history.value?.items.length ?? 0 }) : saved.length === 1 ? t("note.saved", { amount: total(saved) }) : "",
+    comptes: expired[1]
+      ? t("note.relogins", { n: expired.length })
+      : expired[0]
+        ? t("note.relogin", { store: STORES[expired[0]] })
+        : connected === 0
+          ? t("note.none_connected")
+          : t("note.connected", { n: connected }),
     reglages: "",
   };
 });
@@ -36,7 +39,6 @@ const notes = computed(() => {
 
 <template>
   <header class="side">
-    <p class="brand">razzia</p>
     <Simulation v-if="snapshot.dry_run" />
     <Mascot v-if="pose" class="pose" :pose="pose" />
     <div class="status">
@@ -47,21 +49,21 @@ const notes = computed(() => {
       </div>
       <div class="controls">
         <button v-if="!paused" class="quiet" type="button" :aria-disabled="blocked" @click="blocked || checkNow()">
-          <Icon :name="working ? 'spin' : 'refresh'" />Contrôler
+          <Icon :name="working ? 'spin' : 'refresh'" />{{ t("button.check") }}
         </button>
         <button key="pause" class="quiet" type="button" @click="setPaused(!paused)">
-          <Icon :name="paused ? 'play' : 'pause'" />{{ paused ? "Reprendre" : "Pause" }}
+          <Icon :name="paused ? 'play' : 'pause'" />{{ t(paused ? "button.resume" : "button.pause") }}
         </button>
       </div>
     </div>
-    <nav aria-label="Écrans">
+    <nav :aria-label="t('nav.label')">
       <a
         v-for="item in ROUTES"
         :key="item.name"
         :href="`#/${item.name}`"
         :aria-current="route === item.name ? 'page' : undefined"
       >
-        {{ item.title }}<small v-if="notes[item.name]" class="dim">{{ notes[item.name] }}</small>
+        {{ t(`nav.${item.name}`) }}<small v-if="notes[item.name]" class="dim">{{ notes[item.name] }}</small>
       </a>
     </nav>
   </header>
@@ -74,12 +76,12 @@ const notes = computed(() => {
 .status { flex: none; margin-block: auto; }
 .detail { margin-top: 0.9rem; text-wrap: balance; }
 .more { margin-top: 0.25rem; text-wrap: balance; }
-.controls { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1.3rem; }
-.controls .quiet { padding-inline: 0.62rem; }
-nav { display: grid; gap: 0.15rem; margin: 0 -0.75rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-block-start: 1.3rem; margin-inline-end: -0.95rem; }
+.controls .quiet { gap: 0.4rem; padding-inline: 0.55rem; }
+nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.15rem; margin: 0 -0.75rem; }
 a { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; text-decoration: none; }
 a:hover { background: #222426; }
 a[aria-current] { background: var(--lift); font-weight: 600; }
 a:focus-visible { outline-offset: -2px; }
-small { font-size: 0.86rem; font-weight: 400; white-space: nowrap; }
+small { overflow: hidden; text-overflow: ellipsis; font-size: 0.86rem; font-weight: 400; white-space: nowrap; }
 </style>

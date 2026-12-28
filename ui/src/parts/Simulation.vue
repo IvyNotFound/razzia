@@ -1,5 +1,9 @@
+<script setup lang="ts">
+import { t } from "../i18n";
+</script>
+
 <template>
-  <p class="simulation small"><strong>Simulation.</strong> razzia va jusqu’au dernier bouton, mais n’ajoute aucun jeu.</p>
+  <p class="simulation small"><strong>{{ t("sentence", { text: t("simulation.title") }) }}</strong> {{ t("simulation.text") }}</p>
 </template>
 
 <style scoped>

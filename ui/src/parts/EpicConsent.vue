@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
+import { t } from "../i18n";
 import { markConsentShown } from "../lib/consent";
-import { EPIC_CONSENT } from "../lib/text";
 
 onMounted(markConsentShown);
 </script>
 
 <template>
-  <p id="epic-consent" class="dim">{{ EPIC_CONSENT }}</p>
+  <p id="epic-consent" class="dim">{{ t("epic.consent", { notify: t("mode.notify") }) }}</p>
 </template>

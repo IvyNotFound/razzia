@@ -3,6 +3,7 @@ import { createApp } from "vue";
 import App from "../src/App.vue";
 import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
 import { ROUTES } from "../src/router";
+import { setLanguage } from "../src/i18n";
 import { connect } from "../src/store";
 
 let stop = (): void => {};
@@ -27,7 +28,7 @@ async function go(name: string): Promise<void> {
   await settle();
 }
 async function open(scenario: string, options: Options = {}, route = "accueil") {
-  const api = fakeApi(scenario, options);
+  const api = fakeApi(scenario, { language: "fr", ...options });
   const app = createApp(App);
   app.config.warnHandler = (message) => warnings.push(message);
   app.config.errorHandler = (error) => warnings.push(error);
@@ -41,7 +42,8 @@ async function open(scenario: string, options: Options = {}, route = "accueil") 
   return api;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await setLanguage("fr");
   document.body.innerHTML = "";
   warnings.length = 0;
   localStorage.clear();
@@ -123,9 +125,9 @@ test("fenêtre refermée sans effet : c'est dit", async () => {
 
 test("le clavier garde sa place quand un bouton disparaît", async () => {
   await open("active", {}, "comptes");
-  await press("Se déconnecter d’Epic");
+  await press("Se déconnecter : Epic");
   await press("Effacer et se déconnecter");
-  expect(document.activeElement?.textContent).toContain("Se connecter à Epic");
+  expect(document.activeElement?.textContent).toContain("Se connecter : Epic");
   await press("Pause");
   expect(document.activeElement?.textContent).toContain("Reprendre");
 });
@@ -134,7 +136,7 @@ test("offre terminée ou abonnement : pas de fausse échéance", async () => {
   const api = await open("action_required");
   api.now = () => Date.parse("2027-01-02T10:00:00Z");
   await press("Pause");
-  expect(text()).toContain("Offre terminée le 27 décembre à 22:00");
+  expect(text()).toContain("Offre terminée : 27 déc., 22:00");
   expect(text()).not.toMatch(/[Ee]ncore terminé/);
 });
 
@@ -187,11 +189,11 @@ test("hors ligne : le contrôle est bloqué", async () => {
 
 test("la déconnexion prévient et attend une confirmation", async () => {
   const api = await open("active", {}, "comptes");
-  await press("Se déconnecter d’Epic");
+  await press("Se déconnecter : Epic");
   expect(all("dialog")[0]!.textContent).toContain("efface de ce PC votre session");
   await press("Annuler");
   expect(api.calls).toEqual([]);
-  await press("Se déconnecter d’Epic");
+  await press("Se déconnecter : Epic");
   await press("Effacer et se déconnecter");
   expect(api.calls).toEqual(["logout epic"]);
   expect(text()).toContain("Non connecté");
@@ -319,14 +321,14 @@ test("Comptes : la déclaration d'Epic précède la connexion, tant qu'il n'est 
     await open("active", { account: { epic: state === "busy" ? "disconnected" : state } }, "comptes");
     const consent = all("#epic-consent")[0]!;
     expect(consent.textContent!.replace(/\s/g, " ")).toContain(DECLARES);
-    expect(consent.compareDocumentPosition(button("à Epic")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(consent.compareDocumentPosition(button(": Epic")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     stop();
   }
   const api = await open("active", { account: { epic: "disconnected" } }, "comptes");
   all('input[name="mode-epic"][value="notify"]')[0]!.click();
   await settle();
   expect(api.snapshot().settings.modes.epic).toBe("notify");
-  await press("Se connecter à Epic");
+  await press("Se connecter : Epic");
   expect(api.calls.at(-1)).toBe("login epic");
   expect(text()).not.toContain(DECLARES);
 });
@@ -451,4 +453,41 @@ test("ni v-html, ni style écrit dans un gabarit", () => {
   const sources = import.meta.glob<string>("../src/**/*.vue", { eager: true, query: "?raw", import: "default" });
   expect(Object.keys(sources).length).toBeGreaterThan(10);
   for (const source of Object.values(sources)) expect(source).not.toMatch(/v-html|innerHTML|[\s"]style="/);
+});
+
+test("langue : choisie dans Réglages, appliquée aussitôt et enregistrée", async () => {
+  const api = await open("active", {}, "reglages");
+  const select = all("#language")[0] as HTMLSelectElement;
+  select.value = "ar";
+  select.dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(document.documentElement.dir).toBe("rtl"));
+  expect(document.documentElement.lang).toBe("ar");
+  expect(api.snapshot().settings.language).toBe("ar");
+  await settle();
+  expect(text()).not.toContain("Réglages");
+  select.value = "";
+  select.dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe("en"));
+  expect(document.documentElement.dir).toBe("ltr");
+  expect(api.snapshot().settings.language).toBeNull();
+});
+
+test("langue : proposée dès le premier écran du tutoriel", async () => {
+  const api = await open("onboarding");
+  const select = all("#language")[0] as HTMLSelectElement;
+  select.value = "ja";
+  select.dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe("ja"));
+  expect(api.snapshot().settings).toMatchObject({ language: "ja", onboarding_done: false });
+});
+
+test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async () => {
+  await open("active");
+  const buttons = all(".bar button");
+  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réduire", "Agrandir", "Fermer"]);
+  for (const b of buttons) b.click();
+  expect(all("[data-tauri-drag-region]")).toHaveLength(1);
+  dispatchEvent(new Event("blur"));
+  await settle();
+  expect(all(".bar")[0]!.className).toContain("asleep");
 });
