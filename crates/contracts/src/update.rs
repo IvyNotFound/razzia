@@ -37,7 +37,7 @@ pub struct UpdateView {
 /// Aucune de ces erreurs ne s'affiche après une recherche automatique.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum UpdateError {
-    /// Hors ligne, GitHub en panne, délai dépassé ou téléchargement coupé.
+    /// Hors ligne, GitHub en panne ou qui refuse, délai dépassé ou téléchargement coupé.
     #[error("releases injoignables")]
     Network,
     /// Signature absente ou fausse, fichier abîmé, ou version signée différente de celle annoncée.
@@ -52,7 +52,7 @@ pub enum UpdateError {
 #[async_trait]
 pub trait Updater: Send + Sync {
     /// Version plus récente que celle qui tourne. `None` : la dernière release n'est pas plus récente.
-    /// Sans aucune release, `Network`, comme pour une panne de GitHub.
+    /// Sans aucune release, `None` aussi. GitHub joint mais en panne : `Network`.
     async fn find(&self) -> Result<Option<String>, UpdateError>;
 
     /// Télécharge et vérifie la version rendue par `find`. Rien n'est lancé ni écrit.

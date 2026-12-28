@@ -142,8 +142,15 @@ try {
   if ($LASTEXITCODE) { throw 'réglages non écrits' }
   $null = New-Item "$data/sessions/epic" -ItemType Directory -Force
   Set-Content "$data/sessions/epic/temoin" 'session'
-  $lire = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1], { readOnly: true }); console.log(JSON.stringify(db.prepare("SELECT value FROM setting WHERE key = ?").get("settings")));'
-  $reglages = node --no-warnings -e $lire "$data/razzia.db"
+  $lire = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1]); console.log(JSON.stringify(db.prepare("SELECT value FROM setting WHERE key = ?").get("settings")));'
+  # Le moteur garde sa base verrouillée tant qu'il tourne : on en lit une copie, journal compris.
+  function Read-Reglages {
+    Remove-Item "$tmp/copie.db*"
+    Get-ChildItem "$data/razzia.db", "$data/razzia.db-wal" -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_ "$tmp/$($_.Name -replace '^razzia', 'copie')" }
+    node --no-warnings -e $lire "$tmp/copie.db"
+  }
+  $reglages = Read-Reglages
+  Assert "réglages lus : $reglages" ($reglages -match 'onboarding_done')
 
   Start-Process "$app/razzia.exe" '--hidden'
   Wait-For 'démarrage avec Windows inscrit' 30 { $null -ne (Get-ItemProperty $run).razzia }
@@ -154,7 +161,7 @@ try {
   Wait-For "version $actuelle lancée" 30 { (Get-Demarrages $actuelle) -ge 1 }
   Start-Sleep -Seconds 3
   Test-Installation $actuelle
-  Assert 'réglages gardés' ((node --no-warnings -e $lire "$data/razzia.db") -eq $reglages)
+  Assert 'réglages gardés' ((Read-Reglages) -eq $reglages)
 
   # --- La recherche du démarrage trouve la version, et ne télécharge rien.
   Wait-For "version $suivante trouvée au démarrage" 60 { Select-String $log -Pattern "recherche de mise à jour version=.*$([regex]::Escape($suivante))" -Encoding utf8 -Quiet }
@@ -175,9 +182,12 @@ try {
   Assert 'arrêt annoncé par le module' ([bool](Select-String $log -Pattern 'arrêt pour mise à jour' -Encoding utf8 -Quiet))
   Assert 'revenue cachée' (@(Select-String $log -Pattern 'fenêtre prête' -Encoding utf8).Count -eq $ouvertures)
   Test-Installation $suivante
-  Assert 'réglages gardés' ((node --no-warnings -e $lire "$data/razzia.db") -eq $reglages)
+  Assert 'réglages gardés' ((Read-Reglages) -eq $reglages)
   Assert 'session gardée' ((Get-Content "$data/sessions/epic/temoin") -eq 'session')
   Write-Output 'Mise à jour réussie, rien de perdu.'
+
+  # Le contrôle d'après publication, sur le même serveur.
+  & "$PSScriptRoot/verifier-release.ps1" $suivante -Adresse "http://127.0.0.1:$Port"
 }
 finally {
   Get-Process razzia -ErrorAction SilentlyContinue | Stop-Process

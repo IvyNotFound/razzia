@@ -22,6 +22,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// L'installateur pèse environ 4 Mo.
 const MAX_PACKAGE: usize = 50 * 1024 * 1024;
+const MAX_MANIFEST: usize = 64 * 1024;
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R, Config> {
     tauri_plugin_updater::Builder::new().build()
@@ -58,14 +59,7 @@ impl<R: Runtime> GithubUpdater<R> {
     }
 
     fn builder(&self) -> UpdaterBuilder {
-        self.app
-            .updater_builder()
-            .timeout(SEARCH_TIMEOUT)
-            .configure_client(|client| {
-                client
-                    .connect_timeout(CONNECT_TIMEOUT)
-                    .read_timeout(READ_TIMEOUT)
-            })
+        self.app.updater_builder()
     }
 
     fn start(&self) -> Result<(), Error> {
@@ -106,11 +100,25 @@ fn restart_args(visible: bool) -> Vec<OsString> {
 #[async_trait]
 impl<R: Runtime> Updater for GithubUpdater<R> {
     async fn find(&self) -> Result<Option<String>, UpdateError> {
-        let found = match self.builder().build() {
-            Ok(updater) => updater.check().await,
-            Err(e) => Err(e),
+        // Pas `updater.check` : il répond pareil quand il n'y a aucune release et quand GitHub est en
+        // panne.
+        let endpoint = &self.app.config().plugins.0["updater"]["endpoints"][0];
+        let endpoint = endpoint.as_str().ok_or(UpdateError::Internal)?;
+        let manifest = tokio::time::timeout(SEARCH_TIMEOUT, fetch(endpoint, MAX_MANIFEST));
+        let manifest = match manifest.await.unwrap_or(Err(FetchError::Network)) {
+            Ok(manifest) => manifest,
+            Err(FetchError::Missing) => {
+                tracing::info!("recherche de mise à jour : aucune release");
+                *lock(&self.found) = None;
+                return Ok(None);
+            }
+            Err(e) => return Err(e.into()),
         };
-        let found = found.map_err(|e| classify("recherche", &e))?;
+        // Même lecture que le module : cible, comparaison des versions, version signée exigée.
+        let found = serde_json::from_slice(&manifest)
+            .map_err(Error::from)
+            .and_then(|manifest| self.builder().build()?.restore_update(manifest))
+            .map_err(|e| classify("recherche", &e))?;
         let version = found.as_ref().map(|update| update.version.clone());
         // Affiché dans une notification et dans la fenêtre avant toute vérification de signature.
         if version.as_deref().is_some_and(|v| !is_plain(v)) {
@@ -151,23 +159,51 @@ fn is_plain(version: &str) -> bool {
     version.split('.').count() == 3 && version.split('.').all(number)
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum FetchError {
+    Network,
+    /// 404.
+    Missing,
+    TooBig,
+}
+
+impl From<FetchError> for UpdateError {
+    fn from(e: FetchError) -> Self {
+        match e {
+            // Un fichier annoncé mais absent : la release est incomplète.
+            FetchError::Network | FetchError::Missing => UpdateError::Network,
+            FetchError::TooBig => UpdateError::Refused,
+        }
+    }
+}
+
 /// Lit au plus `max` octets : au-delà, abandonne sans attendre la fin. L'en-tête de taille peut
 /// mentir, seul le compte de ce qui arrive décide.
-async fn fetch(url: &str, max: usize) -> Result<Vec<u8>, UpdateError> {
-    let failed = |e: reqwest::Error| classify("téléchargement", &e.into());
+async fn fetch(url: &str, max: usize) -> Result<Vec<u8>, FetchError> {
+    let failed = |_| {
+        tracing::warn!("mise à jour : releases injoignables");
+        FetchError::Network
+    };
     let client = reqwest::Client::builder()
         .user_agent("razzia")
         .connect_timeout(CONNECT_TIMEOUT)
         .read_timeout(READ_TIMEOUT)
         .build()
         .map_err(failed)?;
-    let answer = client.get(url).send().await.map_err(failed)?;
-    let mut answer = answer.error_for_status().map_err(failed)?;
+    let mut answer = client.get(url).send().await.map_err(failed)?;
+    let status = answer.status();
+    if status == reqwest::StatusCode::NOT_FOUND {
+        return Err(FetchError::Missing);
+    }
+    if !status.is_success() {
+        tracing::warn!(status = status.as_u16(), "mise à jour : GitHub en erreur");
+        return Err(FetchError::Network);
+    }
     let mut package = Vec::new();
     while let Some(chunk) = answer.chunk().await.map_err(failed)? {
         if package.len() + chunk.len() > max {
             tracing::warn!("mise à jour refusée : fichier trop gros");
-            return Err(UpdateError::Refused);
+            return Err(FetchError::TooBig);
         }
         package.extend_from_slice(&chunk);
     }
@@ -181,9 +217,6 @@ fn classify(step: &str, error: &Error) -> UpdateError {
         | Error::SignatureUtf8(_)
         | Error::SignedVersionMismatch { .. }
         | Error::MissingSignedVersion => UpdateError::Refused,
-        // Le module répond aussi « introuvable » quand GitHub est en panne : dans le doute, ne pas
-        // affirmer que razzia est à jour.
-        Error::Reqwest(_) | Error::Network(_) | Error::ReleaseNotFound => UpdateError::Network,
         _ => UpdateError::Internal,
     };
     // Sans le détail de l'erreur : il contient des adresses.
@@ -386,15 +419,21 @@ mod tests {
             // Annonce énorme, jamais envoyée en entier : la limite tombe avant la coupure.
             http("200 OK", 1 << 40, &body),
         ] {
-            assert_eq!(get(answer, 999), Err(UpdateError::Refused));
+            assert_eq!(get(answer, 999), Err(FetchError::TooBig));
         }
+    }
+
+    #[test]
+    fn no_release_means_up_to_date() {
+        assert_eq!(find(http("404 Not Found", 9, b"Not Found")), Ok(None));
     }
 
     #[test]
     fn github_down_is_never_up_to_date() {
         for (name, answer) in [
-            ("aucune release", http("404 Not Found", 0, b"")),
             ("panne", http("503 Service Unavailable", 0, b"")),
+            ("refus", http("403 Forbidden", 0, b"")),
+            ("trop de demandes", http("429 Too Many Requests", 0, b"")),
             ("coupure", http("200 OK", 500, b"{\"version\":")),
             ("rien", vec![]),
         ] {
@@ -408,7 +447,7 @@ mod tests {
 
     #[test]
     fn nothing_installs_before_a_verified_download() {
-        assert_eq!(updater_at(1).install(), UpdateError::Network);
+        assert_eq!(updater_at(1).install(), UpdateError::Internal);
         assert_eq!(
             block_on(updater_at(1).download()),
             Err(UpdateError::Internal)
