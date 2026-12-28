@@ -67,7 +67,11 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarra
 | 2026-12-28 | Verrou levé pour Epic et GOG, après l'ajout automatique de *Bunnyhop* |
 | 2026-12-28 | Interface en 32 langues ; Epic et GOG restent lus en français et en anglais en arrière-plan |
 | 2026-12-28 | Barre de titre verte dessinée par l'application ; décor « petite île », un lieu par menu ; le raton bouge d'un seul bloc |
-| 2026-12-28 | Humble Bundle : lecture des clés par l'API interne du site, pour le compte de l'auteur, informé que Humble interdit les outils automatiques. Prototype en lecture seule d'abord ; désactivé par défaut, révélation seulement sur clic |
+| 2026-12-28 | Humble Bundle : lecture de la page Bibliothèque du site (l'ancienne API interne répond 404), pour le compte de l'auteur, informé que Humble interdit les outils automatiques. Prototype en lecture seule d'abord ; désactivé par défaut, révélation seulement sur clic |
+| 2026-12-28 | Licence MIT |
+| 2026-12-28 | Steam : ajout automatique voulu par l'utilisateur, informé de la section 4.C. « Me prévenir » reste le défaut, avertissement à l'activation. Premier ajout réel avec lui, sur un DLC offert jusqu'au 4 janvier 19 h |
+| 2026-12-28 | Option « Inclure les DLC », Steam seulement, désactivée par défaut |
+| 2026-12-28 | Première release publique sur GitHub sans Humble, qui reste sur la branche `humble` |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
@@ -94,5 +98,5 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarra
   1. Semi-automatique : prévenir, montrer les jeux non récupérés, ouvrir la page d'activation avec la clé prête à coller.
   2. Automatique ensuite, boutique par boutique (Steam, GOG, Blizzard), si les tests sont bons.
   - Ne jamais toucher à l'abonnement, au paiement ni à la pause d'un mois. Ne pas révéler la clé d'un jeu déjà possédé. Clés chiffrées localement, jamais dans les journaux ni git.
-- **Steam** : ajout automatique, reporté.
+- **Steam** : ajout automatique, en cours (décision du 2026-12-28).
 - **Epic** : lire dans la session le catalogue filtré à -100 %, pour ne plus dépendre de GamerPower.

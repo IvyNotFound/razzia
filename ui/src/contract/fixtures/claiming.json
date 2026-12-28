@@ -185,6 +185,10 @@
         "store": "steam"
       }
     ],
+    "clients": [
+      "epic",
+      "steam"
+    ],
     "current": [
       {
         "action": null,
@@ -251,7 +255,8 @@
       },
       "notify_acquired": true,
       "notify_action": true,
-      "onboarding_done": true
+      "onboarding_done": true,
+      "open_in": "client"
     },
     "upcoming": [
       {
