@@ -48,6 +48,8 @@ pub(crate) struct World {
     /// La navigation échoue sans quitter la page précédente.
     pub stuck: bool,
     marked: bool,
+    /// Script dont chaque réponse tarde.
+    pub slow: Option<(&'static str, std::time::Duration)>,
     pub user_closes: bool,
     pub google_refused: bool,
     /// Aucun profil sur le disque.
@@ -131,6 +133,15 @@ impl Page for FakePage {
     }
 
     async fn eval(&self, js: String) -> Value {
+        let wait = self
+            .world
+            .lock()
+            .unwrap()
+            .slow
+            .map(|(script, wait)| (js.contains(script), wait));
+        if let Some((true, wait)) = wait {
+            tokio::time::sleep(wait).await;
+        }
         let mut world = self.world.lock().unwrap();
         if js == MARK_JS {
             world.marked = true;
