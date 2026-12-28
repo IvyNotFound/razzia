@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "仅在自动模式下，razzia 会代您声明您已年满 18 周岁，代您接受 Epic 的最终用户许可协议，并代您同意放弃撤回权（即购买后反悔、取消合同的权利）。这只适用于价格为 0 的游戏。如不同意，请选择“{notify}”。",
 
+  "steam.warning.text": "Steam 的条款禁止自动添加。您的账号可能会受到限制，razzia 无法保证不会发生这种情况。",
+  "steam.warning.accept": "仍然启用",
+
   "simulation.title": "模拟模式",
   "simulation.text": "razzia 会一直走到最后一个按钮，但不会添加任何游戏。",
 
@@ -258,6 +261,7 @@ export default language({
   "settings.language.windows": "跟随 Windows（{language}）",
   "settings.stores": "商店",
   "settings.steam": "由您自己添加游戏。",
+  "settings.dlc.auto": "在自动模式下，razzia 也会添加 DLC。",
   "settings.open_in": "游戏打开方式",
   "settings.open_in.note": "razzia 需要核实添加结果时除外。",
   "settings.open_in.client": "客户端（如已安装）",
@@ -317,7 +321,8 @@ export default language({
   "tour.steam.say": "我来提醒，您来点击。",
   "tour.steam.title": "在 Steam 上，由您来点击",
   "tour.steam.text": "当 Steam 上有游戏免费赠送时，razzia 会通知您。您在 Steam 中自行添加。",
-  "tour.steam.note": "Steam 禁止自动添加，因此无需连接。",
+  "tour.steam.note": "Steam 禁止自动添加。如果您决定启用，razzia 可以代劳，风险由您自行承担。",
+  "tour.steam.cancelled": "Steam 未连接：保持“{notify}”。",
   "tour.tray.say": "我就在这儿，在下面。",
   "tour.tray.title": "它睡在时钟旁边",
   "tour.tray.text": "关闭窗口后，razzia 仍会继续工作。想找到它，请点击屏幕底部时钟旁边的小箭头。",

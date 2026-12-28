@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "In de automatische modus verklaart razzia namens jou dat je ouder bent dan 18\u00a0jaar, dat je de licentieovereenkomst voor eindgebruikers van Epic accepteert en dat je afstand doet van je herroepingsrecht, uitsluitend voor spellen van 0\u00a0€. Wil je dat niet, kies dan “{notify}”.",
 
+  "steam.warning.text": "De voorwaarden van Steam verbieden automatisch toevoegen. Je account kan worden beperkt, en razzia kan niet garanderen dat dit niet gebeurt.",
+  "steam.warning.accept": "Toch inschakelen",
+
   "simulation.title": "Simulatie",
   "simulation.text": "razzia gaat door tot de laatste knop, maar voegt geen spellen toe.",
 
@@ -259,6 +262,7 @@ export default language({
   "settings.language.windows": "Zoals Windows ({language})",
   "settings.stores": "Winkels",
   "settings.steam": "Je voegt de spellen zelf toe.",
+  "settings.dlc.auto": "In de automatische modus voegt razzia ze ook toe.",
   "settings.open_in": "Spellen openen in",
   "settings.open_in.note": "Behalve als razzia moet controleren of het is toegevoegd.",
   "settings.open_in.client": "De app, indien geïnstalleerd",
@@ -318,7 +322,8 @@ export default language({
   "tour.steam.say": "Ik rinkel, jij klikt.",
   "tour.steam.title": "Op Steam klik je zelf",
   "tour.steam.text": "Als een spel gratis is op Steam, laat razzia het je weten. Je voegt het zelf toe in Steam.",
-  "tour.steam.note": "Steam verbiedt automatisch toevoegen, dus er valt niets te koppelen.",
+  "tour.steam.note": "Steam verbiedt automatisch toevoegen. razzia kan het doen als jij daarvoor kiest, op eigen risico.",
+  "tour.steam.cancelled": "Steam is niet verbonden: het blijft op “{notify}”.",
   "tour.tray.say": "Ik zit hier, onderaan.",
   "tour.tray.title": "Een slaapplek naast de klok",
   "tour.tray.text": "Sluit het venster en razzia gaat gewoon door. Terugvinden? Klik op het pijltje naast de klok, onder in het scherm.",

@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "เฉพาะในโหมดอัตโนมัติ razzia จะดำเนินการแทนคุณดังนี้ ยืนยันว่าคุณอายุ 18 ปีขึ้นไป ยอมรับข้อตกลงสิทธิ์การใช้งานสำหรับผู้ใช้ปลายทางของ Epic และยอมรับการสละสิทธิ์ในการบอกเลิกสัญญาหลังการซื้อ ทั้งนี้เฉพาะเกมที่ราคาเป็น 0 เท่านั้น หากไม่ต้องการ ให้เลือก “{notify}”",
 
+  "steam.warning.text": "ข้อกำหนดของ Steam ห้ามการเพิ่มเกมโดยอัตโนมัติ บัญชีของคุณอาจถูกจำกัด และ razzia รับประกันไม่ได้ว่าจะไม่เกิดขึ้น",
+  "steam.warning.accept": "เปิดใช้อยู่ดี",
+
   "simulation.title": "โหมดจำลอง",
   "simulation.text": "razzia จะทำไปจนถึงปุ่มสุดท้าย แต่จะไม่เพิ่มเกมใดๆ",
 
@@ -258,6 +261,7 @@ export default language({
   "settings.language.windows": "ตาม Windows ({language})",
   "settings.stores": "ร้านค้า",
   "settings.steam": "คุณเพิ่มเกมด้วยตัวเอง",
+  "settings.dlc.auto": "ในโหมดอัตโนมัติ razzia จะเพิ่ม DLC ด้วย",
   "settings.open_in": "เปิดเกมใน",
   "settings.open_in.note": "ยกเว้นเมื่อ razzia ต้องตรวจสอบการเพิ่มเกม",
   "settings.open_in.client": "แอป หากติดตั้งไว้",
@@ -317,7 +321,8 @@ export default language({
   "tour.steam.say": "เราเตือน คุณคลิก",
   "tour.steam.title": "บน Steam คุณเป็นคนคลิก",
   "tour.steam.text": "เมื่อมีเกมแจกฟรีบน Steam razzia จะแจ้งให้คุณทราบ คุณเพิ่มเกมเองใน Steam",
-  "tour.steam.note": "Steam ห้ามการเพิ่มเกมโดยอัตโนมัติ จึงไม่มีอะไรต้องเชื่อมต่อ",
+  "tour.steam.note": "Steam ห้ามการเพิ่มเกมโดยอัตโนมัติ razzia ทำให้ได้หากคุณตัดสินใจเอง โดยคุณรับความเสี่ยงเอง",
+  "tour.steam.cancelled": "ยังไม่ได้เชื่อมต่อ Steam จึงยังเป็น “{notify}”",
   "tour.tray.say": "เราอยู่ตรงนี้เอง ข้างล่างนี่",
   "tour.tray.title": "หลับอยู่ข้างนาฬิกา",
   "tour.tray.text": "ปิดหน้าต่างแล้ว razzia ก็ยังทำงานต่อ หากต้องการเปิดอีกครั้ง ให้คลิกลูกศรเล็กๆ ข้างนาฬิกาที่ด้านล่างของหน้าจอ",
