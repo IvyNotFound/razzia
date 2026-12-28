@@ -8,5 +8,6 @@ export default defineConfig({
   server: { port: 5183, strictPort: true },
   // Un fichier JS, un par langue et un seul CSS, sans rien d'écrit dans la page : la CSP est stricte.
   build: { target: "edge120", cssCodeSplit: false, assetsInlineLimit: 0, modulePreload: false },
-  test: { environment: "happy-dom", include: ["test/**/*.test.ts"] },
+  // Les tests ne vont jamais sur le réseau, même pour le lecteur de YouTube.
+  test: { environment: "happy-dom", environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true, handleDisabledFileLoadingAsSuccess: true } } }, include: ["test/**/*.test.ts"] },
 });

@@ -102,6 +102,14 @@ pub(crate) fn image_url(store: StoreId, raw: &str) -> Option<String> {
     (allowed && is_plain_https(&url)).then(|| url.into())
 }
 
+/// Liste HLS d'une bande-annonce Steam.
+pub(crate) fn steam_stream(raw: &str) -> Option<String> {
+    image_url(StoreId::Steam, raw).filter(|url| {
+        let path = url.split(['?', '#']).next().unwrap_or_default();
+        path.ends_with(".m3u8")
+    })
+}
+
 /// Date ISO 8601 avec décalage explicite, ramenée en UTC. Sans décalage : refusée.
 pub(crate) fn utc(raw: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(raw)

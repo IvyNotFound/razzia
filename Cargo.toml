@@ -4,7 +4,7 @@ members = ["crates/*", "src-tauri"]
 exclude = ["prototype"]
 
 [workspace.package]
-version = "0.1.9"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.98"
 publish = false
@@ -25,6 +25,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2.13", features = ["tray-icon"] }
 tauri-build = "2.8"
+# TLS de Windows, comme `reqwest` plus haut. Sans `zip` : la release contient l'installateur tel quel.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls"] }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 tracing = "0.1"

@@ -31,7 +31,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Jardins de Brume"
+        "title": "Les Jardins de Brume",
+        "trailer": null
       },
       "error": null
     },
@@ -51,7 +52,11 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Memento Quest"
+        "title": "Memento Quest",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -81,7 +86,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Pack de costumes"
+        "title": "Pack de costumes",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -111,7 +121,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Turbo Taupe : Hiver"
+        "title": "Turbo Taupe : Hiver",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -141,7 +156,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Turbo Taupe : Galeries perdues"
+        "title": "Turbo Taupe : Galeries perdues",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     }
@@ -341,8 +361,14 @@
       "notify_acquired": true,
       "notify_action": true,
       "onboarding_done": true,
-      "open_in": "client"
+      "open_in": "client",
+      "search_updates": true
     },
-    "upcoming": []
+    "upcoming": [],
+    "update": {
+      "available": null,
+      "current": "1.0.0",
+      "stage": "idle"
+    }
   }
 }

@@ -28,7 +28,7 @@ onUnmounted(() => {
 
 <template>
   <div class="bar" :class="{ asleep: !active }" data-tauri-drag-region>
-    <p><img :src="head" width="22" height="22" alt="" />razzia</p>
+    <p><img :src="head" width="22" height="22" alt="" />Razzia</p>
     <button type="button" :aria-label="t('window.minimize')" :title="t('window.minimize')" @click="shell?.minimize()">
       <i class="line" />
     </button>

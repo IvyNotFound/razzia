@@ -9,9 +9,11 @@ pub mod registry;
 pub mod signals;
 
 use windows::{
+    Wdk::System::SystemServices::RtlGetVersion,
     Win32::{
         Foundation::COLORREF,
         Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME},
+        System::SystemInformation::OSVERSIONINFOW,
         System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize},
         UI::{
             HiDpi::{GetDpiForSystem, GetDpiForWindow, GetSystemMetricsForDpi},
@@ -41,6 +43,23 @@ pub fn open_url(url: &str) -> bool {
     // SAFETY: `url` et `request` vivent pendant l'appel, la taille annoncée est la bonne, les autres
     // pointeurs sont nuls.
     unsafe { ShellExecuteExW(&mut request) }.is_ok()
+}
+
+/// « 10.0.26300 ». `GetVersionEx` ment aux programmes qui ne se déclarent pas compatibles.
+pub fn version() -> String {
+    let mut info = OSVERSIONINFOW {
+        dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `info` vit pendant l'appel et annonce sa propre taille. L'appel n'échoue jamais.
+    let _ = unsafe { RtlGetVersion(&mut info) };
+    let OSVERSIONINFOW {
+        dwMajorVersion: major,
+        dwMinorVersion: minor,
+        dwBuildNumber: build,
+        ..
+    } = info;
+    format!("{major}.{minor}.{build}")
 }
 
 /// Couleur RVB, dans l'ordre inverse attendu par Windows.

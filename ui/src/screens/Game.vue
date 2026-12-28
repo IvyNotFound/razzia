@@ -8,12 +8,13 @@ import Icon from "../lib/Icon.vue";
 import { followFocus } from "../lib/focus";
 import { act, visit, waiting } from "../lib/task";
 import { apiErrorText, canRetry, failureText, money, needsUser, opensInClient, statusText, STORES, taskText, titleOf } from "../lib/text";
-import { dayOnly, fullDate, moment, remaining } from "../lib/time";
+import { dayAndTime, dayOnly, fullDate, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
 import Problem from "../parts/Problem.vue";
 import UndoButton from "../parts/UndoButton.vue";
 import Story from "../parts/Story.vue";
+import TrailerPlayer from "../parts/TrailerPlayer.vue";
 import { closeGame } from "../router";
 import { app, details, history, loadDetails, loadHistory } from "../store";
 
@@ -53,7 +54,7 @@ const status = computed(() => {
 const when = computed(() => {
   const o = offer.value;
   if (!o) return "";
-  if (upcoming.value) return o.starts_at ? t("offer.starts", { when: moment(o.starts_at, app.now) }) : t("offer.start_unknown");
+  if (upcoming.value) return o.starts_at ? t("offer.starts", { when: dayAndTime(o.starts_at, app.now) }) : t("offer.start_unknown");
   if (!o.ends_at) return item.value ? "" : t("offer.end_unknown");
   return Date.parse(o.ends_at) > app.now ? t("offer.left", { left: remaining(o.ends_at, app.now) ?? "" }) : t("offer.ended");
 });
@@ -100,6 +101,12 @@ const facts = computed(() => {
 
 const broken = ref(new Set<string>());
 const shots = computed(() => (sheet.value?.screenshots ?? []).filter((url) => !broken.value.has(url)));
+/** Un identifiant YouTube devient une adresse : sa forme est revérifiée ici. */
+const trailer = computed(() => {
+  const found = sheet.value?.trailer;
+  return found && (found.kind === "stream" || /^[\w-]{11}$/.test(found.video_id)) ? found : null;
+});
+const player = ref<InstanceType<typeof TrailerPlayer>>();
 const backdrop = computed(() => shots.value[0] ?? null);
 const ready = ref<string | null>(null);
 // La colonne de droite suit la lecture, sauf si elle dépasse la fenêtre : on n'en verrait jamais le bas.
@@ -124,6 +131,7 @@ onUnmounted(() => {
 const viewer = ref<HTMLDialogElement>();
 const at = ref<number | null>(null);
 async function enlarge(index: number): Promise<void> {
+  void player.value?.stop();
   at.value = index;
   await nextTick();
   viewer.value?.showModal();
@@ -139,7 +147,7 @@ function turnByKey(event: KeyboardEvent): void {
 
 function leave(event: KeyboardEvent): void {
   // Échap ferme d'abord la capture agrandie.
-  if (event.key === "Escape" && !event.defaultPrevented && at.value === null) closeGame();
+  if (event.key === "Escape" && !document.fullscreenElement && !event.defaultPrevented && at.value === null) closeGame();
 }
 onMounted(() => addEventListener("keydown", leave));
 onUnmounted(() => removeEventListener("keydown", leave));
@@ -165,7 +173,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
 
   <template v-else>
     <header>
-      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" :store="known.store" />
+      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" :store="known.store" whole />
       <div>
         <h1 class="lead-title">{{ title }}</h1>
         <DlcNote class="dlc" :item="known" />
@@ -200,17 +208,18 @@ onUnmounted(() => removeEventListener("keydown", leave));
       <button class="quiet" type="button" @click="followFocus(() => loadDetails(id))">{{ t("button.retry") }}</button>
     </div>
 
-    <p v-else-if="sheet && !story && facts.length + shots.length === 0" class="dim">{{ t("game.nothing") }}</p>
+    <p v-else-if="sheet && !story && facts.length + shots.length === 0 && !trailer" class="dim">{{ t("game.nothing") }}</p>
 
-    <div v-else-if="sheet" class="body" :class="{ 'split-view': shots.length && story }">
-      <div v-if="facts.length || shots.length" ref="side" class="side-view" :class="{ follows: fits }">
+    <div v-else-if="sheet" class="body" :class="{ 'split-view': (trailer || shots.length) && story }">
+      <div v-if="facts.length || shots.length || trailer" ref="side" class="side-view" :class="{ follows: fits }">
         <dl v-if="facts.length">
           <div v-for="[name, value] in facts" :key="name">
             <dt class="dim small">{{ name }}</dt>
             <dd>{{ value }}</dd>
           </div>
         </dl>
-        <ul v-if="shots.length" class="shots" :style="{ '--rest': Math.max(3, shots.length - 1) }" :aria-label="t('game.screenshots')">
+        <ul v-if="shots.length || trailer" class="shots" :style="{ '--rest': Math.max(3, shots.length - (trailer ? 0 : 1)) }" :aria-label="t('game.screenshots')">
+          <li v-if="trailer" class="film"><TrailerPlayer ref="player" :trailer="trailer" :cover="backdrop ?? known.cover_url" /></li>
           <li v-for="(url, i) in shots" :key="url">
             <button type="button" :aria-label="t('game.screenshot', { n: i + 1, total: shots.length })" @click="enlarge(i)">
               <img :src="url" alt="" decoding="async" referrerpolicy="no-referrer" @error="broken.add(url)" />
@@ -282,10 +291,13 @@ dd { overflow-wrap: anywhere; }
 
 /* La place de chaque image est réservée avant son arrivée. */
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
-.shots button, .shots i { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); }
-.shots button { cursor: zoom-in; }
-.shots img { display: block; width: 100%; height: 100%; object-fit: contain; transition: scale 0.2s; } /* entière, même si elle n'est pas en 16:9 */
-.shots button:hover img { scale: 1.03; }
+.shots li > button, .shots i { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); }
+.shots li > button { cursor: zoom-in; }
+.shots li > button img { display: block; width: 100%; height: 100%; object-fit: contain; transition: scale 0.2s; } /* entière, même si elle n'est pas en 16:9 */
+.shots li > button:hover img { scale: 1.03; }
+
+/* En lecture, la vidéo prend toute la largeur. */
+.film:has(.playing) { grid-column: 1 / -1; }
 
 .ghosts { animation: appear 0.2s 0.25s ease-out backwards; }
 .lines i, .ghosts dl i { display: block; height: 0.9rem; margin-bottom: 0.8rem; border-radius: 6px; background: var(--cover-0); }

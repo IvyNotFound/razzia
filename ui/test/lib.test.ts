@@ -2,10 +2,10 @@ import { beforeAll, expect, test } from "vitest";
 import { toApiError } from "../src/api";
 import type { AccountState, ActionReason, ApiError, FailureReason, StoreId } from "../src/contract/contract";
 import { FIXTURES } from "../src/dev/fake";
-import { accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
+import { quantity, accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
 import { setLanguage } from "../src/i18n";
 import { readStory } from "../src/lib/story";
-import { clock, moment, month, remaining } from "../src/lib/time";
+import { clock, dayAndTime, moment, month, remaining } from "../src/lib/time";
 import { parseRoute } from "../src/router";
 
 beforeAll(() => setLanguage("fr"));
@@ -49,9 +49,9 @@ test("routage : les quatre noms, sinon l'accueil", () => {
 });
 
 // `Record` : un code ajouté au contrat et oublié ici ne compile pas.
-const ACTIONS: Record<ActionReason, 0> = { session_expired: 0, captcha: 0, two_factor: 0, accept_terms: 0, check_possession: 0, marketing_opt_out: 0 };
+const ACTIONS: Record<ActionReason, 0> = { session_expired: 0, captcha: 0, two_factor: 0, accept_terms: 0, store_refused: 0, check_possession: 0, marketing_opt_out: 0 };
 const FAILURES: Record<FailureReason, 0> = { total_unreadable: 0, total_not_zero: 0, proof_mismatch: 0, not_free_to_keep: 0, unavailable: 0, network: 0, store_changed: 0, internal: 0 };
-const ERRORS: Record<ApiError, 0> = { offline: 0, busy: 0, unknown_offer: 0, invalid_settings: 0, closed_by_user: 0, login_refused: 0, store_changed: 0, storage: 0, internal: 0 };
+const ERRORS: Record<ApiError, 0> = { offline: 0, busy: 0, unknown_offer: 0, invalid_settings: 0, closed_by_user: 0, login_refused: 0, store_changed: 0, claim_pending: 0, update_refused: 0, storage: 0, internal: 0 };
 const ACCOUNTS: Record<AccountState, 0> = { connected: 0, disconnected: 0, expired: 0, unknown: 0 };
 const keys = <K extends string>(record: Record<K, 0>) => Object.keys(record) as K[];
 
@@ -82,7 +82,7 @@ test("l'état tient en une phrase", () => {
   const title = (name: string) => headline(FIXTURES[name]!.snapshot, NOW).title;
   expect(title("active")).toBe("Tout est à jour");
   expect(headline(FIXTURES.active!.snapshot, NOW).detail).toBe("Prochain contrôle\u00a0: demain 00:48");
-  expect(title("action_required")).toBe("6 jeux attendent une action de votre part");
+  expect(title("action_required")).toBe("7 jeux attendent une action de votre part");
   expect(title("failures")).toBe("5 jeux n’ont pas été ajoutés");
   expect(title("checking")).toBe("Contrôle en cours");
   expect(headline(FIXTURES.claiming!.snapshot, NOW)).toEqual({ title: "Ajout en cours", detail: "Memento Quest, sur GOG", more: [] });
@@ -142,4 +142,26 @@ test("description de boutique : intertitres, listes et paragraphes, texte inchan
   // Ni une écriture sans majuscules, ni un nombre, ni un long passage crié ne sont des intertitres.
   for (const text of ["これはゲームです", "لعبة جديدة", "2024", "OK", "A".repeat(91)]) expect(readStory(text)).toEqual([{ kind: "text", text }]);
   expect(readStory("- <b>gras</b>")).toEqual([{ kind: "list", items: ["<b>gras</b>"] }]);
+});
+
+test("une offre à venir nomme toujours son jour, minuit compris", () => {
+  expect(dayAndTime("2026-12-27T20:00:00Z", NOW)).toBe("aujourd’hui 21:00");
+  expect(dayAndTime("2026-12-27T22:59:00Z", NOW)).toBe("aujourd’hui 23:59");
+  expect(dayAndTime("2026-12-27T23:00:00Z", NOW)).toBe("demain 00:00");
+  // Après minuit, le même moment devient « aujourd'hui ».
+  const later = Date.parse("2026-12-27T23:05:00Z");
+  expect(dayAndTime("2026-12-28T16:00:00Z", NOW)).toBe("demain 17:00");
+  expect(dayAndTime("2026-12-28T16:00:00Z", later)).toBe("aujourd’hui 17:00");
+  // Ailleurs, l'heure seule suffit.
+  expect(moment("2026-12-27T20:00:00Z", NOW)).toBe("21:00");
+});
+
+test("jeux et DLC se comptent à part", async () => {
+  const of = (games: number, dlc: number) => [...Array(games).fill({ kind: "game" }), ...Array(dlc).fill({ kind: "dlc" })] as { kind: "game" | "dlc" }[];
+  expect(quantity(of(3, 0)).replace(/\s/g, " ")).toBe("3 jeux");
+  expect(quantity(of(0, 3)).replace(/\s/g, " ")).toBe("3 DLC");
+  expect(quantity(of(2, 1)).replace(/\s/g, " ")).toBe("2 jeux et 1 DLC");
+  await setLanguage("pl");
+  expect(quantity(of(5, 2)).replace(/\s/g, " ")).toBe("5 gier i 2 DLC");
+  await setLanguage("fr");
 });

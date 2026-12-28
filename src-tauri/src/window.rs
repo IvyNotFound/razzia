@@ -23,6 +23,7 @@ pub enum Page {
     Home,
     History,
     Accounts,
+    Settings,
 }
 
 impl Page {
@@ -31,6 +32,7 @@ impl Page {
             Page::Home => "#/accueil",
             Page::History => "#/historique",
             Page::Accounts => "#/comptes",
+            Page::Settings => "#/reglages",
         }
     }
 }
@@ -99,7 +101,7 @@ fn create(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<
 /// les coins arrondis, et Windows l'ancrage et le redimensionnement : l'interface dessine la barre.
 pub fn local(app: &AppHandle, url: String) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
-        .title("razzia")
+        .title(paths::NAME)
         .decorations(false)
         .shadow(true)
         .inner_size(1080.0, 720.0)

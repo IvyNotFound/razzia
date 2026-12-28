@@ -13,12 +13,17 @@ const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Star
 /// Nom attendu par le désinstallateur de Tauri.
 const NAME: &str = "razzia";
 
+/// Posé par l'installateur, donc absent d'un build de développement.
+pub fn is_installed() -> bool {
+    std::env::current_exe().is_ok_and(|exe| exe.with_file_name("uninstall.exe").exists())
+}
+
 pub fn set(enabled: bool) {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
     // Un build de développement ne doit jamais s'inscrire au démarrage.
-    if !exe.with_file_name("uninstall.exe").exists() {
+    if !is_installed() {
         tracing::info!(enabled, "démarrage avec Windows ignoré : non installé");
         return;
     }

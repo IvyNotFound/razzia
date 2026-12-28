@@ -34,9 +34,27 @@ export const money = ({ minor, currency }: Money): string => moneyFormat()(curre
 
 export const total = (saved: Money[]): string => saved.map(money).join(" + ");
 
+/** Mémoire de razzia fenêtre fermée, mesurée sur la version livrée. À corriger ici seulement. */
+const IDLE_MEGABYTES = 3;
+const megabytes = perLocale((tag) => new Intl.NumberFormat(tag, { style: "unit", unit: "megabyte", unitDisplay: "short" }));
+export const idleMemory = (): string => megabytes().format(IDLE_MEGABYTES);
+
 const listFormat = perLocale((tag) => new Intl.ListFormat(tag));
 /** « Epic et GOG ». */
 export const storeList = (stores: StoreId[]): string => listFormat().format(stores.map((store) => STORES[store]));
+
+type Counted = { kind: OfferKind }[];
+/** « 2 jeux et 1 DLC » : un DLC n'est jamais appelé « jeu ». */
+export function quantity(items: Counted): string {
+  const dlc = items.filter((item) => item.kind === "dlc").length;
+  const games = items.length - dlc;
+  // Le nombre ne quitte pas son nom en fin de ligne.
+  const parts = [...(games ? [t("note.games", { n: games })] : []), ...(dlc ? [t("note.dlc", { n: dlc })] : [])];
+  return listFormat().format(parts.map((part) => part.replace(/ /g, "\u00a0")));
+}
+/** Des jeux seuls ont leur phrase ; avec un DLC, un libellé puis le détail, sans rien à accorder. */
+const counted = (key: "state.tasks" | "state.manual" | "state.failures", items: Counted): string =>
+  items.some((item) => item.kind === "dlc") ? t(`${key}.items`, { items: quantity(items) }) : t(key, { n: items.length });
 
 export const titleOf = (offer: OfferView): string => (offer.kind === "mystery" ? t("home.mystery") : offer.title);
 
@@ -166,7 +184,7 @@ export const expiredStores = ({ accounts, settings }: AppSnapshot): StoreId[] =>
   accounts.filter((a) => canLogin(a.store, settings) && a.state === "expired" && settings.modes[a.store] !== "off").map((a) => a.store);
 
 export const noAccount = ({ accounts, settings }: AppSnapshot): boolean =>
-  accounts.every((a) => !canLogin(a.store, settings) || a.state === "disconnected");
+  accounts.every((a) => a.state === "disconnected" || (a.state !== "connected" && !canLogin(a.store, settings)));
 
 function accountsTitle(snapshot: AppSnapshot): string | null {
   const expired = expiredStores(snapshot);
@@ -177,15 +195,14 @@ function accountsTitle(snapshot: AppSnapshot): string | null {
 
 function tasksTitle(snapshot: AppSnapshot): string | null {
   const tasks = snapshot.current.filter((o) => needsUser(o, snapshot));
-  const n = tasks.length;
-  if (n === 0) return null;
-  return t(tasks.every((o) => isManual(o, snapshot)) ? "state.manual" : "state.tasks", { n });
+  if (tasks.length === 0) return null;
+  return counted(tasks.every((o) => isManual(o, snapshot)) ? "state.manual" : "state.tasks", tasks);
 }
 
 /** Échecs que l'utilisateur peut encore rattraper. */
 function failuresTitle(snapshot: AppSnapshot): string | null {
-  const n = snapshot.current.filter(canRetry).length;
-  return n === 0 ? null : t("state.failures", { n });
+  const failures = snapshot.current.filter(canRetry);
+  return failures.length === 0 ? null : counted("state.failures", failures);
 }
 
 /** L'état de razzia en une phrase, sa suite, et ce que la phase ferait oublier. */

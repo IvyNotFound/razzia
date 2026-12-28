@@ -4,6 +4,7 @@ use crate::{
         ActionReason, BaseGame, FailureReason, Genre, OfferId, OfferKind, OfferState, StoreId,
     },
     product::ProductRef,
+    update::UpdateView,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -70,6 +71,13 @@ pub struct Settings {
     /// restent dans l'historique.
     #[serde(default)]
     pub include_dlc: bool,
+    /// Chercher une nouvelle version de razzia au démarrage, puis chaque jour.
+    #[serde(default = "enabled")]
+    pub search_updates: bool,
+}
+
+fn enabled() -> bool {
+    true
 }
 
 impl Settings {
@@ -94,6 +102,7 @@ impl Default for Settings {
             language: None,
             open_in: OpenIn::Client,
             include_dlc: false,
+            search_updates: true,
         }
     }
 }
@@ -170,6 +179,8 @@ pub struct AppSnapshot {
     /// Boutiques dont le logiciel est installé.
     pub clients: Vec<StoreId>,
     pub settings: Settings,
+    /// `None` : ce programme ne se met pas à jour lui-même.
+    pub update: Option<UpdateView>,
     /// Aucun clic final n'est autorisé dans ce build.
     pub dry_run: bool,
 }
@@ -196,6 +207,31 @@ pub struct GameDetails {
     pub released: Option<String>,
     /// Six au plus, sur les domaines d'images des boutiques.
     pub screenshots: Vec<String>,
+    /// Première bande-annonce que donne la boutique du jeu. Clé absente du JSON : fiche retenue
+    /// avant ce champ. Clé à `null` : la boutique n'en donne pas.
+    #[serde(default)]
+    pub trailer: Option<Trailer>,
+}
+
+/// Bande-annonce. Rien n'est chargé avant le clic, sauf `poster`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum Trailer {
+    /// Steam : liste HLS que `<video>` lit seule, et son image. Toutes deux en https sur
+    /// `*.steamstatic.com`.
+    Stream { url: String, poster: Option<String> },
+    /// GOG : à ouvrir dans le navigateur, jamais dans l'application. L'identifiant passe
+    /// [`is_youtube_id`], à revérifier avant d'en faire une adresse.
+    Youtube { video_id: String },
+}
+
+/// Onze caractères parmi `A-Z a-z 0-9 _ -`.
+pub fn is_youtube_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -245,6 +281,12 @@ pub enum ApiError {
     LoginRefused,
     #[error("page de boutique inattendue")]
     StoreChanged,
+    /// Un ajout attend encore sa preuve de possession.
+    #[error("ajout non conclu")]
+    ClaimPending,
+    /// La mise à jour n'est pas signée par l'auteur, ou elle est abîmée. Rien n'a été installé.
+    #[error("mise à jour refusée")]
+    UpdateRefused,
     #[error("base de données illisible")]
     Storage,
     #[error("erreur interne")]
@@ -285,6 +327,24 @@ pub trait AppApi: Send + Sync {
         Err(ApiError::Internal)
     }
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError>;
+
+    /// « Rechercher ». La version trouvée, ou `None` si razzia est à jour. `Offline` si les releases
+    /// sont injoignables, `Busy` si une recherche ou une installation est en cours, `Internal` si
+    /// [`AppSnapshot::update`] vaut `None`. Fonctionne aussi avec `search_updates` à faux.
+    ///
+    /// Base illisible (`get_snapshot` rend `Storage`) : cette commande et `install_update` marchent
+    /// quand même, et sont les seules.
+    async fn search_update(&self) -> Result<Option<String>, ApiError> {
+        Err(ApiError::Internal)
+    }
+    /// « Mettre à jour » : seul appel qui installe. L'application se ferme avant toute réponse ; une
+    /// réponse est donc toujours une erreur, et rien n'a alors changé. `Busy` pendant un contrôle, un
+    /// ajout ou une fenêtre de boutique ; `ClaimPending` après un clic final dont la tentative n'est
+    /// pas close ; `Offline` ou `UpdateRefused` si le téléchargement échoue.
+    async fn install_update(&self) -> Result<(), ApiError> {
+        Err(ApiError::Internal)
+    }
+
     async fn signal(&self, signal: SystemSignal);
 }
 
@@ -298,15 +358,20 @@ pub enum SystemSignal {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
-    /// Une seule notification pour tous les jeux acquis pendant un contrôle.
-    Acquired { titles: Vec<String> },
+    /// Une seule notification pour tous les jeux et DLC acquis pendant un contrôle.
+    Acquired { items: Vec<(OfferKind, String)> },
     Action {
         store: StoreId,
-        title: Option<String>,
+        /// `None` : toute la boutique est concernée, par exemple une session expirée.
+        item: Option<(OfferKind, String)>,
         reason: ActionReason,
     },
     /// Mode « notification seule ».
-    Available { offers: Vec<(StoreId, String)> },
+    Available {
+        offers: Vec<(StoreId, OfferKind, String)>,
+    },
+    /// Nouvelle version de razzia. Une seule fois par version, redémarrages compris.
+    Update { version: String },
 }
 
 /// Implémenté par `src-tauri`, appelé par `core`.

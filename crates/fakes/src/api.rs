@@ -197,6 +197,28 @@ impl AppApi for FakeApi {
         Ok(())
     }
 
+    async fn search_update(&self) -> Result<Option<String>, ApiError> {
+        if self.state().phase == Phase::Offline {
+            return Err(ApiError::Offline);
+        }
+        let found = Some(scenario::NEXT_VERSION.to_owned());
+        self.change(|s| {
+            if let Some(update) = &mut s.update {
+                update.available = found.clone();
+            }
+        });
+        Ok(found)
+    }
+
+    /// N'installe rien : l'interface doit savoir montrer un refus.
+    async fn install_update(&self) -> Result<(), ApiError> {
+        match self.state().phase {
+            Phase::Checking | Phase::Claiming => Err(ApiError::Busy),
+            Phase::Offline => Err(ApiError::Offline),
+            _ => Err(ApiError::UpdateRefused),
+        }
+    }
+
     async fn signal(&self, signal: SystemSignal) {
         match signal {
             SystemSignal::NetworkDown => self.change(|s| s.phase = Phase::Offline),

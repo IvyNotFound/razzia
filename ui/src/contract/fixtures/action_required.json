@@ -31,7 +31,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Dernier Tram"
+        "title": "Le Dernier Tram",
+        "trailer": null
       },
       "error": null
     },
@@ -61,7 +62,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Jardins de Brume"
+        "title": "Les Jardins de Brume",
+        "trailer": null
       },
       "error": null
     },
@@ -91,7 +93,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Petite Forge"
+        "title": "Petite Forge",
+        "trailer": null
       },
       "error": null
     },
@@ -121,7 +124,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Phare"
+        "title": "Le Phare",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -141,7 +148,11 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Memento Quest"
+        "title": "Memento Quest",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -171,7 +182,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Phare des Glaces"
+        "title": "Le Phare des Glaces",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -187,7 +203,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Turbo Taupe"
+        "title": "Turbo Taupe",
+        "trailer": null
       },
       "error": null
     }
@@ -443,8 +460,14 @@
       "notify_acquired": true,
       "notify_action": true,
       "onboarding_done": true,
-      "open_in": "client"
+      "open_in": "client",
+      "search_updates": true
     },
-    "upcoming": []
+    "upcoming": [],
+    "update": {
+      "available": null,
+      "current": "1.0.0",
+      "stage": "idle"
+    }
   }
 }

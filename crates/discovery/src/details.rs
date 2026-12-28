@@ -16,12 +16,12 @@ use crate::{
 };
 use chrono::{DateTime, Duration, NaiveDate};
 use razzia_contracts::{
-    api::GameDetails,
+    api::{GameDetails, Trailer, is_youtube_id},
     offer::{Genre, Offer, OfferKind, StoreId},
     store::StoreError,
 };
 use serde::{Deserialize, de::DeserializeOwned};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use url::Url;
 
@@ -122,6 +122,7 @@ struct Sheet {
     genre_codes: Vec<Genre>,
     released: Option<NaiveDate>,
     screenshots: Vec<String>,
+    trailer: Option<Trailer>,
 }
 
 pub(crate) async fn fetch(
@@ -164,6 +165,7 @@ fn assemble(offer: &Offer, language: Language, local: Sheet, english: &Sheet) ->
         genre_codes: local.genre_codes,
         released: local.released.map(|d| d.format("%Y-%m-%d").to_string()),
         screenshots,
+        trailer: local.trailer,
     }
 }
 
@@ -305,6 +307,8 @@ impl EpicOffer {
                 .filter(|i| i.r#type == "featuredMedia")
                 .filter_map(|i| epic_screenshot(&i.url))
                 .collect(),
+            // Aucune vidéo d'Epic ne se lit avec son son : voir `docs/sources.md`.
+            trailer: None,
         }
     }
 }
@@ -384,6 +388,9 @@ struct GogParts {
     properties: Vec<GogTag>,
     #[serde(default)]
     screenshots: Vec<GogScreenshot>,
+    /// Lues à part : une forme inattendue ne fait pas perdre la fiche.
+    #[serde(default)]
+    videos: Value,
 }
 
 #[derive(Clone, Deserialize)]
@@ -452,8 +459,19 @@ impl GogGame {
                 .into_iter()
                 .map(|s| s.links.own.href.replace("{formatter}", "1600"))
                 .collect(),
+            trailer: gog_trailer(&parts.videos),
         }
     }
+}
+
+/// Seul l'identifiant est repris, jamais l'adresse.
+fn gog_trailer(videos: &Value) -> Option<Trailer> {
+    videos.as_array()?.iter().find_map(|video| {
+        let id = video["videoId"].as_str()?;
+        (video["provider"] == "youtube" && is_youtube_id(id)).then(|| Trailer::Youtube {
+            video_id: id.to_owned(),
+        })
+    })
 }
 
 async fn gog(
@@ -484,7 +502,7 @@ async fn gog(
 
 pub(crate) fn steam_url(app_id: &str, language: &str) -> String {
     format!(
-        "https://store.steampowered.com/api/appdetails?appids={app_id}&cc=FR&l={language}&filters=basic,developers,publishers,genres,screenshots,release_date"
+        "https://store.steampowered.com/api/appdetails?appids={app_id}&cc=FR&l={language}&filters=basic,developers,publishers,genres,screenshots,release_date,movies"
     )
 }
 
@@ -541,6 +559,9 @@ struct SteamApp {
     genres: Vec<SteamGenre>,
     #[serde(default)]
     screenshots: Vec<SteamScreenshot>,
+    /// Lues à part : une forme inattendue ne fait pas perdre la fiche.
+    #[serde(default)]
+    movies: Value,
     release_date: Option<SteamDate>,
 }
 
@@ -577,8 +598,19 @@ impl SteamApp {
                 .filter(|d| !d.coming_soon)
                 .and_then(|d| NaiveDate::parse_from_str(&d.date, "%d %b, %Y").ok()),
             screenshots: self.screenshots.into_iter().map(|s| s.path_full).collect(),
+            trailer: steam_trailer(&self.movies),
         }
     }
+}
+
+fn steam_trailer(movies: &Value) -> Option<Trailer> {
+    movies.as_array()?.iter().find_map(|movie| {
+        let poster = movie["thumbnail"].as_str();
+        Some(Trailer::Stream {
+            url: normalize::steam_stream(movie["hls_h264"].as_str()?)?,
+            poster: poster.and_then(|p| normalize::image_url(StoreId::Steam, p)),
+        })
+    })
 }
 
 async fn steam(

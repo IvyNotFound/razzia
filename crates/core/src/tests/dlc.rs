@@ -51,7 +51,7 @@ async fn a_steam_dlc_from_discovery_to_the_end() {
     b.first_check().await;
     b.next_check().await;
     let told = Notice::Available {
-        offers: vec![(StoreId::Steam, offer.title.clone())],
+        offers: vec![(StoreId::Steam, offer.kind, offer.title.clone())],
     };
     assert_eq!(b.shell.notices(), [told]);
     let shown = b.snapshot().await.current;
@@ -180,8 +180,8 @@ async fn a_dlc_is_claimed_only_with_both_settings() {
         assert_eq!(b.clicks(), clicks);
         if clicks == 1 {
             assert_eq!(b.state(&offer), state(OfferState::Acquired));
-            let titles = vec![offer.title.clone()];
-            assert_eq!(b.shell.notices(), [Notice::Acquired { titles }]);
+            let items = vec![(offer.kind, offer.title.clone())];
+            assert_eq!(b.shell.notices(), [Notice::Acquired { items }]);
         }
     }
 }
@@ -335,6 +335,12 @@ async fn an_uncertain_steam_click_is_never_repeated() {
     b.engine.check_now().await.unwrap();
     b.next_check().await;
     assert_eq!(b.clicks(), 1);
+    let asked = Notice::Action {
+        store: StoreId::Steam,
+        item: Some((OfferKind::Dlc, offer.title.clone())),
+        reason: ActionReason::CheckPossession,
+    };
+    assert_eq!(b.shell.notices(), [asked]);
     // Caché, mais suivi jusqu'à sa preuve, et toujours sans second clic.
     b.save(|s| s.modes.steam = StoreMode::Auto).await;
     b.steam.fake.edit(|s| {
@@ -388,7 +394,7 @@ async fn an_auto_steam_never_connected_only_announces() {
     without_account(&world);
     let b = world.start_with(auto);
     b.first_check().await;
-    let offers = vec![(StoreId::Steam, offer.title.clone())];
+    let offers = vec![(StoreId::Steam, offer.kind, offer.title.clone())];
     assert_eq!(b.shell.notices(), [Notice::Available { offers }]);
     b.engine.mark_owned(offer.id.clone()).await.unwrap();
     assert_eq!(b.state(&offer), state(OfferState::AlreadyOwned));

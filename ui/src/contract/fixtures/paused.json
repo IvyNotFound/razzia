@@ -31,7 +31,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Jardins de Brume"
+        "title": "Les Jardins de Brume",
+        "trailer": null
       },
       "error": null
     },
@@ -47,7 +48,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Mystery Game 22"
+        "title": "Mystery Game 22",
+        "trailer": null
       },
       "error": null
     },
@@ -63,7 +65,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Mystery Game 46"
+        "title": "Mystery Game 46",
+        "trailer": null
       },
       "error": null
     },
@@ -93,7 +96,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Phare"
+        "title": "Le Phare",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -113,7 +120,11 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Memento Quest"
+        "title": "Memento Quest",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -129,7 +140,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Turbo Taupe"
+        "title": "Turbo Taupe",
+        "trailer": null
       },
       "error": null
     }
@@ -300,7 +312,8 @@
       "notify_acquired": true,
       "notify_action": true,
       "onboarding_done": true,
-      "open_in": "client"
+      "open_in": "client",
+      "search_updates": true
     },
     "upcoming": [
       {
@@ -335,6 +348,11 @@
         "store": "epic",
         "title": "Mystery Game 46"
       }
-    ]
+    ],
+    "update": {
+      "available": null,
+      "current": "1.0.0",
+      "stage": "idle"
+    }
   }
 }

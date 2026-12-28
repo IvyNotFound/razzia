@@ -5,7 +5,7 @@ import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
 import { clearFilter, filters } from "../src/lib/filter";
 import { ROUTES } from "../src/router";
 import { setLanguage } from "../src/i18n";
-import { connect } from "../src/store";
+import { app, connect } from "../src/store";
 
 let stop = (): void => {};
 const warnings: unknown[] = [];
@@ -82,10 +82,10 @@ test("un clic sur une notification change d'écran", async () => {
 
 test("chargement, puis erreur au démarrage avec nouvel essai", async () => {
   await open("active", { load: "wait" });
-  expect(text()).toContain("Ouverture de razzia");
+  expect(text()).toContain("Ouverture de Razzia");
   stop();
   const api = await open("active", { load: "storage" });
-  expect(text()).toContain("Les données de razzia sont illisibles");
+  expect(text()).toContain("Les données de Razzia sont illisibles");
   api.getSnapshot = async () => api.snapshot();
   await press("Réessayer");
   expect(text()).toContain("Tout est à jour");
@@ -96,7 +96,7 @@ test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
   expect(all("#todo")[0]!.textContent).toBe("Epic demande une vérification anti-robot");
   await press("Ouvrir Epic");
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
-  expect(text()).toContain("5 jeux attendent");
+  expect(text()).toContain("6 jeux attendent");
   expect(all("#todo")[0]!.textContent).toBe("À récupérer dans Steam");
   expect(document.activeElement?.textContent).toContain("Ouvrir dans Steam");
 });
@@ -109,7 +109,7 @@ test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () 
   expect(text()).not.toContain("Se reconnecter");
   api.openOffer = async () => {};
   await press("Ouvrir Steam");
-  expect(text()).toContain("razzia ne voit pas votre bibliothèque Steam");
+  expect(text()).toContain("Razzia ne voit pas votre bibliothèque Steam");
 });
 
 test("compte absent : le jeu menacé passe en action, pas en « à jour »", async () => {
@@ -143,10 +143,10 @@ test("offre terminée ou abonnement : pas de fausse échéance", async () => {
   expect(text()).not.toMatch(/[Ee]ncore terminé/);
 });
 
-test("« Je l'ai ajouté » : seulement là où razzia ne voit pas le jeu", async () => {
+test("« Je l'ai ajouté » : seulement là où Razzia ne voit pas le jeu", async () => {
   const shown = () => all("button").filter((b) => b.textContent!.includes("Je l’ai ajouté")).length;
   await open("action_required");
-  expect(shown()).toBe(1); // Steam ; ni Epic ni GOG, connectés en automatique
+  expect(shown()).toBe(2); // les deux de Steam ; ni Epic ni GOG, connectés en automatique
   stop();
   await open("active");
   expect(shown()).toBe(0);
@@ -229,7 +229,7 @@ test("À propos : lien actif vers GamerPower", async () => {
 test("tutoriel : sept étapes, rien ne s'ouvre sans clic", async () => {
   const api = await open("onboarding");
   const steps: [string, string, string][] = [
-    ["1 sur 7", "moi c’est razzia", "Commencer"],
+    ["1 sur 7", "moi c’est Razzia", "Commencer"],
     ["2 sur 7", "aucun moyen de paiement", "Continuer"],
     ["3 sur 7", "vous désabonne aussitôt", "Plus tard"],
     ["4 sur 7", "droit de rétractation", "Plus tard"],
@@ -300,7 +300,7 @@ test("tutoriel : les choix de démarrage sont enregistrés aussitôt", async () 
   expect(api.snapshot().settings).toMatchObject({ autostart: false, onboarding_done: false });
 });
 
-test("Epic : ce que razzia déclare est dit à côté du choix du mode", async () => {
+test("Epic : ce que Razzia déclare est dit à côté du choix du mode", async () => {
   const said = "plus de 18 ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation";
   const notify = () => all('input[name="mode-epic"][value="notify"]')[0]!;
   localStorage.setItem("razzia.tutoriel", "3");
@@ -376,10 +376,65 @@ test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
   expect(api.calls).toEqual([]);
 });
 
-test("Steam prévient seulement : ni connexion ni session à surveiller", async () => {
+test("Steam prévient seulement : pas de session à surveiller, mais un bouton pour se connecter", async () => {
   await open("active", { account: { steam: "expired" } }, "comptes");
-  expect(all(".accounts li")[2]!.querySelectorAll("button")).toHaveLength(0);
+  const row = all('[data-store="steam"]')[0]!;
+  expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Se connecter : Steam"]);
+  expect(row.textContent).toContain("Connectez-vous si vous préférez l’ajout automatique");
   expect(text()).not.toContain("Steam à reconnecter");
+});
+
+test("Comptes, Steam : l'accord active et connecte ; rien avant, retour en arrière sinon", async () => {
+  const note = () => all("nav a")[2]!.textContent;
+  for (const mode of ["notify", "off"] as const) {
+    const api = await open("active", { mode: { steam: mode }, account: { steam: "disconnected" } }, "comptes");
+    expect(note()).toContain("2 connectés");
+    await press("Se connecter : Steam");
+    expect(text()).toContain("Votre compte pourrait être restreint");
+    expect(api.calls).toEqual([]);
+    expect(document.activeElement?.textContent).toBe("Annuler");
+    await press("Annuler");
+    expect(document.activeElement?.textContent).toContain("Se connecter : Steam");
+    expect(api.calls).toEqual([]);
+
+    await press("Se connecter : Steam");
+    const login = api.login;
+    api.login = async () => {
+      throw "closed_by_user";
+    };
+    await press("Activer et se connecter");
+    await settle();
+    expect(api.snapshot().settings.modes.steam).toBe("notify");
+    expect(text()).toContain("Steam n’est pas connecté : il reste en « Notification seule ».");
+    expect(all('[role="alert"]')).toHaveLength(0);
+
+    api.login = login;
+    await press("Se connecter : Steam");
+    await press("Activer et se connecter");
+    await settle();
+    expect(api.snapshot().settings.modes.steam).toBe("auto");
+    expect(note()).toContain("3 connectés");
+
+    await press("Se déconnecter : Steam");
+    expect(all("dialog")[0]!.textContent!.replace(/\s/g, " ")).toContain("Steam repassera en « Notification seule ».");
+    await press("Effacer et se déconnecter");
+    await settle();
+    expect(api.snapshot().settings.modes.steam).toBe("notify");
+    expect(note()).toContain("2 connectés");
+    stop();
+  }
+});
+
+test("Comptes, Steam : un échec garde son explication après le retour en arrière", async () => {
+  const api = await open("active", { account: { steam: "disconnected" } }, "comptes");
+  api.login = async () => {
+    throw "login_refused";
+  };
+  await press("Se connecter : Steam");
+  await press("Activer et se connecter");
+  await settle();
+  expect(api.snapshot().settings.modes.steam).toBe("notify");
+  expect(all('[role="alert"]')[0]!.textContent).toContain("La connexion a été refusée");
 });
 
 test("Steam automatique : l'avertissement d'abord, rien d'enregistré sans accord", async () => {
@@ -396,7 +451,7 @@ test("Steam automatique : l'avertissement d'abord, rien d'enregistré sans accor
   await settle();
   await press("Activer malgré tout");
   expect(api.snapshot().settings.modes.steam).toBe("auto");
-  expect(text()).toContain("razzia les ajoute aussi");
+  expect(text()).toContain("Razzia les ajoute aussi");
   // Accepté : le rappel reste écrit, et Steam se connecte comme les autres.
   expect(text()).toContain("Votre compte pourrait être restreint");
   await go("comptes");
@@ -448,7 +503,7 @@ test("simulation : annoncée partout", async () => {
 
 test("historique : vide, en erreur, puis relu après un ajout", async () => {
   await open("empty", {}, "historique");
-  expect(text()).toContain("Aucun jeu récupéré");
+  expect(text()).toContain("Rien de récupéré");
   stop();
   await open("active", { history: "storage" }, "historique");
   expect(text()).toContain("L’historique ne s’affiche pas");
@@ -543,7 +598,7 @@ test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async 
   expect(all(".bar")[0]!.className).toContain("asleep");
 });
 
-test("décor : un lieu par écran, et l'état de razzia passe avant la pose du lieu", async () => {
+test("décor : un lieu par écran, et l'état de Razzia passe avant la pose du lieu", async () => {
   const seen = async (state: string, options: Options = {}) => {
     const found: string[] = [];
     await open(state, options);
@@ -586,7 +641,7 @@ test("fiche : la carte l'ouvre, Échap et le bouton ramènent à la liste", asyn
   expect(api.calls).toEqual([]);
 });
 
-test("fiche : ce que razzia sait s'affiche avant la réponse, puis chaque manque se dit", async () => {
+test("fiche : ce que Razzia sait s'affiche avant la réponse, puis chaque manque se dit", async () => {
   const cases: [Options, string][] = [
     [{ sheet: "wait" }, "Chargement de la fiche"],
     [{ sheet: "empty" }, "La boutique n’en dit pas plus"],
@@ -649,7 +704,7 @@ test("fiche : captures avant le texte, et rien de réservé quand il n'y en a pa
   expect(all(".story li")[0]!.textContent).toMatch(/^Des énigmes/);
   await go("accueil");
   stop();
-  await open("active", { sheet: "no_shots" });
+  await open("active", { sheet: "no_shots", trailer: null });
   await go("jeu/gog%3Amemento-quest");
   await settle();
   expect(all(".split-view, .shots")).toHaveLength(0);
@@ -695,10 +750,10 @@ test("filtre sans résultat : c'est dit, avec un seul raton", async () => {
   await open("active", { games: 12 }, "historique");
   filters.historique.genres.push("fighting");
   await settle();
-  expect(text()).toContain("Aucun jeu avec ces filtres");
+  expect(text()).toContain("Rien avec ces filtres");
   expect(all("img.mascot").map((m) => m.className)).toEqual([expect.stringContaining("perdu")]);
   await press("Tout afficher");
-  expect(text()).not.toContain("Aucun jeu avec ces filtres");
+  expect(text()).not.toContain("Rien avec ces filtres");
 });
 
 test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché", async () => {
@@ -708,7 +763,7 @@ test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché",
   expect(all(".failed li")).toHaveLength(5);
   stop();
   await open("action_required");
-  expect(all(".focus, .rows li").length).toBe(6);
+  expect(all(".focus, .rows li").length).toBe(7);
   stop();
   await open("crowded");
   expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["gog"]));
@@ -743,7 +798,7 @@ test("fiche : le bouton dit où le jeu s'ouvrira vraiment", async () => {
   expect(await label("active", "epic:les-jardins-de-brume")).toBe("Ouvrir dans Epic");
   expect(await label("active", "epic:les-jardins-de-brume", { web: true })).toBe("Ouvrir sur Epic");
   expect(await label("active", "epic:les-jardins-de-brume", { clients: [] })).toBe("Ouvrir sur Epic");
-  // Un jeu que razzia doit encore ajouter ou finir reste dans sa fenêtre.
+  // Un jeu que Razzia doit encore ajouter ou finir reste dans sa fenêtre.
   expect(await label("active", "gog:memento-quest", { clients: ["gog"] })).toBe("Ouvrir sur GOG");
   expect(await label("action_required", "epic:les-jardins-de-brume")).toBe("Ouvrir Epic");
 });
@@ -817,14 +872,14 @@ test("fiche : « Réessayer » garde le clavier dans la fiche, historique en err
   const api = await open("active", { sheet: "internal" });
   await go("jeu/gog%3Amemento-quest");
   await settle();
-  api.getDetails = async (id) => ({ id, title: "", description: "Voilà.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [] });
+  api.getDetails = async (id) => ({ id, title: "", description: "Voilà.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [], trailer: null });
   await press("Réessayer");
   await vi.waitFor(() => expect(document.activeElement?.closest(".sheet")).toBeTruthy());
   await go("accueil");
   stop();
   await open("active", { history: "storage" });
   await go("jeu/epic%3Arien");
-  expect(text()).toContain("Les données de razzia sont illisibles");
+  expect(text()).toContain("Les données de Razzia sont illisibles");
   expect(all(".sheet button").map((b) => b.textContent!.trim())).toContain("Réessayer");
   await go("accueil");
 });
@@ -850,7 +905,235 @@ test("mentions : une par boutique, hors d'« À propos »", async () => {
   const rights = all("footer p").map((p) => p.textContent!);
   expect(rights).toHaveLength(4);
   for (const [i, owner] of ["Epic Games, Inc.", "GOG sp. z o.o.", "Valve Corporation"].entries()) expect(rights[i]).toContain(owner);
-  expect(rights[3]).toContain("razzia n’est affilié à aucune d’elles");
+  expect(rights[3]).toContain("Razzia n’est affilié à aucune d’elles");
   expect(all(".end section")[0]!.textContent).not.toMatch(/Valve|affilié/);
   expect(text()).not.toMatch(/humble/i);
+});
+
+test("À propos : le projet et le signalement s'ouvrent par une adresse que l'interface ne connaît pas", async () => {
+  const api = await open("active", {}, "reglages");
+  await press("Projet sur GitHub");
+  await press("Signaler un bug");
+  expect(api.calls).toEqual(["open_link project", "open_link bug"]);
+  expect(text()).toContain("Le signalement est public et demande un compte GitHub.");
+  expect(all('[href*="github"]')).toHaveLength(0);
+});
+
+test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue", async () => {
+  const words = "environ 3 Mo de mémoire et presque pas de processeur";
+  await open("active", {}, "reglages");
+  expect(text()).toContain(words);
+  stop();
+  localStorage.setItem("razzia.tutoriel", "5");
+  await open("onboarding");
+  expect(text()).toContain(words);
+  stop();
+  await setLanguage("ru");
+  localStorage.clear();
+  await open("active", { language: "ru" }, "reglages");
+  expect(text()).toMatch(/3 МБ/);
+});
+
+test("À propos : la version du programme, ou rien si elle est inconnue", async () => {
+  const api = await open("active", {}, "reglages");
+  expect(all(".version")[0]!.textContent).toBe("Razzia 1.0.0");
+  stop();
+  api.getVersion = async () => { throw "internal"; };
+  stop = connect(api);
+  await settle();
+  expect(app.version).toBe("");
+  expect(app.problem).toBeNull();
+});
+
+const notice = () => all(".side .update")[0]!;
+
+test("mise à jour : visible depuis chaque écran, refus expliqué", async () => {
+  const api = await open("update");
+  for (const name of [...ROUTES.map((r) => r.name), "jeu/gog:memento-quest"]) {
+    await go(name);
+    expect(notice().textContent).toContain("Razzia 1.1.0 est disponible");
+  }
+  notice().querySelector("button")!.click();
+  await settle();
+  expect(api.calls).toEqual(["install_update"]);
+  // Sur une fiche ouverte aussi.
+  expect(all('main:not([style*="none"]) [role="alert"]')[0]!.textContent).toContain("La mise à jour a été refusée");
+  expect(notice().querySelector("button")!.getAttribute("aria-disabled")).toBe("false");
+  stop();
+  await open("update", { fail: "claim_pending" });
+  notice().querySelector("button")!.click();
+  await settle();
+  expect(text()).toContain("Un ajout n’est pas encore confirmé");
+});
+
+test("mise à jour : elle attend la fin d'un ajout, et n'est pas lancée deux fois", async () => {
+  for (const options of [{ account: { epic: "busy" } }, { update: { stage: "searching" } }] as Options[]) {
+    const api = await open("update", options);
+    expect(notice().textContent).toContain("Possible dès la fin de l’opération en cours");
+    notice().querySelector("button")!.click();
+    expect(api.calls).toEqual([]);
+    stop();
+  }
+  await open("claiming", { update: { available: "1.1.0" } });
+  expect(notice().textContent).toContain("Possible dès la fin");
+  stop();
+  const api = await open("update", { delay: 30 });
+  notice().querySelector("button")!.focus();
+  notice().querySelector("button")!.click();
+  await settle();
+  expect(notice().textContent).toContain("Téléchargement de Razzia 1.1.0");
+  expect(button("Contrôler").getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement?.textContent).toContain("Mettre à jour");
+  notice().querySelector("button")!.click();
+  expect(api.calls).toEqual(["install_update"]);
+  await new Promise((done) => setTimeout(done, 40));
+  stop();
+  await open("update", { update: { stage: "installing" } });
+  expect(notice().textContent).toContain("Installation, Razzia va redémarrer");
+});
+
+test("À propos : rechercher une mise à jour, ou couper la recherche", async () => {
+  const api = await open("active", { latest: true }, "reglages");
+  expect(notice().textContent!.trim()).toBe("");
+  await press("Rechercher une mise à jour");
+  expect(text()).toContain("Razzia est à jour");
+  all("#updates")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings.search_updates).toBe(false);
+  stop();
+  await open("active", {}, "reglages");
+  await press("Rechercher une mise à jour");
+  expect(notice().textContent).toContain("Razzia 1.1.0 est disponible");
+  expect(all("main .update button")).toHaveLength(1);
+});
+
+test("mise à jour impossible : tout est masqué, sauf la version", async () => {
+  await open("active", { update: null }, "reglages");
+  expect(all(".update, .updates")).toHaveLength(0);
+  expect(text()).not.toContain("mise à jour");
+  expect(text()).toContain("Razzia 1.0.0");
+});
+
+test("un DLC n'est jamais appelé « jeu »", async () => {
+  await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } });
+  const title = () => all(".lead-title")[0]!.textContent!.replace(/\s/g, " ");
+  expect(title()).toBe("À vous d’ajouter : 1 DLC");
+  stop();
+  await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } }, "historique");
+  expect(all("main header p")[0]!.textContent).toMatch(/^\d+ jeux( et \d+ DLC)?$|^\d+ jeux récupérés$/);
+});
+
+test("base illisible : une mise à jour reste possible, sur toutes les adresses", async () => {
+  for (const route of ["accueil", "reglages"]) {
+    const api = await open("update", { load: "storage", delay: 20 }, route);
+    await new Promise((done) => setTimeout(done, 40));
+    expect(text()).toContain("Les données de Razzia sont illisibles");
+    expect(text()).toContain("Razzia 1.1.0 est disponible");
+    expect(text()).not.toMatch(/supprimer|effacer/i);
+    await press("Mettre à jour");
+    expect(text()).toContain("Téléchargement de Razzia 1.1.0");
+    await new Promise((done) => setTimeout(done, 40));
+    expect(text()).toContain("La mise à jour a été refusée");
+    expect(api.calls).toEqual(["search_update", "install_update"]);
+    stop();
+  }
+});
+
+test("base illisible : à jour, sans mise à jour possible, ou hors ligne", async () => {
+  for (const options of [{ latest: true }, { update: null }] as Options[]) {
+    await open("update", { load: "storage", ...options });
+    expect(all("button").map((b) => b.textContent!.trim()).filter((label) => /jour|Réessayer/.test(label))).toEqual(["Réessayer"]);
+    expect(app.problem).toBeNull();
+    stop();
+  }
+  const api = await open("offline", { load: "storage" });
+  expect(text()).toContain("Pas de connexion à internet.");
+  api.searchUpdate = async () => "1.1.0";
+  await press("Rechercher une mise à jour");
+  expect(text()).toContain("Razzia 1.1.0 est disponible");
+});
+
+test("base illisible : une recherche déjà en cours est attendue", async () => {
+  const api = fakeApi("update", { load: "storage" });
+  let turn = 0;
+  api.searchUpdate = async () => {
+    if (turn++ === 0) throw "busy";
+    return "1.1.0";
+  };
+  await open("update");
+  stop();
+  vi.useFakeTimers();
+  stop = connect(api);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(app.rescue).toBeNull();
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(app.rescue).toEqual({ version: "1.1.0" });
+  vi.useRealTimers();
+});
+
+const STEAM = "jeu/steam:turbo-taupe";
+const GOG = "jeu/gog:memento-quest";
+const film = () => all(".film .film, li.film > div")[0]!;
+
+test("bande-annonce : à la première place, et rien n'est chargé avant le clic", async () => {
+  await open("active", {}, STEAM);
+  expect(all(".shots li")[0]!.classList.contains("film")).toBe(true);
+  expect(all("video, iframe")).toHaveLength(0);
+  expect(text()).not.toContain("Vidéo YouTube");
+  await press("Lire la bande-annonce");
+  const video = document.querySelector("video")!;
+  expect(video.getAttribute("src")).toBe("/fictif/bande-annonce.m3u8");
+  expect(video.controls).toBe(true);
+  expect(video.getAttribute("preload")).toBe("none");
+  // Choisir une capture arrête la vidéo.
+  all(".shots li:nth-child(2) button")[0]!.click();
+  await settle();
+  expect(all("video")).toHaveLength(0);
+  stop();
+  await open("active", {}, "jeu/epic:les-jardins-de-brume");
+  expect(all(".film")).toHaveLength(0);
+});
+
+test("bande-annonce : vidéo impossible à lire, puis nouvel essai", async () => {
+  await open("active", {}, STEAM);
+  await press("Lire la bande-annonce");
+  document.querySelector("video")!.dispatchEvent(new Event("error"));
+  await settle();
+  expect(all("video")).toHaveLength(0);
+  expect(film().textContent).toContain("La vidéo ne peut pas être lue ici.");
+  expect(document.activeElement?.textContent).toContain("Lire la bande-annonce");
+  await press("Lire la bande-annonce");
+  expect(film().textContent).not.toContain("ne peut pas");
+  await go("accueil");
+  expect(all("video")).toHaveLength(0);
+});
+
+test("bande-annonce YouTube : domaine sans cookie, page enfermée, fin et erreur entendues", async () => {
+  await open("active", {}, GOG);
+  expect(film().textContent).toContain("Vidéo YouTube");
+  expect(document.body.innerHTML).not.toMatch(/youtube\.com|youtube-nocookie|ytimg/);
+  const say = async (data: object, origin = "https://www.youtube-nocookie.com") => {
+    const source = document.querySelector("iframe")!.contentWindow;
+    dispatchEvent(Object.assign(new Event("message"), { origin, source, data: JSON.stringify(data) }));
+    await settle();
+  };
+  for (const [message, words] of [[{ event: "onStateChange", info: 0 }, ""], [{ event: "onError", info: 153 }, "La vidéo ne peut pas être lue ici."]] as const) {
+    await press("Lire la bande-annonce");
+    const frame = document.querySelector("iframe")!;
+    expect(frame.getAttribute("src")).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/fictif-0000\?/);
+    expect(frame.getAttribute("sandbox")).not.toMatch(/popups|top-navigation|forms/);
+    await say(message, "https://exemple.com");
+    expect(all("iframe")).toHaveLength(1);
+    await say(message);
+    expect(all("iframe")).toHaveLength(0);
+    expect(all(".failed")[0]!.textContent).toBe(words);
+  }
+});
+
+test("bande-annonce : un identifiant douteux n'est jamais ouvert", async () => {
+  for (const video_id of ["../../evil", "abc", "abcdefghijk?x"]) {
+    await open("active", { trailer: { kind: "youtube", video_id } }, GOG);
+    expect(all(".film")).toHaveLength(0);
+    stop();
+  }
 });

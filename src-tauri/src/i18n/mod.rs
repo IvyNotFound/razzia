@@ -3,6 +3,7 @@
 mod texts;
 
 use crate::win32;
+use razzia_contracts::offer::OfferKind;
 use std::sync::{
     OnceLock,
     atomic::{AtomicUsize, Ordering},
@@ -23,11 +24,9 @@ pub struct Texts {
     pub and: &'static str,
     /// Suite d'une liste de jeux trop longue.
     pub others: &'static [&'static str],
-    pub added_one: &'static str,
-    pub added: &'static [&'static str],
-    /// `{store}` est le nom de la boutique.
-    pub free_one: &'static str,
-    pub free: &'static [&'static str],
+    pub added: Titles,
+    /// Au singulier, `{store}` est le nom de la boutique.
+    pub free: Titles,
     pub action_one: &'static str,
     pub actions: &'static [&'static str],
     pub up_to_date: &'static str,
@@ -41,7 +40,19 @@ pub struct Texts {
     pub two_factor: [&'static str; 2],
     pub accept_terms: [&'static str; 2],
     pub check_possession: [&'static str; 2],
+    pub store_refused: [&'static str; 2],
     pub marketing: [&'static str; 2],
+    /// `{version}` est la nouvelle version de razzia.
+    pub update: [&'static str; 2],
+}
+
+/// Titre d'une notification, selon ce qu'elle annonce. `mixed` : jeux et DLC ensemble.
+pub struct Titles {
+    pub game: &'static str,
+    pub games: &'static [&'static str],
+    pub dlc: &'static str,
+    pub dlcs: &'static [&'static str],
+    pub mixed: &'static [&'static str],
 }
 
 macro_rules! languages {
@@ -166,7 +177,18 @@ impl Lang {
         }
     }
 
-    /// « razzia : à jour ».
+    /// Titre qui nomme ce que contient `kinds`.
+    pub fn title(self, t: &Titles, kinds: &[OfferKind]) -> String {
+        let dlcs = kinds.iter().filter(|k| **k == OfferKind::Dlc).count();
+        match (kinds.len() - dlcs, dlcs) {
+            (games, 0) => self.count(games, t.game, t.games),
+            (0, dlcs) => self.count(dlcs, t.dlc, t.dlcs),
+            // Deux au moins : la phrase au singulier ne sert pas.
+            (games, dlcs) => self.count(games + dlcs, t.game, t.mixed),
+        }
+    }
+
+    /// « Razzia : à jour ».
     pub fn label(self, name: &str, what: &str) -> String {
         self.line(format!("{name}{}{what}", self.texts().colon))
     }
@@ -279,7 +301,7 @@ mod tests {
         for lang in Lang::ALL {
             let used: BTreeSet<usize> = (2..=200).map(|n| lang.form(n)).collect();
             let t = lang.texts();
-            for forms in [t.others, t.added, t.free, t.actions] {
+            for forms in plurals(t) {
                 let all: BTreeSet<usize> = (0..forms.len()).collect();
                 assert_eq!(all, used, "{} : {forms:?}", lang.tag());
                 for n in 2..=200 {
@@ -291,7 +313,15 @@ mod tests {
                     );
                 }
             }
-            assert_eq!(t.free_one.matches("{store}").count(), 1, "{}", lang.tag());
+            for one in [t.free.game, t.free.dlc] {
+                assert_eq!(one.matches("{store}").count(), 1, "{}", lang.tag());
+            }
+            assert_eq!(
+                t.update[0].matches("{version}").count(),
+                1,
+                "{}",
+                lang.tag()
+            );
         }
     }
 
@@ -325,6 +355,50 @@ mod tests {
         }
     }
 
+    fn plurals(t: &Texts) -> [&'static [&'static str]; 8] {
+        let (added, free) = (&t.added, &t.free);
+        [
+            t.others,
+            t.actions,
+            added.games,
+            added.dlcs,
+            added.mixed,
+            free.games,
+            free.dlcs,
+            free.mixed,
+        ]
+    }
+
+    /// « DLC » se dit dans toutes ces langues ; un mélange ne parle ni de jeu ni de DLC.
+    #[test]
+    fn a_dlc_is_never_called_a_game() {
+        use OfferKind::{Dlc, Game};
+        for lang in Lang::ALL {
+            for t in [&lang.texts().added, &lang.texts().free] {
+                assert!(lang.title(t, &[Dlc]).contains("DLC"), "{}", lang.tag());
+                assert!(lang.title(t, &[Dlc, Dlc]).contains("DLC"), "{}", lang.tag());
+                assert!(!lang.title(t, &[Game]).contains("DLC"), "{}", lang.tag());
+                let mixed = lang.title(t, &[Game, Dlc, Dlc]);
+                assert!(mixed.contains('3') && !mixed.contains("DLC"), "{mixed}");
+                assert_ne!(mixed, lang.title(t, &[Game; 3]), "{}", lang.tag());
+            }
+        }
+        let title = |lang: Lang, kinds: &[OfferKind]| lang.title(&lang.texts().added, kinds);
+        assert_eq!(title(Lang::Fr, &[Dlc]), "DLC ajouté à votre compte");
+        assert_eq!(
+            title(Lang::Fr, &[Game, Dlc]),
+            "2 contenus ajoutés à votre compte"
+        );
+        assert_eq!(
+            title(Lang::Pl, &[Dlc; 5]),
+            "5 DLC dodanych do Twojego konta"
+        );
+        assert_eq!(
+            title(Lang::Ru, &[Dlc, Game]),
+            "2 позиции добавлены в ваш аккаунт"
+        );
+    }
+
     fn all(t: &Texts) -> Vec<&'static str> {
         let mut all = vec![
             t.open,
@@ -332,8 +406,10 @@ mod tests {
             t.pause,
             t.resume,
             t.quit,
-            t.added_one,
-            t.free_one,
+            t.added.game,
+            t.added.dlc,
+            t.free.game,
+            t.free.dlc,
             t.action_one,
             t.up_to_date,
             t.checking,
@@ -347,11 +423,13 @@ mod tests {
             t.two_factor,
             t.accept_terms,
             t.check_possession,
+            t.store_refused,
             t.marketing,
+            t.update,
         ] {
             all.extend(pair);
         }
-        for forms in [t.others, t.added, t.free, t.actions] {
+        for forms in plurals(t) {
             all.extend(forms);
         }
         all

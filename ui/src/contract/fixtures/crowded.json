@@ -31,7 +31,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 3"
+        "title": "Jeu 3",
+        "trailer": null
       },
       "error": null
     },
@@ -61,7 +62,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 6"
+        "title": "Jeu 6",
+        "trailer": null
       },
       "error": null
     },
@@ -91,7 +93,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 9"
+        "title": "Jeu 9",
+        "trailer": null
       },
       "error": null
     },
@@ -121,7 +124,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 0"
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 0",
+        "trailer": null
       },
       "error": null
     },
@@ -151,7 +155,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 12"
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 12",
+        "trailer": null
       },
       "error": null
     },
@@ -181,7 +186,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Jardins de Brume"
+        "title": "Les Jardins de Brume",
+        "trailer": null
       },
       "error": null
     },
@@ -197,7 +203,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Mystery Game 24"
+        "title": "Mystery Game 24",
+        "trailer": null
       },
       "error": null
     },
@@ -213,7 +220,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Mystery Game 48"
+        "title": "Mystery Game 48",
+        "trailer": null
       },
       "error": null
     },
@@ -229,7 +237,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Mystery Game 72"
+        "title": "Mystery Game 72",
+        "trailer": null
       },
       "error": null
     },
@@ -245,7 +254,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Mystery Game 96"
+        "title": "Mystery Game 96",
+        "trailer": null
       },
       "error": null
     },
@@ -275,7 +285,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 1"
+        "title": "Jeu 1",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -305,7 +319,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 10"
+        "title": "Jeu 10",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -335,7 +353,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 13"
+        "title": "Jeu 13",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -365,7 +387,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 7"
+        "title": "Jeu 7",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -395,7 +421,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Phare"
+        "title": "Le Phare",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -425,7 +455,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 4"
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 4",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -455,7 +489,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 11"
+        "title": "Jeu 11",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -485,7 +524,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 2"
+        "title": "Jeu 2",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -515,7 +559,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Jeu 5"
+        "title": "Jeu 5",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -545,7 +594,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 8"
+        "title": "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire 8",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     }
@@ -962,7 +1016,8 @@
       "notify_acquired": true,
       "notify_action": true,
       "onboarding_done": true,
-      "open_in": "client"
+      "open_in": "client",
+      "search_updates": true
     },
     "upcoming": [
       {
@@ -1029,6 +1084,11 @@
         "store": "epic",
         "title": "Mystery Game 96"
       }
-    ]
+    ],
+    "update": {
+      "available": null,
+      "current": "1.0.0",
+      "stage": "idle"
+    }
   }
 }

@@ -3,7 +3,7 @@
 # d'essai à une seule offre ; hors de ce fichier, de policy.rs et de la documentation, ce nom est
 # interdit dans le dépôt.
 #
-#   -Sources              aucun fichier suivi ne nomme la variable, aucun workflow ne lit de secret
+#   -Sources              ni variable d'essai, ni secret lu par un workflow, ni clé privée de signature
 #   -Variable [-Essai]    la variable n'est définie que si l'essai est demandé
 #   -Journal <fichier>    le programme qui a écrit ce journal est bien la version livrée
 #   -Base <fichier>       le moteur qui a écrit cette base n'a vu aucun compte et n'a rien tenté
@@ -19,7 +19,12 @@ if ($Sources) {
   $trouves = @(git -C $Depot grep -I -i -l -E 'secrets *(\.|\[)|secrets: *inherit' -- '.github/')
   if ($LASTEXITCODE -gt 1) { throw 'recherche impossible dans les workflows' }
   if ($trouves) { throw "secret lu par : $($trouves -join ', ')" }
-  Write-Output "ok : aucun fichier du dépôt ne nomme la variable d'essai, aucun workflow ne lit de secret"
+  # Clé privée de signature, dans les fichiers suivis ou dans tout l'historique. Le motif est coupé en
+  # deux pour ne pas se trouver lui-même.
+  $motif = 'dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWdu' + 'IGVuY3J5cHRlZCBzZWNyZXQga2V5'
+  $trouves = @(git -C $Depot grep -I -l $motif) + @(git -C $Depot log --all --format=%h "-S$motif")
+  if ($trouves) { throw "clé privée de signature dans le dépôt : $($trouves -join ', ')" }
+  Write-Output "ok : aucun fichier du dépôt ne nomme la variable d'essai, aucun workflow ne lit de secret, aucune clé privée"
 }
 
 if ($Variable) {
@@ -84,6 +89,17 @@ if ($Preuves) {
     New-Item "$depot/.github/workflows/ci.yml" -ItemType File -Force -Value 'compte: ${{ secrets.COMPTE }}' | Out-Null
     git -C $depot add -A
     Test-Refus 'workflow qui lit un secret' 'secret lu' { & $garde -Sources -Depot $depot }
+
+    git -C $depot rm -q -f .github/workflows/ci.yml
+
+    # Clé jetable, sans mot de passe, oubliée puis retirée : l'historique la garde.
+    node "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js" signer generate --ci -w "$depot/docs/note.txt" *> $null
+    git -C $depot add -A
+    Test-Refus 'clé privée suivie' 'clé privée' { & $garde -Sources -Depot $depot }
+    git -C $depot -c user.name=x -c user.email=x@example.test commit -q -m essai
+    git -C $depot rm -q -f docs/note.txt
+    git -C $depot -c user.name=x -c user.email=x@example.test commit -q -m retrait
+    Test-Refus 'clé privée dans l''historique' 'clé privée' { & $garde -Sources -Depot $depot }
 
     # 2. Construction de l'installateur.
     Test-Refus "-Essai sans variable" '-Essai demande' { & "$PSScriptRoot/installateur.ps1" -Essai }

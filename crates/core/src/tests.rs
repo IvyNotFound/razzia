@@ -7,5 +7,7 @@ mod crash;
 mod cycle;
 mod details;
 mod dlc;
+mod rescue;
 mod retry;
 mod system;
+mod update;
