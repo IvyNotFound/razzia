@@ -1204,6 +1204,11 @@ test("masquer : refusé, rien ne part ; un jeu qui attend une connexion ne se ma
   expect(text()).toContain("Une opération est déjà en cours");
   expect(all(".hidden-note button")).toHaveLength(0);
   stop();
+  // Un abonnement à retirer non plus : le jeu est déjà là.
+  await open("action_required");
+  const reminder = all(".home [data-game]").find((card) => card.textContent!.includes("vous a abonné"))!;
+  expect(reminder.textContent).not.toContain(HIDE);
+  stop();
   await open("active", { waiting: "epic", account: { epic: "disconnected" } });
   expect(all(".focus")).toHaveLength(1);
   expect(all("button").some((b) => b.textContent!.includes(HIDE))).toBe(false);
