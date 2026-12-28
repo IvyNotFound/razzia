@@ -72,6 +72,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarra
 | 2026-12-28 | Steam : ajout automatique voulu par l'utilisateur, informé de la section 4.C. « Me prévenir » reste le défaut, avertissement à l'activation. Premier ajout réel avec lui, sur un DLC offert jusqu'au 4 janvier 19 h |
 | 2026-12-28 | Option « Inclure les DLC », Steam seulement, désactivée par défaut, proposée dans le tuto et indépendante du mode : signalés avec « Me prévenir », ajoutés avec « Ajouter automatiquement » |
 | 2026-12-28 | Première release publique sur GitHub sans Humble, qui reste sur la branche `humble` |
+| 2026-12-28 | Vérifié par l'utilisateur : « Ouvrir » lance GOG Galaxy sur un jeu possédé (*Memoria*). Restent Epic, Steam et un jeu GOG non possédé |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
