@@ -141,6 +141,10 @@ try {
   $null = Wait-For 'arrêt en fin de session' 8 { $app.HasExited }
   if (-not (Select-String -Path $log -Pattern 'arrêt clean=true' -Encoding utf8 -Quiet)) { $echecs.Add('core non prévenu en fin de session') }
 
+  # Le programme livré ajoute les jeux lui-même : prouver qu'il n'en a pas eu l'occasion ici.
+  & "$PSScriptRoot/garde-essai.ps1" -Base "$data/razzia.db"
+  if (Select-String -Path $log -Pattern 'cadre de la fenêtre' -Encoding utf8 -Quiet) { $echecs.Add('cadre de la fenêtre refusé par Windows') }
+
   if ($Garder) {
     $null = New-Item $Garder -ItemType Directory -Force
     Copy-Item "$data/razzia.db*", "$data/sessions" $Garder -Recurse -ErrorAction SilentlyContinue

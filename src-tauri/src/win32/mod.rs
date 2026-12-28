@@ -10,6 +10,7 @@ pub mod signals;
 use windows::{
     Win32::{
         Foundation::{COLORREF, HWND},
+        Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME},
         Graphics::Dwm::{
             DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWINDOWATTRIBUTE,
             DwmSetWindowAttribute,
@@ -21,7 +22,7 @@ use windows::{
             WindowsAndMessaging::{FindWindowW, SM_CXSMICON, SW_SHOWNORMAL},
         },
     },
-    core::{HSTRING, w},
+    core::{HSTRING, PWSTR, Result, w},
 };
 
 /// Ouvre une adresse dans le navigateur. L'appelant l'a déjà validée.
@@ -45,24 +46,52 @@ const fn color(r: u8, g: u8, b: u8) -> COLORREF {
 }
 
 /// Cadre aux couleurs de l'interface : barre `--side`, liseré et titre `--accent`. Le cadre reste
-/// celui de Windows, avec l'ancrage et les raccourcis. Ignoré avant Windows 11.
-pub fn paint_frame(window: HWND) {
+/// celui de Windows, avec l'ancrage et les raccourcis. Refusé avant Windows 11.
+pub fn paint_frame(window: HWND) -> Result<()> {
     let accent = color(0x62, 0xd2, 0xa8);
     let paint = |attribute: DWMWINDOWATTRIBUTE, value: COLORREF| {
-        // SAFETY: `value` vit pendant l'appel et la taille annoncée est la sienne. Un `hwnd` périmé
-        // rend une erreur.
-        let _ = unsafe {
+        // SAFETY: ces trois attributs attendent un `COLORREF`. `value` vit pendant l'appel, Windows
+        // la copie, et la taille annoncée est la sienne. Un `hwnd` périmé rend une erreur.
+        unsafe {
             DwmSetWindowAttribute(
                 window,
                 attribute,
                 (&raw const value).cast(),
                 size_of::<COLORREF>() as u32,
             )
-        };
+        }
     };
-    paint(DWMWA_CAPTION_COLOR, color(0x16, 0x17, 0x18));
-    paint(DWMWA_BORDER_COLOR, accent);
-    paint(DWMWA_TEXT_COLOR, accent);
+    paint(DWMWA_CAPTION_COLOR, color(0x16, 0x17, 0x18))?;
+    paint(DWMWA_BORDER_COLOR, accent)?;
+    paint(DWMWA_TEXT_COLOR, accent)
+}
+
+/// Langues d'affichage de Windows, préférée d'abord, en étiquettes BCP 47.
+pub fn ui_languages() -> Vec<String> {
+    let (mut count, mut length) = (0, 0);
+    // SAFETY: sans tampon, Windows écrit seulement la taille voulue dans `length`, qui vit
+    // pendant l'appel comme `count`.
+    let sized =
+        unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut length) };
+    if sized.is_err() {
+        return Vec::new();
+    }
+    let mut names = vec![0u16; length as usize];
+    // SAFETY: `names` a `length` éléments, la taille annoncée, et vit pendant l'appel.
+    let read = unsafe {
+        GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            Some(PWSTR(names.as_mut_ptr())),
+            &mut length,
+        )
+    };
+    if read.is_err() {
+        return Vec::new();
+    }
+    // Chaque nom finit par un zéro, la liste par un second.
+    let names = names.split(|c| *c == 0).filter(|name| !name.is_empty());
+    names.map(String::from_utf16_lossy).collect()
 }
 
 /// Relie la fenêtre au raccourci du menu Démarrer posé par l'installateur.

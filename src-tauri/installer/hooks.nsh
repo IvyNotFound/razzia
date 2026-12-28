@@ -2,6 +2,13 @@
 ; La case « supprimer les données » décide du sort des sessions et de la base. Tout le reste part
 ; dans tous les cas.
 
+!include "${TAURIDIR}\installer\messages.nsh"
+
+!macro NSIS_HOOK_POSTINSTALL
+  ; Le désinstallateur parlera la même langue. Sans cette valeur, il la demanderait d'abord.
+  WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
+!macroend
+
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"
@@ -43,11 +50,11 @@
 
     ${If} $R1 != ""
       SetErrorLevel 3
-      DetailPrint "Données non effacées : $R1"
+      DetailPrint "$(razziaNotErased)"
       ${If} $DeleteAppDataCheckboxState = 1
-        MessageBox MB_OK|MB_ICONEXCLAMATION "razzia est désinstallé, mais une partie de vos données n'a pas pu être effacée. Des connexions à vos boutiques peuvent s'y trouver.$\r$\n$\r$\nRedémarrez le PC, puis supprimez ce dossier :$\r$\n$R1" /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(razziaDataLeft)" /SD IDOK
       ${Else}
-        MessageBox MB_OK|MB_ICONEXCLAMATION "razzia est désinstallé, mais des fichiers temporaires n'ont pas pu être effacés.$\r$\n$\r$\nRedémarrez le PC, puis supprimez les dossiers « interface » et « journaux » dans :$\r$\n$R1" /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(razziaFilesLeft)" /SD IDOK
       ${EndIf}
     ${EndIf}
   ${EndIf}

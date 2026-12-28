@@ -92,7 +92,10 @@ fn create(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<
             }
         })
         .build()?;
-    win32::paint_frame(window.hwnd()?);
+    if let Err(error) = win32::paint_frame(window.hwnd()?) {
+        // Le cadre garde alors les couleurs de Windows.
+        tracing::warn!(%error, "cadre de la fenêtre");
+    }
     window.set_focus()
 }
 

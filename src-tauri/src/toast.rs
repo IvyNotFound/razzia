@@ -1,6 +1,11 @@
 //! Notifications Windows : textes, affichage, et page ouverte au clic.
 
-use crate::{events, paths, window::Page};
+use crate::{
+    events,
+    i18n::{self, Lang},
+    paths,
+    window::Page,
+};
 use razzia_contracts::{
     api::Notice,
     offer::{ActionReason, StoreId},
@@ -42,38 +47,21 @@ fn store_name(store: StoreId) -> &'static str {
     }
 }
 
-/// « A », « A et B », « A, B et C », « A, B et 4 autres ».
-fn list(titles: &[impl AsRef<str>]) -> String {
-    let quoted = |t: &[_]| {
-        let t: Vec<String> = t.iter().map(|t: &&str| format!("« {t} »")).collect();
-        t.join(", ")
-    };
-    let titles: Vec<&str> = titles.iter().map(AsRef::as_ref).collect();
-    match titles.as_slice() {
-        [] => String::new(),
-        [one] => quoted(&[*one]),
-        [start @ .., last] if titles.len() <= 3 => format!("{} et « {last} »", quoted(start)),
-        [a, b, rest @ ..] => format!("{} et {} autres", quoted(&[*a, *b]), rest.len()),
-    }
-}
-
-fn describe(notice: &Notice) -> Text {
+fn describe(lang: Lang, notice: &Notice) -> Text {
+    let t = lang.texts();
     match notice {
         Notice::Acquired { titles } => Text {
-            title: match titles.len() {
-                1 => "Jeu ajouté à votre compte".into(),
-                n => format!("{n} jeux ajoutés à votre compte"),
-            },
-            body: list(titles),
+            title: lang.line(lang.count(titles.len(), t.added_one, t.added)),
+            body: lang.list(&titles.iter().map(String::as_str).collect::<Vec<_>>()),
             page: Page::History,
             silent: true,
         },
         Notice::Available { offers } => Text {
-            title: match offers.as_slice() {
-                [(store, _)] => format!("Jeu gratuit sur {}", store_name(*store)),
-                offers => format!("{} jeux gratuits à récupérer", offers.len()),
-            },
-            body: list(&offers.iter().map(|(_, title)| title).collect::<Vec<_>>()),
+            title: lang.line(match offers.as_slice() {
+                [(store, _)] => t.free_one.replace("{store}", store_name(*store)),
+                offers => lang.count(offers.len(), t.free_one, t.free),
+            }),
+            body: lang.list(&offers.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>()),
             page: Page::Home,
             silent: true,
         },
@@ -81,47 +69,28 @@ fn describe(notice: &Notice) -> Text {
             store,
             title,
             reason,
-        } => describe_action(store_name(*store), title.as_deref(), *reason),
+        } => describe_action(lang, store_name(*store), title.as_deref(), *reason),
     }
 }
 
-fn describe_action(store: &str, title: Option<&str>, reason: ActionReason) -> Text {
-    let game = title.map_or_else(|| "le jeu".into(), |t| format!("« {t} »"));
-    let (what, body, page) = match reason {
-        ActionReason::SessionExpired => (
-            "reconnexion nécessaire",
-            "Votre session a expiré. Reconnectez-vous pour continuer.".into(),
-            Page::Accounts,
-        ),
-        ActionReason::Captcha => (
-            "vérification demandée",
-            format!("Ouvrez la page de la boutique pour ajouter {game}."),
-            Page::Home,
-        ),
-        ActionReason::TwoFactor => (
-            "code de sécurité demandé",
-            "Reconnectez-vous et saisissez le code sur la page de la boutique.".into(),
-            Page::Accounts,
-        ),
-        ActionReason::AcceptTerms => (
-            "conditions à lire",
-            format!("La boutique demande votre accord avant d'ajouter {game}."),
-            Page::Home,
-        ),
-        ActionReason::CheckPossession => (
-            "ajout à vérifier",
-            format!("Impossible de confirmer que {game} est sur votre compte."),
-            Page::Home,
-        ),
-        ActionReason::MarketingOptOut => (
-            "abonnement à retirer",
-            format!("Un abonnement publicitaire est resté actif après l'ajout de {game}."),
-            Page::Home,
-        ),
+fn describe_action(lang: Lang, store: &str, title: Option<&str>, reason: ActionReason) -> Text {
+    let t = lang.texts();
+    let ([what, sentence], page) = match reason {
+        ActionReason::SessionExpired => (t.session_expired, Page::Accounts),
+        ActionReason::Captcha => (t.captcha, Page::Home),
+        ActionReason::TwoFactor => (t.two_factor, Page::Accounts),
+        ActionReason::AcceptTerms => (t.accept_terms, Page::Home),
+        ActionReason::CheckPossession => (t.check_possession, Page::Home),
+        ActionReason::MarketingOptOut => (t.marketing, Page::Home),
     };
+    let sentence = lang.line(sentence.into());
     Text {
-        title: format!("{store} : {what}"),
-        body,
+        title: lang.label(store, what),
+        // Le jeu sur sa ligne : dans la phrase, beaucoup de langues devraient le décliner.
+        body: match title {
+            Some(game) => format!("{}\n{sentence}", lang.line(lang.quoted(game))),
+            None => sentence,
+        },
         page,
         silent: false,
     }
@@ -132,7 +101,7 @@ static SHOWN: Mutex<VecDeque<ToastNotification>> = Mutex::new(VecDeque::new());
 const MAX_SHOWN: usize = 20;
 
 pub fn show(notice: &Notice) -> Result<()> {
-    let text = describe(notice);
+    let text = describe(i18n::current(), notice);
     let xml = document(&text)?;
     let toast = ToastNotification::CreateToastNotification(&xml)?;
     let page = text.page;
@@ -181,9 +150,8 @@ mod tests {
     use super::*;
 
     fn acquired(titles: &[&str]) -> Text {
-        describe(&Notice::Acquired {
-            titles: titles.iter().map(|t| t.to_string()).collect(),
-        })
+        let titles = titles.iter().map(|t| t.to_string()).collect();
+        describe(Lang::Fr, &Notice::Acquired { titles })
     }
 
     #[test]
@@ -199,8 +167,55 @@ mod tests {
     }
 
     #[test]
+    fn texts_follow_the_language() {
+        let available = |lang, titles: &[&str]| {
+            let offers = titles.iter().map(|t| (StoreId::Gog, t.to_string()));
+            describe(
+                lang,
+                &Notice::Available {
+                    offers: offers.collect(),
+                },
+            )
+        };
+        assert_eq!(available(Lang::En, &["A"]).title, "Free game on GOG");
+        assert_eq!(
+            available(Lang::Pl, &["A", "B", "C", "D", "E"]).title,
+            "5 darmowych gier do odebrania"
+        );
+        assert_eq!(
+            available(Lang::Ja, &["A", "B", "C", "D"]).body,
+            "「A」、「B」、ほか 2 本"
+        );
+
+        let action =
+            |lang, title| describe_action(lang, "GOG", title, ActionReason::CheckPossession);
+        assert_eq!(action(Lang::Fr, None).title, "GOG : ajout à vérifier");
+        assert_eq!(
+            action(Lang::En, Some("Hades")).body,
+            "“Hades”\nCould not confirm that the game is in your account."
+        );
+        // Le sens de lecture est imposé, le titre latin isolé.
+        let arabic = action(Lang::Ar, Some("Hades"));
+        assert!(arabic.title.starts_with("\u{200f}GOG: "));
+        assert!(
+            arabic
+                .body
+                .starts_with("\u{200f}«\u{2068}Hades\u{2069}»\n\u{200f}")
+        );
+    }
+
+    /// Un titre qui ressemble à un emplacement de texte reste tel quel.
+    #[test]
+    fn a_title_is_never_a_template() {
+        assert_eq!(
+            acquired(&["{n}", "{store}", "C", "D"]).body,
+            "« {n} », « {store} » et 2 autres"
+        );
+    }
+
+    #[test]
     fn a_click_opens_the_page_where_the_user_can_act() {
-        let page = |reason| describe_action("GOG", None, reason).page;
+        let page = |reason| describe_action(Lang::Fr, "GOG", None, reason).page;
         assert_eq!(page(ActionReason::SessionExpired), Page::Accounts);
         assert_eq!(page(ActionReason::TwoFactor), Page::Accounts);
         assert_eq!(page(ActionReason::Captcha), Page::Home);

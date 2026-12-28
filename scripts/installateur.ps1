@@ -23,6 +23,14 @@ try {
   Set-Location "$root/src-tauri"
   node "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js" build --ci -- --locked
   if ($LASTEXITCODE) { throw 'le build a échoué' }
+  # Tauri tait les avertissements de makensis : un texte absent d'une langue s'afficherait vide.
+  # `choowHowToInstall` est un ancien nom que Tauri laisse vide exprès.
+  $nsi = "$root/target/release/nsis/x64"
+  $avis = & (Get-Item "$root/target/.tauri/NSIS-*/makensis.exe").FullName -INPUTCHARSET UTF8 -V2 "$nsi/installer.nsi"
+  if ($LASTEXITCODE) { throw 'makensis a échoué' }
+  Remove-Item "$nsi/nsis-output.exe"
+  $absents = @($avis | Select-String '^\s+6040: (?!LangString "choowHowToInstall")' | ForEach-Object Line)
+  if ($absents) { throw "texte absent de l'installateur : $($absents -join ' ; ')" }
   if ($Essai) {
     # Suffixe final : la CI ne publie que « *-setup.exe ».
     Get-ChildItem "$root/target/release/bundle/nsis/*-setup.exe" | Rename-Item -NewName { "$($_.BaseName)-essai.exe" }

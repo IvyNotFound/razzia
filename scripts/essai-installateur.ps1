@@ -83,6 +83,9 @@ Assert "l'installateur ne demande pas de droits administrateur" ($octets -match 
 Install-Razzia
 Assert 'raccourci du menu Démarrer' ([bool](Get-Raccourcis))
 Assert 'inscrit dans les applications installées' (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\razzia')
+# Sans cette valeur, le désinstallateur demanderait sa langue. Les 32 langues sont vérifiées par `cargo test`.
+$langue = (Get-ItemProperty 'HKCU:\Software\IvyNotFound\razzia').'Installer Language'
+Assert "l'installateur parle la langue de Windows ($((Get-UICulture).Name), $langue)" ($langue -eq '1033' -and (Get-UICulture).TwoLetterISOLanguageName -eq 'en')
 Assert "rien dans le démarrage avant le premier lancement" ($null -eq (Get-Run))
 
 # Données du vrai moteur, tutoriel terminé, boutiques coupées : chaque lancement déclencherait sinon un
