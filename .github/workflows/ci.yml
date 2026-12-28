@@ -1,12 +1,18 @@
 name: CI
 
 # Les branches de travail ne lancent rien d'elles-mêmes : leurs contrôles passent en local. Pour un
-# essai qui demande la CI : gh workflow run ci.yml --ref <branche>.
+# essai qui demande la CI : gh workflow run ci.yml --ref <branche>, et -f job=mise-a-jour pour ce seul job.
 on:
   push:
     branches: [main, release]
   pull_request:
   workflow_dispatch:
+    inputs:
+      job:
+        description: Job à lancer
+        type: choice
+        options: [tout, mise-a-jour]
+        default: tout
 
 permissions:
   contents: read
@@ -23,6 +29,7 @@ env:
 jobs:
   secrets:
     name: Secrets et workflow
+    if: inputs.job != 'mise-a-jour'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -56,6 +63,7 @@ jobs:
   # À part : une interface en retard sur le contrat ne cache pas l'état du reste.
   interface:
     name: Interface
+    if: inputs.job != 'mise-a-jour'
     # Edge dessine la barre de titre pour les tests.
     runs-on: windows-2025
     timeout-minutes: 15
@@ -76,6 +84,7 @@ jobs:
 
   verifications:
     name: Format, clippy, tests
+    if: inputs.job != 'mise-a-jour'
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -135,6 +144,7 @@ jobs:
 
   installateur:
     name: Installateur et budgets
+    if: inputs.job != 'mise-a-jour'
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
