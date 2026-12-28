@@ -1,5 +1,7 @@
 import { type Api, toApiError } from "../api";
 import type { AccountState, ApiError, AppSnapshot, GameDetails, History, StoreId, StoreMode } from "../contract/contract";
+import { GENRES } from "../lib/filter";
+import { STORE_IDS } from "../lib/text";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
 export type Fixture = { now: string; snapshot: AppSnapshot; history: History };
@@ -24,6 +26,10 @@ export type Options = {
   /** Erreur ou attente sans fin au chargement. */
   load?: ApiError | "wait" | undefined;
   history?: ApiError | "wait" | undefined;
+  /** `false` : jeux sans genre connu. */
+  genres?: boolean;
+  /** Jeux ajoutés à l'historique. */
+  games?: number;
   /** Fiche d'un jeu : erreur, attente, incomplète, vide, sans capture, longue, ou dans une autre langue. */
   sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | "long" | "arabic" | "no_shots" | undefined;
   /** Durée des opérations, en ms. */
@@ -112,6 +118,17 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
     else if (state) account.state = state;
   }
   for (const offer of snapshot.current) if (offer.store === options.waiting) offer.state = "confirmed";
+  // En attendant les vrais codes : deux genres par jeu, toujours les mêmes.
+  for (const item of [...snapshot.current, ...history.items])
+    Object.assign(item, { genre_codes: options.genres === false ? [] : [GENRES[hash(item.id) % 6], GENRES[5 + (hash(item.title) % 4)]] });
+  for (let i = 0; i < (options.games ?? 0); i++) {
+    const [store, title] = [STORE_IDS[i % 3]!, `Partie ${i + 1}`];
+    history.items.push({
+      id: `${store}:partie-${i}`, store, title, cover_url: null, original_price: { minor: 999 + i * 100, currency: "EUR" },
+      acquired_at: new Date(now - (i + 10) * 5 * 86_400_000).toISOString(), genre_codes: [GENRES[i % 9]],
+    } as History["items"][number]);
+    if (history.saved[0]) history.saved[0].minor += 999 + i * 100;
+  }
   if (options.covers)
     for (const item of [...snapshot.current, ...snapshot.upcoming, ...history.items])
       if (!("kind" in item) || item.kind === "game")

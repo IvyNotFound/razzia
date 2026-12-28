@@ -3,6 +3,7 @@ import { computed } from "vue";
 import type { AppSnapshot } from "../contract/contract";
 import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
+import { emptied } from "../lib/filter";
 import { panelPose, readingPose } from "../lib/mascot";
 import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
 import { game, route, type RouteName, ROUTES } from "../router";
@@ -13,7 +14,11 @@ import Simulation from "./Simulation.vue";
 const props = defineProps<{ snapshot: AppSnapshot }>();
 const state = computed(() => headline(props.snapshot, app.now));
 const pose = computed(() =>
-  game.value ? readingPose(props.snapshot, app.now) : panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null),
+  game.value
+    ? readingPose(props.snapshot, app.now)
+    : emptied.value
+      ? null
+      : panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null),
 );
 const PLACES: Record<RouteName, Place> = { accueil: "ile", historique: "terrier", comptes: "cabane", reglages: "atelier" };
 const paused = computed(() => props.snapshot.phase === "paused");

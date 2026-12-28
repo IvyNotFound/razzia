@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "vue";
 import App from "../src/App.vue";
 import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
+import { clearFilter, filters } from "../src/lib/filter";
 import { ROUTES } from "../src/router";
 import { setLanguage } from "../src/i18n";
 import { connect } from "../src/store";
@@ -47,6 +48,8 @@ beforeEach(async () => {
   document.body.innerHTML = "";
   warnings.length = 0;
   localStorage.clear();
+  clearFilter(filters.accueil);
+  clearFilter(filters.historique);
   vi.stubGlobal("scrollTo", () => {});
 });
 afterEach(() => {
@@ -604,4 +607,66 @@ test("fiche : captures avant le texte, et rien de réservé quand il n'y en a pa
   expect(all(".split-view, .shots")).toHaveLength(0);
   expect(text()).toContain("Atelier Sureau");
   await go("accueil");
+});
+
+test("filtres : absents tant que la liste est courte ou uniforme", async () => {
+  await open("active", {}, "historique");
+  expect(all(".filters")).toHaveLength(0);
+  await go("accueil");
+  expect(all(".filters")).toHaveLength(0);
+});
+
+test("filtres de l'historique : boutique et genre, total ajusté, choix gardés au retour", async () => {
+  await open("active", { games: 12 }, "historique");
+  const cards = () => all(".grid li").length;
+  expect(cards()).toBe(15);
+  expect(all(".filters .chip").map((b) => b.textContent!.trim())).toEqual(["Epic", "GOG", "Steam", "Genres"]);
+  const before = all("h1")[0]!.textContent;
+  await press("Steam");
+  expect(button("Steam").getAttribute("aria-pressed")).toBe("true");
+  expect(cards()).toBe(4);
+  expect(all("h1")[0]!.textContent).not.toBe(before);
+  expect(text()).toContain("Avec ces filtres : 4 sur 15");
+  await press("Genres");
+  expect(all("#genres label").length).toBeGreaterThan(1);
+  all("#genres input")[0]!.click();
+  await settle();
+  expect(button("Genres").textContent).toContain("1");
+  button("Genres").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await settle();
+  expect(all("#genres")).toHaveLength(0);
+  await go("comptes");
+  await go("historique");
+  expect(text()).toContain("Avec ces filtres");
+  await press("Tout afficher");
+  expect(cards()).toBe(15);
+  expect(document.activeElement?.closest(".filters")).toBeTruthy();
+});
+
+test("filtre sans résultat : c'est dit, avec un seul raton", async () => {
+  await open("active", { games: 12 }, "historique");
+  filters.historique.genres.push("fighting");
+  await settle();
+  expect(text()).toContain("Aucun jeu avec ces filtres");
+  expect(all("img.mascot").map((m) => m.className)).toEqual([expect.stringContaining("perdu")]);
+  await press("Tout afficher");
+  expect(text()).not.toContain("Aucun jeu avec ces filtres");
+});
+
+test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché", async () => {
+  await open("failures");
+  filters.accueil.stores.push("gog");
+  await settle();
+  expect(all(".failed li")).toHaveLength(5);
+  stop();
+  await open("action_required");
+  expect(all(".focus, .rows li").length).toBe(6);
+  stop();
+  await open("crowded");
+  expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["gog"]));
+});
+
+test("filtres : sans genre connu, seules les boutiques se choisissent", async () => {
+  await open("crowded", { genres: false });
+  expect(all(".filters .chip")).toHaveLength(3);
 });

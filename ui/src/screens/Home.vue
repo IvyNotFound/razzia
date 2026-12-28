@@ -6,10 +6,13 @@ import { consentFirst } from "../lib/consent";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
 import { statePose } from "../lib/mascot";
+import { filters, isActive, keep } from "../lib/filter";
 import { act, waiting } from "../lib/task";
 import { canDeclare, canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
 import { moment, remaining } from "../lib/time";
+import NoMatch from "../parts/NoMatch.vue";
 import Scene from "../parts/Scene.vue";
+import FilterBar from "../parts/FilterBar.vue";
 import GameLink from "../parts/GameLink.vue";
 import { app, markOwned } from "../store";
 
@@ -29,6 +32,8 @@ const failed = computed(() => props.snapshot.current.filter((o) => o.state === "
 const shelf = computed(() =>
   props.snapshot.current.filter((o) => o.state !== "failed" && !needsUser(o, props.snapshot)),
 );
+// Un filtre ne touche que les jeux tranquilles : ni ce qui attend une action, ni un échec.
+const shown = computed(() => keep(shelf.value, filters.accueil));
 const empty = computed(() => {
   const { current, upcoming, phase, last_check_at: last, failing_stores: failing, settings } = props.snapshot;
   if (current.length + upcoming.length > 0) return null;
@@ -153,9 +158,14 @@ const notices = computed(() => {
     </section>
 
     <section v-if="shelf.length" class="shelf">
-      <h2 class="section-title">{{ t("home.current") }}</h2>
-      <ul :style="{ '--n': shelf.length }">
-        <li v-for="offer in shelf" :key="offer.id" class="card" :data-game="offer.id">
+      <div class="top">
+        <h2 class="section-title">{{ t("home.current") }}</h2>
+        <FilterBar :games="shelf" :filter="filters.accueil" />
+      </div>
+      <NoMatch v-if="shown.length === 0" place="ile" />
+      <!-- Filtrée, la grille garde ses colonnes : les cartes ne changent pas de taille. -->
+      <ul v-else :style="{ '--n': isActive(filters.accueil) ? shelf.length : shown.length }" :class="{ steady: isActive(filters.accueil) }">
+        <li v-for="offer in shown" :key="offer.id" class="card" :data-game="offer.id">
           <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" :store="offer.store" whole />
           <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" :store="STORES[offer.store]" /></h3>
           <p class="dim small starts">
@@ -221,6 +231,9 @@ const notices = computed(() => {
 .failed li { padding: 0.7rem 0; }
 
 .shelf ul { display: grid; max-width: calc(var(--n) * clamp(14.5rem, 17vw, 22rem)); grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1.6rem clamp(1rem, 1.6vw, 2rem); }
+.shelf .steady { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; margin-bottom: 0.8rem; }
+.top h2 { margin: 0; }
 .shelf h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 0.8rem; font-size: 1.14rem; }
 .mark { display: flex; align-items: baseline; gap: 0.45rem; margin-top: 0.45rem; }
 .mark .icon { position: relative; top: 0.17em; }

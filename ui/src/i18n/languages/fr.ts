@@ -205,6 +205,28 @@ export default {
   "history.empty.todo": "Chaque jeu que razzia ajoute à votre compte s’inscrit ici, avec sa date et le prix que vous n’avez pas payé.",
   "history.count": { one: "Un jeu récupéré", other: "{n} jeux récupérés" },
 
+  // Filtres, au-dessus des jaquettes : très court. `{n}` jeux montrés sur `{total}`
+  "filter.label": "Filtrer les jeux",
+  "filter.clear": "Tout afficher",
+  "filter.none.what": "Aucun jeu avec ces filtres",
+  "filter.none.todo": "Essayez un autre choix, ou affichez tout.",
+  "history.filtered": "Avec ces filtres : {n} sur {total}",
+  "genre.action": "Action",
+  "genre.adventure": "Aventure",
+  "genre.rpg": "Jeu de rôle",
+  "genre.strategy": "Stratégie",
+  "genre.simulation": "Simulation",
+  "genre.puzzle": "Réflexion",
+  "genre.platformer": "Plateforme",
+  "genre.shooter": "Tir",
+  "genre.racing": "Course",
+  "genre.sports": "Sport",
+  "genre.horror": "Horreur",
+  "genre.casual": "Détente",
+  "genre.narrative": "Récit",
+  "genre.fighting": "Combat",
+  "genre.other": "Autre",
+
   // Fiche d'un jeu
   "game.open": "Ouvrir sur {store}",
   "game.price": "Prix habituel\u00a0: {amount}",
