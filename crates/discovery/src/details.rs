@@ -6,18 +6,22 @@
 //! Boutique sans fiche : `Ok` avec le titre seul. Panne : `Err`, pour que `core` ne retienne rien.
 
 use crate::{
+    epic::Image,
+    epic_catalog::{self, Answer},
+    genres,
     http::{Fetch, FetchError, get_json},
     normalize,
+    steam::service_url,
     text::{Markup, plain},
 };
 use chrono::{DateTime, Duration, NaiveDate};
 use razzia_contracts::{
     api::GameDetails,
-    offer::{Offer, OfferKind, StoreId},
+    offer::{Genre, Offer, OfferKind, StoreId},
     store::StoreError,
 };
 use serde::{Deserialize, de::DeserializeOwned};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::HashMap;
 use url::Url;
 
@@ -115,6 +119,7 @@ struct Sheet {
     developers: Vec<String>,
     publishers: Vec<String>,
     genres: Vec<String>,
+    genre_codes: Vec<Genre>,
     released: Option<NaiveDate>,
     screenshots: Vec<String>,
 }
@@ -156,6 +161,7 @@ fn assemble(offer: &Offer, language: Language, local: Sheet, english: &Sheet) ->
         developer: names(&local.developers, usize::MAX).map(|n| n.join(", ")),
         publisher: names(&local.publishers, usize::MAX).map(|n| n.join(", ")),
         genres: names(&local.genres, MAX_GENRES).unwrap_or_default(),
+        genre_codes: local.genre_codes,
         released: local.released.map(|d| d.format("%Y-%m-%d").to_string()),
         screenshots,
     }
@@ -227,65 +233,11 @@ async fn both<T: DeserializeOwned + Clone>(
 
 // --- Epic -------------------------------------------------------------------------------------
 
-/// Catalogue public de la boutique, celui que lisent ses propres pages.
-fn epic_url(query: &str, variables: &Value) -> String {
-    let query: String = url::form_urlencoded::Serializer::new(String::new())
-        .append_pair("query", query)
-        .append_pair("variables", &variables.to_string())
-        .finish();
-    format!("https://store.epicgames.com/graphql?{query}")
-}
-
-/// Du slug de la page produit aux identifiants de son offre principale.
-pub(crate) fn epic_page_url(slug: &str) -> String {
-    epic_url(
-        "query page($slug: String!) { StorePageMapping { mapping(pageSlug: $slug) { pageSlug sandboxId mappings { offerId } } } }",
-        &json!({ "slug": slug }),
-    )
-}
-
 pub(crate) fn epic_offer_url(sandbox: &str, offer: &str, locale: &str) -> String {
-    epic_url(
-        "query sheet($sandbox: String!, $offer: String!, $locale: String!) { Catalog { local: catalogOffer(namespace: $sandbox, id: $offer, locale: $locale) { ...sheet } english: catalogOffer(namespace: $sandbox, id: $offer, locale: \"en-US\") { ...sheet } } } fragment sheet on CatalogOffer { id namespace title description longDescription developerDisplayName publisherDisplayName pcReleaseDate tags { name groupName } keyImages { type url } }",
+    epic_catalog::url(
+        "query sheet($sandbox: String!, $offer: String!, $locale: String!) { Catalog { local: catalogOffer(namespace: $sandbox, id: $offer, locale: $locale) { ...sheet } english: catalogOffer(namespace: $sandbox, id: $offer, locale: \"en-US\") { ...sheet } } } fragment sheet on CatalogOffer { id namespace title description longDescription developerDisplayName publisherDisplayName pcReleaseDate tags { id name groupName } keyImages { type url } }",
         &json!({ "sandbox": sandbox, "offer": offer, "locale": locale }),
     )
-}
-
-#[derive(Deserialize)]
-struct Answer<T> {
-    data: Option<T>,
-    #[serde(default)]
-    errors: Vec<EpicError>,
-}
-
-#[derive(Deserialize)]
-struct EpicError {
-    status: Option<u32>,
-}
-
-#[derive(Deserialize)]
-struct PageData {
-    #[serde(rename = "StorePageMapping")]
-    pages: Pages,
-}
-
-#[derive(Deserialize)]
-struct Pages {
-    mapping: Option<Page>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Page {
-    page_slug: String,
-    sandbox_id: Option<String>,
-    mappings: Option<PageOffer>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PageOffer {
-    offer_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -312,38 +264,34 @@ struct EpicOffer {
     publisher_display_name: Option<String>,
     pc_release_date: Option<String>,
     tags: Option<Vec<Option<EpicTag>>>,
-    key_images: Option<Vec<EpicImage>>,
+    key_images: Option<Vec<Image>>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct EpicTag {
+    id: String,
     name: Option<String>,
     group_name: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct EpicImage {
-    r#type: String,
-    url: String,
 }
 
 impl EpicOffer {
     fn sheet(self) -> Sheet {
         let plain = |raw: Option<String>| plain(&raw?, Markup::Markdown);
+        let tags: Vec<EpicTag> = self
+            .tags
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|t| t.group_name.as_deref() == Some("genre"))
+            .collect();
         Sheet {
             title: self.title,
             texts: vec![plain(self.long_description), plain(self.description)],
             developers: self.developer_display_name.into_iter().collect(),
             publishers: self.publisher_display_name.into_iter().collect(),
-            genres: self
-                .tags
-                .into_iter()
-                .flatten()
-                .flatten()
-                .filter(|t| t.group_name.as_deref() == Some("genre"))
-                .filter_map(|t| t.name)
-                .collect(),
+            genre_codes: genres::epic(tags.iter().map(|t| t.id.as_str())),
+            genres: tags.into_iter().filter_map(|t| t.name).collect(),
             // Epic écrit minuit, heure du studio : 22 h ou 23 h UTC la veille pour l'Europe.
             released: self
                 .pc_release_date
@@ -368,23 +316,6 @@ fn epic_screenshot(raw: &str) -> Option<String> {
     Some(url.into())
 }
 
-fn is_epic_id(id: &str) -> bool {
-    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
-}
-
-/// Une réponse GraphQL peut porter des erreurs avec un statut 200. Seule l'erreur 404 dit que le
-/// produit n'existe pas ; les autres sont des pannes.
-fn epic_data<T>(answer: Answer<T>) -> Result<Option<T>, FetchError> {
-    if answer.errors.iter().any(|e| e.status != Some(404)) {
-        return Err(FetchError::Changed("catalogue Epic"));
-    }
-    match answer.data {
-        Some(data) => Ok(Some(data)),
-        None if answer.errors.is_empty() => Err(FetchError::Changed("catalogue Epic")),
-        None => Ok(None),
-    }
-}
-
 async fn epic(
     http: &dyn Fetch,
     offer: &Offer,
@@ -394,16 +325,24 @@ async fn epic(
         .claim_ref
         .as_deref()
         .and_then(|r| r.split_once('-'))
-        .filter(|(sandbox, id)| is_epic_id(sandbox) && is_epic_id(id));
+        .filter(|(sandbox, id)| epic_catalog::is_id(sandbox) && epic_catalog::is_id(id));
     let (sandbox, id) = match known {
         Some((sandbox, id)) => (sandbox.to_owned(), id.to_owned()),
-        None => match epic_ids(http, &offer.product_ref).await? {
-            Some(ids) => ids,
-            None => return Ok(None),
-        },
+        None => {
+            let slug = &offer.product_ref;
+            if !normalize::is_slug(slug) {
+                return Err(StoreError::Internal("slug invalide"));
+            }
+            let mut found = epic_catalog::products(http, std::slice::from_ref(slug)).await?;
+            match found.remove(slug) {
+                Some(product) => (product.sandbox, product.offer),
+                None => return Ok(None),
+            }
+        }
     };
-    let answer = get_json(http, &epic_offer_url(&sandbox, &id, language.epic)).await?;
-    let Some(OfferData { catalog }) = epic_data(answer)? else {
+    let answer: Answer<OfferData> =
+        get_json(http, &epic_offer_url(&sandbox, &id, language.epic)).await?;
+    let Some(OfferData { catalog }) = answer.read()? else {
         return Ok(None);
     };
     let (Some(local), Some(english)) = (catalog.local, catalog.english) else {
@@ -416,24 +355,6 @@ async fn epic(
         return Err(FetchError::Changed("offre du catalogue Epic").into());
     }
     Ok(Some((local.sheet(), english.sheet())))
-}
-
-async fn epic_ids(http: &dyn Fetch, slug: &str) -> Result<Option<(String, String)>, StoreError> {
-    if !normalize::is_slug(slug) {
-        return Err(StoreError::Internal("slug invalide"));
-    }
-    let answer = get_json(http, &epic_page_url(slug)).await?;
-    let Some(page) = epic_data::<PageData>(answer)?.and_then(|d| d.pages.mapping) else {
-        return Ok(None);
-    };
-    if page.page_slug != slug {
-        return Err(FetchError::Changed("page du catalogue Epic").into());
-    }
-    // Page sans offre principale : rien à lire, et rien à deviner.
-    Ok(page
-        .sandbox_id
-        .zip(page.mappings.and_then(|m| m.offer_id))
-        .filter(|(sandbox, id)| is_epic_id(sandbox) && is_epic_id(id)))
 }
 
 // --- GOG --------------------------------------------------------------------------------------
@@ -458,7 +379,9 @@ struct GogParts {
     developers: Vec<Named>,
     publisher: Option<Named>,
     #[serde(default)]
-    tags: Vec<Named>,
+    tags: Vec<GogTag>,
+    #[serde(default)]
+    properties: Vec<GogTag>,
     #[serde(default)]
     screenshots: Vec<GogScreenshot>,
 }
@@ -476,6 +399,12 @@ struct GogProduct {
 #[derive(Clone, Deserialize)]
 struct Named {
     name: String,
+}
+
+#[derive(Clone, Deserialize)]
+struct GogTag {
+    name: String,
+    slug: String,
 }
 
 #[derive(Clone, Deserialize)]
@@ -509,7 +438,11 @@ impl GogGame {
             texts: vec![plain(self.description), plain(self.overview)],
             developers: names(parts.developers),
             publishers: names(parts.publisher.into_iter().collect()),
-            genres: names(parts.tags),
+            genre_codes: genres::gog(
+                parts.tags.iter().map(|t| t.slug.as_str()),
+                parts.properties.iter().map(|t| t.slug.as_str()),
+            ),
+            genres: parts.tags.into_iter().map(|t| t.name).collect(),
             // Le jour tel qu'écrit, dans le fuseau de GOG.
             released: released
                 .and_then(|raw| DateTime::parse_from_rfc3339(&raw).ok())
@@ -555,6 +488,39 @@ pub(crate) fn steam_url(app_id: &str, language: &str) -> String {
     )
 }
 
+/// Étiquettes des joueurs : `appdetails` ne connaît ni l'horreur, ni la réflexion, ni le tir.
+pub(crate) fn steam_tags_url(app_id: &str) -> String {
+    let id = app_id.parse::<u64>().unwrap_or_default();
+    service_url(
+        "IStoreBrowseService/GetItems",
+        json!({ "ids": [{ "appid": id }] }),
+        json!({ "include_tag_count": 8 }),
+    )
+}
+
+#[derive(Deserialize)]
+struct SteamTags {
+    response: SteamItems,
+}
+
+#[derive(Deserialize)]
+struct SteamItems {
+    store_items: Vec<SteamItem>,
+}
+
+#[derive(Deserialize)]
+struct SteamItem {
+    id: u64,
+    #[serde(default)]
+    tags: Vec<SteamTag>,
+}
+
+#[derive(Deserialize)]
+struct SteamTag {
+    tagid: u64,
+    weight: u64,
+}
+
 #[derive(Clone, Deserialize)]
 struct SteamAnswer {
     success: bool,
@@ -580,6 +546,7 @@ struct SteamApp {
 
 #[derive(Clone, Deserialize)]
 struct SteamGenre {
+    id: String,
     description: String,
 }
 
@@ -595,13 +562,14 @@ struct SteamDate {
 }
 
 impl SteamApp {
-    fn sheet(self) -> Sheet {
+    fn sheet(self, tags: &[(u64, u64)]) -> Sheet {
         let plain = |raw: Option<String>| plain(&raw?, Markup::Html);
         Sheet {
             title: self.name,
             texts: vec![plain(self.about_the_game), plain(self.short_description)],
             developers: self.developers,
             publishers: self.publishers,
+            genre_codes: genres::steam(self.genres.iter().map(|g| g.id.as_str()), tags),
             genres: self.genres.into_iter().map(|g| g.description).collect(),
             // Écrite dans la langue demandée : seule la fiche anglaise donne une date lisible.
             released: self
@@ -625,7 +593,9 @@ async fn steam(
     let english = steam_url(id, "english");
     let local = language.steam.map_or(english.clone(), |l| steam_url(id, l));
     type Apps = HashMap<String, SteamAnswer>;
-    let (mut local, mut english): (Apps, Apps) = both(http, local, english).await?;
+    let tags_url = steam_tags_url(id);
+    let ((mut local, mut english), tags): ((Apps, Apps), SteamTags) =
+        tokio::try_join!(both(http, local, english), get_json(http, &tags_url))?;
     let changed = FetchError::Changed("fiche Steam");
     let (Some(local), Some(english)) = (local.remove(id), english.remove(id)) else {
         return Err(changed.into());
@@ -642,7 +612,15 @@ async fn steam(
     {
         return Err(changed.into());
     }
-    let (mut local, english) = (local.sheet(), english.sheet());
+    let tags: Vec<(u64, u64)> = tags
+        .response
+        .store_items
+        .into_iter()
+        .filter(|item| item.id.to_string() == *id)
+        .flat_map(|item| item.tags)
+        .map(|tag| (tag.tagid, tag.weight))
+        .collect();
+    let (mut local, english) = (local.sheet(&tags), english.sheet(&tags));
     local.released = english.released;
     Ok(Some((local, english)))
 }

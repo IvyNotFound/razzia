@@ -1,6 +1,7 @@
 //! États d'écran, tous fictifs. Exportés en JSON pour l'interface :
 //! `cargo test -p razzia-fakes` réécrit `ui/src/contract/fixtures/`.
 
+use crate::details::genre_codes;
 use chrono::{DateTime, TimeDelta, Utc};
 use razzia_contracts::{api::*, money::Money, offer::*};
 
@@ -206,6 +207,7 @@ impl Scenario {
             .zip(games)
             .map(|(i, (store, title, minor))| HistoryItem {
                 id: OfferId::new(store, &slug(title)),
+                genre_codes: genre_codes(&OfferId::new(store, &slug(title)), title),
                 store,
                 title: title.into(),
                 cover_url: None,
@@ -242,6 +244,7 @@ fn view(
 ) -> OfferView {
     OfferView {
         id: OfferId::new(store, &slug(title)),
+        genre_codes: genre_codes(&OfferId::new(store, &slug(title)), title),
         store,
         kind: OfferKind::Game,
         title: title.into(),

@@ -53,6 +53,48 @@
           }
         }
       }
+    ],
+    "properties": [
+      {
+        "name": "Aventure",
+        "slug": "adventure"
+      },
+      {
+        "name": "Indé",
+        "slug": "indie"
+      },
+      {
+        "name": "Fantasy",
+        "slug": "fantasy"
+      },
+      {
+        "name": "Histoire Riche",
+        "slug": "story-rich"
+      },
+      {
+        "name": "Atmosphère",
+        "slug": "atmospheric"
+      },
+      {
+        "name": "2D",
+        "slug": "two-dimensional"
+      },
+      {
+        "name": "Casse-tête",
+        "slug": "puzzle"
+      },
+      {
+        "name": "Classique",
+        "slug": "classic"
+      },
+      {
+        "name": "Protagoniste féminine",
+        "slug": "female-protagonist"
+      },
+      {
+        "name": "Point&Click",
+        "slug": "point-and-click"
+      }
     ]
   }
 }

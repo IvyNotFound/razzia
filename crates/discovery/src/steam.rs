@@ -25,13 +25,17 @@ const MAX_APPS: usize = 30;
 const GAME: u32 = 0;
 const VISIBLE: u32 = 1;
 
-fn service_url(method: &str, mut input: Value) -> String {
+pub(crate) fn service_url(method: &str, mut input: Value, data: Value) -> String {
     input["context"] = json!({ "language": "english", "country_code": "FR" });
-    input["data_request"] = json!({ "include_all_purchase_options": true, "include_assets": true });
+    input["data_request"] = data;
     let query: String = url::form_urlencoded::Serializer::new(String::new())
         .append_pair("input_json", &input.to_string())
         .finish();
     format!("https://api.steampowered.com/{method}/v1/?{query}")
+}
+
+fn offer_data() -> Value {
+    json!({ "include_all_purchase_options": true, "include_assets": true })
 }
 
 /// Produits à 0 et en remise. Un free-to-play permanent n'a pas de remise.
@@ -41,6 +45,7 @@ pub(crate) fn search_url() -> String {
     service_url(
         "IStoreQueryService/Query",
         json!({ "query": { "start": 0, "count": MAX_RESULTS, "filters": filters } }),
+        offer_data(),
     )
 }
 
@@ -51,7 +56,11 @@ pub(crate) fn items_url<S: AsRef<str>>(app_ids: &[S]) -> String {
         .filter_map(|id| id.as_ref().parse::<u64>().ok())
         .map(|id| json!({ "appid": id }))
         .collect();
-    service_url("IStoreBrowseService/GetItems", json!({ "ids": ids }))
+    service_url(
+        "IStoreBrowseService/GetItems",
+        json!({ "ids": ids }),
+        offer_data(),
+    )
 }
 
 #[derive(Deserialize)]

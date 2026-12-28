@@ -1,6 +1,6 @@
 use crate::{
     money::Money,
-    offer::{ActionReason, FailureReason, OfferId, OfferKind, OfferState, StoreId},
+    offer::{ActionReason, FailureReason, Genre, OfferId, OfferKind, OfferState, StoreId},
     product::ProductRef,
 };
 use async_trait::async_trait;
@@ -135,6 +135,8 @@ pub struct OfferView {
     pub original_price: Option<Money>,
     pub starts_at: Option<DateTime<Utc>>,
     pub ends_at: Option<DateTime<Utc>>,
+    /// Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+    pub genre_codes: Vec<Genre>,
     pub state: OfferState,
     /// Renseigné si et seulement si `state` vaut `action_required`.
     pub action: Option<ActionReason>,
@@ -173,7 +175,12 @@ pub struct GameDetails {
     pub language: Option<String>,
     pub developer: Option<String>,
     pub publisher: Option<String>,
+    /// Noms de la boutique, pour l'affichage.
     pub genres: Vec<String>,
+    /// Pour filtrer, dans l'ordre de [`Genre`]. Vide : genre inconnu, ou fiche retenue avant ce
+    /// champ.
+    #[serde(default)]
+    pub genre_codes: Vec<Genre>,
     /// `AAAA-MM-JJ`.
     pub released: Option<String>,
     /// Six au plus, sur les domaines d'images des boutiques.
@@ -189,6 +196,8 @@ pub struct HistoryItem {
     pub cover_url: Option<String>,
     pub original_price: Option<Money>,
     pub acquired_at: DateTime<Utc>,
+    /// Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+    pub genre_codes: Vec<Genre>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

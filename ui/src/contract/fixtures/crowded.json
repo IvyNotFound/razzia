@@ -10,6 +10,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -36,6 +40,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -62,6 +70,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -88,6 +100,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -114,6 +130,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -140,6 +160,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -166,6 +190,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "epic:mystery-game-24",
         "language": null,
@@ -181,6 +206,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "epic:mystery-game-48",
         "language": null,
@@ -196,6 +222,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "epic:mystery-game-72",
         "language": null,
@@ -211,6 +238,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "epic:mystery-game-96",
         "language": null,
@@ -226,6 +254,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -252,6 +284,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -278,6 +314,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -304,6 +344,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -330,6 +374,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -356,6 +404,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -382,6 +434,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -408,6 +464,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -434,6 +494,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -460,6 +524,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -487,6 +555,10 @@
       {
         "acquired_at": "2026-12-27T18:00:00Z",
         "cover_url": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:les-jardins-de-brume",
         "original_price": {
           "currency": "EUR",
@@ -498,6 +570,7 @@
       {
         "acquired_at": "2026-12-20T18:00:00Z",
         "cover_url": null,
+        "genre_codes": [],
         "id": "gog:le-phare",
         "original_price": {
           "currency": "EUR",
@@ -509,6 +582,7 @@
       {
         "acquired_at": "2026-12-13T18:00:00Z",
         "cover_url": null,
+        "genre_codes": [],
         "id": "epic:cap-sur-orion",
         "original_price": {
           "currency": "EUR",
@@ -557,6 +631,10 @@
         "cover_url": null,
         "ends_at": "2026-12-27T20:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-0",
         "kind": "game",
         "original_price": {
@@ -573,6 +651,10 @@
         "cover_url": null,
         "ends_at": "2026-12-28T05:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "gog:jeu-1",
         "kind": "game",
         "original_price": {
@@ -589,6 +671,10 @@
         "cover_url": null,
         "ends_at": "2026-12-28T14:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "steam:jeu-2",
         "kind": "game",
         "original_price": {
@@ -605,6 +691,10 @@
         "cover_url": null,
         "ends_at": "2026-12-28T23:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:jeu-3",
         "kind": "game",
         "original_price": {
@@ -621,6 +711,10 @@
         "cover_url": null,
         "ends_at": "2026-12-29T08:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "gog:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-4",
         "kind": "game",
         "original_price": {
@@ -637,6 +731,10 @@
         "cover_url": null,
         "ends_at": "2026-12-29T17:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "steam:jeu-5",
         "kind": "game",
         "original_price": {
@@ -653,6 +751,10 @@
         "cover_url": null,
         "ends_at": "2026-12-30T02:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:jeu-6",
         "kind": "game",
         "original_price": {
@@ -669,6 +771,10 @@
         "cover_url": null,
         "ends_at": "2026-12-30T11:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "gog:jeu-7",
         "kind": "game",
         "original_price": {
@@ -685,6 +791,10 @@
         "cover_url": null,
         "ends_at": "2026-12-30T20:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "steam:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-8",
         "kind": "game",
         "original_price": {
@@ -701,6 +811,10 @@
         "cover_url": null,
         "ends_at": "2026-12-31T05:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:jeu-9",
         "kind": "game",
         "original_price": {
@@ -717,6 +831,10 @@
         "cover_url": null,
         "ends_at": "2026-12-31T14:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "gog:jeu-10",
         "kind": "game",
         "original_price": {
@@ -733,6 +851,10 @@
         "cover_url": null,
         "ends_at": "2026-12-31T23:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "steam:jeu-11",
         "kind": "game",
         "original_price": {
@@ -749,6 +871,10 @@
         "cover_url": null,
         "ends_at": "2027-01-01T08:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:les-chroniques-interminables-de-la-forteresse-oubliée---édition-définitive-du-vingtième-anniversaire-12",
         "kind": "game",
         "original_price": {
@@ -765,6 +891,10 @@
         "cover_url": null,
         "ends_at": "2027-01-01T17:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "gog:jeu-13",
         "kind": "game",
         "original_price": {
@@ -802,6 +932,7 @@
         "cover_url": null,
         "ends_at": "2026-12-29T18:00:00Z",
         "failure": null,
+        "genre_codes": [],
         "id": "epic:mystery-game-24",
         "kind": "mystery",
         "original_price": null,
@@ -815,6 +946,7 @@
         "cover_url": null,
         "ends_at": "2026-12-30T18:00:00Z",
         "failure": null,
+        "genre_codes": [],
         "id": "epic:mystery-game-48",
         "kind": "mystery",
         "original_price": null,
@@ -828,6 +960,7 @@
         "cover_url": null,
         "ends_at": "2026-12-31T18:00:00Z",
         "failure": null,
+        "genre_codes": [],
         "id": "epic:mystery-game-72",
         "kind": "mystery",
         "original_price": null,
@@ -841,6 +974,7 @@
         "cover_url": null,
         "ends_at": "2027-01-01T18:00:00Z",
         "failure": null,
+        "genre_codes": [],
         "id": "epic:mystery-game-96",
         "kind": "mystery",
         "original_price": null,

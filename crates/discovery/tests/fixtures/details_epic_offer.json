@@ -12,30 +12,37 @@
         "pcReleaseDate": "2025-07-21T23:00:00.000Z",
         "tags": [
           {
+            "id": "1296",
             "name": "Occasionnel",
             "groupName": "genre"
           },
           {
+            "id": "1298",
             "name": "Casse-tête",
             "groupName": "genre"
           },
           {
+            "id": "19847",
             "name": "Succès",
             "groupName": "epicfeature"
           },
           {
+            "id": "1370",
             "name": "Solo",
             "groupName": "feature"
           },
           {
+            "id": "24570",
             "name": "SOLDES DES FÊTES DE FIN D'ANNÉE",
             "groupName": "event"
           },
           {
+            "id": "9547",
             "name": "Windows",
             "groupName": "platform"
           },
           {
+            "id": "1117",
             "name": "Aventure",
             "groupName": "genre"
           }
@@ -90,30 +97,37 @@
         "pcReleaseDate": "2025-07-21T23:00:00.000Z",
         "tags": [
           {
+            "id": "1296",
             "name": "Casual",
             "groupName": "genre"
           },
           {
+            "id": "1298",
             "name": "Puzzle",
             "groupName": "genre"
           },
           {
+            "id": "19847",
             "name": "Achievements",
             "groupName": "epicfeature"
           },
           {
+            "id": "1370",
             "name": "Single Player",
             "groupName": "feature"
           },
           {
+            "id": "24570",
             "name": "Holiday Sale",
             "groupName": "event"
           },
           {
+            "id": "9547",
             "name": "Windows",
             "groupName": "platform"
           },
           {
+            "id": "1117",
             "name": "Adventure",
             "groupName": "genre"
           }
