@@ -256,12 +256,21 @@ const notices = computed(() => {
 .empty p { margin-top: 0.7rem; }
 
 @media (min-width: 1700px) {
-  .home { grid-template-columns: minmax(0, 1fr) 25rem; }
-  .home:has(.aside .quiet) { grid-template-columns: minmax(0, 1fr) 33rem; }
-  .home > * { grid-column: 1 / -1; }
-  .focus:has(+ .aside), .shelf:has(+ .aside) { grid-column: 1; }
-  .aside { grid-column: 2; }
+  .home:not(:has(.aside .quiet)) { grid-template-columns: minmax(0, 1fr) 25rem; }
+  .home:not(:has(.aside .quiet)) > * { grid-column: 1 / -1; }
+  .home:not(:has(.aside .quiet)) > .shelf:has(+ .aside) { grid-column: 1; }
+  .home:not(:has(.aside .quiet)) > .aside { grid-column: 2; }
   .thumb { width: 3.8rem; border-radius: 8px; }
   .rows li { padding: 0.6rem 0; }
+}
+/* Avec des boutons, la liste prend plus de place : en dessous, la carte d'action serait trop serrée. */
+@media (min-width: 2100px) {
+  .home:has(.aside .quiet) { grid-template-columns: minmax(0, 1fr) 35rem; }
+  .home:has(.aside .quiet) > * { grid-column: 1 / -1; }
+  .home:has(.aside .quiet) > :is(.focus, .shelf):has(+ .aside) { grid-column: 1; }
+  .home:has(.aside .quiet) > .aside { grid-column: 2; }
+}
+@media (min-width: 1700px) and (max-width: 2099px) {
+  .rows { max-width: 62rem; }
 }
 </style>

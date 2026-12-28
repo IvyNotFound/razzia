@@ -25,6 +25,6 @@ async function hide(): Promise<void> {
 </template>
 
 <style scoped>
-.own { margin-block-start: 0.1rem; margin-inline-start: -0.4rem; padding: 0.15rem 0.4rem; text-decoration: underline; text-underline-offset: 0.2em; }
+.own { white-space: nowrap; margin-block-start: 0.1rem; margin-inline-start: -0.4rem; padding: 0.15rem 0.4rem; text-decoration: underline; text-underline-offset: 0.2em; }
 button + .own { margin-inline-start: 0.4rem; }
 </style>
