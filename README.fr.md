@@ -32,7 +32,7 @@ Vous avez aussi une fiche par jeu avec ses captures et, quand la boutique en a u
 
 ## Si léger qu'on peut le laisser tourner
 
-Fenêtre fermée, donc presque tout le temps, Razzia utilise environ **3 Mo de mémoire** et presque pas de processeur : 0,2 ms sur 30 secondes. Laissez-le se lancer avec Windows et oubliez-le.
+Fenêtre fermée, donc presque tout le temps, Razzia utilise moins de **10 Mo de mémoire** et presque pas de processeur : 0,2 ms sur 30 secondes. Laissez-le se lancer avec Windows et oubliez-le.
 
 L'affichage passe par WebView2, déjà présent dans Windows 11, et seulement quand la fenêtre est ouverte (environ 150 Mo sur le PC de l'auteur) ou pendant l'ajout d'un jeu. L'installateur fait moins de 5 Mo. Des tests automatiques refusent toute version qui dépasse les limites de mémoire, de processeur ou de taille.
 
@@ -71,21 +71,21 @@ Un bug ? Utilisez **Signaler un bug** dans les Réglages, ou [ouvrez un ticket](
 Il faut Rust, Node.js et les outils de compilation C++ de Visual Studio.
 
 ```powershell
-./scripts/installateur.ps1
+./scripts/build-installer.ps1
 ```
 
 L'installateur est écrit dans `target/release/bundle/nsis/`.
 
 ## Quand une boutique change sa page
 
-Razzia refuse plutôt que de deviner : un changement se voit donc par un jeu « non ajouté ». Le journal, dans `%LOCALAPPDATA%\io.github.ivynotfound.razzia\journaux`, donne le motif, sans aucun contenu de page.
+Razzia refuse plutôt que de deviner : un changement se voit donc par un jeu « non ajouté ». Le journal, dans `%LOCALAPPDATA%\io.github.ivynotfound.razzia\logs`, donne le motif, sans aucun contenu de page.
 
 - Adresses et sélecteurs : un fichier par boutique dans [`crates/stores/src`](crates/stores/src).
 - Sources des offres : [`crates/discovery/src`](crates/discovery/src).
 - Ce à quoi ressemblaient les vraies pages : [`docs/sources.md`](docs/sources.md).
-- Diagnostiquer une commande Epic sans cliquer : [`releve-epic.js`](crates/stores/examples/releve-epic.js).
+- Diagnostiquer une commande Epic sans cliquer : [`probe-epic.js`](crates/stores/examples/probe-epic.js).
 
-L'état du projet et les décisions sont dans [`docs/STATUS.md`](docs/STATUS.md).
+Les règles et l'organisation du code sont dans [CONTRIBUTING.md](CONTRIBUTING.md), les décisions dans [docs/STATUS.md](docs/STATUS.md) (en anglais).
 
 ## Crédits
 

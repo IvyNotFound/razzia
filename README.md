@@ -32,7 +32,7 @@ You also get a page for each game with screenshots and, when the store has one, 
 
 ## So light you can leave it running
 
-With its window closed, which is most of the time, Razzia uses about **3 MB of memory** and almost no CPU: 0.2 ms over 30 seconds. So let it start with Windows and forget about it.
+With its window closed, which is most of the time, Razzia uses less than **10 MB of memory** and almost no CPU: 0.2 ms over 30 seconds. So let it start with Windows and forget about it.
 
 The display uses WebView2, already part of Windows 11, and only while the window is open (about 150 MB on the author's PC) or while adding a game. The installer is under 5 MB. Automated tests reject any version that exceeds the memory, CPU or size limits.
 
@@ -71,21 +71,21 @@ Found a bug? Use **Report a bug** in Settings, or [open an issue](https://github
 You need Rust, Node.js, and the Visual Studio C++ build tools.
 
 ```powershell
-./scripts/installateur.ps1
+./scripts/build-installer.ps1
 ```
 
 The installer is written to `target/release/bundle/nsis/`.
 
 ## When a store changes its page
 
-Razzia refuses rather than guesses, so a change shows up as "not added". The log in `%LOCALAPPDATA%\io.github.ivynotfound.razzia\journaux` gives the reason, without any page content.
+Razzia refuses rather than guesses, so a change shows up as "not added". The log in `%LOCALAPPDATA%\io.github.ivynotfound.razzia\logs` gives the reason, without any page content.
 
 - Addresses and selectors: one file per store in [`crates/stores/src`](crates/stores/src).
 - Offer sources: [`crates/discovery/src`](crates/discovery/src).
 - What the real pages looked like: [`docs/sources.md`](docs/sources.md).
-- To diagnose an Epic order without clicking: [`releve-epic.js`](crates/stores/examples/releve-epic.js).
+- To diagnose an Epic order without clicking: [`probe-epic.js`](crates/stores/examples/probe-epic.js).
 
-Project status and decisions are in [`docs/STATUS.md`](docs/STATUS.md) (French).
+Rules, layout and release steps are in [CONTRIBUTING.md](CONTRIBUTING.md); decisions and open points in [docs/STATUS.md](docs/STATUS.md).
 
 ## Credits
 

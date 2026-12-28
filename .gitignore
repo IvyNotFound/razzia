@@ -8,6 +8,7 @@ dist/
 *.sqlite*
 *.db
 *.db-*
+.claude/worktrees/
 profiles/
 sessions/
 EBWebView/
@@ -15,6 +16,4 @@ EBWebView/
 *.log
 captures-privees/
 
-# prototype
-prototype/gen/
 src-tauri/gen/
