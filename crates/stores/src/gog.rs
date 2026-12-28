@@ -6,7 +6,7 @@
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Site, Tab, check_status},
+    tab::{Language, Site, Tab, check_status},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -37,15 +37,32 @@ pub(crate) static SITE: Site = Site {
 
 /// En anglais : les libellés lus ci-dessous en dépendent.
 const HOME: &str = "https://www.gog.com/en/";
-const LOGIN: &str = "https://www.gog.com/en##openlogin";
-const GIVEAWAY: &str = "https://www.gog.com/en/#giveaway";
+/// Les cases y sont reconnues par identifiant : aucun texte lu, donc aucune langue exigée.
 const SUBSCRIPTIONS: &str = "https://www.gog.com/en/account/settings/subscriptions";
+/// Pages montrées à l'utilisateur, sans langue : GOG choisit la sienne.
+const LOGIN: &str = "https://www.gog.com/##openlogin";
+const GIVEAWAY: &str = "https://www.gog.com/#giveaway";
+const USER_SUBSCRIPTIONS: &str = "https://www.gog.com/account/settings/subscriptions";
 
 const BUTTON: &str = "Add to library";
 const HEADER_START: &str = "Giveaway: Claim ";
 const HEADER_END: &str = " and don't miss the best GOG offers!";
 /// Temps laissé à GOG pour enregistrer une case décochée.
 const TOGGLE_SAVE: Duration = Duration::from_millis(2500);
+
+macro_rules! langs {
+    () => {
+        "const langs = [document.documentElement.lang].filter(Boolean).map(l => l.slice(0, 20));"
+    };
+}
+
+pub(crate) const LANG_JS: &str = concat!(langs!(), "return langs;");
+
+const LANGUAGE: Language = Language {
+    code: "en",
+    js: LANG_JS,
+    what: "langue de la page GOG, anglais attendu",
+};
 
 pub(crate) const SESSION_JS: &str = r#"
 const r = await get('/userData.json');
@@ -72,10 +89,13 @@ return {
 /// Relevé du bandeau, partagé par la lecture et par la revérification avant le clic.
 macro_rules! banner {
     () => {
-        r#"
+        concat!(
+            langs!(),
+            r#"
 const all = id => [...document.querySelectorAll(`[selenium-id="${id}"]`)];
 const sections = all('giveawaySection'), buttons = all('giveawayButton');
 const banner = {
+    langs,
     sections: sections.length,
     buttons: buttons.map(text),
     header: all('giveawayHeader').map(text),
@@ -83,6 +103,7 @@ const banner = {
     payment: sections.some(s => s.querySelector('a[href*="checkout" i], a[href*="cart" i], a[href*="payment" i], form, [selenium-id*="cart" i]')),
 };
 "#
+        )
     };
 }
 
@@ -152,6 +173,8 @@ pub(crate) struct Announced {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Deserialize)]
 pub(crate) struct Banner {
+    /// Revérifiée au moment du clic, comme tout le bandeau.
+    langs: Vec<String>,
     sections: u32,
     buttons: Vec<String>,
     header: Vec<String>,
@@ -198,7 +221,7 @@ fn proof(announced: &Announced, banner: &Banner) -> Result<Option<FreeProof>, St
         .map_err(|_| changed("fin du cadeau"))?
         .with_timezone(&Utc);
     if banner.sections != 1 || banner.buttons != [BUTTON] {
-        return Err(changed("bouton du cadeau"));
+        return Err(changed("bouton du cadeau en anglais"));
     }
     let ([header], [link]) = (banner.header.as_slice(), banner.link.as_slice()) else {
         return Err(changed("bandeau du cadeau"));
@@ -210,7 +233,7 @@ fn proof(announced: &Announced, banner: &Banner) -> Result<Option<FreeProof>, St
         ends_at,
         giveaway_count: count,
         banner_title: banner_title(header)
-            .ok_or(changed("titre du bandeau"))?
+            .ok_or(changed("titre du bandeau en anglais"))?
             .to_owned(),
         banner_slug: banner_slug(link).ok_or(changed("lien du bandeau"))?,
         banner_has_payment_link: banner.payment,
@@ -271,11 +294,13 @@ impl Gog {
         if announced.count == Some(0) {
             return Ok(None);
         }
+        tab.require_language(&LANGUAGE, url(HOME)).await?;
         let banner = tab
             .read("bouton du cadeau", Value::Null, BANNER_JS, |b: &Banner| {
                 !b.buttons.is_empty()
             })
             .await?;
+        LANGUAGE.require(&banner.langs)?;
         Ok(proof(&announced, &banner)?.map(|proof| (proof, banner)))
     }
 }
@@ -314,7 +339,7 @@ impl Connector for Gog {
     fn user_url(&self, _: Option<&Offer>, reason: Option<ActionReason>) -> Result<Url, StoreError> {
         Ok(url(match reason {
             Some(ActionReason::SessionExpired) => LOGIN,
-            Some(ActionReason::MarketingOptOut) => SUBSCRIPTIONS,
+            Some(ActionReason::MarketingOptOut) => USER_SUBSCRIPTIONS,
             _ => GIVEAWAY,
         }))
     }

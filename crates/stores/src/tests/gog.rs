@@ -16,7 +16,7 @@ fn announced(changes: Value) -> Value {
 
 fn banner(changes: Value) -> Value {
     let mut v = json!({
-        "sections": 1, "buttons": ["Add to library"],
+        "langs": ["en"], "sections": 1, "buttons": ["Add to library"],
         "header": ["Giveaway: Claim Memoria and don't miss the best GOG offers!"],
         "link": ["https://www.gog.com/en/game/memoria"], "payment": false,
     });
@@ -44,6 +44,7 @@ fn bench() -> Bench<Gog> {
     b.value(SESSION_JS, json!({ "status": 200, "logged": true }));
     b.value(OWNED_JS, json!({ "status": 200, "owned": false }));
     b.value(ANNOUNCED_JS, announced(json!({})));
+    b.value(LANG_JS, json!(["en"]));
     b.value(BANNER_JS, banner(json!({})));
     b.value(TOGGLES_JS, toggles([true, false, false]));
     b.value(CLICK_JS, json!(true));
@@ -361,4 +362,37 @@ async fn settle_unticks_what_the_claim_ticked_then_reads_again() {
     let nothing = RecoveryData::default();
     assert_eq!(b.shop.settle(&account, &nothing).await, Ok(()));
     assert_eq!(b.world.lock().unwrap().opened, 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_giveaway_is_only_read_in_english() {
+    const LANGUAGE: Result<ClaimOutcome, StoreError> = Err(StoreError::StoreChanged {
+        what: "langue de la page GOG, anglais attendu",
+    });
+    const HOME: &str = "https://www.gog.com/en/";
+    // Une page étrangère est relue huit fois avant d'être jugée.
+    let foreign = |pages: usize| {
+        let mut replies = vec![Reply::Value(json!(["de"])); 8 * pages];
+        replies.push(Reply::Value(json!(["en-US"])));
+        replies
+    };
+    let b = bench();
+    b.set(LANG_JS, foreign(1));
+    assert_eq!(b.claim(&memoria()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(b.visited()[1..], [HOME, HOME]);
+
+    // Une seconde page étrangère arrête tout.
+    let b = bench();
+    b.set(LANG_JS, foreign(2));
+    assert_eq!(b.claim(&memoria()).await, LANGUAGE);
+    assert_eq!(b.visited()[1..], [HOME, HOME]);
+    assert_eq!(b.count(BANNER_JS) + b.count(CLICK_JS), 0);
+    assert!(b.guard.proofs.lock().unwrap().is_empty());
+
+    // La page a changé de langue entre la vérification et le relevé.
+    let b = bench();
+    b.value(BANNER_JS, banner(json!({ "langs": ["de"] })));
+    assert_eq!(b.claim(&memoria()).await, LANGUAGE);
+    assert_eq!(b.count(CLICK_JS), 0);
+    assert!(b.guard.proofs.lock().unwrap().is_empty());
 }

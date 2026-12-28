@@ -3,10 +3,13 @@
 //! La page produit dit si le jeu est offert (et non gratuit en permanence) et si le compte le
 //! possède. La page de commande donne le total et le texte de renonciation au droit de
 //! rétractation, vérifié avant le clic, puis de nouveau dans la fenêtre affichée ensuite.
+//!
+//! La commande suit la langue du navigateur, pas celle de la page produit. Les deux sont donc
+//! vérifiées, et redemandées en français une fois au plus par le paramètre `lang` du site.
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Clicked, Site, Tab},
+    tab::{Clicked, Language, Site, Tab},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -39,8 +42,9 @@ pub(crate) static SITE: Site = Site {
     blocked: &["cart"],
 };
 
+/// Sans langue, comme toute page montrée à l'utilisateur : Epic suit celle du navigateur.
 const LOGIN: &str =
-    "https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fstore.epicgames.com%2Ffr%2F";
+    "https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fstore.epicgames.com%2F";
 
 const OWNED: &str = "Dans la bibliothèque";
 /// Libellés d'un produit que le compte ne possède pas.
@@ -54,6 +58,33 @@ const WAIVER_WAIT: Duration = Duration::from_secs(12);
 const AFTER_ACCEPT: Duration = Duration::from_secs(8);
 const WAIVER_POLL: Duration = Duration::from_millis(400);
 
+/// Langues annoncées : le document, les données de la page produit et celles de la commande. Cette
+/// dernière n'a pas toujours d'attribut `lang`.
+macro_rules! langs {
+    () => {
+        r#"
+const langs = [
+    document.documentElement.lang,
+    window.__reactRouterDataRouter?.state?.loaderData?.root?.locale,
+    ...[...document.scripts].map(s => /"localizationData":\{"locale":"([^"]*)"/.exec(s.textContent)?.[1]),
+].filter(Boolean).map(l => String(l).slice(0, 20));
+"#
+    };
+}
+
+pub(crate) const LANG_JS: &str = concat!(langs!(), "return langs;");
+
+const PRODUCT_LANGUAGE: Language = Language {
+    code: "fr",
+    js: LANG_JS,
+    what: "langue de la page produit Epic, français attendu",
+};
+const ORDER_LANGUAGE: Language = Language {
+    code: "fr",
+    js: LANG_JS,
+    what: "langue de la commande Epic, français attendu",
+};
+
 /// Deux indices indépendants : s'ils se contredisent, la page est en train de changer.
 pub(crate) const SESSION_JS: &str = r#"
 return {
@@ -61,10 +92,13 @@ return {
     root: window.__reactRouterDataRouter?.state?.loaderData?.root?.isAuthenticated ?? null,
 };"#;
 
-pub(crate) const PRODUCT_JS: &str = r#"
+pub(crate) const PRODUCT_JS: &str = concat!(
+    langs!(),
+    r#"
 const page = window.__reactRouterDataRouter?.state?.loaderData?.['routes/pdp/pdp']?.productPage;
 const c = page?.pageContent;
 return {
+    langs,
     slug: location.pathname.split('/').filter(Boolean).pop() ?? '',
     missing: out.status === 404,
     title: c?.title ?? null,
@@ -80,7 +114,8 @@ return {
         original: t.discount?.originalPriceDisplay ?? null, end: t.discount?.discountEndDate ?? null,
     })),
     buttons: [...document.querySelectorAll('main button[class*="sidebarBuyButton"]')].map(text),
-};"#;
+};"#
+);
 
 /// Bandeau de cookies, à ne jamais confondre avec un texte à accepter.
 macro_rules! cookies {
@@ -127,6 +162,7 @@ return { sandbox: found?.namespace ?? null, offer: found?.id ?? null, title: fou
 macro_rules! order {
     () => {
         concat!(
+            langs!(),
             cookies!(),
             r#"
 const clean = s => s.replace(/\s+/g, ' ').trim();
@@ -239,6 +275,7 @@ for (const e of every) {
 
 const finals = [...document.querySelectorAll('button')].filter(b => text(b) === ARGS.button);
 const order = {
+    langs,
     offers: location.pathname.endsWith('/purchase') ? new URLSearchParams(location.search).getAll('offers') : [],
     titled: lines.includes(title),
     amounts,
@@ -396,6 +433,7 @@ impl Session {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct Product {
+    langs: Vec<String>,
     slug: String,
     missing: bool,
     title: Option<String>,
@@ -488,7 +526,7 @@ impl Product {
             [label] if label == OWNED => Ok(true),
             [label] if NOT_OWNED.contains(&label.as_str()) => Ok(false),
             _ => Err(StoreError::StoreChanged {
-                what: "bouton du produit",
+                what: "bouton du produit en français",
             }),
         }
     }
@@ -557,6 +595,8 @@ impl Product {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Order {
+    /// Revérifiées au moment du clic, comme tout le relevé.
+    langs: Vec<String>,
     offers: Vec<String>,
     titled: bool,
     /// Montants seuls sur leur ligne.
@@ -692,6 +732,12 @@ impl Dialog {
     }
 }
 
+/// Demande la page en français, sans toucher au compte ni au navigateur.
+fn in_french(mut page: Url) -> Url {
+    page.query_pairs_mut().append_pair("lang", "fr");
+    page
+}
+
 fn url(raw: &'static str) -> Url {
     Url::parse(raw).expect("adresse constante")
 }
@@ -718,9 +764,10 @@ impl Epic {
         page
     }
 
-    fn product_url(&self, offer: &Offer) -> Result<Url, StoreError> {
+    /// `prefix` vaut `/fr` pour lire la page, rien pour la montrer à l'utilisateur.
+    fn product_url(&self, prefix: &str, offer: &Offer) -> Result<Url, StoreError> {
         if is_slug(&offer.product_ref) {
-            Ok(self.page(&format!("/fr/p/{}", offer.product_ref)))
+            Ok(self.page(&format!("{prefix}/p/{}", offer.product_ref)))
         } else {
             Err(StoreError::Internal("référence Epic invalide"))
         }
@@ -735,6 +782,11 @@ impl Epic {
 
     /// La page doit être celle du jeu demandé : un bouton ne vaut que pour son jeu.
     async fn product(&self, tab: &Tab, offer: &Offer) -> Result<Product, StoreError> {
+        let again = in_french(self.product_url("", offer)?);
+        if tab.require_language(&PRODUCT_LANGUAGE, again).await? {
+            // Page neuve : ses boutons ne valent qu'une fois la session relue.
+            require_session(self, tab).await?;
+        }
         let product: Product = tab
             .read_steady(
                 "page produit Epic",
@@ -743,6 +795,7 @@ impl Epic {
                 Product::complete,
             )
             .await?;
+        PRODUCT_LANGUAGE.require(&product.langs)?;
         if product.slug == offer.product_ref {
             Ok(product)
         } else {
@@ -871,15 +924,15 @@ impl Connector for Epic {
     }
 
     fn owns_url(&self, offer: &Offer) -> Result<Url, StoreError> {
-        self.product_url(offer)
+        self.product_url("/fr", offer)
     }
 
     fn inspect_url(&self, offer: &Offer) -> Result<Url, StoreError> {
-        self.product_url(offer)
+        self.product_url("/fr", offer)
     }
 
     fn claim_url(&self, offer: &Offer) -> Result<Url, StoreError> {
-        self.product_url(offer)
+        self.product_url("/fr", offer)
     }
 
     fn user_url(
@@ -889,8 +942,8 @@ impl Connector for Epic {
     ) -> Result<Url, StoreError> {
         match (offer, reason) {
             (_, Some(ActionReason::SessionExpired)) => Ok(url(LOGIN)),
-            (Some(offer), _) => self.product_url(offer),
-            (None, _) => Ok(self.page("/fr/")),
+            (Some(offer), _) => self.product_url("", offer),
+            (None, _) => Ok(self.page("/")),
         }
     }
 
@@ -961,9 +1014,14 @@ impl Connector for Epic {
         }
 
         let title = self.title(tab, &gift).await?;
-        tab.goto(self.order_url(&gift.claim_ref)).await?;
+        let page = self.order_url(&gift.claim_ref);
+        tab.goto(page.clone()).await?;
+        // Avant le bandeau de cookies, dont les textes dépendent aussi de la langue.
+        tab.require_language(&ORDER_LANGUAGE, in_french(page))
+            .await?;
         let args = json!({ "title": title, "button": FINAL_BUTTON });
         let order = self.order(tab, &args).await?;
+        ORDER_LANGUAGE.require(&order.langs)?;
         let same_offer = order.offers == [format!("1-{}", gift.claim_ref)];
         if !same_offer || !order.titled {
             tracing::warn!(

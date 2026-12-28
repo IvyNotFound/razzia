@@ -20,6 +20,37 @@ const STEADY: Duration = Duration::from_millis(1500);
 /// Temps laissé à la demande pour partir après le clic : fermer plus tôt pourrait l'annuler.
 const AFTER_CLICK: Duration = Duration::from_secs(8);
 
+/// Relevés de langue avant de conclure : une page peut l'annoncer après son chargement.
+const LANGUAGE_POLLS: u32 = 8;
+
+/// Langue dont dépendent les textes lus par un connecteur.
+pub(crate) struct Language {
+    pub code: &'static str,
+    /// Rend toutes les langues que la page annonce.
+    pub js: &'static str,
+    /// Erreur rendue si la page reste dans une autre langue.
+    pub what: &'static str,
+}
+
+impl Language {
+    /// Aucune annonce, ou une seule différente : la langue n'est pas établie.
+    pub fn is_spoken(&self, langs: &[String]) -> bool {
+        let same = |lang: &String| {
+            let code = lang.split(['-', '_']).next().unwrap_or_default();
+            code.eq_ignore_ascii_case(self.code)
+        };
+        !langs.is_empty() && langs.iter().all(same)
+    }
+
+    pub fn require(&self, langs: &[String]) -> Result<(), StoreError> {
+        if self.is_spoken(langs) {
+            Ok(())
+        } else {
+            Err(StoreError::StoreChanged { what: self.what })
+        }
+    }
+}
+
 /// Ce qu'une boutique a le droit d'ouvrir.
 pub(crate) struct Site {
     pub store: StoreId,
@@ -385,6 +416,43 @@ impl Tab {
             }
             last = next;
         }
+    }
+
+    async fn langs(&self, language: &Language) -> Result<Vec<String>, StoreError> {
+        let mut langs = vec![];
+        for _ in 0..LANGUAGE_POLLS {
+            langs = self
+                .read(language.what, Value::Null, language.js, |_| true)
+                .await?;
+            if language.is_spoken(&langs) {
+                break;
+            }
+            sleep(POLL).await;
+        }
+        Ok(langs)
+    }
+
+    /// Exige la langue avant tout relevé de texte. Sinon charge `again` une seule fois, qui la
+    /// demande au site ; le compte n'est jamais modifié. Vrai si la page a été rechargée.
+    pub async fn require_language(
+        &self,
+        language: &Language,
+        again: Url,
+    ) -> Result<bool, StoreError> {
+        if language.is_spoken(&self.langs(language).await?) {
+            return Ok(false);
+        }
+        self.goto(again).await?;
+        let langs = self.langs(language).await?;
+        if let Err(e) = language.require(&langs) {
+            tracing::warn!(attendue = language.code, "{}", language.what);
+            return Err(e);
+        }
+        tracing::info!(
+            langue = language.code,
+            "page redemandée dans la langue attendue"
+        );
+        Ok(true)
     }
 
     /// Exécute un script asynchrone, qui dispose de `get(url)`.

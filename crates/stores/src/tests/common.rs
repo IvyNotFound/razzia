@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     epic::Epic,
     gog::{self, Gog},
+    tab::Language,
     webview::{Look, is_google_refusal, profile_dir},
 };
 use std::{path::Path, time::Duration};
@@ -245,4 +246,61 @@ fn only_a_user_window_is_shown_focused_and_in_the_taskbar() {
     assert_eq!(Look::of(View::Hidden), look(false));
     assert_eq!(Look::of(View::AsUser), look(false));
     assert_eq!(Look::of(View::Visible), look(true));
+}
+
+#[test]
+fn a_language_is_established_only_when_every_sign_agrees() {
+    let french = Language {
+        code: "fr",
+        js: "",
+        what: "langue",
+    };
+    let spoken = |langs: &[&str]| {
+        let langs: Vec<String> = langs.iter().map(|l| (*l).to_owned()).collect();
+        french.is_spoken(&langs)
+    };
+    for ok in [&["fr"][..], &["fr-FR"], &["FR_ca", "fr"]] {
+        assert!(spoken(ok), "{ok:?}");
+    }
+    for ko in [
+        &[][..],
+        &["de"],
+        &["fr", "en"],
+        &["fry"],
+        &["frr-DE"],
+        &[""],
+    ] {
+        assert!(!spoken(ko), "{ko:?}");
+    }
+}
+
+/// L'utilisateur lit dans sa langue ; seules les pages lues par razzia en imposent une.
+#[test]
+fn pages_shown_to_the_user_impose_no_language() {
+    let imposes = |url: Url| {
+        let url = url.as_str().to_lowercase();
+        ["/fr", "/en/", "/en#", "2ffr", "lang="]
+            .iter()
+            .any(|sign| url.contains(sign))
+    };
+    let reasons = [
+        None,
+        Some(ActionReason::SessionExpired),
+        Some(ActionReason::AcceptTerms),
+        Some(ActionReason::MarketingOptOut),
+    ];
+    for connector in [&Gog as &dyn Connector, &Epic::new()] {
+        let offer = offer(connector.site().store, "jeu-1");
+        assert!(!imposes(connector.login_url()));
+        for reason in reasons {
+            for offer in [None, Some(&offer)] {
+                let url = connector.user_url(offer, reason).unwrap();
+                assert!(connector.site().allows(&url), "{url}");
+                assert!(!imposes(url.clone()), "{url}");
+            }
+        }
+        assert!(imposes(connector.owns_url(&offer).unwrap()));
+        assert!(imposes(connector.inspect_url(&offer).unwrap()));
+        assert!(imposes(connector.claim_url(&offer).unwrap()));
+    }
 }
