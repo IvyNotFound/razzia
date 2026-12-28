@@ -48,13 +48,17 @@ const PALETTES = [
   ["#4a2c17", "#a5602b", "#e0b04c", "#fbf0cf"],
 ] as const;
 
-function fakeCover(id: string, shape: "tall" | "wide"): string {
+function fakeCover(id: string, shape: "tall" | "wide" | "shot"): string {
   const palette = PALETTES[(hash(id) >>> 9) % PALETTES.length] ?? PALETTES[0];
   const paths = motif(id).map((s) => {
     const fill = `fill="${palette[s.tone]}"`;
     return s.c ? `<circle ${fill} cx="${s.c[0]}" cy="${s.c[1]}" r="${s.c[2]}"/>` : `<path ${fill} d="${s.d}"/>`;
   });
-  const size = shape === "tall" ? `viewBox="${MOTIF_VIEW}" width="600" height="750"` : `viewBox="0 38 100 46.7" width="460" height="215"`;
+  const size = {
+    tall: `viewBox="${MOTIF_VIEW}" width="600" height="750"`,
+    wide: `viewBox="0 38 100 46.7" width="460" height="215"`,
+    shot: `viewBox="0 36 100 56.25" width="640" height="360"`,
+  }[shape];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${size}><path fill="${palette[0]}" d="M0 0h100v125H0z"/>${paths.join("")}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
@@ -101,7 +105,7 @@ function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetai
     publisher: "Lanterne Éditions",
     genres: ["Aventure", "Exploration", "Indépendant"],
     released: "2024-03-14",
-    screenshots: Array.from({ length: kind === "no_shots" ? 0 : 6 }, (_, i) => fakeCover(`${id}-${i}`, "wide")),
+    screenshots: Array.from({ length: kind === "no_shots" ? 0 : 6 }, (_, i) => fakeCover(`${id}-${i}`, "shot")),
   };
 }
 

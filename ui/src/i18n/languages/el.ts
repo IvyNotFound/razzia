@@ -68,7 +68,7 @@ export default language({
 
   "note.saved": "Οικονομία {amount}",
   "note.games": { one: "{n} παιχνίδι", other: "{n} παιχνίδια" },
-  "note.relogin": "{store}: επανασύνδεση",
+  "note.relogin": "{store}: εκτός",
   "note.relogins": { one: "{n} για επανασύνδεση", other: "{n} για επανασύνδεση" },
   "note.connected": { one: "{n} συνδεδεμένος", other: "{n} συνδεδεμένοι" },
   "note.none_connected": "Καμία σύνδεση",
