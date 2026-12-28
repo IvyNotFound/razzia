@@ -1017,8 +1017,56 @@ test("mise à jour impossible : tout est masqué, sauf la version", async () => 
 test("un DLC n'est jamais appelé « jeu »", async () => {
   await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } });
   const title = () => all(".lead-title")[0]!.textContent!.replace(/\s/g, " ");
-  expect(title()).toBe("À récupérer vous-même : 1 DLC");
+  expect(title()).toBe("À vous d’ajouter : 1 DLC");
   stop();
   await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } }, "historique");
   expect(all("main header p")[0]!.textContent).toMatch(/^\d+ jeux( et \d+ DLC)?$|^\d+ jeux récupérés$/);
+});
+
+test("base illisible : une mise à jour reste possible, sur toutes les adresses", async () => {
+  for (const route of ["accueil", "reglages"]) {
+    const api = await open("update", { load: "storage", delay: 20 }, route);
+    await new Promise((done) => setTimeout(done, 40));
+    expect(text()).toContain("Les données de razzia sont illisibles");
+    expect(text()).toContain("razzia 1.1.0 est disponible");
+    expect(text()).not.toMatch(/supprimer|effacer/i);
+    await press("Mettre à jour");
+    expect(text()).toContain("Téléchargement de razzia 1.1.0");
+    await new Promise((done) => setTimeout(done, 40));
+    expect(text()).toContain("La mise à jour a été refusée");
+    expect(api.calls).toEqual(["search_update", "install_update"]);
+    stop();
+  }
+});
+
+test("base illisible : à jour, sans mise à jour possible, ou hors ligne", async () => {
+  for (const options of [{ latest: true }, { update: null }] as Options[]) {
+    await open("update", { load: "storage", ...options });
+    expect(all("button").map((b) => b.textContent!.trim()).filter((label) => /jour|Réessayer/.test(label))).toEqual(["Réessayer"]);
+    expect(app.problem).toBeNull();
+    stop();
+  }
+  const api = await open("offline", { load: "storage" });
+  expect(text()).toContain("Pas de connexion à internet.");
+  api.searchUpdate = async () => "1.1.0";
+  await press("Rechercher une mise à jour");
+  expect(text()).toContain("razzia 1.1.0 est disponible");
+});
+
+test("base illisible : une recherche déjà en cours est attendue", async () => {
+  const api = fakeApi("update", { load: "storage" });
+  let turn = 0;
+  api.searchUpdate = async () => {
+    if (turn++ === 0) throw "busy";
+    return "1.1.0";
+  };
+  await open("update");
+  stop();
+  vi.useFakeTimers();
+  stop = connect(api);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(app.rescue).toBeNull();
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(app.rescue).toEqual({ version: "1.1.0" });
+  vi.useRealTimers();
 });
