@@ -9,3 +9,4 @@ mod details;
 mod dlc;
 mod retry;
 mod system;
+mod update;

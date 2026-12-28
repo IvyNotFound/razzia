@@ -1,6 +1,7 @@
 use crate::{Clock, Config, Db, Engine};
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
+use razzia_contracts::update::Updater;
 use razzia_contracts::{
     api::*, offer::*, policy::ClickPolicy, product::ProductRef, proof::FreeProof, store::*,
 };
@@ -282,6 +283,7 @@ pub struct World {
     pub version: &'static str,
     /// Langue de Windows.
     pub language: &'static str,
+    pub updater: Option<Arc<dyn Updater>>,
 }
 
 impl World {
@@ -301,6 +303,7 @@ impl World {
             policy: ClickPolicy::Tous,
             version: "1",
             language: "fr-FR",
+            updater: None,
         }
     }
 
@@ -339,6 +342,7 @@ impl World {
             policy: self.policy,
             version: self.version.into(),
             language: self.language.into(),
+            updater: self.updater.clone(),
         };
         let engine = Engine::new(
             db,
