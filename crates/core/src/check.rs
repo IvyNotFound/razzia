@@ -78,7 +78,13 @@ impl Engine {
         };
         self.publish();
         let mut out = Outcome::default();
-        let complete = match self.work(job, &targets, &mut out).await {
+        // Coupé en route, par un arrêt brutal aussi, il sera refait au prochain démarrage.
+        if job == Job::Full {
+            self.note_full(None);
+        }
+        let result = self.work(job, &targets, &mut out).await;
+        let broken = result.is_err();
+        let complete = match result {
             Ok(complete) => complete,
             Err(e) => {
                 tracing::error!("contrôle interrompu : {e}");
@@ -89,6 +95,9 @@ impl Engine {
             tracing::error!("notifications perdues : {e}");
         }
         self.finish(job, targets, out.failing, complete);
+        if broken {
+            self.note_full(None);
+        }
         self.publish();
     }
 
@@ -115,6 +124,13 @@ impl Engine {
             }
             Job::Known => std::mem::take(&mut s.known),
         })
+    }
+
+    /// Ce que le prochain démarrage saura du dernier contrôle complet.
+    pub(crate) fn note_full(&self, at: Option<DateTime<Utc>>) {
+        if let Err(e) = self.db.set_last_full(at) {
+            tracing::error!("contrôle complet non noté : {e}");
+        }
     }
 
     fn finish(
@@ -150,8 +166,13 @@ impl Engine {
         } else if s.failing.is_empty() {
             (s.failures, s.retry_at) = (0, None);
         }
+        // Une reprise réussie refait la recherche et les boutiques en panne : elle complète le
+        // contrôle complet qui avait échoué.
         if !failed && job != Job::Known {
             s.sheets_left = SHEETS_PER_CHECK;
+            let last = s.last_full.filter(|_| !s.full);
+            drop(s);
+            self.note_full(last);
         }
     }
 

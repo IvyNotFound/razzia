@@ -4,7 +4,7 @@ use crate::{
     clock::{Clock, SystemClock},
     db::{Db, DbError, Next, StoredOffer},
     details::{Requests, Shelf},
-    schedule::{Plan, STARTUP_DELAY},
+    schedule::{Plan, STARTUP_DELAY, still_recent},
     update::UpdateState,
 };
 use chrono::{DateTime, TimeDelta, Utc};
@@ -143,12 +143,22 @@ impl Engine {
         let now = config.clock.now();
         tracing::info!(politique = %config.policy, "clic final");
         db.info("click_policy", &config.policy.to_string(), now)?;
-        db.started(&config.version, now)?;
+        if db.started(&config.version, now)? {
+            // La nouvelle version peut réussir là où l'ancienne échouait : ne pas attendre.
+            db.set_last_full(None)?;
+        }
         if let Some(open) = db.open_attempt()?
             && !open.clicked
         {
             db.finish_attempt(open.id, "interrupted", Next::Confirmed, false, None, now)?;
         }
+        // Clic dont l'effet reste à lire : sa boutique est reprise même sans contrôle complet.
+        let known = match db.open_attempt()? {
+            Some(open) => (db.offer(&open.offer_id)?.into_iter())
+                .map(|o| o.offer.store)
+                .collect(),
+            None => BTreeSet::new(),
+        };
         let state = State {
             settings: db.settings()?,
             paused: db.paused()?,
@@ -157,9 +167,9 @@ impl Engine {
             claiming: false,
             manual: false,
             full: false,
-            known: BTreeSet::new(),
+            known,
             hold_until: now + STARTUP_DELAY,
-            last_full: None,
+            last_full: still_recent(db.last_full()?, now),
             last_check_at: db.last_check_at()?,
             retry_at: None,
             sheets_left: 0,

@@ -249,6 +249,16 @@ impl Db {
         self.put_setting("paused", if paused { "true" } else { "false" })
     }
 
+    /// Début du dernier contrôle complet, s'il a réussi et que rien n'en demande un autre depuis.
+    pub(crate) fn last_full(&self) -> Result<Option<DateTime<Utc>>> {
+        let at = self.setting("last_full_at")?.filter(|at| !at.is_empty());
+        at.map(parse_date).transpose()
+    }
+
+    pub(crate) fn set_last_full(&self, at: Option<DateTime<Utc>>) -> Result<()> {
+        self.put_setting("last_full_at", &at.map(date).unwrap_or_default())
+    }
+
     /// Version de razzia déjà annoncée à l'utilisateur.
     pub(crate) fn update_told(&self) -> Result<Option<String>> {
         self.setting("update_told")
@@ -888,9 +898,10 @@ impl Db {
 
     /// Note la version lancée. Si elle a changé, les offres en échec retrouvent leurs tentatives :
     /// la panne venait peut-être de razzia. Jamais une offre déjà cliquée, même dans un cycle passé.
-    pub(crate) fn started(&self, version: &str, now: DateTime<Utc>) -> Result<()> {
+    /// Vrai si une offre au moins est à retenter.
+    pub(crate) fn started(&self, version: &str, now: DateTime<Utc>) -> Result<bool> {
         if self.setting("version")?.as_deref() == Some(version) {
-            return Ok(());
+            return Ok(false);
         }
         self.write(|tx| {
             let ids: Vec<String> = tx
@@ -903,6 +914,7 @@ impl Db {
                 )?
                 .query_map([&self.account.0, &date(now)], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
+            let reset = !ids.is_empty();
             for id in ids {
                 let id = OfferId(id);
                 self.log(
@@ -920,7 +932,7 @@ impl Db {
                  ON CONFLICT (key) DO UPDATE SET value = excluded.value",
                 [version],
             )?;
-            Ok(())
+            Ok(reset)
         })
     }
 

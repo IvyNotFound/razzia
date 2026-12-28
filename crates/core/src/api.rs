@@ -4,7 +4,7 @@ use crate::{
     check::bounded,
     db::{DbError, Next, StoredOffer},
     engine::{Engine, Slot, marketing_left},
-    schedule::WAKE_DELAY,
+    schedule::{WAKE_DELAY, stale_at_wake},
 };
 use async_trait::async_trait;
 use razzia_contracts::{api::*, money::Money, offer::*, product::ProductRef, store::*};
@@ -125,6 +125,7 @@ impl Engine {
             s.full = true;
             s.hold_until = s.hold_until.min(now);
         }
+        self.note_full(None);
         self.wake.notify_one();
         Ok(())
     }
@@ -375,15 +376,18 @@ impl AppApi for Engine {
         }
         self.db.save_settings(&settings)?;
         let autostart = settings.autostart;
-        {
+        let changed = {
             let mut s = self.state();
-            if s.settings.modes != settings.modes
+            let changed = s.settings.modes != settings.modes
                 || s.settings.include_dlc != settings.include_dlc
-                || s.settings.onboarding_done != settings.onboarding_done
-            {
-                s.full = true;
-            }
+                || s.settings.onboarding_done != settings.onboarding_done;
+            s.full |= changed;
             s.settings = settings;
+            changed
+        };
+        // Demande tenue même si Razzia s'arrête avant de contrôler.
+        if changed {
+            self.note_full(None);
         }
         self.shell.set_autostart(autostart);
         self.wake.notify_one();
@@ -405,7 +409,12 @@ impl AppApi for Engine {
         {
             let mut s = self.state();
             match signal {
-                SystemSignal::Resumed => s.hold_until = s.hold_until.max(now + WAKE_DELAY),
+                SystemSignal::Resumed => {
+                    s.hold_until = s.hold_until.max(now + WAKE_DELAY);
+                    if !s.paused && s.running.is_none() && stale_at_wake(s.last_full, now) {
+                        s.full = true;
+                    }
+                }
                 SystemSignal::NetworkUp if !s.online => {
                     s.online = true;
                     s.hold_until = s.hold_until.max(now + WAKE_DELAY);

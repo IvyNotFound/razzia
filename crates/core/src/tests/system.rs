@@ -77,12 +77,13 @@ async fn waking_up_catches_up_a_missed_check() {
     assert_eq!(b.searches(), 1);
 
     // Veille courte : rien à rattraper.
-    b.clock.jump(TimeDelta::hours(1));
+    b.clock.jump(TimeDelta::minutes(50));
     b.engine.signal(SystemSignal::Resumed).await;
     minutes(1).await;
     assert_eq!(b.searches(), 1);
 
-    b.clock.jump(TimeDelta::hours(10));
+    // Plus d'une heure depuis le dernier contrôle, loin des six heures de l'intervalle.
+    b.clock.jump(TimeDelta::minutes(10));
     let offer = b.offer(StoreId::Epic, "a");
     b.publish([offer.clone()]);
     b.engine.signal(SystemSignal::Resumed).await;
