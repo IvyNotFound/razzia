@@ -26,6 +26,10 @@ function active() {
   return current.value;
 }
 
+export const language = (): Language => active().language;
+/** Le nom d'une langue, dans celle de l'interface. */
+export const languageName = (tag: string): string => new Intl.DisplayNames(locale(), { type: "language" }).of(tag) ?? tag;
+
 /** Étiquette pour `Intl` : change avec la langue, y compris dans un `computed`. */
 export const locale = (): string => active().locale;
 

@@ -139,10 +139,28 @@ function path() {
   ] };
 }
 
+// Fiche d'un jeu : un vieil écran posé sur une souche
+function screen() {
+  seed = 61; const T = DAY;
+  return { defs: earth + halo("lueur", "#a8d8ea", 0.6), back: [
+    tree(84, 316, 1.02, T.near, "#4a4f60", 1) + tree(372, 318, 0.94, T.mid, "#4a4f60", 0),
+    isle(T),
+    p("M50 342C62 334 64 316 62 300h104c-2 18 0 34 14 42q-66 12-130 0z", "#6b5a62") + p("M126 300h40c-2 18 0 34 14 42q-20 4-38 5c-11-13-15-28-16-47z", "#54464f") + e(114, 300, 53, 11, "#d3b38b") + e(114, 300, 36, 7, "none", 'stroke="#b3926c" stroke-width="3"') +
+      e(112, 240, 96, 78, "url(#lueur)") + line("M112 192l-20-26M112 192l22-30", "#5d6375", 3.5) + c(92, 166, 4, HONEY) + c(134, 162, 4, HONEY) +
+      `<rect x="50" y="190" width="126" height="98" rx="16" fill="#cdbd9f"/><rect x="50" y="190" width="120" height="94" rx="15" fill="${CREAM}"/><clipPath id="ecran"><rect x="61" y="201" width="80" height="70" rx="9"/></clipPath><g clip-path="url(#ecran)"><rect x="61" y="201" width="80" height="70" fill="#2a2f57"/>${c(103, 236, 17, HONEY)}${p("M56 262q22-26 40-8q16-20 50 2v20H56z", "#2f7d62")}${p("M56 270q30-14 90-2v10H56z", "#50987a")}${p("M66 206h26q-20 16-22 40h-8z", "#fff", 'opacity=".13"')}</g>` +
+      c(155, 216, 6.5, CORAL) + c(155, 236, 5, "#5d6375") + line("M150 252h10M150 259h10M150 266h10", "#b8a888", 2.6) + shadow(294, 92),
+  ], front: [
+    paws(232, 356, T) +
+      // Manette et son fil
+      line("M116 288q26 26 4 40t-18 14", "#3f4658", 3.5) + g("translate(92 346) rotate(-8)", p("M-24-9q24-7 48 0q9 20 0 22q-8 1-13-8h-22q-5 9-13 8q-9-2 0-22z", "#3f4658") + line("M-14-5v8M-18-1h8", CREAM, 2.8) + c(11, -4, 2.4, CORAL) + c(17, 0, 2.4, HONEY)) +
+      daisy(56, 347, 0.75, STEM, CREAM, HONEY, 20) + mushroom(396, 344, 0.62) + tulip(376, 350, 0.75, STEM, BLUSH),
+  ] };
+}
+
 // Trois plans : le lointain bouge peu, le sol porte le raton et ne bouge pas, le devant passe devant ses pattes.
 const out = new URL("../src/assets/decor/", import.meta.url);
 mkdirSync(out, { recursive: true });
-for (const [name, draw] of Object.entries({ ile: island, terrier: burrow, cabane: cabin, atelier: workshop, sentier: path })) {
+for (const [name, draw] of Object.entries({ ile: island, terrier: burrow, cabane: cabin, atelier: workshop, sentier: path, lecture: screen })) {
   const { defs, back, front, rooted } = draw();
   const land = rooted ? 0 : back.findIndex((layer) => layer.includes(RIM));
   for (const [plane, layers] of [["loin", back.slice(0, land)], ["sol", back.slice(land)], ["devant", front]]) {

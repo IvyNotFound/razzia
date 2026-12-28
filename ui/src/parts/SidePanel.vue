@@ -3,16 +3,18 @@ import { computed } from "vue";
 import type { AppSnapshot } from "../contract/contract";
 import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
-import { panelPose } from "../lib/mascot";
+import { panelPose, readingPose } from "../lib/mascot";
 import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
-import { route, type RouteName, ROUTES } from "../router";
+import { game, route, type RouteName, ROUTES } from "../router";
 import { app, checkNow, history, setPaused } from "../store";
 import Scene, { type Place } from "./Scene.vue";
 import Simulation from "./Simulation.vue";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 const state = computed(() => headline(props.snapshot, app.now));
-const pose = computed(() => panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null));
+const pose = computed(() =>
+  game.value ? readingPose(props.snapshot, app.now) : panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null),
+);
 const PLACES: Record<RouteName, Place> = { accueil: "ile", historique: "terrier", comptes: "cabane", reglages: "atelier" };
 const paused = computed(() => props.snapshot.phase === "paused");
 const working = computed(() => ["checking", "claiming"].includes(props.snapshot.phase) || app.pending.has("check"));
@@ -41,7 +43,7 @@ const notes = computed(() => {
 <template>
   <header class="side">
     <Simulation v-if="snapshot.dry_run" />
-    <Scene v-if="pose" class="pose" :place="PLACES[route]" :pose="pose" />
+    <Scene v-if="pose" class="pose" :place="game ? 'lecture' : PLACES[route]" :pose="pose" />
     <div class="status">
       <div role="status">
         <p class="lead-title">{{ state.title }}</p>
@@ -62,7 +64,7 @@ const notes = computed(() => {
         v-for="item in ROUTES"
         :key="item.name"
         :href="`#/${item.name}`"
-        :aria-current="route === item.name ? 'page' : undefined"
+        :aria-current="route === item.name ? (game ? 'true' : 'page') : undefined"
       >
         {{ t(`nav.${item.name}`) }}<small v-if="notes[item.name]" class="dim">{{ notes[item.name] }}</small>
       </a>

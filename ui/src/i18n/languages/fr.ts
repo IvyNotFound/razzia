@@ -205,6 +205,24 @@ export default {
   "history.empty.todo": "Chaque jeu que razzia ajoute à votre compte s’inscrit ici, avec sa date et le prix que vous n’avez pas payé.",
   "history.count": { one: "Un jeu récupéré", other: "{n} jeux récupérés" },
 
+  // Fiche d'un jeu
+  "game.open": "Ouvrir sur {store}",
+  "game.price": "Prix habituel\u00a0: {amount}",
+  "game.about": "À propos du jeu",
+  "game.developer": "Développeur",
+  "game.publisher": "Éditeur",
+  "game.genres": "Genres",
+  "game.released": "Date de sortie",
+  "game.screenshots": "Captures d’écran",
+  "game.screenshot": "Capture {n} sur {total}",
+  "game.previous": "Capture précédente",
+  "game.next": "Capture suivante",
+  // `{language}` : « anglais », dans la langue de l'interface
+  "game.language": "Langue de la description\u00a0: {language}",
+  "game.loading": "Chargement de la fiche",
+  "game.nothing": "La boutique n’en dit pas plus sur ce jeu.",
+  "game.error": "Les informations de la boutique ne s’affichent pas",
+
   // Comptes
   "accounts.intro": "Vous vous connectez sur la vraie page de chaque boutique. razzia ne voit ni votre mot de passe ni vos codes.",
   "accounts.connected": "Connecté",

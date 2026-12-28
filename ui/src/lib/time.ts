@@ -9,6 +9,7 @@ const clockFormat = dates(TIME);
 const dayFormat = dates({ weekday: "short", day: "numeric", ...TIME });
 const farFormat = dates({ day: "numeric", month: "short", ...TIME });
 const dateFormat = dates({ day: "numeric", month: "long" });
+const longFormat = dates({ day: "numeric", month: "long", year: "numeric" });
 const monthFormat = dates({ month: "long", year: "numeric" });
 const nearFormat = perLocale((tag) => new Intl.RelativeTimeFormat(tag, { numeric: "auto" }));
 const unit = (name: "minute" | "hour" | "day") =>
@@ -22,6 +23,13 @@ const together = perLocale((tag) => new Intl.ListFormat(tag, { type: "unit", sty
 export const clock = (iso: string): string => clockFormat().format(new Date(iso));
 /** Date locale : « 27 décembre ». */
 export const date = (iso: string): string => dateFormat().format(new Date(iso));
+/** Avec l'année : « 27 décembre 2026 ». */
+export const fullDate = (iso: string): string => longFormat().format(new Date(iso));
+/** Un jour sans heure, `AAAA-MM-JJ`, le même partout. `null` s'il est illisible. */
+export function dayOnly(day: string): string | null {
+  const [y, m, d] = day.split("-").map(Number);
+  return y && m && d ? longFormat().format(new Date(y, m - 1, d)) : null;
+}
 /** Mois local : « Décembre 2026 ». */
 export function month(iso: string): string {
   const text = monthFormat().format(new Date(iso));

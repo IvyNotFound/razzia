@@ -1,5 +1,5 @@
 import type { Api } from "../api";
-import type { AccountState, ApiError, AppSnapshot, History, StoreId, StoreMode } from "../contract/contract";
+import type { AccountState, ApiError, AppSnapshot, GameDetails, History, StoreId, StoreMode } from "../contract/contract";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
 export type Fixture = { now: string; snapshot: AppSnapshot; history: History };
@@ -24,6 +24,8 @@ export type Options = {
   /** Erreur ou attente sans fin au chargement. */
   load?: ApiError | "wait" | undefined;
   history?: ApiError | "wait" | undefined;
+  /** Fiche d'un jeu : erreur, attente, à moitié vide, vide, ou dans une autre langue. */
+  sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | undefined;
   /** Durée des opérations, en ms. */
   delay?: number;
 };
@@ -45,6 +47,31 @@ function fakeCover(id: string, shape: "tall" | "wide"): string {
   const size = shape === "tall" ? `viewBox="${MOTIF_VIEW}" width="600" height="750"` : `viewBox="0 38 100 46.7" width="460" height="215"`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${size}><path fill="${palette[0]}" d="M0 0h100v125H0z"/>${paths.join("")}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const STORY = [
+  "La brume est retombée sur la vallée, et avec elle le silence. Vous êtes la dernière jardinière du domaine : rallumez les serres une à une, faites repousser ce qui avait disparu, et découvrez pourquoi tout le monde est parti.",
+  "Chaque plante a son caractère. Certaines n’aiment que la pluie, d’autres se souviennent des personnes qui les ont plantées. En les écoutant, vous ouvrirez des chemins, réveillerez de vieux mécanismes et rencontrerez des habitants bien étranges.",
+  "Un jeu d’exploration sans combat ni chronomètre, à parcourir à son rythme, seul ou à deux sur le même écran. Comptez une dizaine d’heures pour l’histoire, et bien plus pour remplir tout l’herbier.",
+];
+const FOREIGN = [
+  "The mist has settled over the valley, and silence with it. You are the last gardener of the estate: light the greenhouses again one by one, bring back what had vanished, and find out why everyone left.",
+  "<b>Every plant has a mind of its own.</b> Some only like the rain, others remember the people who planted them.",
+];
+function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetails {
+  const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], released: null, screenshots: [] };
+  if (kind === "empty") return empty;
+  if (kind === "partial") return { ...empty, developer: "Atelier Sureau", genres: ["Aventure"] };
+  return {
+    ...empty,
+    description: (kind === "foreign" ? FOREIGN : STORY).join("\n\n"),
+    language: kind === "foreign" ? "en" : "fr",
+    developer: "Atelier Sureau",
+    publisher: "Lanterne Éditions",
+    genres: ["Aventure", "Exploration", "Indépendant"],
+    released: "2024-03-14",
+    screenshots: Array.from({ length: 6 }, (_, i) => fakeCover(`${id}-${i}`, "wide")),
+  };
 }
 
 /** Imite `FakeApi` (`crates/fakes`), horloge figée. */
@@ -134,6 +161,15 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       if (connected && snapshot.settings.modes[offer.store] !== "notify") throw "internal" satisfies ApiError;
       change(() => Object.assign(offer, { state: "already_owned", action: null, failure: null }));
     }),
+    getDetails: async (id: string) => {
+      await wait();
+      if (options.sheet === "wait") await new Promise(() => {});
+      const about = [...snapshot.current, ...snapshot.upcoming, ...history.items].find((o) => o.id === id);
+      if (!about) throw "unknown_offer" satisfies ApiError;
+      const kind = options.sheet;
+      if (kind && kind !== "partial" && kind !== "empty" && kind !== "foreign") throw kind;
+      return fakeSheet(id, about.title, kind);
+    },
     saveSettings: command("save_settings", (settings: AppSnapshot["settings"]) => change(() => (snapshot.settings = settings))),
   };
 }

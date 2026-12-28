@@ -508,3 +508,82 @@ test("décor : un lieu par écran, et l'état de razzia passe avant la pose du l
   expect(await seen("active")).toEqual(["ile dort", "terrier collection", "cabane connecte", "atelier reflechit"]);
   expect(await seen("paused")).toEqual(["ile pause", "terrier pause", "cabane pause", "atelier pause"]);
 });
+
+test("fiche : la carte l'ouvre, Échap et le bouton ramènent à la liste", async () => {
+  const back = vi.spyOn(history, "back").mockImplementation(() => void (location.hash = "#/accueil"));
+  const api = await open("active");
+  const link = all('[data-game="gog:memento-quest"] a')[0] as HTMLAnchorElement;
+  expect(link.getAttribute("href")).toBe("#/jeu/gog%3Amemento-quest");
+  // Un jeu mystère n'a rien à montrer.
+  expect(all(".upcoming a")).toHaveLength(0);
+  for (const leave of [() => press("Retour"), async () => void dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))]) {
+    location.hash = "#/jeu/gog%3Amemento-quest";
+    dispatchEvent(new Event("hashchange"));
+    await settle();
+    await settle();
+    expect(all(".sheet h1")[0]!.textContent).toBe("Memento Quest");
+    expect(text()).toContain("La brume est retombée");
+    expect(text()).toContain("14 mars 2024");
+    await leave();
+    dispatchEvent(new Event("hashchange"));
+    await settle();
+    expect(all(".sheet")).toHaveLength(0);
+    expect(document.activeElement).toBe(link);
+  }
+  expect(back).toHaveBeenCalledTimes(2);
+  back.mockRestore();
+  expect(api.calls).toEqual([]);
+});
+
+test("fiche : ce que razzia sait s'affiche avant la réponse, puis chaque manque se dit", async () => {
+  const cases: [Options, string][] = [
+    [{ sheet: "wait" }, "Chargement de la fiche"],
+    [{ sheet: "empty" }, "La boutique n’en dit pas plus"],
+    [{ sheet: "partial" }, "Atelier Sureau"],
+    [{ sheet: "offline" }, "Pas de connexion à internet"],
+    [{ sheet: "internal" }, "Les informations de la boutique ne s’affichent pas"],
+  ];
+  for (const [options, words] of cases) {
+    await open("active", options);
+    await go("jeu/gog%3Amemento-quest");
+    await settle();
+    expect(text()).toContain("GOG · encore 1 j 17 h");
+    expect(text()).toContain(words);
+    expect(button("Ouvrir sur GOG")).toBeTruthy();
+    await go("accueil");
+    stop();
+  }
+  await open("active");
+  await go("jeu/epic%3Arien");
+  expect(text()).toContain("Cette offre n’existe plus");
+  await go("accueil");
+});
+
+test("fiche : le texte de la boutique n'est jamais du HTML, et sa langue est annoncée", async () => {
+  await open("active", { sheet: "foreign" });
+  await go("jeu/gog%3Amemento-quest");
+  await settle();
+  expect(all(".story b")).toHaveLength(0);
+  expect(text()).toContain("<b>Every plant has a mind of its own.</b>");
+  expect(all(".story")[0]!.lang).toBe("en");
+  expect(text()).toContain("Langue de la description : anglais");
+  await go("accueil");
+});
+
+test("fiche : une seule action, celle de l'état, et une capture qui s'agrandit", async () => {
+  const api = await open("action_required");
+  await go("jeu/epic%3Ales-jardins-de-brume");
+  await settle();
+  expect(all(".sheet .go").map((b) => b.textContent!.trim())).toEqual(["Ouvrir Epic"]);
+  expect(all(".sheet header")[0]!.textContent).not.toContain("Récupéré");
+  all(".shots button")[1]!.click();
+  await settle();
+  expect(all("dialog")[0]!.textContent).toContain("2 sur 6");
+  all('[aria-label="Capture suivante"]')[0]!.click();
+  await settle();
+  expect(all("dialog")[0]!.textContent).toContain("3 sur 6");
+  await press("Fermer");
+  await press("Ouvrir Epic");
+  expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
+  await go("accueil");
+});
