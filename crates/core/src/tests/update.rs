@@ -13,15 +13,15 @@ use std::{
 use tokio::time::sleep;
 
 /// Programme de mise à jour fictif : note les appels, et échoue sur demande.
-struct FakeUpdater {
+pub struct FakeUpdater {
     find: Mutex<Result<Option<String>, UpdateError>>,
-    download: Mutex<Result<(), UpdateError>>,
+    pub download: Mutex<Result<(), UpdateError>>,
     delay: Mutex<Duration>,
     calls: Mutex<Vec<&'static str>>,
 }
 
 impl FakeUpdater {
-    fn new(version: &str) -> Arc<Self> {
+    pub fn new(version: &str) -> Arc<Self> {
         Arc::new(Self {
             find: Mutex::new(Ok(Some(version.into()))),
             download: Mutex::new(Ok(())),
@@ -30,15 +30,15 @@ impl FakeUpdater {
         })
     }
 
-    fn finds(&self, answer: Result<Option<&str>, UpdateError>) {
+    pub fn finds(&self, answer: Result<Option<&str>, UpdateError>) {
         *self.find.lock().unwrap() = answer.map(|v| v.map(Into::into));
     }
 
-    fn slow(&self, seconds: u64) {
+    pub fn slow(&self, seconds: u64) {
         *self.delay.lock().unwrap() = Duration::from_secs(seconds);
     }
 
-    fn count(&self, call: &str) -> usize {
+    pub fn count(&self, call: &str) -> usize {
         self.calls
             .lock()
             .unwrap()
@@ -82,7 +82,7 @@ fn world() -> (World, Arc<FakeUpdater>) {
     (world, updater)
 }
 
-fn told(version: &str) -> Notice {
+pub fn told(version: &str) -> Notice {
     Notice::Update {
         version: version.into(),
     }
@@ -425,4 +425,19 @@ async fn a_check_chosen_just_before_the_click_does_not_start() {
     engine.check(crate::schedule::Job::Full).await;
     assert_eq!(world.searches(), 0);
     assert!(engine.state().full && engine.state().running.is_none());
+}
+
+/// La base se casse pendant que razzia tourne : la mise à jour reste possible.
+#[tokio::test(start_paused = true)]
+async fn a_base_broken_along_the_way_does_not_block_the_update() {
+    let (world, updater) = world();
+    let b = world.start();
+    b.first_check().await;
+    let sql = "PRAGMA foreign_keys = OFF; DROP TABLE attempt; DROP TABLE setting;";
+    b.engine.db.conn().execute_batch(sql).unwrap();
+    assert!(b.engine.get_snapshot().await.is_err());
+    let found = b.engine.search_update().await;
+    assert_eq!(found, Ok(Some("2.0.0".into())));
+    assert_eq!(b.engine.install_update().await, Err(ApiError::Internal));
+    assert_eq!(updater.count("install"), 1);
 }

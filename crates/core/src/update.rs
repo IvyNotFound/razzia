@@ -47,7 +47,28 @@ impl UpdateState {
     }
 }
 
-fn api_error(e: UpdateError) -> ApiError {
+pub(crate) async fn find(updater: &Arc<dyn Updater>) -> Result<Option<String>, UpdateError> {
+    timeout(SEARCH_TIMEOUT, updater.find())
+        .await
+        .unwrap_or(Err(UpdateError::Network))
+}
+
+pub(crate) async fn download(updater: &Arc<dyn Updater>) -> Result<(), UpdateError> {
+    timeout(DOWNLOAD_TIMEOUT, updater.download())
+        .await
+        .unwrap_or(Err(UpdateError::Network))
+}
+
+/// Ne revient qu'en cas d'échec. Hors du runtime : l'arrêt de l'application en a besoin.
+pub(crate) async fn launch(updater: &Arc<dyn Updater>) -> UpdateError {
+    let updater = updater.clone();
+    let failed = tokio::task::spawn_blocking(move || updater.install()).await;
+    let failed = failed.unwrap_or(UpdateError::Internal);
+    tracing::error!("mise à jour non installée : {failed}");
+    failed
+}
+
+pub(crate) fn api_error(e: UpdateError) -> ApiError {
     match e {
         UpdateError::Network => ApiError::Offline,
         UpdateError::Refused => ApiError::UpdateRefused,
@@ -121,9 +142,7 @@ impl Engine {
         }
         let busy = Busy(self);
         self.publish();
-        let found = timeout(SEARCH_TIMEOUT, updater.find())
-            .await
-            .unwrap_or(Err(UpdateError::Network));
+        let found = find(updater).await;
         {
             let mut s = self.state();
             let interval = TimeDelta::from_std(UPDATE_INTERVAL).unwrap_or(TimeDelta::days(1));
@@ -195,28 +214,25 @@ impl Engine {
         }
         let _busy = Busy(self);
         // Un clic dont on ignore encore l'effet : le prochain contrôle doit d'abord conclure.
-        if self.db.open_attempt()?.is_some() {
-            return Err(ApiError::ClaimPending);
+        match self.db.open_attempt() {
+            Ok(None) => {}
+            Ok(Some(_)) => return Err(ApiError::ClaimPending),
+            // Devenue illisible en route : la nouvelle version est peut-être le remède.
+            Err(e) => tracing::error!("tentatives illisibles avant la mise à jour : {e}"),
         }
         // Interrompt une fiche en cours de chargement.
         self.wake.notify_one();
         self.publish();
-        timeout(DOWNLOAD_TIMEOUT, updater.download())
-            .await
-            .unwrap_or(Err(UpdateError::Network))
-            .map_err(api_error)?;
+        download(updater).await.map_err(api_error)?;
         // L'utilisateur a quitté pendant le téléchargement : ne pas relancer l'application.
         if self.stopping() {
             return Err(ApiError::Internal);
         }
         self.state().update.stage = UpdateStage::Installing;
         self.publish();
-        self.db.flush()?;
-        let updater = updater.clone();
-        // Ne revient qu'en cas d'échec. Hors du runtime : l'arrêt de l'application en a besoin.
-        let failed = tokio::task::spawn_blocking(move || updater.install()).await;
-        let failed = failed.unwrap_or(UpdateError::Internal);
-        tracing::error!("mise à jour non installée : {failed}");
-        Err(api_error(failed))
+        if let Err(e) = self.db.flush() {
+            tracing::warn!("base non vidée avant la mise à jour : {e}");
+        }
+        Err(api_error(launch(updater).await))
     }
 }
