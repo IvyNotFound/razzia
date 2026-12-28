@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { t } from "../i18n";
 import { followFocus } from "../lib/focus";
 import { apiErrorText } from "../lib/text";
-import Mascot from "../parts/Mascot.vue";
+import Scene from "../parts/Scene.vue";
 import { app, load } from "../store";
 
 const error = computed(() => app.loadError && apiErrorText(app.loadError));
@@ -14,7 +14,7 @@ const error = computed(() => app.loadError && apiErrorText(app.loadError));
     <div class="side" />
     <main v-if="error" class="stage" tabindex="-1" role="alert">
       <div>
-        <Mascot class="big" pose="desole" />
+        <Scene class="big" place="ile" pose="desole" />
         <h1 class="screen-title">{{ error.what }}</h1>
         <p class="prose todo">{{ error.todo }}</p>
         <button class="go" type="button" @click="followFocus(load)">{{ t("button.retry") }}</button>

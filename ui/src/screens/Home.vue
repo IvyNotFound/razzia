@@ -8,7 +8,7 @@ import Icon from "../lib/Icon.vue";
 import { statePose } from "../lib/mascot";
 import { canDeclare, canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
 import { moment, remaining } from "../lib/time";
-import Mascot from "../parts/Mascot.vue";
+import Scene from "../parts/Scene.vue";
 import { app, login, markOwned, openOffer } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
@@ -194,7 +194,7 @@ function act(offer: OfferView): void {
     </section>
 
     <section v-if="empty" class="empty">
-      <Mascot class="big" :pose="emptyPose" />
+      <Scene class="big" place="ile" :pose="emptyPose" />
       <h2 class="screen-title">{{ empty.what }}</h2>
       <p class="dim prose">{{ empty.todo }}</p>
     </section>

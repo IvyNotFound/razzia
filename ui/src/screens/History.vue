@@ -6,7 +6,7 @@ import Cover from "../lib/Cover.vue";
 import { followFocus } from "../lib/focus";
 import { apiErrorText, money, STORES, total } from "../lib/text";
 import { date, month } from "../lib/time";
-import Mascot from "../parts/Mascot.vue";
+import Scene from "../parts/Scene.vue";
 import { app, history, loadHistory } from "../store";
 
 const months = computed(() => {
@@ -24,7 +24,7 @@ const count = computed(() => history.value?.items.length ?? 0);
 
 <template>
   <section v-if="app.historyError && !history" role="alert">
-    <Mascot class="big" pose="desole" />
+    <Scene class="big" place="ile" pose="desole" />
     <h1 class="screen-title">{{ t("history.error") }}</h1>
     <p class="prose gap">{{ t("sentence", { text: apiErrorText(app.historyError).what }) }} {{ apiErrorText(app.historyError).todo }}</p>
     <button class="quiet" type="button" @click="followFocus(loadHistory)">{{ t("button.retry") }}</button>
@@ -37,7 +37,7 @@ const count = computed(() => history.value?.items.length ?? 0);
   </section>
 
   <section v-else-if="count === 0">
-    <Mascot class="big" pose="perdu" />
+    <Scene class="big" place="terrier" pose="perdu" />
     <h1 class="screen-title">{{ t("history.empty.what") }}</h1>
     <p class="dim prose gap">{{ t("history.empty.todo") }}</p>
   </section>

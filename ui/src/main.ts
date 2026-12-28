@@ -6,6 +6,8 @@ import "./base.css";
 import { setLanguage } from "./i18n";
 import { connect } from "./store";
 
+document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("hidden", document.hidden));
+
 // Rien ne s'affiche avant d'avoir ses textes. Le choix de l'utilisateur arrive ensuite avec ses réglages.
 await setLanguage(null);
 createApp(App).mount("#app");

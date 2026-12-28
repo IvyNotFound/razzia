@@ -11,13 +11,12 @@ import EpicConsent from "../parts/EpicConsent.vue";
 import LanguagePicker from "../parts/LanguagePicker.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import Problem from "../parts/Problem.vue";
+import Scene from "../parts/Scene.vue";
 import Simulation from "../parts/Simulation.vue";
 import Tray from "../parts/Tray.vue";
 import { app, checkNow, login } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
-
-const files = import.meta.glob<string>("../assets/tutoriel/*.webp", { eager: true, query: "?url", import: "default" });
 
 const STEPS = ["bienvenue", "principe", "gog", "epic", "steam", "horloge", "pret"] as const;
 const PRINCIPLES = { search: "recherche", verify: "verification", add: "ajout" } as const satisfies Record<string, Pose>;
@@ -57,7 +56,7 @@ const account = (store: StoreId) => props.snapshot.accounts.find((a) => a.store 
 const connected = (store: StoreId): boolean => account(store)?.state === "connected";
 /** Le raton et ce qu'il dit à cette étape. */
 const scene = computed(() => {
-  const scenes: Record<(typeof STEPS)[number], [pose: string, says: string] | null> = {
+  const scenes: Record<(typeof STEPS)[number], [pose: Pose, says: string] | null> = {
     bienvenue: ["bienvenue", t("tour.welcome.say")],
     principe: null,
     gog: connected("gog") ? ["refuse_pub", t("tour.gog.say_done")] : ["cache_yeux", t("tour.gog.say")],
@@ -67,7 +66,7 @@ const scene = computed(() => {
     pret: ["pret", t("tour.ready.say")],
   };
   const found = scenes[step.value];
-  return found && { src: files[`../assets/tutoriel/${found[0]}.webp`], says: found[1] };
+  return found && { pose: found[0], says: found[1] };
 });
 const busy = (store: StoreId): boolean => account(store)?.busy === true || app.pending.has(`login:${store}`);
 
@@ -112,8 +111,11 @@ function recap(store: StoreId): string {
       <div :key="step" class="step" :class="[step, { pictured: scene }]">
         <div v-if="scene" class="scene">
           <p class="bubble">{{ scene.says }}</p>
-          <img :key="scene.src" :src="scene.src" width="640" height="640" alt="" />
-          <Tray v-if="step === 'horloge'" />
+          <template v-if="step === 'horloge'">
+            <Mascot :pose="scene.pose" />
+            <Tray />
+          </template>
+          <Scene v-else :place="step === 'pret' ? 'ile' : 'sentier'" :pose="scene.pose" :near="index / STEPS.length" />
         </div>
 
         <section>
@@ -233,14 +235,18 @@ header p { font-variant-numeric: tabular-nums; }
 
 main { display: flex; flex-direction: column; justify-content: safe center; gap: 1.4rem; padding: 1rem 0; }
 .step { display: grid; align-items: center; gap: clamp(2rem, 5vw, 5rem); animation: arrive 0.24s ease-out; }
-.step.pictured { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.step.pictured { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.4rem, 3.5vw, 5rem); }
 .step:not(.pictured) section { width: min(46rem, 100%); margin: 0 auto; }
 @keyframes arrive { from { opacity: 0; translate: calc(14px * var(--forward)) 0; } }
-.scene { display: grid; justify-items: center; width: min(100%, 25rem); justify-self: end; }
-.scene img { scale: var(--forward) 1; width: 100%; height: auto; max-height: 52vh; object-fit: contain; animation: arrive 0.24s ease-out; }
-.bubble { position: relative; margin-bottom: 1rem; padding: 0.7rem 1.1rem; border-radius: 1.1rem; background: #f6ead2; color: #26304a; font-weight: 600; text-align: center; text-wrap: balance; }
+.scene { display: grid; justify-items: center; width: min(100%, 36rem); justify-self: end; }
+.scene-room { width: 100%; aspect-ratio: 460 / 400; max-height: 60vh; }
+.bubble { position: relative; z-index: 1; margin-block-end: -0.6rem; padding: 0.7rem 1.1rem; border-radius: 1.1rem; background: #f6ead2; color: #26304a; font-weight: 600; text-align: center; text-wrap: balance; }
 .bubble::after { content: ""; position: absolute; top: calc(100% - 1px); left: 50%; border: 0.55rem solid transparent; border-top-color: #f6ead2; border-bottom: 0; }
-.horloge .scene img { scale: none; width: 62%; margin-bottom: -0.5rem; }
+/* Sur le sentier, le raton est décalé vers le texte. */
+.pictured:not(.pret, .horloge) .bubble { margin-inline-start: 26%; }
+.horloge .bubble { margin-block-end: 1rem; }
+.horloge .scene { width: min(100%, 25rem); }
+.horloge .mascot { --forward: 1; width: 62%; height: auto; margin-bottom: -0.5rem; }
 
 .pitch { max-width: 42ch; margin-top: 1rem; font-size: 1.2rem; text-wrap: pretty; }
 .prose { margin-top: 0.9rem; }
