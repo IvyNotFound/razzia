@@ -1,9 +1,12 @@
 name: CI
 
+# Les branches de travail ne lancent rien d'elles-mêmes : leurs contrôles passent en local. Pour un
+# essai qui demande la CI : gh workflow run ci.yml --ref <branche>.
 on:
   push:
-    branches: [main, release, "claude/**"]
+    branches: [main, release]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -86,6 +89,9 @@ jobs:
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal --component clippy,rustfmt --no-self-update
           rustup default $env:RUST_TOOLCHAIN
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Un cache par branche pèse jusqu'à 1 Go.
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -140,6 +146,9 @@ jobs:
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal --no-self-update
           rustup default $env:RUST_TOOLCHAIN
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Un cache par branche pèse jusqu'à 1 Go.
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -155,7 +164,7 @@ jobs:
           name: captures
           path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 2
       # Machine jetable : c'est ici que l'installation est essayée pour de vrai.
       - name: Installer, lancer, désinstaller
         run: ./scripts/essai-installateur.ps1 -Installateur (Get-Item target/release/bundle/nsis/*-setup.exe).FullName -Donnees "$env:RUNNER_TEMP\donnees"
@@ -164,7 +173,7 @@ jobs:
           name: installateur
           path: target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   mise-a-jour:
     name: Mise à jour
@@ -181,6 +190,9 @@ jobs:
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal --no-self-update
           rustup default $env:RUST_TOOLCHAIN
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Un cache par branche pèse jusqu'à 1 Go.
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
