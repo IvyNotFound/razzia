@@ -26,6 +26,25 @@ function Get-Demarrages([string]$Version) {
   @(Select-String $log -Pattern "démarrage version=`"$([regex]::Escape($Version))`"" -Encoding utf8 -ErrorAction SilentlyContinue).Count
 }
 
+# Par son nom, comme un lecteur d'écran. La machine de CI est en anglais.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Invoke-Bouton([string]$Nom) {
+  $A = [Windows.Automation.AutomationElement]
+  $et = { param($x, $y) [Windows.Automation.AndCondition]::new($x, $y) }
+  $est = { param($quoi, $valeur) [Windows.Automation.PropertyCondition]::new($quoi, $valeur) }
+  $fenetre = & $et (& $est $A::NameProperty 'razzia') (& $est $A::ProcessIdProperty (Get-Process razzia).Id)
+  $bouton = & $et (& $est $A::NameProperty $Nom) (& $est $A::ControlTypeProperty ([Windows.Automation.ControlType]::Button))
+  for ($i = 0; $i -lt 60; $i++) {
+    $trouve = $A::RootElement.FindFirst('Children', $fenetre)?.FindFirst('Descendants', $bouton)
+    if ($trouve) {
+      $trouve.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+      return Write-Output "ok : clic sur « $Nom »"
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  throw "ÉCHEC : bouton « $Nom » introuvable"
+}
+
 Push-Location $PSScriptRoot
 npm ci --no-audit --no-fund
 Pop-Location
@@ -67,7 +86,9 @@ const { createServer } = require("node:http"), { readFile } = require("node:fs")
 const [folder, port] = process.argv.slice(1);
 createServer((ask, answer) => readFile(join(folder, basename(ask.url)), (error, file) => {
   console.log(ask.url);
-  answer.writeHead(error ? 404 : 200, { "content-length": file?.length ?? 0 }).end(file);
+  answer.writeHead(error ? 404 : 200, { "content-length": file?.length ?? 0 });
+  // L'installateur arrive lentement : le temps de fermer la fenêtre pendant le téléchargement.
+  setTimeout(() => answer.end(file), ask.url.endsWith(".exe") ? 6000 : 0);
 })).listen(+port, "127.0.0.1");
 '@
 Set-Content "$tmp/serveur.cjs" $code
@@ -94,13 +115,24 @@ try {
   $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
   Wait-For 'démarrage avec Windows inscrit' 10 { $null -ne (Get-ItemProperty $run).razzia }
 
-  # --- Les arguments que le module donne à l'installateur, fenêtre fermée.
-  Start-Process "$publication/razzia_${suivante}_x64-setup.exe" '/P /UPDATE /R /ARGS --hidden'
+  # --- La recherche du démarrage trouve la version, et ne télécharge rien.
+  Wait-For "version $suivante trouvée au démarrage" 60 { Select-String $log -Pattern "recherche de mise à jour version=.*$([regex]::Escape($suivante))" -Encoding utf8 -Quiet }
+  Start-Sleep -Seconds 5
+  $demandes = @(Get-Content "$tmp/requetes.txt")
+  Assert "rien n'est téléchargé sans un clic ($($demandes -join ', '))" ($demandes.Count -eq 1 -and $demandes[0] -eq '/latest.json')
+
+  # --- L'utilisateur ouvre la fenêtre, clique sur le vrai bouton, puis ferme la fenêtre.
+  Start-Process "$app/razzia.exe" -Wait
+  Invoke-Bouton 'Update'
+  Wait-For 'téléchargement commencé' 10 { @(Get-Content "$tmp/requetes.txt") -match '\.exe$' }
+  Invoke-Bouton 'Close'
+  $ouvertures = @(Select-String $log -Pattern 'fenêtre prête' -Encoding utf8).Count
 
   Wait-For "version $suivante relancée toute seule" 90 { (Get-Demarrages $suivante) -ge 1 }
   Start-Sleep -Seconds 5
   Assert 'une seule instance' (@(Get-Process razzia).Count -eq 1)
-  Assert 'revenue cachée' (-not (Select-String $log -Pattern 'fenêtre prête' -Encoding utf8 -Quiet))
+  Assert 'arrêt annoncé par le module' ([bool](Select-String $log -Pattern 'arrêt pour mise à jour' -Encoding utf8 -Quiet))
+  Assert 'revenue cachée' (@(Select-String $log -Pattern 'fenêtre prête' -Encoding utf8).Count -eq $ouvertures)
   Assert 'le programme installé est le nouveau' ((Get-Item "$app/razzia.exe").VersionInfo.ProductVersion -eq $suivante)
   Assert 'réglages gardés' ((node --no-warnings -e $lire "$data/razzia.db") -eq $reglages)
   Assert 'session gardée' ((Get-Content "$data/sessions/epic/temoin") -eq 'session')

@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "자동 모드에서만 razzia가 회원님을 대신해 만 18세 이상임을 확인하고, Epic 최종 사용자 라이선스 계약에 동의하며, 청약철회권(구매 후 계약을 취소할 권리)을 포기하는 데 동의해요. 가격이 0인 게임에만 해당해요. 원하지 않으면 ‘{notify}’ 모드를 선택하세요.",
 
+  "steam.warning.text": "Steam 약관은 자동 추가를 금지해요. 계정이 제한될 수 있으며, razzia는 그런 일이 없다고 보장할 수 없어요.",
+  "steam.warning.accept": "그래도 켜기",
+
   "simulation.title": "시뮬레이션",
   "simulation.text": "razzia가 마지막 버튼 앞까지 가지만 게임은 추가하지 않아요.",
 
@@ -263,6 +266,7 @@ export default language({
   "settings.language.windows": "Windows와 동일({language})",
   "settings.stores": "스토어",
   "settings.steam": "게임은 직접 추가해요.",
+  "settings.dlc.auto": "자동 모드에서는 razzia가 DLC도 추가해요.",
   "settings.open_in": "게임을 여는 곳",
   "settings.open_in.note": "razzia가 추가 여부를 확인해야 할 때는 제외돼요.",
   "settings.open_in.client": "앱(설치된 경우)",
@@ -334,7 +338,8 @@ export default language({
   "tour.steam.say": "저는 알리고, 클릭은 직접!",
   "tour.steam.title": "Steam에서는 직접 클릭하세요",
   "tour.steam.text": "Steam에서 게임이 무료로 풀리면 razzia가 알려 드려요. 추가는 Steam에서 직접 하시면 돼요.",
-  "tour.steam.note": "Steam은 자동 추가를 금지해요. 그래서 연결할 것이 없어요.",
+  "tour.steam.note": "Steam은 자동 추가를 금지해요. 직접 결정하시면 razzia가 대신 할 수 있지만, 책임은 본인에게 있어요.",
+  "tour.steam.cancelled": "Steam이 연결되지 않아 ‘{notify}’ 상태로 유지돼요.",
   "tour.tray.say": "저 바로 여기, 아래에 있어요.",
   "tour.tray.title": "시계 옆에서 자고 있어요",
   "tour.tray.text": "창을 닫아도 razzia는 계속 일해요. 다시 찾으려면 화면 아래, 시계 옆의 작은 화살표를 클릭하세요.",

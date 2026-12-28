@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "僅在自動模式下，razzia 會代您聲明您已年滿 18 歲，代您接受 Epic 的使用者授權合約，並代您同意放棄契約解除權（即網購後反悔、取消契約的權利）。這只適用於價格為 0 的遊戲。若不同意，請選擇「{notify}」。",
 
+  "steam.warning.text": "Steam 的條款禁止自動加入遊戲。您的帳號可能會受到限制，razzia 無法保證不會發生這種情況。",
+  "steam.warning.accept": "仍要啟用",
+
   "simulation.title": "模擬模式",
   "simulation.text": "razzia 會一路走到最後一個按鈕，但不會加入任何遊戲。",
 
@@ -263,6 +266,7 @@ export default language({
   "settings.language.windows": "與 Windows 相同（{language}）",
   "settings.stores": "商店",
   "settings.steam": "由您自己加入遊戲。",
+  "settings.dlc.auto": "在自動模式下，razzia 也會加入 DLC。",
   "settings.open_in": "遊戲開啟方式",
   "settings.open_in.note": "razzia 需要確認加入結果時除外。",
   "settings.open_in.client": "用戶端（若已安裝）",
@@ -334,7 +338,8 @@ export default language({
   "tour.steam.say": "我來提醒，您來點。",
   "tour.steam.title": "在 Steam 上，由您來點",
   "tour.steam.text": "當 Steam 上有遊戲免費贈送時，razzia 會通知您。您在 Steam 中自行加入。",
-  "tour.steam.note": "Steam 禁止自動加入遊戲，因此不需要連結。",
+  "tour.steam.note": "Steam 禁止自動加入遊戲。如果您決定啟用，razzia 可以代勞，風險由您自行承擔。",
+  "tour.steam.cancelled": "Steam 尚未連結：維持「{notify}」。",
   "tour.tray.say": "我就在這裡，在下面。",
   "tour.tray.title": "它睡在時鐘旁邊",
   "tour.tray.text": "關閉視窗後，razzia 仍會繼續工作。想找到它，請點一下螢幕底部時鐘旁邊的小箭頭。",

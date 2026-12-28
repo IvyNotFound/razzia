@@ -25,7 +25,7 @@ const LANGUAGE_POLLS: u32 = 8;
 
 /// Langue dont dépendent les textes lus par un connecteur.
 pub(crate) struct Language {
-    pub code: &'static str,
+    pub codes: &'static [&'static str],
     /// Rend toutes les langues que la page annonce.
     pub js: &'static str,
     /// Erreur rendue si la page reste dans une autre langue.
@@ -37,7 +37,7 @@ impl Language {
     pub fn is_spoken(&self, langs: &[String]) -> bool {
         let same = |lang: &String| {
             let code = lang.split(['-', '_']).next().unwrap_or_default();
-            code.eq_ignore_ascii_case(self.code)
+            self.codes.iter().any(|c| code.eq_ignore_ascii_case(c))
         };
         !langs.is_empty() && langs.iter().all(same)
     }
@@ -166,6 +166,10 @@ pub(crate) trait Browser: Send + Sync {
         url: Url,
         view: View,
     ) -> Result<Box<dyn Page>, StoreError>;
+
+    /// Le compte a déjà servi sur cet ordinateur. Sinon, personne n'y est connecté.
+    /// Erreur si le disque ne permet pas de le dire.
+    fn knows(&self, site: &'static Site, account: &AccountId) -> Result<bool, StoreError>;
 
     /// Efface le profil du disque. Sans effet s'il n'existe pas.
     async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError>;
@@ -456,11 +460,11 @@ impl Tab {
         self.goto(again).await?;
         let langs = self.langs(language).await?;
         if let Err(e) = language.require(&langs) {
-            tracing::warn!(attendue = language.code, "{}", language.what);
+            tracing::warn!(attendue = ?language.codes, "{}", language.what);
             return Err(e);
         }
         tracing::info!(
-            langue = language.code,
+            langue = ?language.codes,
             "page redemandée dans la langue attendue"
         );
         Ok(true)

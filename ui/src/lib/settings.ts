@@ -1,13 +1,8 @@
 import { ref, toRaw, watch } from "vue";
 import type { AppSnapshot, Settings } from "../contract/contract";
 import { saveSettings } from "../store";
-import { modeOf } from "./text";
 
-function copy(settings: Settings): Settings {
-  const clone = structuredClone(toRaw(settings));
-  clone.modes.steam = modeOf(clone, "steam");
-  return clone;
-}
+const copy = (settings: Settings): Settings => structuredClone(toRaw(settings));
 
 /** Brouillon des réglages : chaque changement est enregistré aussitôt, l'un après l'autre. */
 export function useSettings(snapshot: () => AppSnapshot) {

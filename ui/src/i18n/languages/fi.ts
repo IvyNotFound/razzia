@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "Automaattisessa tilassa razzia vahvistaa puolestasi, että olet yli 18-vuotias, hyväksyy puolestasi Epicin loppukäyttäjän käyttöoikeussopimuksen ja luopuu puolestasi peruuttamisoikeudesta, ainoastaan kun pelin hinta on 0\u00a0€. Jos et halua tätä, valitse ”{notify}”.",
 
+  "steam.warning.text": "Steamin ehdot kieltävät automaattisen lisäämisen. Tiliäsi voidaan rajoittaa, eikä razzia voi taata, ettei niin käy.",
+  "steam.warning.accept": "Ota silti käyttöön",
+
   "simulation.title": "Simulaatio",
   "simulation.text": "razzia etenee viimeiseen painikkeeseen asti, mutta ei lisää yhtään peliä.",
 
@@ -263,6 +266,7 @@ export default language({
   "settings.language.windows": "Sama kuin Windowsissa ({language})",
   "settings.stores": "Kaupat",
   "settings.steam": "Lisäät pelit itse.",
+  "settings.dlc.auto": "Automaattisessa tilassa razzia lisää myös ne.",
   "settings.open_in": "Avaa pelit",
   "settings.open_in.note": "Paitsi kun razzian on tarkistettava lisäys.",
   "settings.open_in.client": "Sovelluksessa, jos se on asennettu",
@@ -334,7 +338,8 @@ export default language({
   "tour.steam.say": "Minä soitan kelloa, sinä klikkaat.",
   "tour.steam.title": "Steamissa klikkaat itse",
   "tour.steam.text": "Kun peli on ilmainen Steamissa, razzia ilmoittaa siitä. Lisäät sen itse Steamissa.",
-  "tour.steam.note": "Steam kieltää automaattisen lisäämisen, joten mitään ei tarvitse yhdistää.",
+  "tour.steam.note": "Steam kieltää automaattisen lisäämisen. razzia voi tehdä sen, jos päätät niin, omalla vastuullasi.",
+  "tour.steam.cancelled": "Steamia ei ole yhdistetty: valintana pysyy ”{notify}”.",
   "tour.tray.say": "Olen ihan tässä alhaalla.",
   "tour.tray.title": "Se nukkuu kellon vieressä",
   "tour.tray.text": "Sulje ikkuna, razzia jatkaa silti. Löydät sen taas klikkaamalla pientä nuolta kellon vieressä näytön alareunassa.",

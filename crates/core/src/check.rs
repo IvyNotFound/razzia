@@ -588,16 +588,16 @@ impl Engine {
             .transition(id, Next::Action(reason), None, self.clock.now())?;
         // L'expiration de session est annoncée une fois pour toute la boutique.
         if changed && reason != ActionReason::SessionExpired {
-            self.notify_action(offer.offer.store, Some(&offer.offer.title), reason);
+            self.notify_action(offer.offer.store, Some(&offer.offer), reason);
         }
         Ok(())
     }
 
-    fn notify_action(&self, store: StoreId, title: Option<&str>, reason: ActionReason) {
+    fn notify_action(&self, store: StoreId, offer: Option<&Offer>, reason: ActionReason) {
         if self.state().settings.notify_action {
             self.shell.notify(Notice::Action {
                 store,
-                title: title.map(str::to_owned),
+                item: offer.map(|o| (o.kind, o.title.clone())),
                 reason,
             });
         }
@@ -639,8 +639,8 @@ impl Engine {
         self.db
             .acquired_by_user(&known.offer.id, self.clock.now())?;
         if !settled {
-            let title = Some(known.offer.title.as_str());
-            self.notify_action(known.offer.store, title, ActionReason::MarketingOptOut);
+            let offer = &known.offer;
+            self.notify_action(offer.store, Some(offer), ActionReason::MarketingOptOut);
         }
         Ok(())
     }
@@ -731,7 +731,7 @@ impl Engine {
         if let Next::Action(reason) = next
             && reason != ActionReason::SessionExpired
         {
-            self.notify_action(visit.store, Some(&offer.offer.title), reason);
+            self.notify_action(visit.store, Some(&offer.offer), reason);
         }
         Ok(())
     }
@@ -767,7 +767,7 @@ impl Engine {
             (true, false) => ActionReason::MarketingOptOut,
             (false, _) => unproven,
         };
-        self.notify_action(offer.store, Some(&offer.title), left);
+        self.notify_action(offer.store, Some(offer), left);
         Ok(true)
     }
 
@@ -890,9 +890,9 @@ impl Engine {
         if !offers.is_empty() {
             self.shell.notify(Notice::Available { offers });
         }
-        let titles = self.db.take_acquired(now)?;
-        if !titles.is_empty() && self.state().settings.notify_acquired {
-            self.shell.notify(Notice::Acquired { titles });
+        let items = self.db.take_acquired(now)?;
+        if !items.is_empty() && self.state().settings.notify_acquired {
+            self.shell.notify(Notice::Acquired { items });
         }
         Ok(())
     }

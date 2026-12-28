@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "În modul automat, razzia declară în numele dumneavoastră că aveți peste 18\u00a0ani, că acceptați acordul de licență Epic pentru utilizatorul final și că acceptați să renunțați la dreptul de retragere, numai pentru jocuri cu prețul 0. Dacă nu doriți, alegeți „{notify}”.",
 
+  "steam.warning.text": "Condițiile Steam interzic adăugarea automată. Contul dumneavoastră ar putea fi restricționat, iar razzia nu vă poate garanta contrariul.",
+  "steam.warning.accept": "Activați oricum",
+
   "simulation.title": "Simulare",
   "simulation.text": "razzia merge până la ultimul buton, dar nu adaugă niciun joc.",
 
@@ -265,6 +268,7 @@ export default language({
   "settings.language.windows": "Cea din Windows ({language})",
   "settings.stores": "Magazine",
   "settings.steam": "Jocurile le adăugați dumneavoastră.",
+  "settings.dlc.auto": "În modul automat, razzia le adaugă și pe acestea.",
   "settings.open_in": "Deschideți jocurile în",
   "settings.open_in.note": "Cu excepția cazurilor în care razzia trebuie să verifice adăugarea.",
   "settings.open_in.client": "Aplicație, dacă este instalată",
@@ -336,7 +340,8 @@ export default language({
   "tour.steam.say": "Eu sun, dumneavoastră dați clic.",
   "tour.steam.title": "Pe Steam, clicul vă aparține",
   "tour.steam.text": "Când un joc este gratuit pe Steam, razzia vă anunță. Îl adăugați chiar dumneavoastră în Steam.",
-  "tour.steam.note": "Steam interzice adăugarea automată, deci nu este nimic de conectat.",
+  "tour.steam.note": "Steam interzice adăugarea automată. razzia o poate face dacă decideți astfel, pe riscul dumneavoastră.",
+  "tour.steam.cancelled": "Steam nu este conectat: rămâne pe „{notify}”.",
   "tour.tray.say": "Sunt chiar aici, jos.",
   "tour.tray.title": "Doarme lângă ceas",
   "tour.tray.text": "Închideți fereastra, iar razzia continuă. Ca să îl regăsiți, dați clic pe săgeata mică de lângă ceas, în partea de jos a ecranului.",

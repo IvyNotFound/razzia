@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "Dalam mode otomatis, razzia menyatakan atas namamu bahwa kamu berusia di atas 18 tahun, menyetujui perjanjian lisensi pengguna akhir Epic, dan melepaskan hakmu untuk membatalkan pembelian, hanya untuk game dengan harga 0. Jika tidak setuju, pilih “{notify}”.",
 
+  "steam.warning.text": "Ketentuan Steam melarang penambahan otomatis. Akunmu bisa dibatasi, dan razzia tidak bisa menjamin hal itu tidak terjadi.",
+  "steam.warning.accept": "Tetap aktifkan",
+
   "simulation.title": "Simulasi",
   "simulation.text": "razzia berjalan sampai tombol terakhir, tetapi tidak menambahkan game apa pun.",
 
@@ -262,6 +265,7 @@ export default language({
   "settings.language.windows": "Ikuti Windows ({language})",
   "settings.stores": "Toko",
   "settings.steam": "Kamu menambahkan game sendiri.",
+  "settings.dlc.auto": "Dalam mode otomatis, razzia juga menambahkannya.",
   "settings.open_in": "Buka game di",
   "settings.open_in.note": "Kecuali saat razzia harus memeriksa penambahannya.",
   "settings.open_in.client": "Aplikasi, jika terpasang",
@@ -333,7 +337,8 @@ export default language({
   "tour.steam.say": "Aku yang membunyikan bel, kamu yang klik.",
   "tour.steam.title": "Di Steam, kamu yang klik",
   "tour.steam.text": "Saat ada game gratis di Steam, razzia memberi tahu kamu. Kamu menambahkannya sendiri di Steam.",
-  "tour.steam.note": "Steam melarang penambahan otomatis, jadi tidak ada yang perlu dihubungkan.",
+  "tour.steam.note": "Steam melarang penambahan otomatis. razzia bisa melakukannya jika kamu memutuskan begitu, dengan risiko sendiri.",
+  "tour.steam.cancelled": "Steam belum terhubung: tetap pada “{notify}”.",
   "tour.tray.say": "Aku ada di sini, di bawah.",
   "tour.tray.title": "Tidurnya di dekat jam",
   "tour.tray.text": "Tutup jendelanya, razzia tetap bekerja. Untuk menemukannya lagi, klik panah kecil di samping jam, di bagian bawah layar.",

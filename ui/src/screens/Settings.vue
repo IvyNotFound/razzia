@@ -55,11 +55,11 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
       <li v-for="store in STORE_IDS" :key="store">
         <div>
           <p class="store"><StoreLogo :store="store" quiet />{{ STORES[store] }}</p>
-          <p v-if="store === 'steam'" class="dim small">{{ t("settings.steam") }}</p>
+          <p v-if="store === 'steam' && draft.modes.steam === 'notify'" class="dim small">{{ t("settings.steam") }}</p>
           <EpicConsent v-if="store === 'epic'" class="small consent" />
         </div>
-        <ModePicker v-model="draft.modes[store]" :store="store" :aria-describedby="store === 'epic' ? 'epic-consent' : undefined" @update:model-value="save" />
-        <SteamOptions v-if="store === 'steam'" class="wide" :draft="draft" @save="save" />
+        <SteamOptions v-if="store === 'steam'" :draft="draft" @save="save" />
+        <ModePicker v-else v-model="draft.modes[store]" :store="store" :aria-describedby="store === 'epic' ? 'epic-consent' : undefined" @update:model-value="save" />
       </li>
       <li>
         <div>
@@ -150,12 +150,11 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 <style scoped>
 header p { margin-top: 0.4rem; }
 section, header { max-width: 50rem; }
-li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.4rem; min-height: 3.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+li { --inset: 1.9rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.4rem; min-height: 3.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
 /* Suit le défilement, sans prendre de place : la réponse se voit où que soit le réglage. */
 .saved { position: sticky; top: 1rem; z-index: 2; align-self: flex-end; height: 0; margin-block: -1rem; }
 .saved p { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border: 1px solid var(--edge); border-radius: 8px; background: var(--side); }
 .saved .icon { color: var(--accent); }
-.wide { flex: 1 0 100%; padding-inline-start: 1.9rem; }
 .store { display: flex; align-items: center; gap: 0.6rem; }
 /* « À propos » à gauche, les mentions au bord droit. Elles passent dessous quand la place manque. */
 .end { display: flex; flex-wrap: wrap; margin-top: -0.8rem; align-items: flex-end; justify-content: space-between; gap: 2rem; }

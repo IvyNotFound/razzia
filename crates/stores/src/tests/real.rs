@@ -1616,6 +1616,230 @@ async fn a_foreign_store_is_read_in_french_or_not_at_all() {
     );
 }
 
+// --- Parcours Steam complet, au format des pages publiques, avec des références inventées ---
+
+static STEAM: Site = Site {
+    host: "fixture.localhost",
+    allowed: &["fixture.localhost"],
+    ..crate::steam::SITE
+};
+
+/// Encadré gratuit, dont `edit` change le contenu. Les deux autres encadrés de la page sont payants.
+fn steam_page(app: &str, edit: impl Fn(String) -> String) -> String {
+    let sub = format!("{app}7");
+    let form = format!(
+        "<div class=game_area_purchase_game><form name=add_to_cart_{sub} action='https://fixture.localhost/freelicense/addfreelicense/' method=POST>
+          <input type=hidden name=navdata_appid value={app}><input type=hidden name=action value=add_to_cart><input type=hidden name=subid value={sub}></form>
+         <h2 class=title>Obtenir DLC 2 EUR inventé</h2><p>Obtenez-le avant le 4 janv. 2027 à 10h00 pour le garder gratuitement. <span class=tooltip>(?)</span></p>
+         <div class=discount_block><div class=discount_pct>-100%</div><div class=discount_prices><div class=discount_original_price>5,99€</div><div class=discount_final_price>0,--€</div></div></div>
+         <div class=btn_addtocart><a role=button href='javascript:addToCart( {sub});'><span>Ajouter au compte</span></a></div></div>"
+    );
+    format!(
+        "<!doctype html><html lang=fr><meta charset=utf-8><body><div data-userinfo='{{\"logged_in\":true}}'></div>
+         <script>window.g_AccountID = 1; function addToCart(id) {{ localStorage.clics = Number(localStorage.clics ?? 0) + 1; localStorage.lot = id; location.href = '/freelicense/addfreelicense/'; }}</script>
+         <div class=game_area_dlc_bubble>Ce contenu nécessite le jeu de base</div>{}
+         <div class=game_area_purchase_game><form action='https://fixture.localhost/cart/' method=POST><input type=hidden name=subid value=1></form><div class=game_purchase_price>19,99€</div><a href='javascript:addToCart( 1);'>Ajouter au panier</a></div></body>",
+        edit(form)
+    )
+}
+
+/// Rend le résultat, puis le nombre de clics et le lot demandé, relevés par la page.
+async fn steam_walk(
+    app: &str,
+    dry_run: bool,
+    edit: impl Fn(String) -> String,
+) -> (Result<ClaimOutcome, StoreError>, Value) {
+    let lab = Lab::new(&format!("steam-{app}"));
+    {
+        let mut pages = PAGES.lock().unwrap();
+        let pages = pages.get_or_insert_default();
+        pages.insert(format!("/app/{app}/"), steam_page(app, edit));
+        pages.insert("/freelicense/addfreelicense/".into(), "<p>x</p>".into());
+        let owned = r#"{ "rgOwnedApps": [1, 2], "rgOwnedPackages": [3] }"#;
+        pages.insert("/dynamicstore/userdata/".into(), owned.into());
+    }
+    let mut game = super::offer(StoreId::Steam, app);
+    game.claim_ref = Some(format!("{app}7"));
+    let guard = TestGuard {
+        dry_run,
+        ..TestGuard::default()
+    };
+    *guard.offer.lock().unwrap() = Some(game.clone());
+    let browser = std::sync::Arc::new(Webviews::new(app_handle(), lab.root.clone()));
+    let shop = Shop::new(browser, crate::steam::Steam { site: &STEAM });
+    let out = shop.claim(&lab.account, &game, &guard).await;
+    let url = publish(&format!("/bilan-{app}"), "x");
+    let page = lab
+        .browser
+        .open(&STEAM, &lab.account, url, View::Hidden)
+        .await;
+    let tab = Tab::new(page.unwrap(), &STEAM, Duration::from_secs(5));
+    let seen = value(
+        &tab,
+        "return [localStorage.clics ?? '0', localStorage.lot ?? null];",
+    )
+    .await;
+    tab.close().await;
+    let _ = lab.browser.erase(&STEAM, &lab.account).await;
+    lab.done().await;
+    (out, seen)
+}
+
+fn app_handle() -> AppHandle {
+    app()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_whole_steam_path_clicks_the_free_licence_once() {
+    let (out, seen) = steam_walk("9001", false, |form| form).await;
+    assert_eq!((out, seen), (CLICKED, json!(["1", "90017"])));
+    let (out, seen) = steam_walk("9002", true, |form| form).await;
+    let dry = Ok(ClaimOutcome::Stopped(Refusal::DryRun));
+    assert_eq!((out, seen), (dry, json!(["0", null])));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_steam_box_with_anything_unexpected_is_never_clicked() {
+    let swap = |from: &'static str, to: &'static str| {
+        move |form: String| {
+            assert!(form.contains(from), "{from}");
+            form.replace(from, to)
+        }
+    };
+    let none = || json!(["0", null]);
+    let unreadable = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalUnreadable);
+    let not_zero = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalNotZero);
+    // Un second montant dans l'encadré, puis un prix dû.
+    let (out, seen) = steam_walk(
+        "9003",
+        false,
+        swap("pour le garder", "puis 3,99€ par mois pour le garder"),
+    )
+    .await;
+    assert_eq!((out, seen), (Ok(ClaimOutcome::Stopped(unreadable)), none()));
+    let (out, seen) = steam_walk("9004", false, swap("0,--€", "0,99€")).await;
+    assert_eq!((out, seen), (Ok(ClaimOutcome::Stopped(not_zero)), none()));
+    // La devise en lettres, puis un paiement qui revient, puis un prix d'origine sans montant.
+    for (app, from, to) in [
+        ("9011", "pour le garder", "puis 5Euros pour le garder"),
+        ("9012", "pour le garder", "puis 5 eur pour le garder"),
+        ("9013", "pour le garder", "et par mois pour le garder"),
+        ("9014", "5,99€", "Prix"),
+    ] {
+        let unreadable = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalUnreadable);
+        let (out, seen) = steam_walk(app, false, swap(from, to)).await;
+        assert_eq!(
+            (out, seen),
+            (Ok(ClaimOutcome::Stopped(unreadable)), none()),
+            "{to}"
+        );
+    }
+    let owned = "<div class=game_area_already_owned>Déjà dans la bibliothèque</div><h2";
+    let (out, seen) = steam_walk("9015", false, swap("<h2", owned)).await;
+    assert!(
+        matches!(out, Err(StoreError::StoreChanged { .. })),
+        "{out:?}"
+    );
+    assert_eq!(seen, none());
+    // Une case à cocher, puis un second bouton, puis un formulaire de panier.
+    let (out, seen) = steam_walk("9005", false, swap("<h2", "<input type=checkbox><h2")).await;
+    let terms = StoreError::Action(razzia_contracts::offer::ActionReason::AcceptTerms);
+    assert_eq!((out, seen), (Err(terms), none()));
+    let (out, seen) = steam_walk(
+        "9006",
+        false,
+        swap("</a></div>", "</a><a href='#'>Acheter</a></div>"),
+    )
+    .await;
+    assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
+    assert_eq!(seen, none());
+    let (out, seen) = steam_walk("9007", false, swap("freelicense/addfreelicense", "cart")).await;
+    assert!(matches!(out, Err(StoreError::StoreChanged { .. })));
+    assert_eq!(seen, none());
+}
+
+/// La page change entre la preuve et le clic.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_steam_click_checks_the_box_again() {
+    use crate::steam::{CLICK_JS, ORDER_JS};
+    let lab = Lab::new("clic-steam");
+    PAGES
+        .lock()
+        .unwrap()
+        .get_or_insert_default()
+        .insert("/app/9010/".into(), steam_page("9010", |form| form));
+    for (change, clicks) in [
+        (
+            "document.querySelector('.discount_final_price').textContent = '0,99€'",
+            false,
+        ),
+        ("document.querySelector('form').action = '/cart/'", false),
+        ("document.querySelector('form').name = 'x'", false),
+        (
+            "document.querySelector('form').before(Object.assign(document.createElement('form'), { name: 'add_to_cart_90107' }))",
+            false,
+        ),
+        (
+            "document.querySelector('.btn_addtocart span').textContent = 'Acheter'",
+            false,
+        ),
+        (
+            "document.querySelector('.btn_addtocart a').href = 'javascript:addToCart( 1);'",
+            false,
+        ),
+        ("document.documentElement.lang = 'de'", false),
+        ("0", true),
+    ] {
+        let tab = lab.tab(url("/app/9010/")).await;
+        let mut args = json!({ "sub": "90107" });
+        args["order"] = value_with(&tab, &args, ORDER_JS).await;
+        value(
+            &tab,
+            &format!("window.addToCart = () => {{ window.clics = 1; }}; {change}; return 1;"),
+        )
+        .await;
+        let out = tab
+            .final_click(args, CLICK_JS, FinalClickPermit::after_commit())
+            .await;
+        assert_eq!(out.is_ok(), clicks, "{change}");
+        wait(200).await;
+        assert_eq!(
+            value(&tab, "return window.clics === 1;").await,
+            json!(clicks),
+            "{change}"
+        );
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+/// Seule la réponse pour ce produit quitte la page.
+#[tokio::test(flavor = "multi_thread")]
+async fn steam_ownership_matches_the_product_or_its_package() {
+    let lab = Lab::new("possession-steam");
+    PAGES.lock().unwrap().get_or_insert_default().insert(
+        "/dynamicstore/userdata/".into(),
+        r#"{ "rgOwnedApps": [1, 2], "rgOwnedPackages": [3] }"#.into(),
+    );
+    let tab = lab.tab(publish("/possession", "x")).await;
+    for (app, sub, owned) in [
+        ("1", json!("9"), true),
+        ("9", json!("3"), true),
+        ("9", json!(null), false),
+        ("3", json!("1"), false),
+        ("12", json!("33"), false),
+    ] {
+        let args = json!({ "app": app, "sub": sub });
+        let r: Value = tab
+            .fetch("possession", args, crate::steam::OWNED_JS)
+            .await
+            .unwrap();
+        assert_eq!(r, json!({ "status": 200, "owned": owned }), "{app} {sub}");
+    }
+    tab.close().await;
+    lab.done().await;
+}
+
 /// Sur une machine lente, la réponse au clic sur « J'accepte » arrive trop tard. Le clic a eu lieu :
 /// ne pas dire à l'utilisateur qu'il lui reste un texte à accepter.
 #[tokio::test(flavor = "multi_thread")]
@@ -1650,4 +1874,40 @@ async fn a_waiver_drawn_in_pieces_is_read_once_complete() {
         dry_run: false,
     };
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
+}
+
+/// Pour comprendre une connexion qui échoue : le domaine et le chemin, une seule fois, et seulement
+/// dans une fenêtre où l'utilisateur agit.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blocked_address_is_told_only_in_a_user_window() {
+    let lab = Lab::new("bloquees");
+    let page = publish("/bloquees", "<p>x</p>");
+    for (view, path) in [
+        (View::AsUser, "checkout/vue"),
+        (View::Hidden, "checkout/cachee"),
+    ] {
+        let tab = lab.tab_in(view, page.clone()).await;
+        let js = format!(
+            "for (const n of [1, 2]) fetch('/{path}?jeton=secret' + n).catch(() => 0); return 1;"
+        );
+        value(&tab, &js).await;
+        wait(800).await;
+        tab.close().await;
+    }
+    let told = crate::webview::TOLD.lock().unwrap().clone();
+    let mine: Vec<_> = told.iter().filter(|t| t.contains("/checkout/")).collect();
+    assert_eq!(mine, ["https://fixture.localhost/checkout/vue"]);
+    lab.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_exists_only_once_it_was_used() {
+    let lab = Lab::new("connu");
+    assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(false));
+    lab.tab(publish("/connu", "x")).await.close().await;
+    assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(true));
+    assert!(lab.browser.knows(&SITE, &AccountId("../x".into())).is_err());
+    lab.browser.erase(&SITE, &lab.account).await.unwrap();
+    assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(false));
+    lab.done().await;
 }

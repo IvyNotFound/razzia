@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "I automatiskt läge intygar razzia i ditt ställe att du är över 18\u00a0år, att du godkänner Epics licensavtal för slutanvändare och att du avstår från din ångerrätt, enbart för spel med priset 0. Vill du inte det väljer du ”{notify}”.",
 
+  "steam.warning.text": "Steams villkor förbjuder att spel läggs till automatiskt. Ditt konto kan begränsas, och razzia kan inte garantera att det inte händer.",
+  "steam.warning.accept": "Aktivera ändå",
+
   "simulation.title": "Simulering",
   "simulation.text": "razzia går ända till sista knappen, men lägger inte till några spel.",
 
@@ -264,6 +267,7 @@ export default language({
   "settings.language.windows": "Samma som Windows ({language})",
   "settings.stores": "Butiker",
   "settings.steam": "Du lägger till spelen själv.",
+  "settings.dlc.auto": "I automatiskt läge lägger razzia till dem också.",
   "settings.open_in": "Öppna spel i",
   "settings.open_in.note": "Utom när razzia måste kontrollera att spelet lades till.",
   "settings.open_in.client": "Appen, om den är installerad",
@@ -335,7 +339,8 @@ export default language({
   "tour.steam.say": "Jag plingar, du klickar.",
   "tour.steam.title": "På Steam klickar du själv",
   "tour.steam.text": "När ett spel är gratis på Steam säger razzia till. Du lägger till det själv i Steam.",
-  "tour.steam.note": "Steam förbjuder att spel läggs till automatiskt, så det finns inget att ansluta.",
+  "tour.steam.note": "Steam förbjuder att spel läggs till automatiskt. razzia kan göra det om du bestämmer det, på egen risk.",
+  "tour.steam.cancelled": "Steam är inte anslutet: det står kvar på ”{notify}”.",
   "tour.tray.say": "Jag finns här nere.",
   "tour.tray.title": "En sovplats bredvid klockan",
   "tour.tray.text": "Stäng fönstret så fortsätter razzia ändå. Klicka på den lilla pilen bredvid klockan, längst ned på skärmen, för att hitta tillbaka.",

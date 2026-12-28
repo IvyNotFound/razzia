@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "Ở chế độ tự động, razzia thay bạn xác nhận rằng bạn trên 18 tuổi, chấp nhận thỏa thuận cấp phép người dùng cuối của Epic và từ bỏ quyền hủy giao dịch mua, chỉ với các game có giá 0. Nếu không muốn, hãy chọn “{notify}”.",
 
+  "steam.warning.text": "Điều khoản của Steam cấm thêm game tự động. Tài khoản của bạn có thể bị hạn chế, và razzia không thể đảm bảo điều đó sẽ không xảy ra.",
+  "steam.warning.accept": "Vẫn bật",
+
   "simulation.title": "Mô phỏng",
   "simulation.text": "razzia làm đến tận nút cuối cùng nhưng không thêm game nào.",
 
@@ -261,6 +264,7 @@ export default language({
   "settings.language.windows": "Theo Windows ({language})",
   "settings.stores": "Cửa hàng",
   "settings.steam": "Bạn tự thêm game.",
+  "settings.dlc.auto": "Ở chế độ tự động, razzia cũng thêm cả DLC.",
   "settings.open_in": "Mở game bằng",
   "settings.open_in.note": "Trừ khi razzia cần kiểm tra việc thêm game.",
   "settings.open_in.client": "Ứng dụng, nếu đã cài",
@@ -332,7 +336,8 @@ export default language({
   "tour.steam.say": "Mình rung chuông, bạn nhấp nhé.",
   "tour.steam.title": "Với Steam, bạn là người nhấp",
   "tour.steam.text": "Khi có game miễn phí trên Steam, razzia báo cho bạn. Bạn tự thêm game trong Steam.",
-  "tour.steam.note": "Steam cấm thêm game tự động, nên không có gì để kết nối.",
+  "tour.steam.note": "Steam cấm thêm game tự động. razzia có thể làm việc này nếu bạn quyết định, bạn tự chịu rủi ro.",
+  "tour.steam.cancelled": "Steam chưa được kết nối: vẫn giữ “{notify}”.",
   "tour.tray.say": "Mình ở ngay đây, phía dưới này.",
   "tour.tray.title": "razzia ngủ cạnh đồng hồ",
   "tour.tray.text": "Bạn đóng cửa sổ thì razzia vẫn chạy. Để tìm lại, hãy nhấp vào mũi tên nhỏ cạnh đồng hồ, ở cuối màn hình.",

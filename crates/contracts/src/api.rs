@@ -333,15 +333,18 @@ pub enum SystemSignal {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
-    /// Une seule notification pour tous les jeux acquis pendant un contrôle.
-    Acquired { titles: Vec<String> },
+    /// Une seule notification pour tous les jeux et DLC acquis pendant un contrôle.
+    Acquired { items: Vec<(OfferKind, String)> },
     Action {
         store: StoreId,
-        title: Option<String>,
+        /// `None` : toute la boutique est concernée, par exemple une session expirée.
+        item: Option<(OfferKind, String)>,
         reason: ActionReason,
     },
     /// Mode « notification seule ».
-    Available { offers: Vec<(StoreId, String)> },
+    Available {
+        offers: Vec<(StoreId, OfferKind, String)>,
+    },
     /// Nouvelle version de razzia. Une seule fois par version, redémarrages compris.
     Update { version: String },
 }

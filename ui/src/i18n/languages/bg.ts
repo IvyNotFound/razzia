@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "В автоматичен режим razzia потвърждава от ваше име, че сте над 18 години, приема лицензионното споразумение с краен потребител на Epic и се отказва от правото ви на отказ от договора, само за игри с цена 0. Ако не сте съгласни, изберете „{notify}“.",
 
+  "steam.warning.text": "Условията на Steam забраняват автоматичното добавяне. Профилът ви може да бъде ограничен и razzia не може да ви гарантира обратното.",
+  "steam.warning.accept": "Включване въпреки това",
+
   "simulation.title": "Симулация",
   "simulation.text": "razzia стига до последния бутон, но не добавя игри.",
 
@@ -263,6 +266,7 @@ export default language({
   "settings.language.windows": "Като в Windows ({language})",
   "settings.stores": "Магазини",
   "settings.steam": "Вие добавяте игрите сами.",
+  "settings.dlc.auto": "В автоматичен режим razzia добавя и тях.",
   "settings.open_in": "Отваряне на игрите в",
   "settings.open_in.note": "Освен когато razzia трябва да провери добавянето.",
   "settings.open_in.client": "Приложението, ако е инсталирано",
@@ -334,7 +338,8 @@ export default language({
   "tour.steam.say": "Аз звъня, вие кликвате.",
   "tour.steam.title": "В Steam кликвате вие",
   "tour.steam.text": "Когато игра се раздава в Steam, razzia ви уведомява. Вие я добавяте сами в Steam.",
-  "tour.steam.note": "Steam забранява автоматичното добавяне, затова няма нищо за свързване.",
+  "tour.steam.note": "Steam забранява автоматичното добавяне. razzia може да го прави, ако вие решите, на ваш риск.",
+  "tour.steam.cancelled": "Steam не е свързан: остава на „{notify}“.",
   "tour.tray.say": "Тук съм, долу.",
   "tour.tray.title": "Спи до часовника",
   "tour.tray.text": "Затворете прозореца и razzia продължава. За да отворите програмата отново, натиснете малката стрелка до часовника в долната част на екрана.",

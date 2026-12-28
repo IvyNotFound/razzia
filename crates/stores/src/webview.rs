@@ -91,13 +91,57 @@ struct Shared {
     google_refused: AtomicBool,
     /// Navigations refusées, à arrêter aussi quand leur requête se présente.
     refused: Mutex<HashSet<String>>,
+    /// Adresses bloquées déjà journalisées, une seule fois chacune.
+    told: Mutex<HashSet<String>>,
+}
+
+/// Domaine et chemin d'une adresse, pour le journal. Ni paramètre, ni fragment ; un segment qui
+/// pourrait porter un identifiant ou un jeton est masqué.
+pub(crate) fn place(raw: &str) -> String {
+    let Ok(url) = Url::parse(raw) else {
+        return "adresse illisible".into();
+    };
+    let hide = |part: &str| {
+        let digits = part.bytes().filter(u8::is_ascii_digit).count();
+        let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.');
+        digits > 4 || part.len() > 30 || !part.bytes().all(plain)
+    };
+    let path: Vec<&str> = url
+        .path()
+        .split('/')
+        .map(|part| if hide(part) { "*" } else { part })
+        .collect();
+    let host = url.host_str().unwrap_or("sans domaine");
+    format!("{}://{host}{}", url.scheme(), path.join("/"))
 }
 
 impl Shared {
+    /// Devant l'utilisateur, une adresse bloquée peut expliquer une connexion qui échoue.
+    fn tell(&self, url: &str) {
+        if self.view == View::Hidden {
+            return;
+        }
+        let place = place(url);
+        let mut told = self.told.lock().unwrap_or_else(|e| e.into_inner());
+        if told.insert(place.clone()) {
+            tracing::warn!(
+                store = self.site.store.as_str(),
+                "adresse bloquée : {place}"
+            );
+            #[cfg(test)]
+            TOLD.lock().unwrap_or_else(|e| e.into_inner()).push(place);
+        }
+    }
+
     fn allows_request(&self, url: &str) -> bool {
         let refused = self.refused.lock().unwrap_or_else(|e| e.into_inner());
         let known = Url::parse(url).is_ok_and(|url| refused.contains(&without_fragment(&url)));
-        self.site.allows_request(url) && !known
+        let ok = self.site.allows_request(url) && !known;
+        drop(refused);
+        if !ok {
+            self.tell(url);
+        }
+        ok
     }
 }
 
@@ -146,6 +190,7 @@ fn builder<'a>(
             }
             let ok = url.as_str() == "about:blank" || site.allows(url);
             if !ok {
+                nav.tell(url.as_str());
                 let mut refused = nav.refused.lock().unwrap_or_else(|e| e.into_inner());
                 refused.insert(without_fragment(url));
                 tracing::debug!(
@@ -168,6 +213,10 @@ fn blank() -> Url {
 #[cfg(test)]
 pub(crate) static ALIVE: Mutex<Vec<(PathBuf, std::sync::Weak<dyn Send + Sync>)>> =
     Mutex::new(Vec::new());
+
+/// Ce que le journal a reçu.
+#[cfg(test)]
+pub(crate) static TOLD: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Pannes provoquées par les tests, par profil.
 #[cfg(test)]
@@ -305,6 +354,7 @@ impl Browser for Webviews {
             closed: watch::Sender::new(false),
             google_refused: AtomicBool::new(false),
             refused: Mutex::default(),
+            told: Mutex::default(),
         });
         let mut loads = shared.loads.subscribe();
         let app = self.app.clone();
@@ -325,6 +375,12 @@ impl Browser for Webviews {
             let _ = timeout(LOAD_TIMEOUT, loads.wait_for(|n| *n > 0)).await;
         }
         Ok(Box::new(window))
+    }
+
+    fn knows(&self, site: &'static Site, account: &AccountId) -> Result<bool, StoreError> {
+        profile_dir(&self.root, site, account)?
+            .try_exists()
+            .map_err(|_| StoreError::Internal("dossier du profil illisible"))
     }
 
     async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError> {

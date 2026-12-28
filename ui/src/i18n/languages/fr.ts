@@ -48,6 +48,10 @@ export default {
   "epic.consent":
     "En mode automatique, razzia confirme pour vous que vous avez plus de 18\u00a0ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation, uniquement pour des jeux à 0\u00a0€. Sinon, choisissez «\u00a0{notify}\u00a0».",
 
+  // Juridique : avant d'activer l'ajout automatique sur Steam
+  "steam.warning.text": "Les conditions de Steam interdisent l’ajout automatique. Votre compte pourrait être restreint, et razzia ne peut pas vous garantir le contraire.",
+  "steam.warning.accept": "Activer malgré tout",
+
   // Simulation
   "simulation.title": "Simulation",
   "simulation.text": "razzia va jusqu’au dernier bouton, mais n’ajoute aucun jeu.",
@@ -290,6 +294,7 @@ export default {
   "settings.language.windows": "Celle de Windows ({language})",
   "settings.stores": "Boutiques",
   "settings.steam": "Vous ajoutez les jeux vous-même.",
+  "settings.dlc.auto": "En mode automatique, razzia les ajoute aussi.",
   "settings.open_in": "Ouvrir les jeux dans",
   "settings.open_in.note": "Sauf quand razzia doit vérifier l’ajout.",
   "settings.open_in.client": "Le logiciel, s’il est installé",
@@ -366,7 +371,8 @@ export default {
   "tour.steam.say": "Je sonne, vous cliquez.",
   "tour.steam.title": "Steam, c’est vous qui cliquez",
   "tour.steam.text": "Quand un jeu est offert sur Steam, razzia vous prévient. Vous l’ajoutez vous-même dans Steam.",
-  "tour.steam.note": "Steam interdit l’ajout automatique, il n’y a donc rien à connecter.",
+  "tour.steam.note": "Steam interdit l’ajout automatique. razzia peut le faire si vous le décidez, à vos risques.",
+  "tour.steam.cancelled": "Steam n’est pas connecté\u00a0: il reste en «\u00a0{notify}\u00a0».",
   "tour.tray.say": "Je suis juste là, en bas.",
   "tour.tray.title": "Il dort près de l’horloge",
   "tour.tray.text": "Fermez la fenêtre, razzia continue. Pour le retrouver, cliquez sur la petite flèche à côté de l’horloge, en bas de l’écran.",

@@ -59,7 +59,7 @@ macro_rules! langs {
 pub(crate) const LANG_JS: &str = concat!(langs!(), "return langs;");
 
 const LANGUAGE: Language = Language {
-    code: "en",
+    codes: &["en"],
     js: LANG_JS,
     what: "langue de la page GOG, anglais attendu",
 };

@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "Im automatischen Modus erklärt razzia an deiner Stelle, dass du über 18\u00a0Jahre alt bist, die Endnutzer-Lizenzvereinbarung von Epic akzeptierst und auf dein Widerrufsrecht verzichtest, und zwar nur bei Spielen für 0\u00a0€. Wenn du das nicht möchtest, wähle „{notify}“.",
 
+  "steam.warning.text": "Die Nutzungsbedingungen von Steam verbieten das automatische Hinzufügen. Dein Konto könnte eingeschränkt werden, und razzia kann dir das Gegenteil nicht garantieren.",
+  "steam.warning.accept": "Trotzdem aktivieren",
+
   "simulation.title": "Simulation",
   "simulation.text": "razzia geht bis zum letzten Knopf, fügt aber kein Spiel hinzu.",
 
@@ -264,6 +267,7 @@ export default language({
   "settings.language.windows": "Wie Windows ({language})",
   "settings.stores": "Shops",
   "settings.steam": "Du fügst die Spiele selbst hinzu.",
+  "settings.dlc.auto": "Im automatischen Modus fügt razzia sie ebenfalls hinzu.",
   "settings.open_in": "Spiele öffnen in",
   "settings.open_in.note": "Außer wenn razzia das Hinzufügen prüfen muss.",
   "settings.open_in.client": "der App des Shops, falls installiert",
@@ -335,7 +339,8 @@ export default language({
   "tour.steam.say": "Ich klingle, du klickst.",
   "tour.steam.title": "Bei Steam klickst du selbst",
   "tour.steam.text": "Wenn ein Spiel auf Steam verschenkt wird, sagt razzia dir Bescheid. Du fügst es selbst in Steam hinzu.",
-  "tour.steam.note": "Steam verbietet das automatische Hinzufügen, deshalb gibt es hier nichts zu verbinden.",
+  "tour.steam.note": "Steam verbietet das automatische Hinzufügen. razzia kann es tun, wenn du dich dafür entscheidest, auf dein eigenes Risiko.",
+  "tour.steam.cancelled": "Steam ist nicht verbunden: Es bleibt bei „{notify}“.",
   "tour.tray.say": "Ich bin gleich hier unten.",
   "tour.tray.title": "Der Schlafplatz neben der Uhr",
   "tour.tray.text": "Schließ das Fenster, razzia macht weiter. Zum Wiederfinden klickst du auf den kleinen Pfeil neben der Uhr, unten am Bildschirm.",

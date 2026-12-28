@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "Otomatik modda razzia, sizin adınıza 18 yaşından büyük olduğunuzu beyan eder, Epic son kullanıcı lisans sözleşmesini kabul eder ve cayma hakkınızdan feragat eder. Bu yalnızca fiyatı 0 olan oyunlar için geçerlidir. İstemiyorsanız “{notify}” seçeneğini kullanın.",
 
+  "steam.warning.text": "Steam’in koşulları otomatik eklemeyi yasaklıyor. Hesabınız kısıtlanabilir ve razzia bunun olmayacağını garanti edemez.",
+  "steam.warning.accept": "Yine de etkinleştir",
+
   "simulation.title": "Simülasyon",
   "simulation.text": "razzia son düğmeye kadar gider ama hiçbir oyun eklemez.",
 
@@ -263,6 +266,7 @@ export default language({
   "settings.language.windows": "Windows ile aynı ({language})",
   "settings.stores": "Mağazalar",
   "settings.steam": "Oyunları kendiniz eklersiniz.",
+  "settings.dlc.auto": "Otomatik modda razzia bunları da ekler.",
   "settings.open_in": "Oyunları şurada aç",
   "settings.open_in.note": "razzia’nın eklemeyi doğrulaması gereken durumlar hariç.",
   "settings.open_in.client": "Yüklüyse uygulamada",
@@ -334,7 +338,8 @@ export default language({
   "tour.steam.say": "Zili ben çalarım, siz tıklarsınız.",
   "tour.steam.title": "Steam için tıklamak size düşüyor",
   "tour.steam.text": "Steam’de bir oyun ücretsiz olduğunda razzia size haber verir. Oyunu Steam’de kendiniz eklersiniz.",
-  "tour.steam.note": "Steam otomatik eklemeyi yasaklıyor, bu yüzden bağlanacak bir şey yok.",
+  "tour.steam.note": "Steam otomatik eklemeyi yasaklıyor. Siz karar verirseniz razzia bunu yapabilir, sorumluluk size aittir.",
+  "tour.steam.cancelled": "Steam bağlı değil: “{notify}” olarak kalıyor.",
   "tour.tray.say": "Buradayım, aşağıda.",
   "tour.tray.title": "Saatin yanında uyur",
   "tour.tray.text": "Pencereyi kapatın, razzia çalışmaya devam eder. Yeniden bulmak için ekranın altında, saatin yanındaki küçük oka tıklayın.",

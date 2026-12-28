@@ -39,6 +39,9 @@ export default language({
   "epic.consent":
     "V automatickém režimu razzia vaším jménem potvrzuje, že je vám více než 18\u00a0let, přijímá licenční smlouvu s koncovým uživatelem společnosti Epic a vzdává se práva na odstoupení od smlouvy, a to pouze u her za\u00a00. Pokud s tím nesouhlasíte, zvolte „{notify}“.",
 
+  "steam.warning.text": "Podmínky služby Steam zakazují automatické přidávání. Váš účet může být omezen a razzia vám nemůže zaručit, že se to nestane.",
+  "steam.warning.accept": "Přesto zapnout",
+
   "simulation.title": "Simulace",
   "simulation.text": "razzia dojde až k poslednímu tlačítku, ale žádnou hru nepřidá.",
 
@@ -272,6 +275,7 @@ export default language({
   "settings.language.windows": "Podle Windows ({language})",
   "settings.stores": "Obchody",
   "settings.steam": "Hry si přidáváte sami.",
+  "settings.dlc.auto": "V automatickém režimu je razzia přidává také.",
   "settings.open_in": "Otevírat hry v",
   "settings.open_in.note": "Kromě případů, kdy razzia musí ověřit přidání hry.",
   "settings.open_in.client": "Aplikaci, pokud je nainstalovaná",
@@ -343,7 +347,8 @@ export default language({
   "tour.steam.say": "Já zazvoním, vy kliknete.",
   "tour.steam.title": "Na Steamu klikáte vy",
   "tour.steam.text": "Když je hra na Steamu zdarma, razzia vám dá vědět. Přidáte si ji sami v aplikaci Steam.",
-  "tour.steam.note": "Steam automatické přidávání zakazuje, takže není co připojovat.",
+  "tour.steam.note": "Steam automatické přidávání zakazuje. razzia to může dělat, pokud se tak rozhodnete, na vlastní riziko.",
+  "tour.steam.cancelled": "Steam není připojen: zůstává režim „{notify}“.",
   "tour.tray.say": "Jsem hned tady dole.",
   "tour.tray.title": "Spí vedle hodin",
   "tour.tray.text": "Zavřete okno a razzia běží dál. Zpátky se dostanete kliknutím na malou šipku vedle hodin dole na obrazovce.",

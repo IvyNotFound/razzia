@@ -898,49 +898,51 @@ impl Db {
         &self,
         ids: &[OfferId],
         now: DateTime<Utc>,
-    ) -> Result<Vec<(StoreId, String)>> {
+    ) -> Result<Vec<(StoreId, OfferKind, String)>> {
         self.write(|tx| {
             let mut out = vec![];
             for id in ids {
-                let row: Option<(String, String)> = tx
+                let row: Option<(String, String, String)> = tx
                     .query_row(
-                        "SELECT o.store, o.title FROM offer o
+                        "SELECT o.store, o.kind, o.title FROM offer o
                          WHERE o.account_id = ?1 AND o.offer_id = ?2 AND o.state = 'confirmed'
                            AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.offer_id = o.offer_id
                              AND j.code = ?3 AND j.at >= o.detected_at)",
                         params![self.account.0, id.0, code::TOLD_AVAILABLE],
-                        |r| Ok((r.get(0)?, r.get(1)?)),
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                     )
                     .optional()?;
-                if let Some((store, title)) = row {
+                if let Some((store, kind, title)) = row {
                     self.log(tx, now, "info", code::TOLD_AVAILABLE, Some(id), None)?;
-                    out.push((parse(store)?, title));
+                    out.push((parse(store)?, parse(kind)?, title));
                 }
             }
             Ok(out)
         })
     }
 
-    /// Titres acquis jamais annoncés, même par une exécution précédente. Les marque annoncés.
-    pub(crate) fn take_acquired(&self, now: DateTime<Utc>) -> Result<Vec<String>> {
+    /// Jeux et DLC acquis jamais annoncés, même par une exécution précédente. Les marque annoncés.
+    pub(crate) fn take_acquired(&self, now: DateTime<Utc>) -> Result<Vec<(OfferKind, String)>> {
         self.write(|tx| {
-            let rows: Vec<(String, String)> = tx
+            let rows: Vec<(String, String, String)> = tx
                 .prepare_cached(
-                    "SELECT o.offer_id, o.title FROM offer o
+                    "SELECT o.offer_id, o.kind, o.title FROM offer o
                      WHERE o.account_id = ?1 AND o.state = 'acquired'
                        AND NOT EXISTS (SELECT 1 FROM journal j WHERE j.offer_id = o.offer_id
                          AND j.code = ?2 AND j.at >= o.detected_at)
                      ORDER BY o.acquired_at, o.offer_id",
                 )?
                 .query_map([&self.account.0, code::TOLD_ACQUIRED], |r| {
-                    Ok((r.get(0)?, r.get(1)?))
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
                 })?
                 .collect::<rusqlite::Result<_>>()?;
-            for (id, _) in &rows {
+            for (id, ..) in &rows {
                 let id = OfferId(id.clone());
                 self.log(tx, now, "info", code::TOLD_ACQUIRED, Some(&id), None)?;
             }
-            Ok(rows.into_iter().map(|(_, title)| title).collect())
+            rows.into_iter()
+                .map(|(_, kind, title)| Ok((parse(kind)?, title)))
+                .collect()
         })
     }
 
