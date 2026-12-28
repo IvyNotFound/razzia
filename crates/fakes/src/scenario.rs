@@ -2,7 +2,7 @@
 //! `cargo test -p razzia-fakes` réécrit `ui/src/contract/fixtures/`.
 
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{api::*, money::Money, offer::*};
+use razzia_contracts::{api::*, humble::HumbleStatus, money::Money, offer::*};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scenario {
@@ -40,8 +40,8 @@ impl Scenario {
 
     pub fn snapshot(self, now: DateTime<Utc>) -> AppSnapshot {
         let first_run = self == Scenario::Onboarding;
-        let account = |store, state| AccountView {
-            store,
+        let account = |store: StoreId, state| AccountView {
+            site: store.into(),
             state,
             checked_at: (!first_run).then_some(now),
             busy: false,
@@ -59,6 +59,7 @@ impl Scenario {
             current: vec![],
             upcoming: vec![],
             accounts: StoreId::ALL.map(|id| account(id, connected)).into(),
+            humble: HumbleStatus::default(),
             settings: Settings {
                 onboarding_done: !first_run,
                 ..Settings::default()

@@ -169,20 +169,20 @@
       {
         "busy": false,
         "checked_at": "2026-12-27T18:00:00Z",
-        "state": "connected",
-        "store": "epic"
+        "site": "epic",
+        "state": "connected"
       },
       {
         "busy": false,
         "checked_at": "2026-12-27T18:00:00Z",
-        "state": "connected",
-        "store": "gog"
+        "site": "gog",
+        "state": "connected"
       },
       {
         "busy": false,
         "checked_at": "2026-12-27T18:00:00Z",
-        "state": "connected",
-        "store": "steam"
+        "site": "steam",
+        "state": "connected"
       }
     ],
     "current": [
@@ -237,12 +237,19 @@
     ],
     "dry_run": false,
     "failing_stores": [],
+    "humble": {
+      "key": null,
+      "task": null
+    },
     "last_check_at": "2026-12-27T17:48:00Z",
     "next_check_at": null,
     "phase": "offline",
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "humble_consent_at": null,
+      "humble_enabled": false,
+      "humble_reminder": false,
       "language": null,
       "modes": {
         "epic": "auto",

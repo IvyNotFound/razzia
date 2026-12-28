@@ -16,6 +16,12 @@ pub enum StoreId {
 impl StoreId {
     pub const ALL: [StoreId; 3] = [StoreId::Epic, StoreId::Gog, StoreId::Steam];
 
+    /// Steam interdit les robots (section 4.C de son accord de souscription) : détection et
+    /// notification seulement, même connecté. L'activation d'une clé Humble n'y change rien.
+    pub fn allows_auto(self) -> bool {
+        self != StoreId::Steam
+    }
+
     /// Valeur écrite en base et dans les identifiants.
     pub fn as_str(self) -> &'static str {
         match self {

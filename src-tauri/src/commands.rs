@@ -3,7 +3,8 @@
 
 use razzia_contracts::{
     api::{ApiError, AppApi, AppSnapshot, GameDetails, History, Settings},
-    offer::{OfferId, StoreId},
+    offer::OfferId,
+    site::SiteId,
 };
 use std::sync::Arc;
 use tauri::{Builder, Runtime, State};
@@ -46,13 +47,13 @@ async fn set_paused(api: Api<'_>, paused: bool) -> Result<(), ApiError> {
 }
 
 #[tauri::command]
-async fn login(api: Api<'_>, store: StoreId) -> Result<(), ApiError> {
-    api.login(store).await
+async fn login(api: Api<'_>, site: SiteId) -> Result<(), ApiError> {
+    api.login(site).await
 }
 
 #[tauri::command]
-async fn logout(api: Api<'_>, store: StoreId) -> Result<(), ApiError> {
-    api.logout(store).await
+async fn logout(api: Api<'_>, site: SiteId) -> Result<(), ApiError> {
+    api.logout(site).await
 }
 
 #[tauri::command]

@@ -1,6 +1,8 @@
 use crate::{
+    humble::{HumbleItemId, HumbleList, HumbleStatus, Redeemed, Revealed},
     money::Money,
     offer::{ActionReason, FailureReason, OfferId, OfferKind, OfferState, StoreId},
+    site::SiteId,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -50,6 +52,17 @@ pub struct Settings {
     /// Étiquette BCP 47 choisie par l'utilisateur. `None` : celle de Windows.
     #[serde(default)]
     pub language: Option<String>,
+    /// Faux tant que l'utilisateur n'a pas lu l'avertissement et accepté.
+    #[serde(default)]
+    pub humble_enabled: bool,
+    /// Date de cet accord. Écrite par `core` quand `humble_enabled` devient vrai, effacée quand il
+    /// redevient faux : la valeur envoyée par l'interface est ignorée.
+    #[serde(default)]
+    pub humble_consent_at: Option<DateTime<Utc>>,
+    /// Place réservée au rappel mensuel, qui demandera son propre accord. Non branché : `core`
+    /// garde toujours `false`.
+    #[serde(default)]
+    pub humble_reminder: bool,
 }
 
 impl Settings {
@@ -72,6 +85,9 @@ impl Default for Settings {
             },
             onboarding_done: false,
             language: None,
+            humble_enabled: false,
+            humble_consent_at: None,
+            humble_reminder: false,
         }
     }
 }
@@ -102,7 +118,7 @@ pub enum AccountState {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "contract.ts")]
 pub struct AccountView {
-    pub store: StoreId,
+    pub site: SiteId,
     pub state: AccountState,
     pub checked_at: Option<DateTime<Utc>>,
     /// Fenêtre de connexion ouverte.
@@ -138,7 +154,9 @@ pub struct AppSnapshot {
     /// Offres en cours, celles qui demandent une action comprises.
     pub current: Vec<OfferView>,
     pub upcoming: Vec<OfferView>,
+    /// Les trois boutiques, puis Humble et Battle.net s'ils sont utilisés.
     pub accounts: Vec<AccountView>,
+    pub humble: HumbleStatus,
     pub settings: Settings,
     /// Aucun clic final n'est autorisé dans ce build.
     pub dry_run: bool,
@@ -203,6 +221,12 @@ pub enum ApiError {
     LoginRefused,
     #[error("page de boutique inattendue")]
     StoreChanged,
+    /// Le site demande une connexion : passer par `login`.
+    #[error("connexion nécessaire")]
+    Disconnected,
+    /// Aucune clé en mémoire : jamais révélée, trop ancienne ou effacée.
+    #[error("clé effacée")]
+    KeyExpired,
     #[error("base de données illisible")]
     Storage,
     #[error("erreur interne")]
@@ -218,8 +242,8 @@ pub trait AppApi: Send + Sync {
     /// Rend la main dès que le contrôle est lancé.
     async fn check_now(&self) -> Result<(), ApiError>;
     async fn set_paused(&self, paused: bool) -> Result<(), ApiError>;
-    async fn login(&self, store: StoreId) -> Result<(), ApiError>;
-    async fn logout(&self, store: StoreId) -> Result<(), ApiError>;
+    async fn login(&self, site: SiteId) -> Result<(), ApiError>;
+    async fn logout(&self, site: SiteId) -> Result<(), ApiError>;
     /// Ouvre la page de l'offre, puis relit la possession à la fermeture.
     async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError>;
     /// « Je l'ai ajouté » : déclaré par l'utilisateur, donc `already_owned`, hors historique et
@@ -231,6 +255,33 @@ pub trait AppApi: Send + Sync {
         Err(ApiError::Internal)
     }
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError>;
+
+    // Humble. `Internal` si `humble_enabled` est faux. Une seule opération à la fois, connexion à
+    // Humble comprise : `Busy` sinon. Ni un contrôle ni un ajout n'attendent une de ces opérations.
+
+    /// `refresh` faux : dernière liste connue, sans réseau. Vrai : relue chez Humble, cachée.
+    async fn humble_list(&self, _refresh: bool) -> Result<HumbleList, ApiError> {
+        Err(ApiError::Internal)
+    }
+    /// Ouvre la fiche. Si l'utilisateur révèle une clé, ouvre ensuite la page d'activation, champ
+    /// rempli. Rend la main à la fermeture de la dernière fenêtre ; [`AppSnapshot::humble`] dit
+    /// entre-temps qu'une clé est prête.
+    async fn humble_open(&self, _item: HumbleItemId) -> Result<Redeemed, ApiError> {
+        Err(ApiError::Internal)
+    }
+    /// Copie la clé en attente. Possible pendant `humble_open`. `KeyExpired` s'il n'y en a plus.
+    async fn humble_copy_key(&self) -> Result<(), ApiError> {
+        Err(ApiError::Internal)
+    }
+    /// Efface la clé en attente. Sans clé : rien.
+    async fn humble_forget_key(&self) -> Result<(), ApiError> {
+        Err(ApiError::Internal)
+    }
+    /// Réponse à « Le jeu est bien arrivé ? ». Non : la clé peut être rouverte depuis la fiche.
+    async fn humble_confirm(&self, _item: HumbleItemId, _arrived: bool) -> Result<(), ApiError> {
+        Err(ApiError::Internal)
+    }
+
     async fn signal(&self, signal: SystemSignal);
 }
 
@@ -239,6 +290,8 @@ pub enum SystemSignal {
     Resumed,
     NetworkUp,
     NetworkDown,
+    /// Session Windows verrouillée : une clé en attente est effacée.
+    Locked,
     Shutdown,
 }
 
@@ -260,4 +313,10 @@ pub trait Shell: Send + Sync {
     fn snapshot_changed(&self, snapshot: &AppSnapshot);
     fn notify(&self, notice: Notice);
     fn set_autostart(&self, enabled: bool);
+    /// Copie une clé, hors de l'historique (Win+V) et de la synchronisation, puis vide le
+    /// presse-papiers après [`crate::humble::CLIPBOARD_LIFETIME`] si rien d'autre n'y a été copié.
+    /// Faux si la copie a échoué. `key` ne se garde pas et ne se journalise pas.
+    fn copy_key(&self, _key: &Revealed) -> bool {
+        false
+    }
 }

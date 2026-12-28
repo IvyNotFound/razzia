@@ -47,7 +47,8 @@ impl View {
             .filter(|o| o.state == OfferState::ActionRequired)
             .count();
         let expired = s.accounts.iter().any(|a| {
-            a.state == AccountState::Expired && s.settings.modes.get(a.store) != StoreMode::Off
+            let used = |store| s.settings.modes.get(store) != StoreMode::Off;
+            a.state == AccountState::Expired && a.site.store().is_some_and(used)
         });
         let status = match s.phase {
             _ if actions > 0 => &lang.count(actions, t.action_one, t.actions),
@@ -253,7 +254,7 @@ mod tests {
     fn an_expired_account_only_matters_if_the_store_is_used() {
         let mut s = Scenario::Empty.snapshot(Default::default());
         s.accounts[0].state = AccountState::Expired;
-        assert_eq!(s.accounts[0].store, StoreId::Epic);
+        assert_eq!(s.accounts[0].site, StoreId::Epic.into());
         assert!(View::new(Lang::Fr, &s).alert);
         s.settings.modes.epic = StoreMode::Off;
         assert!(!View::new(Lang::Fr, &s).alert);

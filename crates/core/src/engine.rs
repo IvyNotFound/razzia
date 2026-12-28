@@ -9,6 +9,7 @@ use crate::{
 use chrono::{DateTime, TimeDelta, Utc};
 use razzia_contracts::{
     api::*,
+    humble::HumbleStatus,
     offer::*,
     policy::{CLICK_POLICY, ClickPolicy},
     store::*,
@@ -303,12 +304,13 @@ impl Engine {
             accounts: accounts
                 .into_iter()
                 .map(|(store, state, checked_at)| AccountView {
-                    store,
+                    site: store.into(),
                     state,
                     checked_at,
                     busy: s.logins.contains(&store),
                 })
                 .collect(),
+            humble: HumbleStatus::default(),
             settings: s.settings.clone(),
             dry_run: self.policy.dry_run(),
         })

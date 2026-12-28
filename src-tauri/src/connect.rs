@@ -37,10 +37,7 @@ fn engine(app: &AppHandle, shell: Arc<dyn Shell>) -> Result<Arc<Engine>, ApiErro
 /// Base illisible : chaque commande rend la même erreur, et rien n'est tenté.
 mod broken {
     use async_trait::async_trait;
-    use razzia_contracts::{
-        api::*,
-        offer::{OfferId, StoreId},
-    };
+    use razzia_contracts::{api::*, offer::OfferId, site::SiteId};
 
     pub struct Broken(pub ApiError);
 
@@ -58,10 +55,10 @@ mod broken {
         async fn set_paused(&self, _: bool) -> Result<(), ApiError> {
             Err(self.0)
         }
-        async fn login(&self, _: StoreId) -> Result<(), ApiError> {
+        async fn login(&self, _: SiteId) -> Result<(), ApiError> {
             Err(self.0)
         }
-        async fn logout(&self, _: StoreId) -> Result<(), ApiError> {
+        async fn logout(&self, _: SiteId) -> Result<(), ApiError> {
             Err(self.0)
         }
         async fn open_offer(&self, _: OfferId) -> Result<(), ApiError> {

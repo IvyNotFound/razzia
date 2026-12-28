@@ -3,10 +3,12 @@
 //! `cargo test -p razzia-contracts` régénère les types TypeScript dans `ui/src/contract/`.
 
 pub mod api;
+pub mod humble;
 pub mod money;
 pub mod offer;
 pub mod policy;
 pub mod proof;
+pub mod site;
 pub mod store;
 
 /// Schéma SQLite initial (`PRAGMA user_version = 1`). Appliqué par `razzia-core`.

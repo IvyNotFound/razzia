@@ -7,7 +7,7 @@ use crate::{
     schedule::WAKE_DELAY,
 };
 use async_trait::async_trait;
-use razzia_contracts::{api::*, money::Money, offer::*, store::*};
+use razzia_contracts::{api::*, money::Money, offer::*, site::SiteId, store::*};
 use std::collections::BTreeMap;
 use tokio::sync::MutexGuard;
 
@@ -217,7 +217,8 @@ impl AppApi for Engine {
         Ok(())
     }
 
-    async fn login(&self, store: StoreId) -> Result<(), ApiError> {
+    async fn login(&self, site: SiteId) -> Result<(), ApiError> {
+        let store = site.store().ok_or(ApiError::Internal)?;
         self.require_network()?;
         let window = self.window(store, true).await?;
         let result = match window.slot.store.login(&self.account).await {
@@ -230,7 +231,8 @@ impl AppApi for Engine {
         result
     }
 
-    async fn logout(&self, store: StoreId) -> Result<(), ApiError> {
+    async fn logout(&self, site: SiteId) -> Result<(), ApiError> {
+        let store = site.store().ok_or(ApiError::Internal)?;
         let window = self.window(store, false).await?;
         let result = match window.slot.store.logout(&self.account).await {
             Ok(()) => self
@@ -339,6 +341,7 @@ impl AppApi for Engine {
                         s.full = true;
                     }
                 }
+                SystemSignal::Locked => {}
                 SystemSignal::Shutdown => {
                     self.stop.send_replace(true);
                 }

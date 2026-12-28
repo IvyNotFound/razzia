@@ -1,7 +1,7 @@
 use crate::{details, scenario::Scenario};
 use async_trait::async_trait;
 use chrono::{TimeDelta, Utc};
-use razzia_contracts::{api::*, offer::*};
+use razzia_contracts::{api::*, offer::*, site::SiteId};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// `AppApi` en mémoire, pour l'interface et la lane `system`.
@@ -65,13 +65,13 @@ impl AppApi for FakeApi {
         Ok(())
     }
 
-    async fn login(&self, store: StoreId) -> Result<(), ApiError> {
-        self.set_account(store, AccountState::Connected);
+    async fn login(&self, site: SiteId) -> Result<(), ApiError> {
+        self.set_account(site, AccountState::Connected);
         Ok(())
     }
 
-    async fn logout(&self, store: StoreId) -> Result<(), ApiError> {
-        self.set_account(store, AccountState::Disconnected);
+    async fn logout(&self, site: SiteId) -> Result<(), ApiError> {
+        self.set_account(site, AccountState::Disconnected);
         Ok(())
     }
 
@@ -101,7 +101,7 @@ impl AppApi for FakeApi {
             let connected = s
                 .accounts
                 .iter()
-                .any(|a| a.store == known.store && a.state == AccountState::Connected);
+                .any(|a| a.site == known.store.into() && a.state == AccountState::Connected);
             if connected && s.settings.modes.get(known.store) != StoreMode::Notify {
                 return Err(ApiError::Internal);
             }
@@ -152,15 +152,15 @@ impl AppApi for FakeApi {
         match signal {
             SystemSignal::NetworkDown => self.change(|s| s.phase = Phase::Offline),
             SystemSignal::NetworkUp => self.change(|s| s.phase = Phase::Idle),
-            SystemSignal::Resumed | SystemSignal::Shutdown => {}
+            SystemSignal::Resumed | SystemSignal::Locked | SystemSignal::Shutdown => {}
         }
     }
 }
 
 impl FakeApi {
-    fn set_account(&self, store: StoreId, state: AccountState) {
+    fn set_account(&self, site: SiteId, state: AccountState) {
         self.change(|s| {
-            for a in s.accounts.iter_mut().filter(|a| a.store == store) {
+            for a in s.accounts.iter_mut().filter(|a| a.site == site) {
                 a.state = state;
                 a.checked_at = Some(Utc::now());
             }

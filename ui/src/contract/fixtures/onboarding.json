@@ -10,31 +10,38 @@
       {
         "busy": false,
         "checked_at": null,
-        "state": "disconnected",
-        "store": "epic"
+        "site": "epic",
+        "state": "disconnected"
       },
       {
         "busy": false,
         "checked_at": null,
-        "state": "disconnected",
-        "store": "gog"
+        "site": "gog",
+        "state": "disconnected"
       },
       {
         "busy": false,
         "checked_at": null,
-        "state": "disconnected",
-        "store": "steam"
+        "site": "steam",
+        "state": "disconnected"
       }
     ],
     "current": [],
     "dry_run": false,
     "failing_stores": [],
+    "humble": {
+      "key": null,
+      "task": null
+    },
     "last_check_at": null,
     "next_check_at": null,
     "phase": "idle",
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "humble_consent_at": null,
+      "humble_enabled": false,
+      "humble_reminder": false,
       "language": null,
       "modes": {
         "epic": "auto",

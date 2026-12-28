@@ -7,7 +7,7 @@ export type AccountId = string;
 
 export type AccountState = "connected" | "disconnected" | "expired" | "unknown";
 
-export type AccountView = { store: StoreId, state: AccountState, checked_at: string | null, 
+export type AccountView = { site: SiteId, state: AccountState, checked_at: string | null, 
 /**
  * Fenêtre de connexion ouverte.
  */
@@ -18,7 +18,7 @@ export type ActionReason = "session_expired" | "captcha" | "two_factor" | "accep
 /**
  * L'interface traduit ces codes en « ce qui s'est passé, quoi faire ».
  */
-export type ApiError = "offline" | "busy" | "unknown_offer" | "invalid_settings" | "closed_by_user" | "login_refused" | "store_changed" | "storage" | "internal";
+export type ApiError = "offline" | "busy" | "unknown_offer" | "invalid_settings" | "closed_by_user" | "login_refused" | "store_changed" | "disconnected" | "key_expired" | "storage" | "internal";
 
 export type AppSnapshot = { phase: Phase, last_check_at: string | null, next_check_at: string | null, 
 /**
@@ -28,7 +28,11 @@ failing_stores: Array<StoreId>,
 /**
  * Offres en cours, celles qui demandent une action comprises.
  */
-current: Array<OfferView>, upcoming: Array<OfferView>, accounts: Array<AccountView>, settings: Settings, 
+current: Array<OfferView>, upcoming: Array<OfferView>, 
+/**
+ * Les trois boutiques, puis Humble et Battle.net s'ils sont utilisés.
+ */
+accounts: Array<AccountView>, humble: HumbleStatus, settings: Settings, 
 /**
  * Aucun clic final n'est autorisé dans ce build.
  */
@@ -68,6 +72,77 @@ items: Array<HistoryItem>,
 saved: Array<Money>, };
 
 export type HistoryItem = { id: OfferId, store: StoreId, title: string, cover_url: string | null, original_price: Money | null, acquired_at: string, };
+
+export type HumbleEntry = { item: HumbleItem, state: HumbleState, };
+
+export type HumbleItem = { id: HumbleItemId, title: string, 
+/**
+ * Mois ou lot d'origine.
+ */
+from: string | null, platform: KeyPlatform, expiry: KeyExpiry, kind: KeyKind, 
+/**
+ * Lot, groupe ou mois : ses jeux ne sont visibles qu'en l'ouvrant.
+ */
+bundle: boolean, 
+/**
+ * Sans clé : révéler ajoute aussitôt le jeu au compte lié chez Humble. À dire avant d'ouvrir.
+ */
+keyless: boolean, 
+/**
+ * Le jeu est déjà dans la bibliothèque de la plateforme.
+ */
+owned: Known, };
+
+/**
+ * Stable d'une lecture à l'autre. Jamais une clé, ni un lien d'activation.
+ */
+export type HumbleItemId = string;
+
+export type HumbleList = { 
+/**
+ * Dernière lecture complète chez Humble. `None` : jamais lue.
+ */
+read_at: string | null, 
+/**
+ * Dans l'ordre de Humble. Un jeu à vérifier reste, même si Humble ne le montre plus.
+ */
+entries: Array<HumbleEntry>, };
+
+/**
+ * Où en est un jeu, d'après ce que razzia a vu ou ce que l'utilisateur a répondu.
+ */
+export type HumbleState = "available" | "to_check" | "owned";
+
+export type HumbleStatus = { task: HumbleTask | null, key: KeyReady | null, };
+
+export type HumbleTask = "listing" | "opening";
+
+export type KeyExpiry = { "type": "none" } | { "type": "on", 
+/**
+ * Dernier jour, tel qu'affiché par Humble.
+ */
+date: string, } | { "type": "unreadable" };
+
+/**
+ * Ce qui n'est sûrement pas un jeu n'est pas transmis.
+ */
+export type KeyKind = "game" | "unsure";
+
+export type KeyPlatform = "steam" | "gog" | "battle_net" | "unknown";
+
+/**
+ * Une clé attend en mémoire. L'interface sait qu'elle existe, jamais ce qu'elle contient.
+ */
+export type KeyReady = { item: HumbleItemId, platform: KeyPlatform, expires_at: string, 
+/**
+ * Le champ de la page a été rempli. `None` tant que la page est ouverte.
+ */
+filled: boolean | null, };
+
+/**
+ * `Unknown` est affiché comme tel, jamais traité comme « non ».
+ */
+export type Known = "yes" | "no" | "unknown";
 
 /**
  * Montant en centimes. Jamais de flottant.
@@ -112,6 +187,11 @@ failure: FailureReason | null, };
 
 export type Phase = "idle" | "checking" | "claiming" | "paused" | "offline";
 
+/**
+ * Résultat de `humble_open`.
+ */
+export type Redeemed = "nothing" | "to_check" | "owned";
+
 export type Settings = { autostart: boolean, 
 /**
  * Entre [`Settings::MIN_INTERVAL`] et [`Settings::MAX_INTERVAL`].
@@ -120,7 +200,26 @@ check_interval_minutes: number, notify_acquired: boolean, notify_action: boolean
 /**
  * Étiquette BCP 47 choisie par l'utilisateur. `None` : celle de Windows.
  */
-language: string | null, };
+language: string | null, 
+/**
+ * Faux tant que l'utilisateur n'a pas lu l'avertissement et accepté.
+ */
+humble_enabled: boolean, 
+/**
+ * Date de cet accord. Écrite par `core` quand `humble_enabled` devient vrai, effacée quand il
+ * redevient faux : la valeur envoyée par l'interface est ignorée.
+ */
+humble_consent_at: string | null, 
+/**
+ * Place réservée au rappel mensuel, qui demandera son propre accord. Non branché : `core`
+ * garde toujours `false`.
+ */
+humble_reminder: boolean, };
+
+/**
+ * Un profil séparé par site. Les profils des boutiques gardent leur nom de dossier.
+ */
+export type SiteId = "epic" | "gog" | "steam" | "humble" | "battle_net";
 
 export type SourceId = "epic_feed" | "gog_sections" | "steam_search" | "gamer_power";
 

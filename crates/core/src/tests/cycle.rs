@@ -131,7 +131,7 @@ async fn an_expired_session_asks_once_then_resumes_after_login() {
     let world = World::new();
     let offers = ["a", "b"].map(|r| world.offer(StoreId::Epic, r));
     let b = world.start();
-    b.engine.login(StoreId::Epic).await.unwrap();
+    b.engine.login(StoreId::Epic.into()).await.unwrap();
     b.publish(offers.clone());
     b.epic
         .fake
@@ -150,7 +150,7 @@ async fn an_expired_session_asks_once_then_resumes_after_login() {
     assert_eq!(b.shell.notices(), [asked]);
     assert_eq!(b.epic.count(Call::Claim), 0);
 
-    b.engine.login(StoreId::Epic).await.unwrap();
+    b.engine.login(StoreId::Epic.into()).await.unwrap();
     minutes(3).await;
     assert_eq!(b.clicks(), 2);
     assert_eq!(b.acquired().await.len(), 2);
@@ -710,7 +710,7 @@ async fn an_expired_session_is_seen_before_any_inspection() {
     let world = World::new();
     needs_page(&world);
     let b = world.start();
-    b.engine.login(StoreId::Epic).await.unwrap();
+    b.engine.login(StoreId::Epic.into()).await.unwrap();
     b.publish(["a", "b", "c"].map(|r| b.offer(StoreId::Epic, r)));
     b.epic
         .fake
@@ -719,7 +719,7 @@ async fn an_expired_session_is_seen_before_any_inspection() {
     b.next_check().await;
     assert_eq!(b.epic.count(Call::Inspect), 0);
     assert_eq!(b.shell.notices().len(), 1);
-    b.engine.login(StoreId::Epic).await.unwrap();
+    b.engine.login(StoreId::Epic.into()).await.unwrap();
     b.first_check().await;
     assert_eq!(b.clicks(), 3);
     assert_eq!(b.epic.count(Call::Inspect), 3);

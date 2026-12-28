@@ -176,8 +176,8 @@ fn walk_active(page: Page) {
         ("get_snapshot", json!({}), "ok"),
         ("get_history", json!({}), "ok"),
         ("check_now", json!({}), "ok"),
-        ("logout", json!({ "store": "epic" }), "ok"),
-        ("login", json!({ "store": "epic" }), "ok"),
+        ("logout", json!({ "site": "epic" }), "ok"),
+        ("login", json!({ "site": "epic" }), "ok"),
         ("save_settings", json!({ "settings": settings }), "ok"),
         (
             "open_offer",

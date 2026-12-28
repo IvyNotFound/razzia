@@ -294,17 +294,17 @@ async fn login_and_logout_update_the_account() {
     let account = async || b.snapshot().await.accounts[1].clone();
     assert_eq!(account().await.state, AccountState::Disconnected);
     assert_eq!(account().await.checked_at, None);
-    b.engine.login(StoreId::Gog).await.unwrap();
+    b.engine.login(StoreId::Gog.into()).await.unwrap();
     assert_eq!(account().await.state, AccountState::Connected);
     assert!(account().await.checked_at.is_some());
-    b.engine.logout(StoreId::Gog).await.unwrap();
+    b.engine.logout(StoreId::Gog.into()).await.unwrap();
     assert_eq!(account().await.state, AccountState::Disconnected);
     assert_eq!(b.gog.count(Call::Logout), 1);
 
     b.gog
         .fake
         .edit(|s| s.login = Ok(SessionStatus::Disconnected));
-    let closed = b.engine.login(StoreId::Gog).await;
+    let closed = b.engine.login(StoreId::Gog.into()).await;
     assert_eq!(closed, Err(ApiError::ClosedByUser));
     assert!(!account().await.busy);
 }
@@ -328,7 +328,7 @@ async fn a_login_starts_a_full_check_at_once() {
     assert_eq!(b.clicks(), 0);
     let new = b.offer(StoreId::Epic, "b");
     b.publish([known.clone(), new.clone()]);
-    b.engine.login(StoreId::Epic).await.unwrap();
+    b.engine.login(StoreId::Epic.into()).await.unwrap();
     // Deux ajouts, chacun suivi d'une première relecture à 5 s.
     tokio::time::sleep(std::time::Duration::from_secs(11)).await;
     assert_eq!(b.searches(), 2);
@@ -341,7 +341,7 @@ async fn a_login_starts_a_full_check_at_once() {
 async fn a_login_does_not_wait_for_the_startup_delay() {
     let (world, offer) = one_epic_offer();
     let b = world.start();
-    b.engine.login(StoreId::Epic).await.unwrap();
+    b.engine.login(StoreId::Epic.into()).await.unwrap();
     tokio::time::sleep(std::time::Duration::from_secs(6)).await;
     assert_eq!(b.state(&offer), state(OfferState::Acquired));
 }
@@ -352,7 +352,7 @@ async fn a_login_refused_by_the_provider_is_reported() {
     b.epic
         .fake
         .edit(|s| s.login = Err(StoreError::LoginRefused));
-    let refused = b.engine.login(StoreId::Epic).await;
+    let refused = b.engine.login(StoreId::Epic.into()).await;
     assert_eq!(refused, Err(ApiError::LoginRefused));
     assert!(!b.snapshot().await.accounts[0].busy);
 }
