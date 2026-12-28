@@ -29,10 +29,10 @@ pub enum Page {
 impl Page {
     fn hash(self) -> &'static str {
         match self {
-            Page::Home => "#/accueil",
-            Page::History => "#/historique",
-            Page::Accounts => "#/comptes",
-            Page::Settings => "#/reglages",
+            Page::Home => "#/home",
+            Page::History => "#/history",
+            Page::Accounts => "#/accounts",
+            Page::Settings => "#/settings",
         }
     }
 }
@@ -153,7 +153,7 @@ mod tests {
             (is_local(&url), is_known_link(&url))
         };
         assert_eq!(
-            check("http://tauri.localhost/index.html#/comptes"),
+            check("http://tauri.localhost/index.html#/accounts"),
             (true, false)
         );
         assert_eq!(check("https://www.gamerpower.com/"), (false, true));

@@ -78,10 +78,10 @@ impl Page {
                 broken: [...document.images].filter(i => !i.naturalWidth).map(i => i.src),
                 bad: window.__bad })",
         );
-        println!("{name} : {}", state["title"]);
-        assert_ne!(state["title"], json!(""), "{name} : {state}");
-        assert!(state["text"].as_u64().unwrap() > 40, "{name} : {state}");
-        assert_eq!(state["styled"], json!(true), "{name} : {state}");
+        println!("{name}: {}", state["title"]);
+        assert_ne!(state["title"], json!(""), "{name}: {state}");
+        assert!(state["text"].as_u64().unwrap() > 40, "{name}: {state}");
+        assert_eq!(state["styled"], json!(true), "{name}: {state}");
         assert_eq!(state["broken"], json!([]), "{name}");
         assert_eq!(state["bad"], json!([]), "{name}");
     }
@@ -133,7 +133,7 @@ fn walk_tutorial(page: Page) {
             "tutorial step",
             &format!("document.querySelector('header p').textContent.trim() === '{step} sur 7'"),
         );
-        page.check(&format!("tutoriel {step}"));
+        page.check(&format!("tutorial {step}"));
         // "Later" rather than "Sign in".
         page.js("(document.querySelector('.buttons .quiet') ?? document.querySelector('.buttons .go')).click(); 0");
     }
@@ -142,15 +142,15 @@ fn walk_tutorial(page: Page) {
 }
 
 fn walk_active(page: Page) {
-    page.check("accueil");
+    page.check("home");
     let snapshot = Scenario::Active.snapshot(Default::default());
     let settings = french(&snapshot);
     // Same addresses as the notifications.
     for (hash, title) in [
-        ("#/historique", "économisés"),
-        ("#/comptes", "Comptes"),
-        ("#/reglages", "Réglages"),
-        ("#/accueil", "Accueil"),
+        ("#/history", "économisés"),
+        ("#/accounts", "Comptes"),
+        ("#/settings", "Réglages"),
+        ("#/home", "Accueil"),
     ] {
         page.js(&format!("location.hash = '{hash}'; 0"));
         page.until(

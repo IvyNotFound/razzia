@@ -1,4 +1,4 @@
-"""Prepares the application icons from docs/design/icone: `python scripts/icons.py`.
+"""Prepares the application icons from docs/design/icon: `python scripts/icons.py`.
 
 Needs Pillow. The same head is used on light and dark taskbars; the "action needed" badge changes color
 and keeps a transparent edge, to stay readable at 16 pixels.
@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "docs/design/icone"
+SOURCE = ROOT / "docs/design/icon"
 OUT = ROOT / "src-tauri/icons"
 SIZES = [16, 20, 24, 32, 40, 48]
 BADGES = {"dark": (255, 176, 46), "light": (201, 74, 0)}
@@ -38,7 +38,7 @@ def alert(head, color):
 
 
 def main():
-    master = Image.open(SOURCE / "razzia-tete-1024.png").convert("RGBA")
+    master = Image.open(SOURCE / "razzia-head-1024.png").convert("RGBA")
     # Every bit of space counts at 16 pixels: empty margins are removed.
     box = master.getchannel("A").point(lambda a: 255 if a > 16 else 0).getbbox()
     side = max(box[2] - box[0], box[3] - box[1])
