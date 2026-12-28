@@ -844,3 +844,13 @@ test("« Je l'ai ajouté » entre dans l'historique, et s'annule tant que l'offr
   await go("historique");
   expect(all(".grid li").map((li) => li.dataset.game)).not.toContain("steam:turbo-taupe");
 });
+
+test("mentions : une par boutique, hors d'« À propos »", async () => {
+  await open("active", {}, "reglages");
+  const rights = all("footer p").map((p) => p.textContent!);
+  expect(rights).toHaveLength(4);
+  for (const [i, owner] of ["Epic Games, Inc.", "GOG sp. z o.o.", "Valve Corporation"].entries()) expect(rights[i]).toContain(owner);
+  expect(rights[3]).toContain("razzia n’est affilié à aucune d’elles");
+  expect(all(".end section")[0]!.textContent).not.toMatch(/Valve|affilié/);
+  expect(text()).not.toMatch(/humble/i);
+});

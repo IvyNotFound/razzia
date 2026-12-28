@@ -9,7 +9,7 @@
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Clicked, Language, Site, Tab},
+    tab::{Clicked, Gesture, Language, Site, Tab},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -870,6 +870,8 @@ impl Epic {
     async fn finish(&self, tab: &Tab, clicked: &Clicked, before: u32) -> Result<(), StoreError> {
         let until = Instant::now() + WAIVER_WAIT;
         let mut windows = 0;
+        // Dernière fenêtre d'acceptation vue, encore affichée et non acceptée.
+        let mut waiting: Option<Dialog> = None;
         while Instant::now() < until {
             sleep(WAIVER_POLL).await;
             let Some(reply) = tab.after::<DialogReply>(clicked, DIALOG_JS).await? else {
@@ -877,27 +879,38 @@ impl Epic {
             };
             windows = windows.max(reply.windows);
             let Some(dialog) = reply.dialog else {
+                waiting = None;
                 if finished(tab, clicked, before).await? {
                     tracing::info!("commande Epic terminée sans renonciation");
                     return Ok(());
                 }
                 continue;
             };
-            // Une fenêtre en cours d'affichage est relue une fois avant d'être jugée.
-            sleep(WAIVER_POLL).await;
-            let steady = tab.after::<DialogReply>(clicked, DIALOG_JS).await?;
-            let steady = steady.and_then(|d| d.dialog).unwrap_or(dialog);
-            tracing::info!("fenêtre Epic après le clic : {}", steady.shape());
-            let args = json!({ "dialog": steady });
-            if !steady.is_waiver() || !tab.accept(clicked, args, ACCEPT_JS).await? {
-                return Err(StoreError::Action(ActionReason::AcceptTerms));
+            // Une page lente affiche sa fenêtre par morceaux : elle n'est jugée étrangère qu'au bout
+            // de l'attente, et n'est acceptée que complète et inchangée.
+            let known = dialog.is_waiver() && waiting.as_ref() == Some(&dialog);
+            if !known {
+                waiting = Some(dialog);
+                continue;
             }
-            tracing::info!("renonciation Epic acceptée");
+            let shape = dialog.shape();
+            let args = json!({ "dialog": dialog });
+            match tab.accept(clicked, args, ACCEPT_JS).await? {
+                Gesture::Refused => continue,
+                Gesture::Done => tracing::info!("renonciation Epic acceptée : {shape}"),
+                Gesture::Unanswered => {
+                    tracing::warn!("renonciation Epic sans réponse, possession à relire : {shape}");
+                }
+            }
             let until = Instant::now() + AFTER_ACCEPT;
             while Instant::now() < until && !finished(tab, clicked, before).await? {
                 sleep(WAIVER_POLL).await;
             }
             return Ok(());
+        }
+        if let Some(dialog) = waiting {
+            tracing::warn!("fenêtre Epic non acceptée : {}", dialog.shape());
+            return Err(StoreError::Action(ActionReason::AcceptTerms));
         }
         tracing::warn!("aucune renonciation Epic après le clic, {windows} autres fenêtres");
         Ok(())

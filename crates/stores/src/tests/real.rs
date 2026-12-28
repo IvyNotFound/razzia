@@ -1425,6 +1425,8 @@ struct Path {
     extra: &'static str,
     /// Délai avant la renonciation, ou aucune.
     waiver_after: Option<u32>,
+    /// La page se fige pendant ce temps juste après chaque acceptation, en millisecondes.
+    freeze: u32,
     dry_run: bool,
 }
 
@@ -1460,9 +1462,10 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
         super::epic::BODY,
         "<button>Annuler</button><button id=ok>J'accepte</button>",
     );
+    let freeze = path.freeze;
     let show = path.waiver_after.map_or(String::new(), |delay| format!(
         "setTimeout(() => {{ document.body.insertAdjacentHTML('beforeend', `{window}`);
-         ok.onclick = () => {{ localStorage.accepts = Number(localStorage.accepts ?? 0) + 1; document.body.textContent = 'Merci'; }}; }}, {delay});"
+         ok.onclick = () => {{ localStorage.accepts = Number(localStorage.accepts ?? 0) + 1; const end = Date.now() + {freeze}; while (Date.now() < end); document.body.textContent = 'Merci'; }}; }}, {delay});"
     ));
     // Comme la vraie page anonyme : la langue n'est annoncée que par les données.
     let order = |lang| {
@@ -1519,6 +1522,7 @@ async fn the_whole_epic_path_clicks_and_accepts_once() {
         speaks: Speaks::French,
         extra: "",
         waiver_after: Some(1500),
+        freeze: 0,
         dry_run: false,
     };
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
@@ -1534,6 +1538,7 @@ async fn no_word_on_the_page_shortens_the_wait_for_the_waiver() {
         speaks: Speaks::French,
         extra,
         waiver_after: Some(2500),
+        freeze: 0,
         dry_run: false,
     };
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
@@ -1547,6 +1552,7 @@ async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
         speaks: Speaks::French,
         extra,
         waiver_after: Some(500),
+        freeze: 0,
         dry_run: false,
     };
     let unreadable = Refusal::NotFree(razzia_contracts::offer::FailureReason::TotalUnreadable);
@@ -1559,6 +1565,7 @@ async fn the_whole_path_never_clicks_on_a_due_amount_or_in_simulation() {
         speaks: Speaks::French,
         extra: "",
         waiver_after: Some(500),
+        freeze: 0,
         dry_run: true,
     };
     assert_eq!(
@@ -1576,6 +1583,7 @@ async fn without_a_waiver_the_wait_goes_to_its_end() {
         speaks: Speaks::French,
         extra: "",
         waiver_after: None,
+        freeze: 0,
         dry_run: false,
     };
     assert_eq!(walk(path).await, (CLICKED, 1, 0));
@@ -1589,6 +1597,7 @@ async fn a_foreign_store_is_read_in_french_or_not_at_all() {
         speaks: Speaks::FrenchWhenAsked,
         extra: "",
         waiver_after: Some(500),
+        freeze: 0,
         dry_run: false,
     };
     assert_eq!(walk(path).await, (CLICKED, 1, 1));
@@ -1597,6 +1606,7 @@ async fn a_foreign_store_is_read_in_french_or_not_at_all() {
         speaks: Speaks::GermanOrder,
         extra: "",
         waiver_after: Some(500),
+        freeze: 0,
         dry_run: false,
     };
     let what = "langue de la commande Epic, français attendu";
@@ -1806,4 +1816,39 @@ async fn steam_ownership_matches_the_product_or_its_package() {
     }
     tab.close().await;
     lab.done().await;
+
+/// Sur une machine lente, la réponse au clic sur « J'accepte » arrive trop tard. Le clic a eu lieu :
+/// ne pas dire à l'utilisateur qu'il lui reste un texte à accepter.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_acceptance_whose_answer_is_lost_still_counts() {
+    let path = Path {
+        name: "fige",
+        speaks: Speaks::French,
+        extra: "",
+        waiver_after: Some(500),
+        freeze: 7000,
+        dry_run: false,
+    };
+    assert_eq!(walk(path).await, (CLICKED, 1, 1));
+}
+
+/// La fenêtre s'affiche par morceaux : le bouton d'abord, le texte ensuite.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_waiver_drawn_in_pieces_is_read_once_complete() {
+    let extra = "<script>new MutationObserver((_, watch) => {
+            const text = document.querySelector('[role=dialog] p');
+            if (!text) return;
+            watch.disconnect();
+            const whole = text.textContent; text.textContent = 'Chargement';
+            setTimeout(() => { text.textContent = whole; }, 3000);
+        }).observe(document.body, { childList: true, subtree: true });</script>";
+    let path = Path {
+        name: "morceaux",
+        speaks: Speaks::French,
+        extra,
+        waiver_after: Some(500),
+        freeze: 0,
+        dry_run: false,
+    };
+    assert_eq!(walk(path).await, (CLICKED, 1, 1));
 }

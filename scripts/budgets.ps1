@@ -27,6 +27,20 @@ public static System.Collections.Generic.List<IntPtr> Of(int process) {
   EnumWindows((h, s) => { uint pid; GetWindowThreadProcessId(h, out pid); if (pid == process) found.Add(h); return true; }, IntPtr.Zero);
   return found;
 }
+[DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
+[DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
+[DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+public static ulong Cycles(IntPtr process) { ulong c; if (!QueryProcessCycleTime(process, out c)) throw new System.ComponentModel.Win32Exception(); return c; }
+// Cycles par milliseconde de calcul : le meilleur de dix essais, les autres ont été interrompus.
+public static double Rate() {
+  double best = 0;
+  for (int i = 0; i < 10; i++) {
+    ulong a, b; var t = System.Diagnostics.Stopwatch.StartNew(); QueryThreadCycleTime(GetCurrentThread(), out a);
+    while (t.Elapsed.TotalMilliseconds < 20) { }
+    QueryThreadCycleTime(GetCurrentThread(), out b); best = System.Math.Max(best, (b - a) / t.Elapsed.TotalMilliseconds);
+  }
+  return best;
+}
 public static void Send(IntPtr hwnd, uint msg, int w) { IntPtr r; SendMessageTimeout(hwnd, msg, (IntPtr)w, IntPtr.Zero, 2, 6000, out r); }
 '@
 
@@ -70,6 +84,9 @@ function Get-Arbre {
   $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess, WorkingSetPrivate | Where-Object { $ids -contains $_.IDProcess }
   [pscustomobject]@{ WebView2 = $ids.Count - 1; Mo = [math]::Round(($perf | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB) }
 }
+# Temps CPU de l'application, en ms. Compté en cycles : le compteur habituel avance par pas de 15,6 ms,
+# la moitié de la cible.
+function Get-Cpu { [Rz.Win]::Cycles($app.Handle) / $cadence }
 function Add-Memoire([string]$Moment, $Cible) {
   $app.Refresh()
   $prive = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess = $($app.Id)").WorkingSetPrivate
@@ -77,6 +94,7 @@ function Add-Memoire([string]$Moment, $Cible) {
   Add-Mesure "Mémoire $Moment, dont privée" ([math]::Round($prive / 1MB, 1)) $null 'Mo'
 }
 
+$cadence = [Rz.Win]::Rate()
 $app = Start-Process -FilePath $Exe -ArgumentList '--hidden' -PassThru
 try {
   $null = Wait-For 'journal' 15 { Test-Path $log }
@@ -123,11 +141,29 @@ try {
   # Un processus qui resterait est un défaut du moteur, pas de la mesure : elle échoue alors ici.
   Add-Mesure 'Arrêt de WebView2 après le contrôle' (Wait-For 'fin de WebView2 après le contrôle' 30 { (Get-WebView2) -eq 0 }) $null 's'
 
-  Start-Sleep -Seconds 8
-  $app.Refresh(); $cpu = $app.TotalProcessorTime.TotalMilliseconds
-  Start-Sleep -Seconds $SecondesCpu
-  $app.Refresh(); $cpu = $app.TotalProcessorTime.TotalMilliseconds - $cpu
-  Add-Mesure "CPU au repos sur $SecondesCpu s" ([math]::Round($cpu)) ([math]::Round($SecondesCpu)) 'ms'
+  # Après un contrôle, le moteur lit encore quelques fiches de jeu, une toutes les cinq secondes. Le
+  # repos commence quand plus rien ne bouge pendant douze secondes. Un réveil régulier plus fréquent
+  # empêcherait ce calme, donc échouerait ici.
+  $suite = [Diagnostics.Stopwatch]::StartNew(); $calme = 0; $debutCpu = Get-Cpu; $avant = $debutCpu
+  while ($calme -lt 12) {
+    if ($suite.Elapsed.TotalMinutes -gt 5) { throw "l'application ne se repose jamais" }
+    Start-Sleep -Seconds 1
+    $cpu = Get-Cpu
+    $calme = if ($cpu - $avant -gt 0.5) { 0 } else { $calme + 1 }
+    $avant = $cpu
+  }
+  Add-Mesure 'Fin du travail après le contrôle' ([math]::Round($suite.Elapsed.TotalSeconds - 12)) $null 's'
+  Add-Mesure 'CPU de ce travail' ([math]::Round($avant - $debutCpu, 1)) $null 'ms'
+
+  $debutCpu = Get-Cpu; $avant = $debutCpu; $reveils = 0
+  for ($i = 0; $i -lt $SecondesCpu; $i++) {
+    Start-Sleep -Seconds 1
+    $cpu = Get-Cpu
+    if ($cpu -gt $avant) { $reveils++ }
+    $avant = $cpu
+  }
+  Add-Mesure "CPU au repos sur $SecondesCpu s" ([math]::Round($avant - $debutCpu, 2)) $SecondesCpu 'ms'
+  Add-Mesure 'Secondes où il a travaillé' $reveils $null "sur $SecondesCpu"
   Add-Mesure 'Processus WebView2 au repos' (Get-WebView2) 0 ''
   Add-Memoire 'au repos, fenêtre fermée' 30
 
