@@ -251,3 +251,134 @@ Well-known games: 7 out of 7 have a video on Steam, 7 out of 7 on GOG.
 - **Embedded YouTube, before any click:** about 1.3 MB and nine domains, including `doubleclick.net`, and five cookies, four of them kept 180 days.
 - **`youtube-nocookie.com`, before any click:** no cookie and no `doubleclick.net`, but the same weight and seven domains, including `www.google.com`. After playback: not measured.
 - **Conclusion:** keep `frame-src` closed and open `https://www.youtube.com/watch?v=<videoId>` in the browser, after checking `provider: youtube` and the shape of the identifier. Do not show the `img.youtube.com` preview, which would contact Google as soon as the sheet opens.
+
+## Amazon Prime games (2026-12-28)
+
+Study only, nothing is built. This section relies on the press only, not on Amazon's own pages.
+
+**Recommendation:** do not connect Amazon in Razzia. A reminder that opens the claims page in the user's
+browser is enough. It needs no account and reads nothing from Amazon.
+
+### State of the service
+
+Prime Gaming was merged into Amazon Luna in October 2025; it is now a page of the Luna site where games are
+claimed. The service covers France ([GamingOnLinux](https://www.gamingonlinux.com/2025/10/amazon-luna-cloud-gaming-relaunched-with-prime-gaming-merged-in-and-a-new-ai-game/)).
+
+### The list, without reading Amazon
+
+| Game | Platform | Last day to claim |
+|---|---|---|
+| *Arcadia Fallen* | Amazon Games app | 2026-12-28 |
+| *Bloodshed* | Epic | 2027-01-06 |
+| *Warhammer 40,000: Space Marine - Master Crafted Edition* | Epic | 2027-01-06 |
+| *WarBreeds* | GOG | 2027-01-08 |
+| *Abriss: Build to Destroy* | Epic | 2027-01-13 |
+| *The Coma 2B: Catacomb* | Epic | 2027-01-20 |
+| *Unrailed!* | Epic, from 2026-12-22 | not found |
+| *Construction Simulator 3* | GOG code, announced for 2026-12-29 | not found |
+
+Sources: [gHacks](https://www.ghacks.net/2026/12/22/amazon-prime-free-pc-games-luna-december/), 22 December, and
+[Gamewave](https://gamewave.fr/actualites/6-jeux-offerts-en-decembre-2026-par-luna-prime-gaming-decouvrez-la-liste/) for the start dates.
+gHacks is not specific to France.
+
+- **GamerPower does not list these offers.** None of its 128 entries that day was a Prime game, and it has no such platform.
+- No structured third-party source was found. Press articles are written by hand, do not always agree, and are not something the application can rely on.
+- So Razzia has no usable source for this list.
+
+### How a game is claimed
+
+| Platform | Path | Shared with Humble |
+|---|---|---|
+| Epic | link the Epic account to Prime once, then claim: the game goes to that Epic account, without a code | the idea of a linked account, as with Humble's keyless GOG games |
+| GOG | claim on Luna to get a code, then redeem it on `gog.com/redeem` or in GOG Galaxy. The code has its own deadline | yes: the same GOG activation page |
+| Amazon Games | the game appears in the Amazon Games app, under the same Amazon account | nothing |
+
+- Claimed PC games stay after Prime ends.
+- Before claiming an Epic game, check that the right Epic account is linked.
+- The only reusable part is GOG activation: two games out of eight in the table.
+
+Sources: [MSRPdown](https://msrpdown.com/guides/prime-luna-free-games/), [TheClick.gg](https://www.theclick.gg/prime-gaming-gog-codes/), gHacks.
+
+### What the terms say
+
+- **Amazon's terms were not read for this section.** According to [Next](https://next.ink/207833/amazon-attaque-perplexity-dont-les-agents-degraderaient-lexperience-dachat/) (in French), those of the shop forbid data mining tools, robots and similar tools that collect or extract data. Whether they apply to Luna as such is to be checked by hand.
+- The same article reports that Amazon sued Perplexity in November 2025 over an agent that bought for users while passing for a person. Amazon does act against automation on its site.
+
+### Risks
+
+- An Amazon session gives access to orders, addresses and saved payment methods. Epic and Steam hold purchases too, but the damage from a mistake or a leak would be far wider here.
+- Blocking payment pages, as we do elsewhere, would reduce the risk of a purchase, not the exposure of the session.
+- A suspended Amazon account would cost much more than some games.
+- Captcha and two-step verification: no source found. Both are to be expected at sign-in.
+
+### Options
+
+| Option | Verdict |
+|---|---|
+| Automatic claim | no: sensitive account, and robots reported as forbidden |
+| Read the list, then notify | no: no usable third-party source, and Amazon's site is off limits for us |
+| Reminder with a button that opens the Luna claims page in the browser | **recommended**, off by default. It does not name the games, and must say so |
+
+### To check with the user
+
+1. Amazon's terms and the Luna terms, in their French version: what they say about robots, and the exact wording.
+2. The exact address of the claims page in France, for the button.
+3. The list seen from France: same games, same dates, and how the platform is shown.
+4. Does sign-in ask for a captcha or a code, and how long does the session last?
+5. Is claiming one click, or is there a confirmation? How is a game already claimed shown?
+6. Where does the GOG code appear, and does it stay visible afterwards?
+7. How long before an Epic game appears in the Epic library?
+
+## Game ratings (2026-12-28)
+
+Study only, nothing is built. Without an account, over plain HTTP. Offers read at 15:15 UTC.
+
+**Recommendation:** show the store's own rating in the sheet, with its number of reviews. Do not build the
+filter now: it would have skipped nothing on this day's offers.
+
+### What each store gives
+
+| | Steam | GOG | Epic |
+|---|---|---|---|
+| Source | `GetItems`, already called: add `include_reviews` | `reviews.gog.com/v1/products/<id>/averageRating`, one more request | catalog `graphql`: `RatingsPolls.getProductResult(sandboxId, locale)` |
+| Rating | `percent_positive`, 0 to 100, and `review_score`, 0 to 9 | `value`, out of 5 | `averageRating`, out of 5 |
+| Number of reviews | `review_count` | `count` | **none found** |
+| Without a rating | `review_count: 0`, `percent_positive: 0` | not observed for this request; the catalog gives 0 and 0 | `averageRating: null` |
+
+- **Trap, Steam:** a game without reviews has `percent_positive: 0`. Always read `review_count` first. With a single review, `review_score` stays 0.
+- **GOG:** `api.gog.com/v2/games`, which we already read, has no rating. `?reviewer=verified_owner` keeps only owners: *Memoria* goes from 4.4 (464 reviews) to 4.2 (158).
+- **Epic:** `pollResult` has totals, but they count answers to separate questions (difficulty, characters…), not ratings. `ratingCount` and `totalRatings` do not exist.
+
+### Offers of the day
+
+| Store | Offers | With a rating | With a rating and enough reviews |
+|---|---|---|---|
+| Epic | 9 | 3: *Monument Valley 3* 4.86, *Alien: Isolation* 4.62 (upcoming), *Together After Dark* 3.37 | unknown, no count |
+| Steam | 3 DLC | 1: *The Holiday Express*, 100% from a single review | 0 |
+| GOG | 0 | – | – |
+
+Four out of twelve have a rating, and none can be shown to rest on enough reviews. The base games of the
+three DLC are rated (73%, 83% and 87%), but that says nothing about the DLC.
+
+### Do the scales compare?
+
+No. Steam counts the share of people who recommend the game; GOG and Epic average stars.
+
+| Game | Steam | GOG | Epic |
+|---|---|---|---|
+| *Cyberpunk 2077* | 87% (920,463) | 3.8 (20,135) | 4.71 |
+| *The Witcher 3: Wild Hunt* (GOG: Complete Edition) | 96% (859,800) | 4.8 (12,979) | 4.88 |
+| *Hollow Knight* | 96% (514,036) | 4.7 (2,860) | not read |
+| *Hades* | 97% (289,570) | not found | 4.9 |
+
+*Cyberpunk 2077* gets 3.8 on GOG and 4.71 on Epic, on the same scale out of 5. A single threshold would
+keep it in one store and could drop it in the other. Never convert or merge ratings, and never look up another store's
+rating by title: that would risk rating the wrong game.
+
+### If the filter is built one day
+
+1. Off by default, with one threshold per store, on its own scale.
+2. Skip a game only if its own store gives a low rating **and** enough reviews. 50 reviews is a proposal, not a measured value.
+3. No rating, too few reviews, no known count, or a failed request: **add the game anyway**. A free game missed is lost; an unwanted one costs nothing.
+4. Consequence: the filter cannot act on Epic, which gives no count, and rarely on DLC. The setting must say so.
+5. A skipped game stays visible, with the reason and a button to add it.
