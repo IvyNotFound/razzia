@@ -86,5 +86,5 @@ header p { margin-top: 0.4rem; }
 .month { content-visibility: auto; contain-intrinsic-size: auto 22rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 13rem)); gap: 1.6rem clamp(1rem, 1.4vw, 1.8rem); }
 .grid h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 0.7rem; }
-.ghost { display: block; aspect-ratio: 4 / 5; border-radius: 10px; background: var(--cover-0); }
+.ghost { display: block; aspect-ratio: 3 / 4; border-radius: 10px; background: var(--cover-0); }
 </style>

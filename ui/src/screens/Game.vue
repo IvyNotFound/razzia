@@ -94,6 +94,13 @@ const broken = ref(new Set<string>());
 const shots = computed(() => (sheet.value?.screenshots ?? []).filter((url) => !broken.value.has(url)));
 const backdrop = computed(() => shots.value[0] ?? null);
 const ready = ref<string | null>(null);
+/** Trop petite pour la place, elle est floutée plutôt que de montrer ses pixels. */
+const soft = ref(false);
+function reveal(event: Event): void {
+  const image = event.target as HTMLImageElement;
+  soft.value = image.naturalWidth < image.clientWidth * devicePixelRatio * 0.75;
+  ready.value = backdrop.value;
+}
 
 // La colonne de droite suit la lecture, sauf si elle dépasse la fenêtre : on n'en verrait jamais le bas.
 const side = ref<HTMLElement>();
@@ -141,7 +148,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
 <template>
   <div class="sky" aria-hidden="true">
     <img v-if="known?.cover_url" class="blur" :src="known.cover_url" alt="" referrerpolicy="no-referrer" />
-    <img v-if="backdrop" :key="backdrop" class="view" :class="{ ready: ready === backdrop }" :src="backdrop" alt="" referrerpolicy="no-referrer" @load="ready = backdrop" />
+    <img v-if="backdrop" :key="backdrop" class="view" :class="{ ready: ready === backdrop, soft }" :src="backdrop" alt="" referrerpolicy="no-referrer" @load="reveal" />
   </div>
 
   <button class="quiet back" type="button" @click="closeGame"><Icon name="back" />{{ t("tour.back") }}</button>
@@ -238,6 +245,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
 .blur { opacity: 0.3; scale: 1.2; filter: blur(36px); }
 .view { opacity: 0; transition: opacity 0.35s; }
 .view.ready { opacity: 0.34; }
+.soft { scale: 1.06; filter: blur(14px); }
 
 .back { align-self: flex-start; background: rgb(43 45 48 / 0.82); }
 .back .icon:dir(rtl), .next .icon { scale: -1 1; }
@@ -268,7 +276,7 @@ dd { overflow-wrap: anywhere; }
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
 .shots button, .shots i { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); }
 .shots button { cursor: zoom-in; }
-.shots img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 0.2s; }
+.shots img { display: block; width: 100%; height: 100%; object-fit: contain; transition: scale 0.2s; } /* entière, même si elle n'est pas en 16:9 */
 .shots button:hover img { scale: 1.03; }
 
 .ghosts { animation: appear 0.2s 0.25s ease-out backwards; }
