@@ -2,6 +2,7 @@
 //! Toute la logique est derrière `AppApi`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about;
 mod autostart;
 mod client;
 mod commands;
@@ -10,7 +11,6 @@ mod events;
 mod i18n;
 #[cfg(test)]
 mod isolation;
-mod links;
 mod logs;
 mod paths;
 #[cfg(test)]

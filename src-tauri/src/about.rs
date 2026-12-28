@@ -1,10 +1,13 @@
-//! Pages GitHub de razzia, ouvertes dans le navigateur. L'interface choisit laquelle, jamais l'adresse.
+//! « À propos » : version, et pages GitHub de razzia ouvertes dans le navigateur. L'interface choisit
+//! laquelle, jamais l'adresse. Le moteur n'a rien à savoir de ces commandes.
 
 use crate::win32;
 use razzia_contracts::api::ApiError;
 use serde::Deserialize;
 use tauri::Url;
 
+/// Celle de l'écran et celle du signalement.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 const PROJECT: &str = "https://github.com/IvyNotFound/razzia";
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -15,7 +18,11 @@ pub enum Link {
     Bug,
 }
 
-/// Commande de la seule enveloppe : le moteur n'a rien à en savoir.
+#[tauri::command]
+pub fn get_version() -> &'static str {
+    VERSION
+}
+
 #[tauri::command]
 pub async fn open_link(link: Link) -> Result<(), ApiError> {
     let address = address(link, &win32::version());
@@ -34,7 +41,7 @@ fn address(link: Link, windows: &str) -> Url {
             let mut url = parse(&format!("{PROJECT}/issues/new"));
             url.query_pairs_mut()
                 .append_pair("template", "bug.yml")
-                .append_pair("version", env!("CARGO_PKG_VERSION"))
+                .append_pair("version", VERSION)
                 .append_pair("windows", windows);
             url
         }
@@ -53,7 +60,7 @@ mod tests {
             address(Link::Bug, "10.0.26300").as_str(),
             format!(
                 "{PROJECT}/issues/new?template=bug.yml&version={}&windows=10.0.26300",
-                env!("CARGO_PKG_VERSION")
+                get_version()
             )
         );
         // Encodé : rien ne peut ajouter un champ.

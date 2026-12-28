@@ -1,6 +1,6 @@
 use tauri_build::{AppManifest, Attributes};
 
-/// Chaque méthode d'`AppApi` sauf `signal`, et `open_link`. Déclarer cette liste soumet les commandes de
+/// Chaque méthode d'`AppApi` sauf `signal`, et celles de `about.rs`. Déclarer cette liste soumet les commandes de
 /// l'application à l'ACL : sans permission dans `capabilities/`, aucune fenêtre ne les appelle.
 const COMMANDS: &[&str] = &[
     "get_snapshot",
@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "unmark_owned",
     "get_details",
     "save_settings",
+    "get_version",
     "open_link",
 ];
 

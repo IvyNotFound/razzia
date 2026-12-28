@@ -46,6 +46,7 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("unmark_owned", json!({ "offer": "steam:1" })),
         ("get_details", json!({ "offer": "epic:inconnue" })),
         ("save_settings", json!({ "settings": settings })),
+        ("get_version", json!({})),
         // Lien inconnu : l'accès est jugé, mais aucun navigateur ne s'ouvre.
         ("open_link", json!({ "link": "autre" })),
     ]
@@ -160,6 +161,8 @@ fn only_the_local_main_window_can_call_commands() {
             );
         }
     }
+    let version = call(&main, LOCAL, ("get_version", json!({})));
+    assert_eq!(version, Ok(json!(env!("CARGO_PKG_VERSION"))));
     for command in core_commands() {
         let name = command.0;
         if name != "plugin:event|listen" {
