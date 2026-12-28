@@ -3,6 +3,7 @@
 use crate::{
     events::{self, Event},
     i18n::{self, Lang},
+    paths::NAME,
     win32::{self, registry},
 };
 use razzia_contracts::{
@@ -63,7 +64,7 @@ impl View {
             paused: s.phase == Phase::Paused,
             can_check: s.phase == Phase::Idle,
             alert: actions > 0 || expired,
-            tooltip: lang.label("razzia", status),
+            tooltip: lang.label(NAME, status),
         }
     }
 
@@ -86,7 +87,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let look = Look::current(false);
     let icon = TrayIconBuilder::new()
         .icon(look.image())
-        .tooltip("razzia")
+        .tooltip(NAME)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|_, event| match event.id().as_ref() {
@@ -242,7 +243,7 @@ mod tests {
     fn the_icon_follows_the_snapshot() {
         let idle = view(Scenario::Active);
         assert!(!idle.alert && idle.can_check && !idle.paused);
-        assert_eq!(idle.tooltip, "razzia : à jour");
+        assert_eq!(idle.tooltip, "Razzia : à jour");
         assert!(view(Scenario::ActionRequired).alert);
         assert!(view(Scenario::Paused).paused);
         assert!(!view(Scenario::Offline).can_check);
@@ -271,8 +272,8 @@ mod tests {
         assert_ne!(french, german);
         assert_eq!(french.pause_text(), "Reprendre");
         assert_eq!(german.pause_text(), "Fortsetzen");
-        assert_eq!(french.tooltip, "razzia : en pause");
-        assert_eq!(german.tooltip, "razzia: pausiert");
+        assert_eq!(french.tooltip, "Razzia : en pause");
+        assert_eq!(german.tooltip, "Razzia: pausiert");
         assert_eq!(i18n::current(), Lang::De);
     }
 

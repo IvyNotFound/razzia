@@ -34,7 +34,7 @@ static IntPtr Find(int process, string title, string name) {
     if (text.ToString() == (title ?? name)) found = h; return true; }, IntPtr.Zero);
   return found;
 }
-public static IntPtr Main(int process) { return Find(process, "razzia", null); }
+public static IntPtr Main(int process) { return Find(process, "Razzia", null); }
 public static IntPtr Popup(int process) { return Find(process, null, "#32768"); }
 [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hwnd);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);

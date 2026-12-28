@@ -294,7 +294,7 @@ mod tests {
         };
         let before = count();
         show(&Notice::Acquired {
-            items: vec![(OfferKind::Game, "Essai de razzia".into())],
+            items: vec![(OfferKind::Game, "Essai de Razzia".into())],
         })
         .unwrap();
         std::thread::sleep(std::time::Duration::from_secs(2));

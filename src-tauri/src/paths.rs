@@ -5,6 +5,8 @@ use std::{
 
 /// Même dossier que l'identifiant dans `tauri.conf.json` : c'est celui que le désinstallateur
 /// propose d'effacer.
+/// Nom affiché. Le programme, ses dossiers et ses clés gardent « razzia ».
+pub const NAME: &str = "Razzia";
 pub const IDENTIFIER: &str = "io.github.ivynotfound.razzia";
 
 /// Base, sessions, journaux et cache de l'interface. `RAZZIA_DATA_DIR` sert aux mesures et aux

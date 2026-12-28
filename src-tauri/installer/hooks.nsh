@@ -4,7 +4,19 @@
 
 !include "${TAURIDIR}\installer\messages.nsh"
 
+; Jusqu'à la 0.1.9, le nom affiché était « razzia ». Windows ne distingue pas les deux : dossier, clés et
+; raccourcis sont donc repris, mais un fichier existant garde son ancienne écriture, que le menu
+; Démarrer et les notifications affichent.
+!macro RAZZIA_RENAME FOLDER
+  ${If} ${FileExists} "${FOLDER}\${PRODUCTNAME}.lnk"
+    Rename "${FOLDER}\${PRODUCTNAME}.lnk" "${FOLDER}\${PRODUCTNAME}-.lnk"
+    Rename "${FOLDER}\${PRODUCTNAME}-.lnk" "${FOLDER}\${PRODUCTNAME}.lnk"
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
+  !insertmacro RAZZIA_RENAME "$SMPROGRAMS"
+  !insertmacro RAZZIA_RENAME "$DESKTOP"
   ; Le désinstallateur parlera la même langue. Sans cette valeur, il la demanderait d'abord.
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
 !macroend

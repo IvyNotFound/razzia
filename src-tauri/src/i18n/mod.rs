@@ -187,7 +187,7 @@ impl Lang {
         }
     }
 
-    /// « razzia : à jour ».
+    /// « Razzia : à jour ».
     pub fn label(self, name: &str, what: &str) -> String {
         self.line(format!("{name}{}{what}", self.texts().colon))
     }

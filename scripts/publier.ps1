@@ -35,7 +35,9 @@ if (-not $SansBrouillon) {
 }
 
 & "$PSScriptRoot/installateur.ps1"
-$source = Get-Item "$root/target/release/bundle/nsis/razzia_${version}_x64-setup.exe"
+# Le nom exact du fichier : l'adresse d'une release distingue les majuscules.
+$source = Get-ChildItem "$root/target/release/bundle/nsis/*_${version}_x64-setup.exe"
+if (@($source).Count -ne 1) { throw 'installateur introuvable' }
 
 $sortie = "$root/target/publication"
 Remove-Item $sortie -Recurse -Force -ErrorAction SilentlyContinue
@@ -77,11 +79,11 @@ Get-ChildItem $sortie | ForEach-Object { '{0} : {1:n0} octets' -f $_.Name, $_.Le
 "SHA-256 : $empreinte"
 if ($SansBrouillon) { return "Rien envoyé. Fichiers dans $sortie" }
 
-$texte = if ($Notes) { Get-Content $Notes -Raw } else { "razzia $version" }
+$texte = if ($Notes) { Get-Content $Notes -Raw } else { "Razzia $version" }
 $fichierNotes = New-TemporaryFile
 try {
   Set-Content $fichierNotes "$($texte.TrimEnd())`n`nSHA-256 ``$nom`` : ``$empreinte``" -Encoding utf8NoBOM
-  gh release create $tag --draft --target $commit --title "razzia $version" --notes-file $fichierNotes $setup "$sortie/latest.json" "$sortie/SHA256SUMS"
+  gh release create $tag --draft --target $commit --title "Razzia $version" --notes-file $fichierNotes $setup "$sortie/latest.json" "$sortie/SHA256SUMS"
   if ($LASTEXITCODE) { throw 'brouillon non créé' }
 }
 finally { Remove-Item $fichierNotes }

@@ -1,6 +1,7 @@
-# Vraie mise à jour, d'une version installée à la suivante, avec une clé jetable et un serveur local.
+# Vraies mises à jour : de la 0.1.9, qui s'appelait « razzia », à la version actuelle avec son
+# installateur ; puis à la suivante depuis l'application, avec une clé jetable et un serveur local.
 # Installe et lance razzia, et valide des fichiers modifiés : machine jetable (CI) seulement.
-param([int]$Port = 8765)
+param([int]$Port = 8765, [string]$Ancienne = '5648f4e')
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Installe razzia et modifie le dépôt : en CI seulement.' }
 $root = Split-Path $PSScriptRoot
@@ -8,6 +9,7 @@ $tmp = New-Item "$env:RUNNER_TEMP/maj" -ItemType Directory -Force
 $app = "$env:LOCALAPPDATA\razzia"
 $data = "$env:LOCALAPPDATA\io.github.ivynotfound.razzia"
 $log = "$data\journaux\razzia.log"
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $suivante = '99.0.0'
 
 function Assert([string]$Quoi, [bool]$Vrai) {
@@ -26,13 +28,28 @@ function Get-Demarrages([string]$Version) {
   @(Select-String $log -Pattern "démarrage version=`"$([regex]::Escape($Version))`"" -Encoding utf8 -ErrorAction SilentlyContinue).Count
 }
 
+# Une seule installation, sous le nom affiché, majuscule comprise.
+function Test-Installation([string]$Version) {
+  $entrees = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object DisplayName -Match 'razzia')
+  Assert "une seule entrée dans les programmes : $($entrees.DisplayName -join ', ') $($entrees.DisplayVersion -join ', ')" ($entrees.Count -eq 1 -and $entrees[0].DisplayName -ceq 'Razzia' -and $entrees[0].DisplayVersion -eq $Version)
+  Assert "même dossier : $($entrees[0].InstallLocation)" ($entrees[0].InstallLocation.Trim('"') -eq $app)
+  $liens = @(Get-ChildItem ([Environment]::GetFolderPath('Programs')), ([Environment]::GetFolderPath('Desktop')) -Recurse -Filter '*razzia*')
+  Assert "un seul raccourci : $($liens.Name -join ', ')" ($liens.Count -eq 1 -and $liens[0].Name -ceq 'Razzia.lnk')
+  Assert 'le raccourci vise le programme' ((New-Object -ComObject WScript.Shell).CreateShortcut($liens[0].FullName).TargetPath -eq "$app\razzia.exe")
+  $cle = Get-Item $run
+  $noms = @($cle.Property | Where-Object { $_ -match 'razzia' })
+  Assert "un seul démarrage avec Windows : $($noms -join ', ')" ($noms.Count -eq 1 -and $cle.GetValue($noms[0]) -eq "`"$app\razzia.exe`" --hidden")
+  $fichier = (Get-Item "$app/razzia.exe").VersionInfo
+  Assert "propriétés du fichier : $($fichier.ProductName), $($fichier.FileDescription), $($fichier.ProductVersion)" ($fichier.ProductName -ceq 'Razzia' -and $fichier.FileDescription -ceq 'Razzia' -and $fichier.ProductVersion -eq $Version)
+}
+
 # Par son nom, comme un lecteur d'écran. La machine de CI est en anglais.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 function Invoke-Bouton([string]$Nom) {
   $A = [Windows.Automation.AutomationElement]
   $et = { param($x, $y) [Windows.Automation.AndCondition]::new($x, $y) }
   $est = { param($quoi, $valeur) [Windows.Automation.PropertyCondition]::new($quoi, $valeur) }
-  $fenetre = & $et (& $est $A::NameProperty 'razzia') (& $est $A::ProcessIdProperty (Get-Process razzia).Id)
+  $fenetre = & $et (& $est $A::NameProperty 'Razzia') (& $est $A::ProcessIdProperty (Get-Process razzia).Id)
   $bouton = & $et (& $est $A::NameProperty $Nom) (& $est $A::ControlTypeProperty ([Windows.Automation.ControlType]::Button))
   for ($i = 0; $i -lt 60; $i++) {
     $trouve = $A::RootElement.FindFirst('Children', $fenetre)?.FindFirst('Descendants', $bouton)
@@ -52,7 +69,16 @@ $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [guid]::NewGuid().ToString()
 node "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js" signer generate --ci -p $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -w "$tmp/essai.key" | Out-Null
 if ($LASTEXITCODE) { throw 'clé jetable non créée' }
 
-# --- Version installée : la livrée, à la clé et à l'adresse près.
+# --- La version que l'auteur a installée, construite par son propre script.
+$branche = git -C $root rev-parse HEAD
+git -C $root checkout -q --detach $Ancienne
+if ($LASTEXITCODE) { throw "commit $Ancienne introuvable" }
+& "$PSScriptRoot/installateur.ps1"
+Copy-Item "$root/target/release/bundle/nsis/*-setup.exe" "$tmp/ancienne.exe"
+git -C $root checkout -q --detach $branche
+if ($LASTEXITCODE) { throw 'retour à la version actuelle impossible' }
+
+# --- Version actuelle : la livrée, à la clé et à l'adresse près.
 $conf = "$root/src-tauri/tauri.conf.json"
 $json = Get-Content $conf -Raw | ConvertFrom-Json -AsHashtable
 $json.plugins.updater.pubkey = Get-Content "$tmp/essai.key.pub" -Raw
@@ -74,16 +100,16 @@ Save-Commit 'essai : version suivante'
 $publication = "$root/target/publication"
 $manifeste = Get-Content "$publication/latest.json" -Raw | ConvertFrom-Json
 $plateforme = $manifeste.platforms.'windows-x86_64'
-Assert "latest.json annonce $suivante et vise la release GitHub" ($manifeste.version -eq $suivante -and $plateforme.url -eq "https://github.com/IvyNotFound/razzia/releases/download/v$suivante/razzia_${suivante}_x64-setup.exe")
-$empreinte = (Get-FileHash "$publication/razzia_${suivante}_x64-setup.exe").Hash.ToLowerInvariant()
+Assert "latest.json annonce $suivante et vise la release GitHub" ($manifeste.version -eq $suivante -and $plateforme.url -ceq "https://github.com/IvyNotFound/razzia/releases/download/v$suivante/Razzia_${suivante}_x64-setup.exe")
+$empreinte = (Get-FileHash "$publication/Razzia_${suivante}_x64-setup.exe").Hash.ToLowerInvariant()
 Assert 'SHA256SUMS correspond au fichier' ((Get-Content "$publication/SHA256SUMS" -Raw).StartsWith($empreinte))
 
 # --- Serveur local : le même latest.json, à l'adresse du fichier près. Elle n'est pas signée, le fichier l'est.
-$plateforme.url = "http://127.0.0.1:$Port/razzia_${suivante}_x64-setup.exe"
+$plateforme.url = "http://127.0.0.1:$Port/Razzia_${suivante}_x64-setup.exe"
 $manifeste | ConvertTo-Json -Depth 5 | Set-Content "$publication/latest.json" -Encoding utf8NoBOM
 $code = @'
 const { createServer } = require("node:http"), { readFile } = require("node:fs"), { basename, join } = require("node:path");
-const [folder, port] = process.argv.slice(1);
+const [folder, port] = process.argv.slice(2);
 createServer((ask, answer) => readFile(join(folder, basename(ask.url)), (error, file) => {
   console.log(ask.url);
   answer.writeHead(error ? 404 : 200, { "content-length": file?.length ?? 0 });
@@ -97,7 +123,7 @@ $serveur = Start-Process node "`"$tmp/serveur.cjs`" `"$publication`" $Port" -Pas
 try {
   # --- Un utilisateur installé : réglages, session et démarrage avec Windows.
   if ((Test-Path $app) -or (Test-Path $data)) { throw 'razzia est déjà installé ici : essai refusé.' }
-  Start-Process "$tmp/actuelle.exe" '/S' -Wait
+  Start-Process "$tmp/ancienne.exe" '/S' -Wait
   Start-Process "$app/razzia.exe" '--hidden'
   Wait-For 'premier démarrage' 30 { Test-Path "$data/razzia.db" }
   Start-Sleep -Seconds 2
@@ -111,9 +137,15 @@ try {
   $reglages = node --no-warnings -e $lire "$data/razzia.db"
 
   Start-Process "$app/razzia.exe" '--hidden'
-  Wait-For "version $actuelle lancée" 30 { (Get-Demarrages $actuelle) -ge 2 }
-  $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-  Wait-For 'démarrage avec Windows inscrit' 10 { $null -ne (Get-ItemProperty $run).razzia }
+  Wait-For 'démarrage avec Windows inscrit' 30 { $null -ne (Get-ItemProperty $run).razzia }
+
+  # --- Installée par-dessus, sans fermer l'ancienne.
+  Start-Process "$tmp/actuelle.exe" '/S' -Wait
+  Start-Process "$app/razzia.exe" '--hidden'
+  Wait-For "version $actuelle lancée" 30 { (Get-Demarrages $actuelle) -ge 1 }
+  Start-Sleep -Seconds 3
+  Test-Installation $actuelle
+  Assert 'réglages gardés' ((node --no-warnings -e $lire "$data/razzia.db") -eq $reglages)
 
   # --- La recherche du démarrage trouve la version, et ne télécharge rien.
   Wait-For "version $suivante trouvée au démarrage" 60 { Select-String $log -Pattern "recherche de mise à jour version=.*$([regex]::Escape($suivante))" -Encoding utf8 -Quiet }
@@ -133,10 +165,9 @@ try {
   Assert 'une seule instance' (@(Get-Process razzia).Count -eq 1)
   Assert 'arrêt annoncé par le module' ([bool](Select-String $log -Pattern 'arrêt pour mise à jour' -Encoding utf8 -Quiet))
   Assert 'revenue cachée' (@(Select-String $log -Pattern 'fenêtre prête' -Encoding utf8).Count -eq $ouvertures)
-  Assert 'le programme installé est le nouveau' ((Get-Item "$app/razzia.exe").VersionInfo.ProductVersion -eq $suivante)
+  Test-Installation $suivante
   Assert 'réglages gardés' ((node --no-warnings -e $lire "$data/razzia.db") -eq $reglages)
   Assert 'session gardée' ((Get-Content "$data/sessions/epic/temoin") -eq 'session')
-  Assert 'démarrage avec Windows gardé' ((Get-ItemProperty $run).razzia -eq "`"$app\razzia.exe`" --hidden")
   Write-Output 'Mise à jour réussie, rien de perdu.'
 }
 finally {

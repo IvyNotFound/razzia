@@ -4,7 +4,7 @@
 use super::{Texts, Titles};
 
 pub const FR: Texts = Texts {
-    open: "Ouvrir razzia",
+    open: "Ouvrir Razzia",
     check: "Vérifier maintenant",
     pause: "Mettre en pause",
     resume: "Reprendre",
@@ -60,13 +60,13 @@ pub const FR: Texts = Texts {
         "Un abonnement publicitaire est resté actif après l'ajout.",
     ],
     update: [
-        "razzia {version} est disponible",
+        "Razzia {version} est disponible",
         "Ouvrez les réglages pour mettre à jour.",
     ],
 };
 
 pub const EN: Texts = Texts {
-    open: "Open razzia",
+    open: "Open Razzia",
     check: "Check now",
     pause: "Pause",
     resume: "Resume",
@@ -122,13 +122,13 @@ pub const EN: Texts = Texts {
         "A marketing subscription is still active after the addition.",
     ],
     update: [
-        "razzia {version} is available",
+        "Razzia {version} is available",
         "Open the settings to update.",
     ],
 };
 
 pub const ES: Texts = Texts {
-    open: "Abrir razzia",
+    open: "Abrir Razzia",
     check: "Comprobar ahora",
     pause: "Pausar",
     resume: "Reanudar",
@@ -184,13 +184,13 @@ pub const ES: Texts = Texts {
         "Una suscripción publicitaria sigue activa después de la adición.",
     ],
     update: [
-        "razzia {version} está disponible",
+        "Razzia {version} está disponible",
         "Abre los ajustes para actualizar.",
     ],
 };
 
 pub const DE: Texts = Texts {
-    open: "razzia öffnen",
+    open: "Razzia öffnen",
     check: "Jetzt prüfen",
     pause: "Pausieren",
     resume: "Fortsetzen",
@@ -246,13 +246,13 @@ pub const DE: Texts = Texts {
         "Nach dem Hinzufügen ist ein Werbe-Abonnement aktiv geblieben.",
     ],
     update: [
-        "razzia {version} ist verfügbar",
+        "Razzia {version} ist verfügbar",
         "Öffnen Sie die Einstellungen, um zu aktualisieren.",
     ],
 };
 
 pub const IT: Texts = Texts {
-    open: "Apri razzia",
+    open: "Apri Razzia",
     check: "Controlla ora",
     pause: "Metti in pausa",
     resume: "Riprendi",
@@ -308,13 +308,13 @@ pub const IT: Texts = Texts {
         "Un'iscrizione pubblicitaria è rimasta attiva dopo l'aggiunta.",
     ],
     update: [
-        "razzia {version} è disponibile",
+        "Razzia {version} è disponibile",
         "Apri le impostazioni per aggiornare.",
     ],
 };
 
 pub const PT_BR: Texts = Texts {
-    open: "Abrir o razzia",
+    open: "Abrir o Razzia",
     check: "Verificar agora",
     pause: "Pausar",
     resume: "Retomar",
@@ -370,13 +370,13 @@ pub const PT_BR: Texts = Texts {
         "Uma assinatura publicitária continuou ativa depois da adição.",
     ],
     update: [
-        "O razzia {version} está disponível",
+        "O Razzia {version} está disponível",
         "Abra as configurações para atualizar.",
     ],
 };
 
 pub const PT_PT: Texts = Texts {
-    open: "Abrir o razzia",
+    open: "Abrir o Razzia",
     check: "Verificar agora",
     pause: "Pausar",
     resume: "Retomar",
@@ -432,13 +432,13 @@ pub const PT_PT: Texts = Texts {
         "Uma subscrição publicitária continuou ativa depois da adição.",
     ],
     update: [
-        "O razzia {version} está disponível",
+        "O Razzia {version} está disponível",
         "Abra as definições para atualizar.",
     ],
 };
 
 pub const NL: Texts = Texts {
-    open: "razzia openen",
+    open: "Razzia openen",
     check: "Nu controleren",
     pause: "Pauzeren",
     resume: "Hervatten",
@@ -494,13 +494,13 @@ pub const NL: Texts = Texts {
         "Er is na het toevoegen een reclameabonnement actief gebleven.",
     ],
     update: [
-        "razzia {version} is beschikbaar",
+        "Razzia {version} is beschikbaar",
         "Open de instellingen om bij te werken.",
     ],
 };
 
 pub const PL: Texts = Texts {
-    open: "Otwórz razzia",
+    open: "Otwórz Razzia",
     check: "Sprawdź teraz",
     pause: "Wstrzymaj",
     resume: "Wznów",
@@ -574,13 +574,13 @@ pub const PL: Texts = Texts {
         "Po dodaniu pozostała aktywna subskrypcja reklamowa.",
     ],
     update: [
-        "Dostępna jest wersja razzia {version}",
+        "Dostępna jest wersja Razzia {version}",
         "Otwórz ustawienia, aby zaktualizować.",
     ],
 };
 
 pub const CS: Texts = Texts {
-    open: "Otevřít razzia",
+    open: "Otevřít Razzia",
     check: "Zkontrolovat nyní",
     pause: "Pozastavit",
     resume: "Pokračovat",
@@ -648,13 +648,13 @@ pub const CS: Texts = Texts {
         "Po přidání zůstal aktivní reklamní odběr.",
     ],
     update: [
-        "Je k dispozici razzia {version}",
+        "Je k dispozici Razzia {version}",
         "Aktualizaci spustíte v nastavení.",
     ],
 };
 
 pub const SK: Texts = Texts {
-    open: "Otvoriť razzia",
+    open: "Otvoriť Razzia",
     check: "Skontrolovať teraz",
     pause: "Pozastaviť",
     resume: "Pokračovať",
@@ -728,13 +728,13 @@ pub const SK: Texts = Texts {
         "Po pridaní zostal aktívny reklamný odber.",
     ],
     update: [
-        "K dispozícii je razzia {version}",
+        "K dispozícii je Razzia {version}",
         "Aktualizáciu spustíte v nastaveniach.",
     ],
 };
 
 pub const SV: Texts = Texts {
-    open: "Öppna razzia",
+    open: "Öppna Razzia",
     check: "Kontrollera nu",
     pause: "Pausa",
     resume: "Återuppta",
@@ -790,13 +790,13 @@ pub const SV: Texts = Texts {
         "En reklamprenumeration är fortfarande aktiv efter tillägget.",
     ],
     update: [
-        "razzia {version} är tillgängligt",
+        "Razzia {version} är tillgängligt",
         "Öppna inställningarna för att uppdatera.",
     ],
 };
 
 pub const DA: Texts = Texts {
-    open: "Åbn razzia",
+    open: "Åbn Razzia",
     check: "Tjek nu",
     pause: "Sæt på pause",
     resume: "Genoptag",
@@ -852,13 +852,13 @@ pub const DA: Texts = Texts {
         "Et reklameabonnement er stadig aktivt efter tilføjelsen.",
     ],
     update: [
-        "razzia {version} er tilgængelig",
+        "Razzia {version} er tilgængelig",
         "Åbn indstillingerne for at opdatere.",
     ],
 };
 
 pub const NB: Texts = Texts {
-    open: "Åpne razzia",
+    open: "Åpne Razzia",
     check: "Sjekk nå",
     pause: "Sett på pause",
     resume: "Fortsett",
@@ -911,13 +911,13 @@ pub const NB: Texts = Texts {
         "Et reklameabonnement er fortsatt aktivt etterpå.",
     ],
     update: [
-        "razzia {version} er tilgjengelig",
+        "Razzia {version} er tilgjengelig",
         "Åpne innstillingene for å oppdatere.",
     ],
 };
 
 pub const FI: Texts = Texts {
-    open: "Avaa razzia",
+    open: "Avaa Razzia",
     check: "Tarkista nyt",
     pause: "Keskeytä",
     resume: "Jatka",
@@ -973,13 +973,13 @@ pub const FI: Texts = Texts {
         "Mainostilaus jäi voimaan lisäyksen jälkeen.",
     ],
     update: [
-        "razzia {version} on saatavilla",
+        "Razzia {version} on saatavilla",
         "Päivitä avaamalla asetukset.",
     ],
 };
 
 pub const HU: Texts = Texts {
-    open: "A razzia megnyitása",
+    open: "A Razzia megnyitása",
     check: "Ellenőrzés most",
     pause: "Szüneteltetés",
     resume: "Folytatás",
@@ -1035,13 +1035,13 @@ pub const HU: Texts = Texts {
         "A hozzáadás után aktív maradt egy reklámfeliratkozás.",
     ],
     update: [
-        "Elérhető a razzia {version}",
+        "Elérhető a Razzia {version}",
         "A frissítéshez nyissa meg a beállításokat.",
     ],
 };
 
 pub const RO: Texts = Texts {
-    open: "Deschide razzia",
+    open: "Deschide Razzia",
     check: "Verifică acum",
     pause: "Întrerupe",
     resume: "Reia",
@@ -1115,13 +1115,13 @@ pub const RO: Texts = Texts {
         "Un abonament publicitar a rămas activ după adăugare.",
     ],
     update: [
-        "razzia {version} este disponibil",
+        "Razzia {version} este disponibil",
         "Deschide setările pentru a actualiza.",
     ],
 };
 
 pub const BG: Texts = Texts {
-    open: "Отваряне на razzia",
+    open: "Отваряне на Razzia",
     check: "Проверка сега",
     pause: "Пауза",
     resume: "Продължаване",
@@ -1177,13 +1177,13 @@ pub const BG: Texts = Texts {
         "След добавянето остана активен рекламен абонамент.",
     ],
     update: [
-        "Налична е razzia {version}",
+        "Налична е Razzia {version}",
         "Отворете настройките, за да актуализирате.",
     ],
 };
 
 pub const EL: Texts = Texts {
-    open: "Άνοιγμα του razzia",
+    open: "Άνοιγμα του Razzia",
     check: "Έλεγχος τώρα",
     pause: "Παύση",
     resume: "Συνέχεια",
@@ -1239,13 +1239,13 @@ pub const EL: Texts = Texts {
         "Μια διαφημιστική συνδρομή παρέμεινε ενεργή μετά την προσθήκη.",
     ],
     update: [
-        "Το razzia {version} είναι διαθέσιμο",
+        "Το Razzia {version} είναι διαθέσιμο",
         "Ανοίξτε τις ρυθμίσεις για ενημέρωση.",
     ],
 };
 
 pub const TR: Texts = Texts {
-    open: "razzia'yı aç",
+    open: "Razzia'yı aç",
     check: "Şimdi denetle",
     pause: "Duraklat",
     resume: "Devam et",
@@ -1298,13 +1298,13 @@ pub const TR: Texts = Texts {
         "Eklemeden sonra bir reklam aboneliği etkin kaldı.",
     ],
     update: [
-        "razzia {version} kullanılabilir",
+        "Razzia {version} kullanılabilir",
         "Güncellemek için ayarları açın.",
     ],
 };
 
 pub const UK: Texts = Texts {
-    open: "Відкрити razzia",
+    open: "Відкрити Razzia",
     check: "Перевірити зараз",
     pause: "Призупинити",
     resume: "Продовжити",
@@ -1384,13 +1384,13 @@ pub const UK: Texts = Texts {
         "Після додавання залишилася активною рекламна підписка.",
     ],
     update: [
-        "Доступна razzia {version}",
+        "Доступна Razzia {version}",
         "Відкрийте налаштування, щоб оновити.",
     ],
 };
 
 pub const RU: Texts = Texts {
-    open: "Открыть razzia",
+    open: "Открыть Razzia",
     check: "Проверить сейчас",
     pause: "Приостановить",
     resume: "Продолжить",
@@ -1474,13 +1474,13 @@ pub const RU: Texts = Texts {
         "После добавления осталась активной рекламная подписка.",
     ],
     update: [
-        "Доступна razzia {version}",
+        "Доступна Razzia {version}",
         "Откройте настройки, чтобы обновить.",
     ],
 };
 
 pub const JA: Texts = Texts {
-    open: "razzia を開く",
+    open: "Razzia を開く",
     check: "今すぐ確認",
     pause: "一時停止",
     resume: "再開",
@@ -1536,13 +1536,13 @@ pub const JA: Texts = Texts {
         "追加した後も、広告の配信登録が有効なままです。",
     ],
     update: [
-        "razzia {version} を利用できます",
+        "Razzia {version} を利用できます",
         "更新するには設定を開いてください。",
     ],
 };
 
 pub const KO: Texts = Texts {
-    open: "razzia 열기",
+    open: "Razzia 열기",
     check: "지금 확인",
     pause: "일시 중지",
     resume: "다시 시작",
@@ -1595,13 +1595,13 @@ pub const KO: Texts = Texts {
         "추가한 후에도 광고 구독이 활성 상태로 남아 있습니다.",
     ],
     update: [
-        "razzia {version} 사용 가능",
+        "Razzia {version} 사용 가능",
         "업데이트하려면 설정을 여세요.",
     ],
 };
 
 pub const ZH_HANS: Texts = Texts {
-    open: "打开 razzia",
+    open: "打开 Razzia",
     check: "立即检查",
     pause: "暂停",
     resume: "继续",
@@ -1638,11 +1638,11 @@ pub const ZH_HANS: Texts = Texts {
     accept_terms: ["有条款待阅读", "完成添加前，商店需要您的同意。"],
     check_possession: ["添加结果待确认", "无法确认是否已添加到您的账户。"],
     marketing: ["有订阅待取消", "添加后，仍有一项广告订阅处于启用状态。"],
-    update: ["razzia {version} 现已推出", "打开设置即可更新。"],
+    update: ["Razzia {version} 现已推出", "打开设置即可更新。"],
 };
 
 pub const ZH_HANT: Texts = Texts {
-    open: "開啟 razzia",
+    open: "開啟 Razzia",
     check: "立即檢查",
     pause: "暫停",
     resume: "繼續",
@@ -1679,11 +1679,11 @@ pub const ZH_HANT: Texts = Texts {
     accept_terms: ["有條款待閱讀", "完成新增前，商店需要您的同意。"],
     check_possession: ["新增結果待確認", "無法確認是否已新增至您的帳戶。"],
     marketing: ["有訂閱待取消", "新增後，仍有一項廣告訂閱處於啟用狀態。"],
-    update: ["razzia {version} 現已推出", "開啟設定即可更新。"],
+    update: ["Razzia {version} 現已推出", "開啟設定即可更新。"],
 };
 
 pub const ID: Texts = Texts {
-    open: "Buka razzia",
+    open: "Buka Razzia",
     check: "Periksa sekarang",
     pause: "Jeda",
     resume: "Lanjutkan",
@@ -1739,13 +1739,13 @@ pub const ID: Texts = Texts {
         "Langganan iklan masih aktif setelah penambahan.",
     ],
     update: [
-        "razzia {version} tersedia",
+        "Razzia {version} tersedia",
         "Buka pengaturan untuk memperbarui.",
     ],
 };
 
 pub const VI: Texts = Texts {
-    open: "Mở razzia",
+    open: "Mở Razzia",
     check: "Kiểm tra ngay",
     pause: "Tạm dừng",
     resume: "Tiếp tục",
@@ -1800,11 +1800,11 @@ pub const VI: Texts = Texts {
         "có đăng ký cần hủy",
         "Một đăng ký nhận quảng cáo vẫn còn hiệu lực sau khi thêm.",
     ],
-    update: ["Đã có razzia {version}", "Hãy mở phần cài đặt để cập nhật."],
+    update: ["Đã có Razzia {version}", "Hãy mở phần cài đặt để cập nhật."],
 };
 
 pub const TH: Texts = Texts {
-    open: "เปิด razzia",
+    open: "เปิด Razzia",
     check: "ตรวจสอบตอนนี้",
     pause: "หยุดชั่วคราว",
     resume: "ทำงานต่อ",
@@ -1850,11 +1850,11 @@ pub const TH: Texts = Texts {
         "มีการสมัครรับที่ต้องยกเลิก",
         "การสมัครรับโฆษณายังเปิดใช้งานอยู่หลังจากการเพิ่ม",
     ],
-    update: ["razzia {version} พร้อมใช้งานแล้ว", "เปิดการตั้งค่าเพื่ออัปเดต"],
+    update: ["Razzia {version} พร้อมใช้งานแล้ว", "เปิดการตั้งค่าเพื่ออัปเดต"],
 };
 
 pub const HI: Texts = Texts {
-    open: "razzia खोलें",
+    open: "Razzia खोलें",
     check: "अभी जाँचें",
     pause: "रोकें",
     resume: "फिर शुरू करें",
@@ -1900,11 +1900,11 @@ pub const HI: Texts = Texts {
         "सदस्यता हटानी है",
         "जोड़ने के बाद एक विज्ञापन सदस्यता चालू रह गई है।",
     ],
-    update: ["razzia {version} उपलब्ध है", "अपडेट करने के लिए सेटिंग खोलें।"],
+    update: ["Razzia {version} उपलब्ध है", "अपडेट करने के लिए सेटिंग खोलें।"],
 };
 
 pub const AR: Texts = Texts {
-    open: "فتح razzia",
+    open: "فتح Razzia",
     check: "التحقق الآن",
     pause: "إيقاف مؤقت",
     resume: "استئناف",
@@ -1987,11 +1987,11 @@ pub const AR: Texts = Texts {
     accept_terms: ["شروط يجب قراءتها", "يطلب المتجر موافقتك قبل إكمال الإضافة."],
     check_possession: ["إضافة يجب التحقق منها", "تعذّر التأكد من الإضافة إلى حسابك."],
     marketing: ["اشتراك يجب إلغاؤه", "بقي اشتراك إعلاني مفعّلًا بعد الإضافة."],
-    update: ["يتوفر razzia {version}", "افتح الإعدادات للتحديث."],
+    update: ["يتوفر Razzia {version}", "افتح الإعدادات للتحديث."],
 };
 
 pub const HE: Texts = Texts {
-    open: "פתיחת razzia",
+    open: "פתיחת Razzia",
     check: "בדיקה עכשיו",
     pause: "השהיה",
     resume: "המשך",
@@ -2040,5 +2040,5 @@ pub const HE: Texts = Texts {
         "לא ניתן לאשר שההוספה לחשבון שלך הושלמה.",
     ],
     marketing: ["יש מינוי להסרה", "מינוי פרסומי נשאר פעיל לאחר ההוספה."],
-    update: ["razzia {version} זמין", "יש לפתוח את ההגדרות כדי לעדכן."],
+    update: ["Razzia {version} זמין", "יש לפתוח את ההגדרות כדי לעדכן."],
 };

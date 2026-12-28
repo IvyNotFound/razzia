@@ -165,6 +165,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # La 0.1.9 y est aussi construite.
+          fetch-depth: 0
           persist-credentials: false
       - name: Rust
         run: |
@@ -174,6 +176,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # Deux builds : la version installée, puis la suivante, signées par une clé jetable.
+      # Trois builds : la 0.1.9, la version actuelle, puis la suivante, signée par une clé jetable.
       - name: D'une version à la suivante
         run: ./scripts/essai-maj.ps1
