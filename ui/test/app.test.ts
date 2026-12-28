@@ -704,7 +704,7 @@ test("fiche : captures avant le texte, et rien de réservé quand il n'y en a pa
   expect(all(".story li")[0]!.textContent).toMatch(/^Des énigmes/);
   await go("accueil");
   stop();
-  await open("active", { sheet: "no_shots" });
+  await open("active", { sheet: "no_shots", trailer: null });
   await go("jeu/gog%3Amemento-quest");
   await settle();
   expect(all(".split-view, .shots")).toHaveLength(0);
@@ -872,7 +872,7 @@ test("fiche : « Réessayer » garde le clavier dans la fiche, historique en err
   const api = await open("active", { sheet: "internal" });
   await go("jeu/gog%3Amemento-quest");
   await settle();
-  api.getDetails = async (id) => ({ id, title: "", description: "Voilà.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [] });
+  api.getDetails = async (id) => ({ id, title: "", description: "Voilà.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [], trailer: null });
   await press("Réessayer");
   await vi.waitFor(() => expect(document.activeElement?.closest(".sheet")).toBeTruthy());
   await go("accueil");
@@ -1069,4 +1069,71 @@ test("base illisible : une recherche déjà en cours est attendue", async () => 
   await vi.advanceTimersByTimeAsync(3_000);
   expect(app.rescue).toEqual({ version: "1.1.0" });
   vi.useRealTimers();
+});
+
+const STEAM = "jeu/steam:turbo-taupe";
+const GOG = "jeu/gog:memento-quest";
+const film = () => all(".film .film, li.film > div")[0]!;
+
+test("bande-annonce : à la première place, et rien n'est chargé avant le clic", async () => {
+  await open("active", {}, STEAM);
+  expect(all(".shots li")[0]!.classList.contains("film")).toBe(true);
+  expect(all("video, iframe")).toHaveLength(0);
+  expect(text()).not.toContain("Vidéo YouTube");
+  await press("Lire la bande-annonce");
+  const video = document.querySelector("video")!;
+  expect(video.getAttribute("src")).toBe("/fictif/bande-annonce.m3u8");
+  expect(video.controls).toBe(true);
+  expect(video.getAttribute("preload")).toBe("none");
+  // Choisir une capture arrête la vidéo.
+  all(".shots li:nth-child(2) button")[0]!.click();
+  await settle();
+  expect(all("video")).toHaveLength(0);
+  stop();
+  await open("active", {}, "jeu/epic:les-jardins-de-brume");
+  expect(all(".film")).toHaveLength(0);
+});
+
+test("bande-annonce : vidéo impossible à lire, puis nouvel essai", async () => {
+  await open("active", {}, STEAM);
+  await press("Lire la bande-annonce");
+  document.querySelector("video")!.dispatchEvent(new Event("error"));
+  await settle();
+  expect(all("video")).toHaveLength(0);
+  expect(film().textContent).toContain("La vidéo ne peut pas être lue ici.");
+  expect(document.activeElement?.textContent).toContain("Lire la bande-annonce");
+  await press("Lire la bande-annonce");
+  expect(film().textContent).not.toContain("ne peut pas");
+  await go("accueil");
+  expect(all("video")).toHaveLength(0);
+});
+
+test("bande-annonce YouTube : domaine sans cookie, page enfermée, fin et erreur entendues", async () => {
+  await open("active", {}, GOG);
+  expect(film().textContent).toContain("Vidéo YouTube");
+  expect(document.body.innerHTML).not.toMatch(/youtube\.com|youtube-nocookie|ytimg/);
+  const say = async (data: object, origin = "https://www.youtube-nocookie.com") => {
+    const source = document.querySelector("iframe")!.contentWindow;
+    dispatchEvent(Object.assign(new Event("message"), { origin, source, data: JSON.stringify(data) }));
+    await settle();
+  };
+  for (const [message, words] of [[{ event: "onStateChange", info: 0 }, ""], [{ event: "onError", info: 153 }, "La vidéo ne peut pas être lue ici."]] as const) {
+    await press("Lire la bande-annonce");
+    const frame = document.querySelector("iframe")!;
+    expect(frame.getAttribute("src")).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/fictif-0000\?/);
+    expect(frame.getAttribute("sandbox")).not.toMatch(/popups|top-navigation|forms/);
+    await say(message, "https://exemple.com");
+    expect(all("iframe")).toHaveLength(1);
+    await say(message);
+    expect(all("iframe")).toHaveLength(0);
+    expect(all(".failed")[0]!.textContent).toBe(words);
+  }
+});
+
+test("bande-annonce : un identifiant douteux n'est jamais ouvert", async () => {
+  for (const video_id of ["../../evil", "abc", "abcdefghijk?x"]) {
+    await open("active", { trailer: { kind: "youtube", video_id } }, GOG);
+    expect(all(".film")).toHaveLength(0);
+    stop();
+  }
 });
