@@ -53,12 +53,12 @@ impl Drop for Window<'_> {
 }
 
 impl Engine {
-    /// `Busy` si une fenêtre est déjà ouverte ; attend la fin d'un contrôle en cours.
+    /// `Busy` si une fenêtre est déjà ouverte ou pendant une mise à jour ; attend la fin d'un contrôle en cours.
     async fn window(&self, store: StoreId, login: bool) -> Result<Window<'_>, ApiError> {
         let slot = self.stores.get(&store).ok_or(ApiError::Internal)?;
         {
             let mut s = self.state();
-            if !s.windows.insert(store) {
+            if s.update.blocks() || !s.windows.insert(store) {
                 return Err(ApiError::Busy);
             }
             if login {
@@ -85,7 +85,7 @@ impl Engine {
         }
     }
 
-    fn require_network(&self) -> Result<(), ApiError> {
+    pub(crate) fn require_network(&self) -> Result<(), ApiError> {
         if self.state().online {
             Ok(())
         } else {
@@ -224,7 +224,7 @@ impl AppApi for Engine {
         self.require_network()?;
         {
             let mut s = self.state();
-            if s.manual || s.running.is_some() {
+            if s.manual || s.running.is_some() || s.update.blocks() {
                 return Err(ApiError::Busy);
             }
             s.manual = true;
@@ -350,8 +350,17 @@ impl AppApi for Engine {
         }
         self.shell.set_autostart(autostart);
         self.wake.notify_one();
+        self.update_wake.notify_one();
         self.publish();
         Ok(())
+    }
+
+    async fn search_update(&self) -> Result<Option<String>, ApiError> {
+        self.search_by_user().await
+    }
+
+    async fn install_update(&self) -> Result<(), ApiError> {
+        self.install().await
     }
 
     async fn signal(&self, signal: SystemSignal) {
@@ -363,6 +372,7 @@ impl AppApi for Engine {
                 SystemSignal::NetworkUp if !s.online => {
                     s.online = true;
                     s.hold_until = s.hold_until.max(now + WAKE_DELAY);
+                    s.update.network_back(now);
                     if !s.failing.is_empty() {
                         s.retry_at = Some(now);
                     }
@@ -379,6 +389,7 @@ impl AppApi for Engine {
                 }
             }
         }
+        self.update_wake.notify_one();
         self.wake.notify_one();
         self.publish();
     }

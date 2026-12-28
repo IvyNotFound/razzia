@@ -5,6 +5,7 @@ use crate::{
     db::{Db, DbError, Next, StoredOffer},
     details::{Requests, Shelf},
     schedule::{Plan, STARTUP_DELAY},
+    update::UpdateState,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use razzia_contracts::{
@@ -12,6 +13,7 @@ use razzia_contracts::{
     offer::*,
     policy::{CLICK_POLICY, ClickPolicy},
     store::*,
+    update::Updater,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -28,6 +30,8 @@ pub struct Config {
     /// Langue de Windows, étiquette BCP 47, pour les fiches des jeux. Le réglage de l'utilisateur
     /// passe avant ; vide, c'est l'anglais.
     pub language: String,
+    /// `None` : ce programme ne se met pas à jour, et rien n'est cherché.
+    pub updater: Option<Arc<dyn Updater>>,
     /// Invisible hors du crate : la production garde toujours [`CLICK_POLICY`].
     pub(crate) policy: ClickPolicy,
 }
@@ -38,6 +42,7 @@ impl Config {
             clock: Arc::new(SystemClock),
             version: version.into(),
             language: String::new(),
+            updater: None,
             policy: CLICK_POLICY,
         }
     }
@@ -57,6 +62,10 @@ pub struct Engine {
     pub(crate) shelf: Shelf,
     state: Mutex<State>,
     pub(crate) wake: Notify,
+    pub(crate) updater: Option<Arc<dyn Updater>>,
+    pub(crate) version: String,
+    /// Réveille la recherche de mise à jour, comme `wake` les contrôles.
+    pub(crate) update_wake: Notify,
     pub(crate) stop: watch::Sender<bool>,
     /// Tenu pendant l'envoi : les instantanés arrivent dans l'ordre.
     published: Mutex<Option<AppSnapshot>>,
@@ -92,6 +101,7 @@ pub(crate) struct State {
     pub logins: BTreeSet<StoreId>,
     /// Boutiques sautées par un contrôle parce que leur fenêtre était ouverte.
     pub deferred: BTreeSet<StoreId>,
+    pub update: UpdateState,
 }
 
 #[derive(Clone, Copy)]
@@ -158,6 +168,7 @@ impl Engine {
             windows: BTreeSet::new(),
             logins: BTreeSet::new(),
             deferred: BTreeSet::new(),
+            update: UpdateState::new(now + STARTUP_DELAY),
         };
         let shelf = Shelf::new(db.sheets()?);
         let slot = |store: Arc<dyn Store>| Slot {
@@ -177,6 +188,9 @@ impl Engine {
             shelf,
             state: Mutex::new(state),
             wake: Notify::new(),
+            updater: config.updater,
+            version: config.version,
+            update_wake: Notify::new(),
             stop: watch::Sender::new(false),
             published: Mutex::new(None),
             looping: AsyncMutex::new(()),
@@ -190,7 +204,15 @@ impl Engine {
             return;
         };
         self.publish();
+        tokio::join!(self.run_checks(), self.watch_updates());
+    }
+
+    async fn run_checks(&self) {
         while !self.stopping() {
+            if self.state().update.blocks() {
+                self.wake.notified().await;
+                continue;
+            }
             let now = self.clock.now();
             let next = match self.db.offers() {
                 Ok(offers) => self.plan(now, &offers).next(),
@@ -321,7 +343,7 @@ impl Engine {
                 .collect(),
             clients,
             settings: s.settings.clone(),
-            update: None,
+            update: self.update_view(&s.update),
             dry_run: self.policy.dry_run(),
         })
     }

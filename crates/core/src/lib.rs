@@ -19,6 +19,7 @@ mod details;
 mod engine;
 mod guard;
 mod schedule;
+mod update;
 
 pub use clock::{Clock, SystemClock};
 pub use db::{Db, DbError};

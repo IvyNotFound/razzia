@@ -241,6 +241,22 @@ impl Db {
         self.put_setting("paused", if paused { "true" } else { "false" })
     }
 
+    /// Version de razzia déjà annoncée à l'utilisateur.
+    pub(crate) fn update_told(&self) -> Result<Option<String>> {
+        self.setting("update_told")
+    }
+
+    pub(crate) fn set_update_told(&self, version: &str) -> Result<()> {
+        self.put_setting("update_told", version)
+    }
+
+    /// Vide le journal WAL dans la base avant que le programme soit remplacé.
+    pub(crate) fn flush(&self) -> Result<()> {
+        self.conn()
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     pub(crate) fn last_check_at(&self) -> Result<Option<DateTime<Utc>>> {
         self.setting("last_check_at")?.map(parse_date).transpose()
     }
