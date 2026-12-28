@@ -25,7 +25,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQxRDRDOUI1NEY5OTAwN0UKUldSK0FKbFB0Y25VUVo4elBLK3pLdmdjUXpmMEVYTVZDOGxmSjhEUUY3dWFXM3RaWnQxVXRMeTIK",
       "endpoints": ["https://github.com/IvyNotFound/razzia/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "windows": { "installMode": "passive" }
