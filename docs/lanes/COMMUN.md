@@ -43,3 +43,7 @@ cargo test -p <ton crate>
 ```
 
 Ton rapport final contient : ce qui est fait, les preuves (commandes et résultats), ce qui n'est **pas** vérifié, les risques, et le nom de ta branche.
+
+## CI
+
+La CI ne tourne que sur `main` et `release`. Sur une branche de lane : tests en local, puis un seul `gh workflow run ci.yml --ref <branche>` si le changement ne se vérifie que là-bas. Fusionner `release` avant de pousser, pour ne pas garder l'ancien déclencheur. Supprimer sa branche distante une fois fusionnée.
