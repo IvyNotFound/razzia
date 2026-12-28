@@ -92,6 +92,7 @@ fn describe_action(lang: Lang, store: &str, title: Option<&str>, reason: ActionR
         ActionReason::TwoFactor => (t.two_factor, Page::Accounts),
         ActionReason::AcceptTerms => (t.accept_terms, Page::Home),
         ActionReason::CheckPossession => (t.check_possession, Page::Home),
+        ActionReason::StoreRefused => (t.store_refused, Page::Home),
         ActionReason::MarketingOptOut => (t.marketing, Page::Home),
     };
     let sentence = lang.line(sentence.into());
@@ -253,6 +254,7 @@ mod tests {
         assert_eq!(page(ActionReason::TwoFactor), Page::Accounts);
         assert_eq!(page(ActionReason::Captcha), Page::Home);
         assert_eq!(page(ActionReason::CheckPossession), Page::Home);
+        assert_eq!(page(ActionReason::StoreRefused), Page::Home);
         assert_eq!(page(ActionReason::MarketingOptOut), Page::Home);
     }
 

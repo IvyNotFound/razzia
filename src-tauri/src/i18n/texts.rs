@@ -55,6 +55,7 @@ pub const FR: Texts = Texts {
         "ajout à vérifier",
         "Impossible de confirmer que l'ajout a bien eu lieu.",
     ],
+    store_refused: ["ajout refusé", "La boutique a refusé l'ajout."],
     marketing: [
         "abonnement à retirer",
         "Un abonnement publicitaire est resté actif après l'ajout.",
@@ -113,6 +114,7 @@ pub const EN: Texts = Texts {
         "addition to check",
         "Could not confirm that it was added to your account.",
     ],
+    store_refused: ["addition refused", "The store refused the addition."],
     marketing: [
         "subscription to remove",
         "A marketing subscription is still active after the addition.",
@@ -171,6 +173,7 @@ pub const ES: Texts = Texts {
         "adición por comprobar",
         "No se ha podido confirmar que se haya añadido a tu cuenta.",
     ],
+    store_refused: ["adición rechazada", "La tienda ha rechazado la adición."],
     marketing: [
         "suscripción por retirar",
         "Una suscripción publicitaria sigue activa después de la adición.",
@@ -228,6 +231,10 @@ pub const DE: Texts = Texts {
     check_possession: [
         "Hinzufügen überprüfen",
         "Es konnte nicht bestätigt werden, dass der Inhalt in Ihrem Konto ist.",
+    ],
+    store_refused: [
+        "Hinzufügen abgelehnt",
+        "Der Shop hat das Hinzufügen abgelehnt.",
     ],
     marketing: [
         "Abonnement entfernen",
@@ -287,6 +294,7 @@ pub const IT: Texts = Texts {
         "aggiunta da verificare",
         "Impossibile confermare che l'aggiunta sia avvenuta.",
     ],
+    store_refused: ["aggiunta rifiutata", "Il negozio ha rifiutato l'aggiunta."],
     marketing: [
         "iscrizione da rimuovere",
         "Un'iscrizione pubblicitaria è rimasta attiva dopo l'aggiunta.",
@@ -345,6 +353,7 @@ pub const PT_BR: Texts = Texts {
         "adição a verificar",
         "Não foi possível confirmar que a adição foi feita na sua conta.",
     ],
+    store_refused: ["adição recusada", "A loja recusou a adição."],
     marketing: [
         "assinatura a remover",
         "Uma assinatura publicitária continuou ativa depois da adição.",
@@ -403,6 +412,7 @@ pub const PT_PT: Texts = Texts {
         "adição a verificar",
         "Não foi possível confirmar que a adição foi feita na sua conta.",
     ],
+    store_refused: ["adição recusada", "A loja recusou a adição."],
     marketing: [
         "subscrição a remover",
         "Uma subscrição publicitária continuou ativa depois da adição.",
@@ -460,6 +470,10 @@ pub const NL: Texts = Texts {
     check_possession: [
         "toevoeging om te controleren",
         "Kan niet bevestigen dat het aan je account is toegevoegd.",
+    ],
+    store_refused: [
+        "toevoegen geweigerd",
+        "De winkel heeft het toevoegen geweigerd.",
     ],
     marketing: [
         "abonnement om te verwijderen",
@@ -537,6 +551,7 @@ pub const PL: Texts = Texts {
         "dodanie do sprawdzenia",
         "Nie udało się potwierdzić dodania do Twojego konta.",
     ],
+    store_refused: ["odmowa dodania", "Sklep odmówił dodania."],
     marketing: [
         "subskrypcja do usunięcia",
         "Po dodaniu pozostała aktywna subskrypcja reklamowa.",
@@ -607,6 +622,7 @@ pub const CS: Texts = Texts {
         "přidání ke kontrole",
         "Nepodařilo se potvrdit přidání do vašeho účtu.",
     ],
+    store_refused: ["přidání odmítnuto", "Obchod přidání odmítl."],
     marketing: [
         "odběr k odstranění",
         "Po přidání zůstal aktivní reklamní odběr.",
@@ -683,6 +699,7 @@ pub const SK: Texts = Texts {
         "pridanie na kontrolu",
         "Nepodarilo sa potvrdiť pridanie do vášho účtu.",
     ],
+    store_refused: ["pridanie odmietnuté", "Obchod pridanie odmietol."],
     marketing: [
         "odber na odstránenie",
         "Po pridaní zostal aktívny reklamný odber.",
@@ -741,6 +758,7 @@ pub const SV: Texts = Texts {
         "tillägg att kontrollera",
         "Det gick inte att bekräfta tillägget på ditt konto.",
     ],
+    store_refused: ["tillägget nekades", "Butiken nekade tillägget."],
     marketing: [
         "prenumeration att ta bort",
         "En reklamprenumeration är fortfarande aktiv efter tillägget.",
@@ -799,6 +817,7 @@ pub const DA: Texts = Texts {
         "tilføjelse at tjekke",
         "Tilføjelsen til din konto kunne ikke bekræftes.",
     ],
+    store_refused: ["tilføjelse afvist", "Butikken afviste tilføjelsen."],
     marketing: [
         "abonnement at fjerne",
         "Et reklameabonnement er stadig aktivt efter tilføjelsen.",
@@ -854,6 +873,7 @@ pub const NB: Texts = Texts {
         "tillegg å sjekke",
         "Kunne ikke bekrefte at det er lagt til i kontoen din.",
     ],
+    store_refused: ["tillegg avvist", "Butikken avviste tillegget."],
     marketing: [
         "abonnement å fjerne",
         "Et reklameabonnement er fortsatt aktivt etterpå.",
@@ -912,6 +932,7 @@ pub const FI: Texts = Texts {
         "lisäys tarkistettavana",
         "Ei voitu vahvistaa, että lisäys tilillesi onnistui.",
     ],
+    store_refused: ["lisäys hylätty", "Kauppa hylkäsi lisäyksen."],
     marketing: [
         "tilaus poistettavana",
         "Mainostilaus jäi voimaan lisäyksen jälkeen.",
@@ -969,6 +990,10 @@ pub const HU: Texts = Texts {
     check_possession: [
         "ellenőrizendő hozzáadás",
         "Nem sikerült megerősíteni a fiókjához való hozzáadást.",
+    ],
+    store_refused: [
+        "hozzáadás elutasítva",
+        "Az áruház elutasította a hozzáadást.",
     ],
     marketing: [
         "eltávolítandó feliratkozás",
@@ -1046,6 +1071,7 @@ pub const RO: Texts = Texts {
         "adăugare de verificat",
         "Nu s-a putut confirma adăugarea în contul tău.",
     ],
+    store_refused: ["adăugare refuzată", "Magazinul a refuzat adăugarea."],
     marketing: [
         "abonament de eliminat",
         "Un abonament publicitar a rămas activ după adăugare.",
@@ -1104,6 +1130,7 @@ pub const BG: Texts = Texts {
         "добавяне за проверка",
         "Не може да се потвърди добавянето в профила ви.",
     ],
+    store_refused: ["добавянето е отказано", "Магазинът отказа добавянето."],
     marketing: [
         "абонамент за премахване",
         "След добавянето остана активен рекламен абонамент.",
@@ -1162,6 +1189,10 @@ pub const EL: Texts = Texts {
         "προσθήκη προς έλεγχο",
         "Δεν ήταν δυνατό να επιβεβαιωθεί η προσθήκη στον λογαριασμό σας.",
     ],
+    store_refused: [
+        "η προσθήκη απορρίφθηκε",
+        "Το κατάστημα απέρριψε την προσθήκη.",
+    ],
     marketing: [
         "συνδρομή προς κατάργηση",
         "Μια διαφημιστική συνδρομή παρέμεινε ενεργή μετά την προσθήκη.",
@@ -1217,6 +1248,7 @@ pub const TR: Texts = Texts {
         "Mağaza, ekleme tamamlanmadan önce onayınızı istiyor.",
     ],
     check_possession: ["denetlenecek ekleme", "Hesabınıza eklendiği doğrulanamadı."],
+    store_refused: ["ekleme reddedildi", "Mağaza eklemeyi reddetti."],
     marketing: [
         "kaldırılacak abonelik",
         "Eklemeden sonra bir reklam aboneliği etkin kaldı.",
@@ -1299,6 +1331,7 @@ pub const UK: Texts = Texts {
         "додавання для перевірки",
         "Не вдалося підтвердити додавання до вашого облікового запису.",
     ],
+    store_refused: ["у додаванні відмовлено", "Магазин відмовив у додаванні."],
     marketing: [
         "підписка для видалення",
         "Після додавання залишилася активною рекламна підписка.",
@@ -1385,6 +1418,7 @@ pub const RU: Texts = Texts {
         "добавление для проверки",
         "Не удалось подтвердить добавление в ваш аккаунт.",
     ],
+    store_refused: ["в добавлении отказано", "Магазин отказал в добавлении."],
     marketing: [
         "подписка для удаления",
         "После добавления осталась активной рекламная подписка.",
@@ -1443,6 +1477,7 @@ pub const JA: Texts = Texts {
         "追加の確認が必要です",
         "アカウントに追加されたことを確認できませんでした。",
     ],
+    store_refused: ["追加が拒否されました", "ストアが追加を拒否しました。"],
     marketing: [
         "配信登録の解除が必要です",
         "追加した後も、広告の配信登録が有効なままです。",
@@ -1498,6 +1533,7 @@ pub const KO: Texts = Texts {
         "추가 여부 확인 필요",
         "계정에 추가되었는지 확인할 수 없습니다.",
     ],
+    store_refused: ["추가 거부됨", "스토어에서 추가를 거부했습니다."],
     marketing: [
         "구독 해지 필요",
         "추가한 후에도 광고 구독이 활성 상태로 남아 있습니다.",
@@ -1541,6 +1577,7 @@ pub const ZH_HANS: Texts = Texts {
     two_factor: ["需要安全码", "请重新登录，并在商店页面输入安全码。"],
     accept_terms: ["有条款待阅读", "完成添加前，商店需要您的同意。"],
     check_possession: ["添加结果待确认", "无法确认是否已添加到您的账户。"],
+    store_refused: ["添加被拒绝", "商店拒绝了此次添加。"],
     marketing: ["有订阅待取消", "添加后，仍有一项广告订阅处于启用状态。"],
 };
 
@@ -1581,6 +1618,7 @@ pub const ZH_HANT: Texts = Texts {
     two_factor: ["需要安全碼", "請重新登入，並在商店頁面輸入安全碼。"],
     accept_terms: ["有條款待閱讀", "完成新增前，商店需要您的同意。"],
     check_possession: ["新增結果待確認", "無法確認是否已新增至您的帳戶。"],
+    store_refused: ["新增遭拒", "商店拒絕了此次新增。"],
     marketing: ["有訂閱待取消", "新增後，仍有一項廣告訂閱處於啟用狀態。"],
 };
 
@@ -1636,6 +1674,7 @@ pub const ID: Texts = Texts {
         "penambahan perlu diperiksa",
         "Tidak dapat memastikan penambahan ke akun Anda.",
     ],
+    store_refused: ["penambahan ditolak", "Toko menolak penambahan."],
     marketing: [
         "langganan perlu dihapus",
         "Langganan iklan masih aktif setelah penambahan.",
@@ -1694,6 +1733,7 @@ pub const VI: Texts = Texts {
         "cần kiểm tra việc thêm",
         "Không thể xác nhận đã thêm vào tài khoản của bạn.",
     ],
+    store_refused: ["việc thêm bị từ chối", "Cửa hàng đã từ chối việc thêm."],
     marketing: [
         "có đăng ký cần hủy",
         "Một đăng ký nhận quảng cáo vẫn còn hiệu lực sau khi thêm.",
@@ -1743,6 +1783,7 @@ pub const TH: Texts = Texts {
     ],
     accept_terms: ["มีข้อกำหนดที่ต้องอ่าน", "ร้านค้าขอความยินยอมจากคุณก่อนเพิ่ม"],
     check_possession: ["ต้องตรวจสอบการเพิ่ม", "ไม่สามารถยืนยันได้ว่าเพิ่มลงในบัญชีของคุณแล้ว"],
+    store_refused: ["การเพิ่มถูกปฏิเสธ", "ร้านค้าปฏิเสธการเพิ่ม"],
     marketing: [
         "มีการสมัครรับที่ต้องยกเลิก",
         "การสมัครรับโฆษณายังเปิดใช้งานอยู่หลังจากการเพิ่ม",
@@ -1792,6 +1833,7 @@ pub const HI: Texts = Texts {
     ],
     accept_terms: ["शर्तें पढ़नी हैं", "जोड़ने से पहले स्टोर आपकी सहमति माँग रहा है।"],
     check_possession: ["जाँच ज़रूरी", "यह पुष्टि नहीं हो सकी कि इसे आपके खाते में जोड़ा गया है।"],
+    store_refused: ["जोड़ने से इनकार", "स्टोर ने जोड़ने से इनकार कर दिया।"],
     marketing: [
         "सदस्यता हटानी है",
         "जोड़ने के बाद एक विज्ञापन सदस्यता चालू रह गई है।",
@@ -1881,6 +1923,7 @@ pub const AR: Texts = Texts {
     ],
     accept_terms: ["شروط يجب قراءتها", "يطلب المتجر موافقتك قبل إكمال الإضافة."],
     check_possession: ["إضافة يجب التحقق منها", "تعذّر التأكد من الإضافة إلى حسابك."],
+    store_refused: ["رُفضت الإضافة", "رفض المتجر الإضافة."],
     marketing: ["اشتراك يجب إلغاؤه", "بقي اشتراك إعلاني مفعّلًا بعد الإضافة."],
 };
 
@@ -1933,5 +1976,6 @@ pub const HE: Texts = Texts {
         "יש לבדוק את ההוספה",
         "לא ניתן לאשר שההוספה לחשבון שלך הושלמה.",
     ],
+    store_refused: ["ההוספה נדחתה", "החנות דחתה את ההוספה."],
     marketing: ["יש מינוי להסרה", "מינוי פרסומי נשאר פעיל לאחר ההוספה."],
 };
