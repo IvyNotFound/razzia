@@ -232,6 +232,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       if (kind && toApiError(kind) === kind) throw kind;
       return fakeSheet(id, about.title, kind);
     },
+    openLink: command("open_link", () => {}),
     saveSettings: command("save_settings", (settings: AppSnapshot["settings"]) => change(() => (snapshot.settings = settings))),
   };
 }

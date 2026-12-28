@@ -305,6 +305,8 @@ export default {
   "settings.interval.hours": { one: "Toutes les heures", other: "Toutes les {n} heures" },
   "settings.interval.day": "Une fois par jour",
   "settings.autostart": "Démarrer avec Windows",
+  // `{memory}` : « 3 Mo », avec l'unité de la langue
+  "settings.autostart.note": "Fenêtre fermée, razzia utilise environ {memory} de mémoire et presque pas de processeur.",
   "settings.notifications": "Notifications",
   "settings.notify_acquired": "Quand un jeu est ajouté",
   "settings.notify_action": "Quand une action est requise",
@@ -312,6 +314,9 @@ export default {
   "settings.about.text": "razzia ajoute à vos comptes les jeux payants devenus gratuits à conserver. Il n’achète jamais rien.",
   // `{link}` : lien vers GamerPower.com
   "settings.about.source": "Une partie des offres est signalée par {link}.",
+  "settings.about.project": "Projet sur GitHub",
+  "settings.about.bug": "Signaler un bug",
+  "settings.about.bug.note": "Le signalement est public et demande un compte GitHub.",
   "settings.about.brands": "Les noms et logos des boutiques appartiennent à leurs propriétaires. razzia n’est affilié à aucune d’elles.",
   "settings.tour": "Revoir le tutoriel",
 

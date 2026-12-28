@@ -9,7 +9,7 @@ import { statePose } from "../lib/mascot";
 import { filters, isActive, keep } from "../lib/filter";
 import { act, waiting } from "../lib/task";
 import { canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
-import { moment, remaining } from "../lib/time";
+import { dayAndTime, moment, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import NoMatch from "../parts/NoMatch.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
@@ -190,7 +190,7 @@ const notices = computed(() => {
             <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
             <DlcNote :item="offer" />
             <p class="dim small">
-              {{ STORES[offer.store] }} · {{ offer.starts_at ? t("offer.starts", { when: moment(offer.starts_at, app.now) }) : t("offer.start_unknown") }}
+              {{ STORES[offer.store] }} · {{ offer.starts_at ? t("offer.starts", { when: dayAndTime(offer.starts_at, app.now) }) : t("offer.start_unknown") }}
             </p>
           </div>
         </li>

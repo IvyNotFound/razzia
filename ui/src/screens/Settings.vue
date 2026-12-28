@@ -4,13 +4,13 @@ import type { AppSnapshot } from "../contract/contract";
 import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 import { useSettings } from "../lib/settings";
-import { STORE_IDS, STORES } from "../lib/text";
+import { idleMemory, STORE_IDS, STORES } from "../lib/text";
 import EpicConsent from "../parts/EpicConsent.vue";
 import LanguagePicker from "../parts/LanguagePicker.vue";
 import SteamOptions from "../parts/SteamOptions.vue";
 import StoreLogo from "../parts/StoreLogo.vue";
 import ModePicker from "../parts/ModePicker.vue";
-import { app } from "../store";
+import { app, openLink } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
@@ -80,8 +80,11 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
         </select>
       </li>
       <li>
-        <label for="autostart">{{ t("settings.autostart") }}</label>
-        <input id="autostart" v-model="draft.autostart" type="checkbox" role="switch" @change="save" />
+        <div>
+          <label for="autostart">{{ t("settings.autostart") }}</label>
+          <p id="autostart-note" class="dim small">{{ t("settings.autostart.note", { memory: idleMemory() }) }}</p>
+        </div>
+        <input id="autostart" v-model="draft.autostart" type="checkbox" role="switch" aria-describedby="autostart-note" @change="save" />
       </li>
     </ul>
   </section>
@@ -106,7 +109,12 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
       <p class="prose">
         {{ t("settings.about.text") }} {{ source[0] }}<a href="https://www.gamerpower.com/">GamerPower.com</a>{{ source[1] }}
       </p>
-      <button class="quiet tour" type="button" @click="app.tour = true">{{ t("settings.tour") }}</button>
+      <div class="links">
+        <button class="quiet" type="button" @click="app.tour = true">{{ t("settings.tour") }}</button>
+        <button class="quiet" type="button" @click="openLink('project')">{{ t("settings.about.project") }}<Icon name="open" /></button>
+        <button class="quiet" type="button" aria-describedby="bug-note" @click="openLink('bug')">{{ t("settings.about.bug") }}<Icon name="open" /></button>
+      </div>
+      <p id="bug-note" class="dim small bug">{{ t("settings.about.bug.note") }}</p>
     </section>
     <footer class="dim">
       <p v-for="right in RIGHTS" :key="right" lang="en" dir="ltr">{{ right }}</p>
@@ -126,12 +134,13 @@ li { --inset: 1.9rem; display: flex; flex-wrap: wrap; align-items: center; justi
 .store { display: flex; align-items: center; gap: 0.6rem; }
 /* « À propos » à gauche, les mentions au bord droit. Elles passent dessous quand la place manque. */
 .end { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 2rem; }
-.end section { flex: 1 1 24rem; }
-footer { flex: 0 1 34rem; margin-inline-start: auto; font-size: 0.8rem; line-height: 1.4; text-align: right; text-wrap: balance; }
+.end section { flex: 1 1 36rem; }
+footer { flex: 0 1 28rem; margin-inline-start: auto; font-size: 0.8rem; line-height: 1.4; text-align: right; text-wrap: balance; }
 footer p + p { margin-top: 0.3rem; }
 /* Les lignes anglaises gardent leur sens de lecture, mais suivent le même bord que les autres. */
 :root:dir(rtl) footer { text-align: left; }
-.tour { margin-top: 1.1rem; }
+.links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
+.bug { margin-top: 0.6rem; }
 li > label { flex: 1; }
 li > div { flex: 1; min-width: 9rem; text-wrap: balance; }
 .consent { max-width: 60ch; margin-top: 0.2rem; text-wrap: pretty; }

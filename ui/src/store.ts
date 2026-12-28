@@ -1,5 +1,5 @@
 import { computed, reactive, shallowReactive, shallowRef, watch } from "vue";
-import { type Api, toApiError } from "./api";
+import { type Api, type Link, toApiError } from "./api";
 import { followFocus } from "./lib/focus";
 import { canLogin, needsUser, opensInClient } from "./lib/text";
 import type { ApiError, AppSnapshot, GameDetails, History, Settings } from "./contract/contract";
@@ -141,4 +141,5 @@ const declare = (offer: string, command: (offer: string) => Promise<void>) =>
   });
 export const markOwned = (offer: string) => declare(offer, (id) => api.markOwned(id));
 export const unmarkOwned = (offer: string) => declare(offer, (id) => api.unmarkOwned(id));
+export const openLink = (link: Link) => run(`link:${link}`, () => api.openLink(link));
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));
