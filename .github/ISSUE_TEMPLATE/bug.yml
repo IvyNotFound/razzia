@@ -1,0 +1,41 @@
+name: Bug report / Signaler un bug
+description: Something does not work in razzia / Quelque chose ne marche pas dans razzia
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Never post a password, a code, a cookie, an e-mail address, a product key or an order page.
+
+        Ce signalement est public. N'y mettez jamais de mot de passe, code, cookie, adresse e-mail, clé de jeu ni page de commande.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What you did, what you expected, what you saw. / Ce que vous avez fait, ce que vous attendiez, ce que vous avez vu.
+    validations:
+      required: true
+  - type: dropdown
+    id: store
+    attributes:
+      label: Store / Boutique
+      options: ["None / Aucune", "Epic Games", "GOG", "Steam"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: razzia version / Version de razzia
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Version de Windows
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Privacy / Vie privée
+      options:
+        - label: My screenshots show no personal data. / Mes captures ne montrent aucune donnée personnelle.
+          required: true
