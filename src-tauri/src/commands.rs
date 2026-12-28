@@ -2,7 +2,7 @@
 //! et vérifié dans `isolation.rs`.
 
 use razzia_contracts::{
-    api::{ApiError, AppApi, AppSnapshot, History, Settings},
+    api::{ApiError, AppApi, AppSnapshot, GameDetails, History, Settings},
     offer::{OfferId, StoreId},
 };
 use std::sync::Arc;
@@ -20,6 +20,7 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         logout,
         open_offer,
         mark_owned,
+        get_details,
         save_settings,
     ])
 }
@@ -62,6 +63,11 @@ async fn open_offer(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
 #[tauri::command]
 async fn mark_owned(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
     api.mark_owned(offer).await
+}
+
+#[tauri::command]
+async fn get_details(api: Api<'_>, offer: OfferId) -> Result<GameDetails, ApiError> {
+    api.get_details(offer).await
 }
 
 #[tauri::command]
