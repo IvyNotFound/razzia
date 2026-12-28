@@ -20,6 +20,8 @@ export interface Api {
   saveSettings(settings: Settings): Promise<void>;
   /** Ouvre une adresse fixée côté Rust, dans le navigateur de l'utilisateur. */
   openLink(link: Link): Promise<void>;
+  /** Version du programme, la même que dans un signalement. */
+  getVersion(): Promise<string>;
   onSnapshot(listener: (snapshot: AppSnapshot) => void): Promise<unknown>;
   /** L'heure courante, figée sur les données fictives. */
   now(): number;
@@ -38,6 +40,7 @@ export const tauriApi: Api = {
   getDetails: (offer) => invoke("get_details", { offer }),
   saveSettings: (settings) => invoke("save_settings", { settings }),
   openLink: (link) => invoke("open_link", { link }),
+  getVersion: () => invoke("get_version"),
   onSnapshot: (listener) => listen<AppSnapshot>("snapshot", (event) => listener(event.payload)),
   now: () => Date.now(),
 };
