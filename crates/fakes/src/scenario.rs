@@ -59,6 +59,11 @@ impl Scenario {
             current: vec![],
             upcoming: vec![],
             accounts: StoreId::ALL.map(|id| account(id, connected)).into(),
+            clients: if first_run {
+                vec![]
+            } else {
+                vec![StoreId::Epic, StoreId::Steam]
+            },
             settings: Settings {
                 onboarding_done: !first_run,
                 ..Settings::default()

@@ -26,6 +26,10 @@
         "store": "steam"
       }
     ],
+    "clients": [
+      "epic",
+      "steam"
+    ],
     "current": [],
     "dry_run": false,
     "failing_stores": [],
@@ -43,7 +47,8 @@
       },
       "notify_acquired": true,
       "notify_action": true,
-      "onboarding_done": true
+      "onboarding_done": true,
+      "open_in": "client"
     },
     "upcoming": []
   }

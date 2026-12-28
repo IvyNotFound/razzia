@@ -271,6 +271,8 @@ impl Engine {
                 .unwrap_or((AccountState::Disconnected, None));
             accounts.push((store, state, checked_at));
         }
+        let mut clients = StoreId::ALL.to_vec();
+        clients.retain(|store| self.shell.client_installed(*store));
         let next_check_at = self.plan(now, &offers).next().map(|(at, _)| at);
 
         let s = self.state();
@@ -309,6 +311,7 @@ impl Engine {
                     busy: s.logins.contains(&store),
                 })
                 .collect(),
+            clients,
             settings: s.settings.clone(),
             dry_run: self.policy.dry_run(),
         })

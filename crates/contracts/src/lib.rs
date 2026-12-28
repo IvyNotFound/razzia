@@ -6,6 +6,7 @@ pub mod api;
 pub mod money;
 pub mod offer;
 pub mod policy;
+pub mod product;
 pub mod proof;
 pub mod store;
 
