@@ -144,6 +144,12 @@ impl Scenario {
                         94,
                         ActionReason::AcceptTerms,
                     ),
+                    act(
+                        StoreId::Steam,
+                        "Le Phare des Glaces",
+                        96,
+                        ActionReason::StoreRefused,
+                    ),
                 ];
                 s.accounts[2].state = AccountState::Expired;
             }
