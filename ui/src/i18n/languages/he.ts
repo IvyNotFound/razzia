@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     'במצב אוטומטי, razzia מאשר בשמכם שאתם מעל גיל 18, מקבל את הסכם הרישיון למשתמש הקצה של Epic ומוותר על זכותכם לבטל את העסקה, רק עבור משחקים במחיר 0. אם זה לא מתאים לכם, בחרו "{notify}".',
 
+  "steam.warning.text": "התנאים של Steam אוסרים על הוספה אוטומטית. החשבון שלכם עלול להיות מוגבל, ו-razzia לא יכול להבטיח שזה לא יקרה.",
+  "steam.warning.accept": "להפעיל בכל זאת",
+
   "simulation.title": "סימולציה",
   "simulation.text": "razzia מגיע עד הכפתור האחרון, אבל לא מוסיף אף משחק.",
 
@@ -258,6 +261,7 @@ export default language({
   "settings.language.windows": "השפה של Windows ({language})",
   "settings.stores": "חנויות",
   "settings.steam": "אתם מוסיפים את המשחקים בעצמכם.",
+  "settings.dlc.auto": "במצב אוטומטי, razzia מוסיף גם אותם.",
   "settings.open_in": "פתיחת משחקים",
   "settings.open_in.note": "חוץ ממקרים שבהם razzia צריך לבדוק את ההוספה.",
   "settings.open_in.client": "באפליקציה, אם היא מותקנת",
@@ -317,7 +321,8 @@ export default language({
   "tour.steam.say": "אני מצלצל, אתם לוחצים.",
   "tour.steam.title": "ב-Steam, אתם לוחצים",
   "tour.steam.text": "כשמשחק ניתן בחינם ב-Steam, razzia מודיע לכם. אתם מוסיפים אותו בעצמכם ב-Steam.",
-  "tour.steam.note": "Steam אוסרת על הוספה אוטומטית, ולכן אין מה לחבר.",
+  "tour.steam.note": "Steam אוסרת על הוספה אוטומטית. razzia יכול לעשות זאת אם תחליטו כך, על אחריותכם.",
+  "tour.steam.cancelled": "Steam לא מחוברת: היא נשארת במצב \"{notify}\".",
   "tour.tray.say": "אני ממש כאן, למטה.",
   "tour.tray.title": "הוא ישן ליד השעון",
   "tour.tray.text": "סגרו את החלון, ו-razzia ימשיך. כדי למצוא אותו שוב, לחצו על החץ הקטן ליד השעון, בתחתית המסך.",

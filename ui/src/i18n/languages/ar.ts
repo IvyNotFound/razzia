@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "في الوضع التلقائي، يؤكد razzia نيابةً عنك أن عمرك يتجاوز 18 عامًا، ويقبل اتفاقية ترخيص المستخدم النهائي من Epic والتنازل عن حقك في العدول عن الشراء، وذلك فقط للألعاب التي سعرها 0. إن لم ترغب في ذلك، فاختر «{notify}».",
 
+  "steam.warning.text": "تحظر شروط Steam الإضافة التلقائية. قد يُقيَّد حسابك، ولا يستطيع razzia أن يضمن لك عكس ذلك.",
+  "steam.warning.accept": "التفعيل رغم ذلك",
+
   "simulation.title": "محاكاة",
   "simulation.text": "يصل razzia إلى الزر الأخير، لكنه لا يضيف أي لعبة.",
 
@@ -308,6 +311,7 @@ export default language({
   "settings.language.windows": "لغة Windows ({language})",
   "settings.stores": "المتاجر",
   "settings.steam": "تضيف الألعاب بنفسك.",
+  "settings.dlc.auto": "في الوضع التلقائي، يضيفها razzia أيضًا.",
   "settings.open_in": "فتح الألعاب في",
   "settings.open_in.note": "إلا عندما يحتاج razzia إلى التحقق من الإضافة.",
   "settings.open_in.client": "التطبيق، إن كان مثبّتًا",
@@ -379,7 +383,8 @@ export default language({
   "tour.steam.say": "أنا أرنّ، وأنت تنقر.",
   "tour.steam.title": "على Steam، أنت من ينقر",
   "tour.steam.text": "عندما تتوفر لعبة مجانًا على Steam، ينبّهك razzia. تضيفها بنفسك في Steam.",
-  "tour.steam.note": "يحظر Steam الإضافة التلقائية، لذلك لا يوجد ما تربطه.",
+  "tour.steam.note": "يحظر Steam الإضافة التلقائية. يستطيع razzia القيام بها إن قررت ذلك، على مسؤوليتك.",
+  "tour.steam.cancelled": "لم يتم ربط Steam: يبقى على «{notify}».",
   "tour.tray.say": "أنا هنا، في الأسفل.",
   "tour.tray.title": "ينام بجوار الساعة",
   "tour.tray.text": "أغلق النافذة، وسيواصل razzia عمله. للعثور عليه، انقر على السهم الصغير بجوار الساعة، أسفل الشاشة.",

@@ -24,7 +24,7 @@ const busy = (account: AccountView): boolean => account.busy || app.pending.has(
 function describe(account: AccountView): Message {
   const store = STORES[account.store];
   const mode = props.snapshot.settings.modes[account.store];
-  if (!canLogin(account.store))
+  if (!canLogin(account.store, props.snapshot.settings))
     return { what: t("accounts.steam"), todo: mode === "off" ? t("accounts.off", { store }) : t("accounts.steam.todo") };
   if (busy(account)) return { what: t("accounts.busy"), todo: t("accounts.busy.todo", { store }) };
   const text = accountText(account.state, account.store, mode);
@@ -61,7 +61,7 @@ function confirm(): void {
           <ModePicker v-model="draft.modes.epic" store="epic" aria-describedby="epic-consent" @update:model-value="save" />
         </template>
       </div>
-      <div v-if="canLogin(account.store)" class="buttons">
+      <div v-if="canLogin(account.store, snapshot.settings)" class="buttons">
         <button
           v-if="account.state !== 'connected'"
           :class="account.state === 'expired' && snapshot.settings.modes[account.store] !== 'off' && !busy(account) ? 'go' : 'quiet'"

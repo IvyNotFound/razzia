@@ -130,7 +130,7 @@ export const openOffer = (id: string) =>
     // Fenêtre refermée sans effet visible : le dire plutôt que de laisser l'écran inchangé.
     // Rien à dire si razzia n'attendait rien de cette visite.
     const expected = before && snapshot.value && (before.failure !== null || needsUser(before, snapshot.value));
-    if (expected && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store) ? "unchanged" : "unseen";
+    if (expected && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store, snapshot.value!.settings) ? "unchanged" : "unseen";
   });
 export const markOwned = (offer: string) => run(`own:${offer}`, () => api.markOwned(offer));
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));

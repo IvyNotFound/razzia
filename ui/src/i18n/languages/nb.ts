@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "I automatisk modus erklærer razzia på dine vegne at du er over 18\u00a0år, at du godtar sluttbrukerlisensavtalen til Epic, og at du gir avkall på angreretten din, utelukkende for spill med pris 0. Hvis du ikke ønsker dette, velger du «{notify}».",
 
+  "steam.warning.text": "Vilkårene til Steam forbyr at spill legges til automatisk. Kontoen din kan bli begrenset, og razzia kan ikke garantere at det ikke skjer.",
+  "steam.warning.accept": "Slå på likevel",
+
   "simulation.title": "Simulering",
   "simulation.text": "razzia går helt til siste knapp, men legger ikke til noen spill.",
 
@@ -259,6 +262,7 @@ export default language({
   "settings.language.windows": "Samme som Windows ({language})",
   "settings.stores": "Butikker",
   "settings.steam": "Du legger til spillene selv.",
+  "settings.dlc.auto": "I automatisk modus legger razzia dem også til.",
   "settings.open_in": "Åpne spill i",
   "settings.open_in.note": "Unntatt når razzia må kontrollere at spillet ble lagt til.",
   "settings.open_in.client": "Appen, hvis den er installert",
@@ -318,7 +322,8 @@ export default language({
   "tour.steam.say": "Jeg plinger, du klikker.",
   "tour.steam.title": "På Steam klikker du selv",
   "tour.steam.text": "Når et spill er gratis på Steam, sier razzia fra. Du legger det til selv i Steam.",
-  "tour.steam.note": "Steam forbyr at spill legges til automatisk, så det er ingenting å koble til.",
+  "tour.steam.note": "Steam forbyr at spill legges til automatisk. razzia kan gjøre det hvis du bestemmer det, på egen risiko.",
+  "tour.steam.cancelled": "Steam er ikke tilkoblet: Det blir stående på «{notify}».",
   "tour.tray.say": "Jeg er rett her nede.",
   "tour.tray.title": "En soveplass ved siden av klokken",
   "tour.tray.text": "Lukk vinduet, razzia fortsetter. Klikk på den lille pilen ved siden av klokken nederst på skjermen for å finne tilbake.",

@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "ऑटोमैटिक मोड में, razzia आपकी ओर से पुष्टि करता है कि आपकी उम्र 18 साल से ज़्यादा है, Epic का एंड यूज़र लाइसेंस एग्रीमेंट स्वीकार करता है और खरीद रद्द करने का आपका अधिकार छोड़ता है, और यह सिर्फ़ 0 कीमत वाले गेम के लिए होता है। अगर आप ऐसा नहीं चाहते, तो “{notify}” चुनें।",
 
+  "steam.warning.text": "Steam की शर्तें गेम अपने आप जोड़ने की मनाही करती हैं। आपके खाते पर पाबंदी लग सकती है, और razzia इसकी गारंटी नहीं दे सकता कि ऐसा नहीं होगा।",
+  "steam.warning.accept": "फिर भी चालू करें",
+
   "simulation.title": "सिमुलेशन",
   "simulation.text": "razzia आखिरी बटन तक जाता है, लेकिन कोई गेम नहीं जोड़ता।",
 
@@ -257,6 +260,7 @@ export default language({
   "settings.language.windows": "Windows की भाषा ({language})",
   "settings.stores": "स्टोर",
   "settings.steam": "गेम आप खुद जोड़ते हैं।",
+  "settings.dlc.auto": "ऑटोमैटिक मोड में razzia इन्हें भी जोड़ता है।",
   "settings.open_in": "गेम कहाँ खोलें",
   "settings.open_in.note": "सिवाय तब, जब razzia को जाँचना हो कि गेम जुड़ा या नहीं।",
   "settings.open_in.client": "ऐप में, अगर इंस्टॉल है",
@@ -316,7 +320,8 @@ export default language({
   "tour.steam.say": "घंटी मैं बजाऊँगा, क्लिक आप करेंगे।",
   "tour.steam.title": "Steam पर क्लिक आप करते हैं",
   "tour.steam.text": "जब Steam पर कोई गेम मुफ़्त होता है, तो razzia आपको बताता है। आप उसे Steam में खुद जोड़ते हैं।",
-  "tour.steam.note": "Steam गेम अपने आप जोड़ने की मनाही करता है, इसलिए यहाँ कुछ कनेक्ट नहीं करना है।",
+  "tour.steam.note": "Steam गेम अपने आप जोड़ने की मनाही करता है। अगर आप चाहें तो razzia यह कर सकता है, पर जोखिम आपका होगा।",
+  "tour.steam.cancelled": "Steam कनेक्ट नहीं है: “{notify}” ही रहेगा।",
   "tour.tray.say": "मैं यहीं हूँ, नीचे।",
   "tour.tray.title": "यह घड़ी के पास सोता है",
   "tour.tray.text": "विंडो बंद करने पर भी razzia चलता रहता है। इसे फिर खोलने के लिए स्क्रीन के नीचे, घड़ी के पास वाले छोटे तीर पर क्लिक करें।",
