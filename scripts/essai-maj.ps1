@@ -109,6 +109,8 @@ $manifeste = Get-Content "$publication/latest.json" -Raw | ConvertFrom-Json
 $plateforme = $manifeste.platforms.'windows-x86_64'
 Assert "latest.json annonce $suivante et vise la release GitHub" ($manifeste.version -eq $suivante -and $plateforme.url -ceq "https://github.com/IvyNotFound/razzia/releases/download/v$suivante/Razzia_${suivante}_x64-setup.exe")
 $empreinte = (Get-FileHash "$publication/Razzia_${suivante}_x64-setup.exe").Hash.ToLowerInvariant()
+Assert 'le mot de passe jetable a quitté l''environnement' (-not (Test-Path Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD))
+Assert 'licences jointes' ((Get-Item "$publication/LICENCES.txt").Length -gt 50000)
 Assert 'SHA256SUMS correspond au fichier' ((Get-Content "$publication/SHA256SUMS" -Raw).StartsWith($empreinte))
 
 # --- Serveur local : le même latest.json, à l'adresse du fichier près. Elle n'est pas signée, le fichier l'est.
