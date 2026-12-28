@@ -7,7 +7,7 @@
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Language, Site, Tab, check_status},
+    tab::{Clicked, Language, Site, Tab, check_status},
 };
 use async_trait::async_trait;
 use chrono::Utc;
@@ -18,6 +18,8 @@ use razzia_contracts::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::time::Duration;
+use tokio::time::sleep;
 use url::Url;
 
 pub(crate) static SITE: Site = Site {
@@ -28,6 +30,10 @@ pub(crate) static SITE: Site = Site {
     // Le service est celui du panier : le site l'appelle sans passer par `/cart`.
     blocked: &["checkout", "cart", "IAccountCartService"],
 };
+
+/// La page de réponse peut finir de se charger après le clic.
+const ANSWER_READS: u32 = 10;
+const ANSWER_PAUSE: Duration = Duration::from_millis(500);
 
 /// Libellés du bouton d'ajout, en français et en anglais. Tout autre texte arrête l'ajout.
 const BUTTONS: [&str; 2] = ["Ajouter au compte", "Add to Account"];
@@ -116,8 +122,43 @@ buttons[0].click();
 return true;"#
 );
 
-/// Le formulaire a mené ailleurs. Le texte affiché n'est pas interprété : `owns` conclura.
+/// Le formulaire a mené ailleurs.
 const CLICK_DONE_JS: &str = "return !location.pathname.startsWith('/app/');";
+
+/// Réponse de Steam à l'ajout. Un refus s'affiche dans `#error_box`, le même bloc dans toutes les
+/// langues. La forme d'une réussite n'est pas connue : seule la possession la prouve.
+///
+/// Rien de la page n'en sort : une piste choisie dans une liste, une longueur et une empreinte, pour
+/// reconnaître plus tard un texte déjà vu sans l'avoir écrit.
+pub(crate) const ANSWER_JS: &str = r#"
+if (location.pathname.startsWith('/app/')) return null;
+const drawn = e => e.getClientRects().length > 0 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+const boxes = [...document.querySelectorAll('#error_box')].filter(e => drawn(e) && text(e));
+const said = boxes.map(text).join(' ');
+const hints = [
+    ['jeu de base', /jeu de base|base game|require\w* ownership|nécessite/iu],
+    ['région', /région|region|pays|country/iu],
+    ['déjà possédé', /déjà|already/iu],
+    ['plus tard', /plus tard|réessay|later|try again/iu],
+    ['adresse invalide', /url valide|valid url/iu],
+];
+const print = s => new TextEncoder().encode(s).reduce((h, b) => BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n), 0xcbf29ce484222325n).toString(16).padStart(16, '0');
+return {
+    added: location.pathname.startsWith('/freelicense/'),
+    refused: boxes.length > 0,
+    hint: boxes.length ? hints.find(([, seen]) => seen.test(said))?.[0] ?? 'autre' : 'aucune',
+    length: [...said].length, print: print(said || text(document.querySelector('h2.pageheader, h1, h2'))),
+};"#;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub(crate) struct Answer {
+    /// La page est bien celle qui répond à l'ajout.
+    added: bool,
+    refused: bool,
+    hint: String,
+    length: u32,
+    print: String,
+}
 
 #[derive(Deserialize)]
 struct Signs {
@@ -272,6 +313,17 @@ impl Steam {
         } else {
             Err(StoreError::Internal("référence Steam invalide"))
         }
+    }
+
+    /// Réponse affichée après le clic. `None` si la page n'a pas été quittée ou reste illisible.
+    async fn answer(&self, tab: &Tab, clicked: &Clicked) -> Result<Option<Answer>, StoreError> {
+        for _ in 0..ANSWER_READS {
+            if let Some(answer) = tab.after::<Answer>(clicked, ANSWER_JS).await? {
+                return Ok(Some(answer));
+            }
+            sleep(ANSWER_PAUSE).await;
+        }
+        Ok(None)
     }
 
     async fn owned(&self, tab: &Tab, offer: &Offer) -> Result<bool, StoreError> {
@@ -431,8 +483,22 @@ impl Connector for Steam {
         let args = json!({ "sub": sub, "order": order });
         let clicked = tab.final_click(args, CLICK_JS, permit).await?;
         tab.after_click(&clicked, CLICK_DONE_JS).await?;
-        let left: Option<bool> = tab.after(&clicked, CLICK_DONE_JS).await?;
-        tracing::info!(page_quittee = left, "clic Steam envoyé");
+        let answer = self.answer(tab, &clicked).await?;
+        match &answer {
+            Some(a) => tracing::info!(
+                page_attendue = a.added,
+                refus = a.refused,
+                piste = a.hint.as_str(),
+                caracteres = a.length,
+                empreinte = a.print.as_str(),
+                "clic Steam envoyé"
+            ),
+            None => tracing::warn!("clic Steam envoyé, aucune réponse lisible"),
+        }
+        // Refus affiché : `core` relit une fois la possession, qui l'emporte, puis le dit.
+        if answer.is_some_and(|a| a.added && a.refused) {
+            return Err(StoreError::Action(ActionReason::StoreRefused));
+        }
         Ok(ClaimOutcome::Clicked)
     }
 }
