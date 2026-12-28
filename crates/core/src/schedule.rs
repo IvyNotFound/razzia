@@ -6,6 +6,11 @@ use chrono::{DateTime, TimeDelta, Utc};
 pub(crate) const STARTUP_DELAY: TimeDelta = TimeDelta::seconds(30);
 /// Même raison, au retour du réseau ou à la sortie de veille.
 pub(crate) const WAKE_DELAY: TimeDelta = TimeDelta::seconds(15);
+/// Au démarrage, un contrôle complet réussi depuis si peu suffit : relancer Razzia, l'installer ou
+/// un arrêt brutal ne doit pas solliciter les boutiques à chaque fois.
+const RECENT_AT_STARTUP: TimeDelta = TimeDelta::minutes(30);
+/// Même idée à la sortie de veille.
+const RECENT_AT_WAKE: TimeDelta = TimeDelta::hours(1);
 /// Les boutiques publient rarement à la seconde près.
 const START_MARGIN: TimeDelta = TimeDelta::minutes(1);
 const FIRST_BACKOFF: TimeDelta = TimeDelta::minutes(5);
@@ -31,7 +36,7 @@ pub(crate) struct Plan {
     pub full_requested: bool,
     pub known_requested: bool,
     pub hold_until: DateTime<Utc>,
-    /// Dernier contrôle complet de cette exécution.
+    /// Dernier contrôle complet de cette exécution, ou celui, récent, de la précédente.
     pub last_full: Option<DateTime<Utc>>,
     pub interval: TimeDelta,
     pub retry_at: Option<DateTime<Utc>>,
@@ -73,6 +78,21 @@ impl Plan {
         .map(|(at, job)| (at.max(self.hold_until).max(self.now), job))
         .min()
     }
+}
+
+/// Contrôle réussi avant ce démarrage et encore valable. L'intervalle repart alors de lui ; sinon, un
+/// contrôle complet part après [`STARTUP_DELAY`], quel que soit l'intervalle.
+pub(crate) fn still_recent(
+    last: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Option<DateTime<Utc>> {
+    // Une date future vient d'une horloge corrigée depuis.
+    last.filter(|at| (TimeDelta::zero()..RECENT_AT_STARTUP).contains(&(now - *at)))
+}
+
+/// Vrai si la sortie de veille mérite un contrôle, même avant la fin de l'intervalle.
+pub(crate) fn stale_at_wake(last: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    last.is_none_or(|at| now - at > RECENT_AT_WAKE)
 }
 
 /// Recul après `failures` contrôles en échec d'affilée, plafonné à l'intervalle normal.

@@ -10,5 +10,6 @@ mod dismiss;
 mod dlc;
 mod rescue;
 mod retry;
+mod startup;
 mod system;
 mod update;
