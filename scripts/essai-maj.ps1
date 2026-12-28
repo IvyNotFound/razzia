@@ -58,8 +58,10 @@ function Test-Installation([string]$Version) {
 # Par son nom, comme un lecteur d'écran. La machine de CI est en anglais.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 # Un seul clic, sur un bouton affiché et actif depuis deux secondes. `$Effet` dit s'il a compté : un clic
-# perdu est un échec, jamais répété.
-function Invoke-Bouton([string]$Nom, [scriptblock]$Effet) {
+# perdu est un échec, jamais répété. `-Souris` clique comme l'utilisateur ; sinon, comme un lecteur
+# d'écran, ce qui marche même si le bouton dépasse de l'écran de la CI.
+Add-Type -Namespace Rz -Name Souris -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, int data, IntPtr extra);'
+function Invoke-Bouton([string]$Nom, [scriptblock]$Effet, [switch]$Souris) {
   $A = [Windows.Automation.AutomationElement]
   $et = { param($x, $y) [Windows.Automation.AndCondition]::new($x, $y) }
   $est = { param($quoi, $valeur) [Windows.Automation.PropertyCondition]::new($quoi, $valeur) }
@@ -73,7 +75,15 @@ function Invoke-Bouton([string]$Nom, [scriptblock]$Effet) {
     $stable = if ($trouve -and $trouve.Current.IsEnabled) { $stable + 1 } else { 0 }
   }
   if ($stable -ge 4) {
-    $trouve.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    if ($Souris) {
+      $null = [Rz.Souris]::SetForegroundWindow([IntPtr]$A::RootElement.FindFirst('Children', $fenetre).Current.NativeWindowHandle)
+      Start-Sleep -Milliseconds 500
+      $r = $trouve.Current.BoundingRectangle
+      $null = [Rz.Souris]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2)
+      Start-Sleep -Milliseconds 200
+      [Rz.Souris]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Rz.Souris]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    }
+    else { $trouve.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
     for ($i = 0; $i -lt 50; $i++) { if (& $Effet) { return Write-Output "ok : clic sur « $Nom »" }; Start-Sleep -Milliseconds 200 }
   }
   $etat = if (-not $trouve) { 'introuvable' } elseif ($stable -lt 4) { 'inactif' } else { 'cliqué, sans effet' }
@@ -178,7 +188,7 @@ try {
 
   # --- L'utilisateur ouvre la fenêtre, clique sur le vrai bouton, puis ferme la fenêtre.
   Start-Process "$app/razzia.exe" -Wait
-  Invoke-Bouton 'Update' { @(Get-Content "$tmp/requetes.txt") -match '\.exe$' }
+  Invoke-Bouton 'Update' -Souris { @(Get-Content "$tmp/requetes.txt") -match '\.exe$' }
   Invoke-Bouton 'Close' { -not $A::RootElement.FindFirst('Children', $fenetre) }
   $ouvertures = @(Select-String $log -Pattern 'fenêtre prête' -Encoding utf8).Count
 
