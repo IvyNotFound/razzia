@@ -6,7 +6,7 @@ use crate::{
     win32::frame,
     window::{self, LABEL},
 };
-use razzia_contracts::api::{AppApi, AppSnapshot, Notice, SNAPSHOT_EVENT, Shell};
+use razzia_contracts::api::{AppApi, AppSnapshot, Notice, SNAPSHOT_EVENT, Settings, Shell};
 use razzia_fakes::{FakeApi, scenario::Scenario};
 use serde_json::{Value, json};
 use std::{
@@ -97,12 +97,18 @@ impl Page {
     }
 }
 
+fn french(snapshot: &AppSnapshot) -> Settings {
+    Settings {
+        language: Some("fr".into()),
+        ..snapshot.settings.clone()
+    }
+}
+
 fn visit(scenario: Scenario, walk: impl FnOnce(Page) + Send + 'static) {
     let shell = Arc::new(EventsOnly::default());
     let api: Arc<dyn AppApi> = Arc::new(FakeApi::new(scenario, Some(shell.clone())));
     // Les titres attendus sont en français, quelle que soit la langue de la machine.
-    let mut settings = scenario.snapshot(Default::default()).settings;
-    settings.language = Some("fr".into());
+    let settings = french(&scenario.snapshot(Default::default()));
     tauri::async_runtime::block_on(api.save_settings(settings)).unwrap();
     with_app(api, move |app, profile| {
         let _ = shell.0.set(app.clone());
@@ -138,6 +144,7 @@ fn walk_tutorial(page: Page) {
 fn walk_active(page: Page) {
     page.check("accueil");
     let snapshot = Scenario::Active.snapshot(Default::default());
+    let settings = french(&snapshot);
     // Mêmes adresses que les notifications.
     for (hash, title) in [
         ("#/historique", "économisés"),
@@ -171,11 +178,7 @@ fn walk_active(page: Page) {
         ("check_now", json!({}), "ok"),
         ("logout", json!({ "store": "epic" }), "ok"),
         ("login", json!({ "store": "epic" }), "ok"),
-        (
-            "save_settings",
-            json!({ "settings": snapshot.settings }),
-            "ok",
-        ),
+        ("save_settings", json!({ "settings": settings }), "ok"),
         (
             "open_offer",
             json!({ "offer": snapshot.current[0].id }),
