@@ -147,10 +147,10 @@ fn walk_active(page: Page) {
     let settings = french(&snapshot);
     // Mêmes adresses que les notifications.
     for (hash, title) in [
-        ("#/historique", "économisés"),
-        ("#/comptes", "Comptes"),
-        ("#/reglages", "Réglages"),
-        ("#/accueil", "Accueil"),
+        ("#/history", "économisés"),
+        ("#/accounts", "Comptes"),
+        ("#/settings", "Réglages"),
+        ("#/home", "Accueil"),
     ] {
         page.js(&format!("location.hash = '{hash}'; 0"));
         page.until(

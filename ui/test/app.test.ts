@@ -95,7 +95,7 @@ test("the most urgent action comes first, then the next one", async () => {
   const api = await open("action_required");
   expect(all("#todo")[0]!.textContent).toBe("Epic demande une vérification anti-robot");
   await press("Ouvrir Epic");
-  expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
+  expect(api.calls).toEqual(["open_offer epic:the-mist-gardens"]);
   expect(text()).toContain("6 jeux attendent");
   expect(all("#todo")[0]!.textContent).toBe("À récupérer dans Steam");
   expect(document.activeElement?.textContent).toContain("Ouvrir dans Steam");
@@ -678,7 +678,7 @@ test("game page: the store's text is never HTML, and its language is announced",
 
 test("game page: a single action, the one for its state, and a screenshot that enlarges", async () => {
   const api = await open("action_required");
-  await go("game/epic%3Ales-jardins-de-brume");
+  await go("game/epic%3Athe-mist-gardens");
   await settle();
   expect(all(".sheet .go").map((b) => b.textContent!.trim())).toEqual(["Ouvrir Epic"]);
   expect(all(".sheet header")[0]!.textContent).not.toContain("Récupéré");
@@ -690,7 +690,7 @@ test("game page: a single action, the one for its state, and a screenshot that e
   expect(all("dialog")[0]!.textContent).toContain("3 sur 6");
   await press("Fermer");
   await press("Ouvrir Epic");
-  expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
+  expect(api.calls).toEqual(["open_offer epic:the-mist-gardens"]);
   await go("home");
 });
 
@@ -777,7 +777,7 @@ test("filters: with no known genre, only stores can be chosen", async () => {
 test("Steam in its client: no false alarm, a reminder to declare the game", async () => {
   const api = await open("action_required");
   await press("Ouvrir dans Steam");
-  expect(api.calls).toEqual(["open_offer steam:turbo-taupe"]);
+  expect(api.calls).toEqual(["open_offer steam:turbo-mole"]);
   expect(all('[role="alert"]')).toHaveLength(0);
   expect(text()).toContain("C’est fait dans Steam ? Cliquez sur « Je l’ai ajouté ».");
   await press("Je l’ai ajouté");
@@ -795,17 +795,17 @@ test("game page: the button says where the game will really open", async () => {
     stop();
     return found;
   };
-  expect(await label("active", "epic:les-jardins-de-brume")).toBe("Ouvrir dans Epic");
-  expect(await label("active", "epic:les-jardins-de-brume", { web: true })).toBe("Ouvrir sur Epic");
-  expect(await label("active", "epic:les-jardins-de-brume", { clients: [] })).toBe("Ouvrir sur Epic");
+  expect(await label("active", "epic:the-mist-gardens")).toBe("Ouvrir dans Epic");
+  expect(await label("active", "epic:the-mist-gardens", { web: true })).toBe("Ouvrir sur Epic");
+  expect(await label("active", "epic:the-mist-gardens", { clients: [] })).toBe("Ouvrir sur Epic");
   // A game that Razzia still has to add or finish stays in its own window.
   expect(await label("active", "gog:memento-quest", { clients: ["gog"] })).toBe("Ouvrir sur GOG");
-  expect(await label("action_required", "epic:les-jardins-de-brume")).toBe("Ouvrir Epic");
+  expect(await label("action_required", "epic:the-mist-gardens")).toBe("Ouvrir Epic");
 });
 
 test("DLC: option, label, base game and filter", async () => {
   const api = await open("active", { dlc: true });
-  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC de Turbo Taupe"))).toHaveLength(1);
+  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC de Turbo Mole"))).toHaveLength(1);
   await go("settings");
   all("#dlc")[0]!.click();
   await settle();
@@ -844,7 +844,7 @@ test("history: read again when an identical state announces genres", async () =>
 });
 
 test("game page: Epic never opens without the declaration, whatever the game's state", async () => {
-  for (const [scenario, id] of [["failures", "epic:cap-sur-orion"], ["active", "epic:les-jardins-de-brume"]] as const) {
+  for (const [scenario, id] of [["failures", "epic:bound-for-orion"], ["active", "epic:the-mist-gardens"]] as const) {
     localStorage.clear();
     const api = await open(scenario, { web: true, account: { epic: "disconnected" } });
     await go(`game/${encodeURIComponent(id)}`);
@@ -888,16 +888,16 @@ test("“I added it” enters the history, and can be undone while the offer is 
   const api = await open("action_required");
   await press("Je l’ai ajouté");
   await settle();
-  expect(api.snapshot().current.find((o) => o.id === "steam:turbo-taupe")).toMatchObject({ state: "already_owned", declared: true });
+  expect(api.snapshot().current.find((o) => o.id === "steam:turbo-mole")).toMatchObject({ state: "already_owned", declared: true });
   await go("history");
-  expect(all(".grid li").map((li) => li.dataset.game)).toContain("steam:turbo-taupe");
+  expect(all(".grid li").map((li) => li.dataset.game)).toContain("steam:turbo-mole");
   await go("home");
   await press("Annuler");
   await settle();
-  expect(api.calls.at(-1)).toBe("unmark_owned steam:turbo-taupe");
+  expect(api.calls.at(-1)).toBe("unmark_owned steam:turbo-mole");
   expect(text()).toContain("Je l’ai ajouté");
   await go("history");
-  expect(all(".grid li").map((li) => li.dataset.game)).not.toContain("steam:turbo-taupe");
+  expect(all(".grid li").map((li) => li.dataset.game)).not.toContain("steam:turbo-mole");
 });
 
 test("notices: one per store, outside “About”", async () => {
@@ -1071,7 +1071,7 @@ test("unreadable database: a search already running is waited for", async () => 
   vi.useRealTimers();
 });
 
-const STEAM = "game/steam:turbo-taupe";
+const STEAM = "game/steam:turbo-mole";
 const GOG = "game/gog:memento-quest";
 const film = () => all(".film .film, li.film > div")[0]!;
 
@@ -1090,7 +1090,7 @@ test("trailer: in first place, and nothing loads before the click", async () => 
   await settle();
   expect(all("video")).toHaveLength(0);
   stop();
-  await open("active", {}, "game/epic:les-jardins-de-brume");
+  await open("active", {}, "game/epic:the-mist-gardens");
   expect(all(".film")).toHaveLength(0);
 });
 
@@ -1153,7 +1153,7 @@ test("hide: the card leaves, the title follows, the focus moves to the next one,
   expect(cards()[0]).toBe(second);
   expect(lead()).toContain("6 jeux");
   expect(document.activeElement?.closest("[data-game]")?.getAttribute("data-game")).toBe(second);
-  expect(all(".hidden-note [role=status]")[0]!.textContent).toMatch(/^Masqué.: Les Jardins de Brume$/);
+  expect(all(".hidden-note [role=status]")[0]!.textContent).toMatch(/^Masqué.: The Mist Gardens$/);
   // In the list too: the next row.
   const row = all(`[data-game="${third}"] button`).find((b) => b.textContent!.includes(HIDE))!;
   const after = cards()[cards().indexOf(third) + 1];

@@ -152,7 +152,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   if (options.dlc)
     for (const item of [...snapshot.current, ...history.items])
       if (item.store === "steam")
-        Object.assign(item, { kind: "dlc", title: "The Northern Lands", base_game: { product_ref: "1", title: "Turbo Taupe", is_free: false } });
+        Object.assign(item, { kind: "dlc", title: "The Northern Lands", base_game: { product_ref: "1", title: "Turbo Mole", is_free: false } });
   if (options.clients) snapshot.clients = options.clients;
   if (options.web) snapshot.settings.open_in = "web";
   if (options.covers)
