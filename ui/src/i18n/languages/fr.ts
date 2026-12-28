@@ -325,8 +325,8 @@ export default {
   "settings.interval.hours": { one: "Toutes les heures", other: "Toutes les {n} heures" },
   "settings.interval.day": "Une fois par jour",
   "settings.autostart": "Démarrer avec Windows",
-  // `{memory}`: “3 Mo”, with the language's own unit
-  "settings.autostart.note": "Fenêtre fermée, Razzia utilise environ {memory} de mémoire et presque pas de processeur.",
+  // `{memory}`: “10 Mo”, with the language's own unit
+  "settings.autostart.note": "Fenêtre fermée, Razzia utilise moins de {memory} de mémoire et presque pas de processeur.",
   "settings.notifications": "Notifications",
   "settings.notify_acquired": "Après un ajout",
   "settings.notify_action": "Quand une action est requise",

@@ -306,7 +306,7 @@ export default language({
   "settings.interval.hours": { one: "Každou hodinu", few: "Každé {n} hodiny", other: "Každých {n} hodin" },
   "settings.interval.day": "Jednou denně",
   "settings.autostart": "Spouštět s Windows",
-  "settings.autostart.note": "Se zavřeným oknem Razzia využívá přibližně {memory} paměti a téměř žádný výkon procesoru.",
+  "settings.autostart.note": "Se zavřeným oknem Razzia využívá méně než {memory} paměti a téměř žádný výkon procesoru.",
   "settings.notifications": "Upozornění",
   "settings.notify_acquired": "Když se něco přidá",
   "settings.notify_action": "Když je potřeba vaše akce",

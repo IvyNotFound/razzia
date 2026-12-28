@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { one: "Saatte bir", other: "{n} saatte bir" },
   "settings.interval.day": "Günde bir kez",
   "settings.autostart": "Windows ile başlat",
-  "settings.autostart.note": "Pencere kapalıyken Razzia yaklaşık {memory} bellek kullanır ve işlemciyi neredeyse hiç kullanmaz.",
+  "settings.autostart.note": "Pencere kapalıyken Razzia {memory} altında bellek kullanır ve işlemciyi neredeyse hiç kullanmaz.",
   "settings.notifications": "Bildirimler",
   "settings.notify_acquired": "Bir şey eklendiğinde",
   "settings.notify_action": "İşlem gerektiğinde",

@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { one: "Всеки час", other: "На всеки {n} часа" },
   "settings.interval.day": "Веднъж дневно",
   "settings.autostart": "Стартиране с Windows",
-  "settings.autostart.note": "При затворен прозорец Razzia използва около {memory} памет и почти не натоварва процесора.",
+  "settings.autostart.note": "При затворен прозорец Razzia използва по-малко от {memory} памет и почти не натоварва процесора.",
   "settings.notifications": "Известия",
   "settings.notify_acquired": "Когато нещо е добавено",
   "settings.notify_action": "Когато е нужно действие от вас",

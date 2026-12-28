@@ -359,7 +359,7 @@ export default language({
   },
   "settings.interval.day": "مرة في اليوم",
   "settings.autostart": "التشغيل مع بدء Windows",
-  "settings.autostart.note": "عند إغلاق النافذة، يستخدم Razzia نحو {memory} من الذاكرة ولا يكاد يستخدم المعالج.",
+  "settings.autostart.note": "عند إغلاق النافذة، يستخدم Razzia أقل من {memory} من الذاكرة ولا يكاد يستخدم المعالج.",
   "settings.notifications": "الإشعارات",
   "settings.notify_acquired": "عند إضافة شيء جديد",
   "settings.notify_action": "عندما يُطلب إجراء منك",

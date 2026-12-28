@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { one: "Óránként", other: "{n} óránként" },
   "settings.interval.day": "Naponta egyszer",
   "settings.autostart": "Indítás a Windows rendszerrel",
-  "settings.autostart.note": "Bezárt ablakkal Razzia körülbelül {memory} memóriát használ, a processzort pedig szinte egyáltalán nem.",
+  "settings.autostart.note": "Bezárt ablakkal Razzia kevesebb mint {memory} memóriát használ, a processzort pedig szinte egyáltalán nem.",
   "settings.notifications": "Értesítések",
   "settings.notify_acquired": "Hozzáadás után",
   "settings.notify_action": "Ha teendője van",

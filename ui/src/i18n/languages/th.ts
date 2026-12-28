@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { other: "ทุก {n} ชั่วโมง" },
   "settings.interval.day": "วันละครั้ง",
   "settings.autostart": "เริ่มพร้อมกับ Windows",
-  "settings.autostart.note": "เมื่อปิดหน้าต่าง Razzia ใช้หน่วยความจำประมาณ {memory} และแทบไม่ใช้โปรเซสเซอร์",
+  "settings.autostart.note": "เมื่อปิดหน้าต่าง Razzia ใช้หน่วยความจำไม่ถึง {memory} และแทบไม่ใช้โปรเซสเซอร์",
   "settings.notifications": "การแจ้งเตือน",
   "settings.notify_acquired": "เมื่อเพิ่มแล้ว",
   "settings.notify_action": "เมื่อคุณต้องดำเนินการ",

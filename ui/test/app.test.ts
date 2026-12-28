@@ -920,7 +920,7 @@ test("About: the project and the bug report open through an address the interfac
 });
 
 test("start with Windows: the memory is given in the language's unit", async () => {
-  const words = "environ 3 Mo de mémoire et presque pas de processeur";
+  const words = "moins de 10 Mo de mémoire et presque pas de processeur";
   await open("active", {}, "settings");
   expect(text()).toContain(words);
   stop();
@@ -931,7 +931,7 @@ test("start with Windows: the memory is given in the language's unit", async () 
   await setLanguage("ru");
   localStorage.clear();
   await open("active", { language: "ru" }, "settings");
-  expect(text()).toMatch(/3 МБ/);
+  expect(text()).toMatch(/менее 10 МБ/);
 });
 
 test("About: the program's version, or nothing if unknown", async () => {

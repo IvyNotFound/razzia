@@ -319,7 +319,7 @@ export default language({
   "settings.interval.hours": { one: "Co godzinę", few: "Co {n} godziny", many: "Co {n} godzin", other: "Co {n} godziny" },
   "settings.interval.day": "Raz dziennie",
   "settings.autostart": "Uruchamiaj z systemem Windows",
-  "settings.autostart.note": "Przy zamkniętym oknie Razzia zużywa około {memory} pamięci i prawie nie obciąża procesora.",
+  "settings.autostart.note": "Przy zamkniętym oknie Razzia zużywa mniej niż {memory} pamięci i prawie nie obciąża procesora.",
   "settings.notifications": "Powiadomienia",
   "settings.notify_acquired": "Gdy coś zostanie dodane",
   "settings.notify_action": "Gdy potrzebne jest twoje działanie",

@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { one: "Tunnin välein", other: "{n} tunnin välein" },
   "settings.interval.day": "Kerran päivässä",
   "settings.autostart": "Käynnistä Windowsin mukana",
-  "settings.autostart.note": "Ikkuna suljettuna Razzia käyttää noin {memory} muistia eikä juuri lainkaan suoritintehoa.",
+  "settings.autostart.note": "Ikkuna suljettuna Razzia käyttää alle {memory} muistia eikä juuri lainkaan suoritintehoa.",
   "settings.notifications": "Ilmoitukset",
   "settings.notify_acquired": "Kun jotain on lisätty",
   "settings.notify_action": "Kun sinun pitää tehdä jotain",

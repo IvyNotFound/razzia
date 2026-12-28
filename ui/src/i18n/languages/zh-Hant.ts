@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { other: "每 {n} 小時" },
   "settings.interval.day": "每天一次",
   "settings.autostart": "隨 Windows 啟動",
-  "settings.autostart.note": "視窗關閉時，Razzia 只使用約 {memory} 記憶體，幾乎不佔用處理器。",
+  "settings.autostart.note": "視窗關閉時，Razzia 使用不到 {memory} 記憶體，幾乎不佔用處理器。",
   "settings.notifications": "通知",
   "settings.notify_acquired": "加入時",
   "settings.notify_action": "需要您處理時",

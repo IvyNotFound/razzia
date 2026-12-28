@@ -296,7 +296,7 @@ export default language({
   "settings.interval.hours": { one: "हर घंटे", other: "हर {n} घंटे में" },
   "settings.interval.day": "दिन में एक बार",
   "settings.autostart": "Windows के साथ शुरू करें",
-  "settings.autostart.note": "विंडो बंद होने पर Razzia लगभग {memory} मेमोरी इस्तेमाल करता है और प्रोसेसर लगभग नहीं।",
+  "settings.autostart.note": "विंडो बंद होने पर Razzia {memory} से कम मेमोरी इस्तेमाल करता है और प्रोसेसर लगभग नहीं।",
   "settings.notifications": "सूचनाएँ",
   "settings.notify_acquired": "जब कुछ जुड़े",
   "settings.notify_action": "जब आपको कुछ करना हो",

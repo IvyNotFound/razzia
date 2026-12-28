@@ -298,7 +298,7 @@ export default language({
   "settings.interval.hours": { one: "Hver time", other: "Hver {n}. time" },
   "settings.interval.day": "Én gang om dagen",
   "settings.autostart": "Start med Windows",
-  "settings.autostart.note": "Med lukket vindu bruker Razzia omtrent {memory} minne og nesten ingen prosessorkraft.",
+  "settings.autostart.note": "Med lukket vindu bruker Razzia under {memory} minne og nesten ingen prosessorkraft.",
   "settings.notifications": "Varsler",
   "settings.notify_acquired": "Når noe er lagt til",
   "settings.notify_action": "Når du må gjøre noe",

@@ -34,8 +34,8 @@ export const money = ({ minor, currency }: Money): string => moneyFormat()(curre
 
 export const total = (saved: Money[]): string => saved.map(money).join(" + ");
 
-/** Razzia's memory with its window closed, measured on the released version. Only change it here. */
-const IDLE_MEGABYTES = 3;
+/** Upper bound of Razzia's memory with its window closed: 7.2 MB measured on a user's PC. Only change it here. */
+const IDLE_MEGABYTES = 10;
 const megabytes = perLocale((tag) => new Intl.NumberFormat(tag, { style: "unit", unit: "megabyte", unitDisplay: "short" }));
 export const idleMemory = (): string => megabytes().format(IDLE_MEGABYTES);
 
