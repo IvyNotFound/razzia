@@ -6,7 +6,9 @@
 
 mod details;
 mod epic;
+mod epic_catalog;
 mod gamerpower;
+mod genres;
 mod gog;
 mod http;
 mod normalize;
@@ -124,6 +126,7 @@ impl Discovery for HttpDiscovery {
         for signal in signals.into_iter().chain(steam_signals) {
             cross_check(&mut offers, signal);
         }
+        epic::complete(http, &mut offers).await;
 
         let failures: Vec<SourceFailure> = [
             (SourceId::EpicFeed, epic.failure),

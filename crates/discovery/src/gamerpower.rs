@@ -64,8 +64,8 @@ pub(crate) struct Signals {
 }
 
 impl Signal {
-    /// Epic hors flux officiel : ni prix, ni dates, ni `claim_ref` tant que la page produit n'a
-    /// pas été lue. La date de fin de GamerPower est approximative : elle n'est pas reprise.
+    /// Epic hors flux officiel : ni prix, ni dates, jaquette ni `claim_ref` : voir
+    /// [`crate::epic::complete`]. La date de fin de GamerPower est approximative : elle n'est pas reprise.
     pub fn into_epic_offer(self) -> Offer {
         Offer {
             id: OfferId::new(StoreId::Epic, &self.reference),
