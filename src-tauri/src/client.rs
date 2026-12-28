@@ -1,13 +1,9 @@
 //! Logiciels des boutiques : présents ou non, et ouverts sur la fiche d'un jeu. Jamais pour lancer ni
 //! installer quoi que ce soit.
-#![expect(
-    dead_code,
-    reason = "branché quand `Shell` aura client_installed et open_client"
-)]
 
 use crate::win32::{self, registry};
-use razzia_contracts::offer::StoreId;
-use std::path::PathBuf;
+use razzia_contracts::{offer::StoreId, product::ProductRef};
+use std::{path::PathBuf, sync::Mutex};
 
 fn scheme(store: StoreId) -> &'static str {
     match store {
@@ -17,9 +13,24 @@ fn scheme(store: StoreId) -> &'static str {
     }
 }
 
-/// Relu à chaque appel : trois lectures du registre, aucune surveillance.
+/// Logiciels trouvés à la dernière lecture. `None` : jamais lu.
+static KNOWN: Mutex<Option<Vec<StoreId>>> = Mutex::new(None);
+
+/// Relit le registre, à l'ouverture de la fenêtre. Rien ne le surveille entre-temps.
+pub fn refresh() {
+    *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(find());
+}
+
+/// Réponse gardée en mémoire : `core` la demande à chaque instantané.
 pub fn installed(store: StoreId) -> bool {
-    registered(scheme(store))
+    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    known.get_or_insert_with(find).contains(&store)
+}
+
+fn find() -> Vec<StoreId> {
+    let mut found = StoreId::ALL.to_vec();
+    found.retain(|store| registered(scheme(*store)));
+    found
 }
 
 /// Le protocole est déclaré et son programme existe : une désinstallation laisse parfois la clé.
@@ -46,15 +57,20 @@ fn program(command: &str) -> Option<PathBuf> {
 }
 
 /// Faux si le logiciel n'est pas là ou n'a pas pu être appelé : à l'appelant d'ouvrir la page web.
-pub fn open(store: StoreId, product_ref: &str) -> bool {
-    let Some(address) = address(store, product_ref) else {
+pub fn open(product: &ProductRef) -> bool {
+    let store = product.store();
+    let Some(address) = address(store, product.as_str()) else {
         tracing::warn!(store = store.as_str(), "référence refusée");
         return false;
     };
-    installed(store) && win32::open_url(&address)
+    // Relu maintenant : le logiciel a pu partir depuis l'ouverture de la fenêtre.
+    let opened = registered(scheme(store)) && win32::open_url(&address);
+    tracing::info!(store = store.as_str(), opened, "logiciel de la boutique");
+    opened
 }
 
-/// Seules adresses confiées à un logiciel de boutique. La référence est la seule partie variable.
+/// Seules adresses confiées à un logiciel de boutique. La référence est la seule partie variable, et
+/// revérifiée ici, au plus près de Windows.
 ///
 /// - Steam : `steam://store/<appid>`, que le client utilise dans sa propre interface. Vaut aussi pour
 ///   un jeu déjà possédé.
@@ -79,7 +95,8 @@ fn is_number(s: &str) -> bool {
 }
 
 fn is_slug(s: &str) -> bool {
-    (1..=120).contains(&s.len())
+    (1..=200).contains(&s.len())
+        && !s.starts_with('-')
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
@@ -110,7 +127,7 @@ mod tests {
     /// Rien ne sort du modèle : ni autre commande, ni paramètre, ni autre adresse.
     #[test]
     fn a_doubtful_reference_opens_nothing() {
-        let long = "1".repeat(121);
+        let long = "1".repeat(201);
         for reference in [
             "",
             " ",
@@ -128,6 +145,7 @@ mod tests {
             "steam://run/440",
             "https://example.com",
             "jeu:1",
+            "-silent",
             "é",
             "４４０",
             long.as_str(),
@@ -168,9 +186,10 @@ mod tests {
 
     #[test]
     fn detection_only_reads() {
-        for store in StoreId::ALL {
-            println!("{} : {}", store.as_str(), installed(store));
-        }
+        let first = StoreId::ALL.map(installed);
+        println!("{first:?}");
+        refresh();
+        assert_eq!(StoreId::ALL.map(installed), first);
         assert!(!registered("razzia-protocole-inconnu"));
     }
 
