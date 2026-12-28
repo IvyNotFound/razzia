@@ -10,6 +10,8 @@ $app = "$env:LOCALAPPDATA\razzia"
 $data = "$env:LOCALAPPDATA\io.github.ivynotfound.razzia"
 $log = "$data\journaux\razzia.log"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+# Numéros fictifs : la version du dépôt peut être la même que l'ancienne.
+$actuelle = '98.0.0'
 $suivante = '99.0.0'
 
 function Assert([string]$Quoi, [bool]$Vrai) {
@@ -24,6 +26,13 @@ function Save-Commit([string]$Message) {
   git -C $root -c user.name=essai -c user.email=essai@example.test commit -qam $Message
   if ($LASTEXITCODE) { throw 'commit impossible' }
 }
+function Set-Version([string]$Version) {
+  $cargo = Get-Content "$root/Cargo.toml" -Raw
+  Set-Content "$root/Cargo.toml" ($cargo -replace '(?m)^version = "[^"]+"', "version = `"$Version`"") -NoNewline
+  cargo update --workspace --manifest-path "$root/Cargo.toml"
+  if ($LASTEXITCODE) { throw 'Cargo.lock non mis à jour' }
+  Save-Commit "essai : version $Version"
+}
 function Get-Demarrages([string]$Version) {
   @(Select-String $log -Pattern "démarrage version=`"$([regex]::Escape($Version))`"" -Encoding utf8 -ErrorAction SilentlyContinue).Count
 }
@@ -33,9 +42,12 @@ function Test-Installation([string]$Version) {
   $entrees = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object DisplayName -Match 'razzia')
   Assert "une seule entrée dans les programmes : $($entrees.DisplayName -join ', ') $($entrees.DisplayVersion -join ', ')" ($entrees.Count -eq 1 -and $entrees[0].DisplayName -ceq 'Razzia' -and $entrees[0].DisplayVersion -eq $Version)
   Assert "même dossier : $($entrees[0].InstallLocation)" ($entrees[0].InstallLocation.Trim('"') -eq $app)
-  $liens = @(Get-ChildItem ([Environment]::GetFolderPath('Programs')), ([Environment]::GetFolderPath('Desktop')) -Recurse -Filter '*razzia*')
-  Assert "un seul raccourci : $($liens.Name -join ', ')" ($liens.Count -eq 1 -and $liens[0].Name -ceq 'Razzia.lnk')
-  Assert 'le raccourci vise le programme' ((New-Object -ComObject WScript.Shell).CreateShortcut($liens[0].FullName).TargetPath -eq "$app\razzia.exe")
+  # L'installateur en pose un par endroit.
+  foreach ($endroit in 'Programs', 'Desktop') {
+    $liens = @(Get-ChildItem ([Environment]::GetFolderPath($endroit)) -Recurse -Filter '*razzia*')
+    Assert "un seul raccourci dans $endroit : $($liens.Name -join ', ')" ($liens.Count -eq 1 -and $liens[0].Name -ceq 'Razzia.lnk')
+    Assert 'il vise le programme' ((New-Object -ComObject WScript.Shell).CreateShortcut($liens[0].FullName).TargetPath -eq "$app\razzia.exe")
+  }
   $cle = Get-Item $run
   $noms = @($cle.Property | Where-Object { $_ -match 'razzia' })
   Assert "un seul démarrage avec Windows : $($noms -join ', ')" ($noms.Count -eq 1 -and $cle.GetValue($noms[0]) -eq "`"$app\razzia.exe`" --hidden")
@@ -85,23 +97,20 @@ $json.plugins.updater.pubkey = Get-Content "$tmp/essai.key.pub" -Raw
 $json.plugins.updater.endpoints = @("http://127.0.0.1:$Port/latest.json")
 $json.plugins.updater.dangerousInsecureTransportProtocol = $true
 $json | ConvertTo-Json -Depth 20 | Set-Content $conf -Encoding utf8NoBOM
-Save-Commit 'essai : clé jetable'
-$actuelle = [regex]::Match((Get-Content "$root/Cargo.toml" -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
+Set-Version $actuelle
 & "$PSScriptRoot/installateur.ps1"
 Copy-Item "$root/target/release/bundle/nsis/*-setup.exe" "$tmp/actuelle.exe"
 
 # --- Version suivante, par le vrai script de publication, arrêté avant GitHub.
-$cargo = Get-Content "$root/Cargo.toml" -Raw
-Set-Content "$root/Cargo.toml" ($cargo -replace '(?m)^version = "[^"]+"', "version = `"$suivante`"") -NoNewline
-cargo update --workspace --offline --manifest-path "$root/Cargo.toml"
-if ($LASTEXITCODE) { throw 'Cargo.lock non mis à jour' }
-Save-Commit 'essai : version suivante'
+Set-Version $suivante
 & "$PSScriptRoot/publier.ps1" -Cle "$tmp/essai.key" -SansBrouillon
 $publication = "$root/target/publication"
 $manifeste = Get-Content "$publication/latest.json" -Raw | ConvertFrom-Json
 $plateforme = $manifeste.platforms.'windows-x86_64'
 Assert "latest.json annonce $suivante et vise la release GitHub" ($manifeste.version -eq $suivante -and $plateforme.url -ceq "https://github.com/IvyNotFound/razzia/releases/download/v$suivante/Razzia_${suivante}_x64-setup.exe")
 $empreinte = (Get-FileHash "$publication/Razzia_${suivante}_x64-setup.exe").Hash.ToLowerInvariant()
+Assert 'le mot de passe jetable a quitté l''environnement' (-not (Test-Path Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD))
+Assert 'licences jointes' ((Get-Item "$publication/LICENCES.txt").Length -gt 50000)
 Assert 'SHA256SUMS correspond au fichier' ((Get-Content "$publication/SHA256SUMS" -Raw).StartsWith($empreinte))
 
 # --- Serveur local : le même latest.json, à l'adresse du fichier près. Elle n'est pas signée, le fichier l'est.

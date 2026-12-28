@@ -2476,6 +2476,7 @@ dependencies = [
  "razzia-discovery",
  "razzia-fakes",
  "razzia-stores",
+ "reqwest",
  "serde",
  "serde_json",
  "tauri",

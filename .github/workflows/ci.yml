@@ -102,6 +102,14 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
+      # Une version publiée sans clé ne pourrait jamais se mettre à jour. `publier.ps1` part de main.
+      - name: Clé publique de mise à jour
+        if: github.ref == 'refs/heads/main'
+        run: |
+          $cle = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
+          if (-not $cle) { throw 'pubkey est vide dans tauri.conf.json' }
+          $texte = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($cle)).Trim() -split "`n"
+          if ([Convert]::FromBase64String($texte[1]).Length -ne 42) { throw 'pubkey illisible' }
       # La version livrée ajoute les jeux elle-même : aucun compte ne doit exister ici. Le programme
       # livré est vérifié plus loin.
       - name: Politique de clic et comptes

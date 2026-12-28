@@ -13,11 +13,19 @@ $conf = Get-Content "$root/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
 $publique = $conf.plugins.updater.pubkey
 $version = [regex]::Match((Get-Content "$root/Cargo.toml" -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
 $tag = "v$version"
-if ($Cle) { $Cle = [IO.Path]::GetFullPath($Cle) }
+$depot = 'IvyNotFound/razzia'
+$Cle = [IO.Path]::GetFullPath($Cle)
 
 # --- Avant de construire, tout ce qui peut faire renoncer.
 # La CI n'essaie que le chemin sans GitHub, avec une clé jetable.
 if ($env:GITHUB_ACTIONS -and -not $SansBrouillon) { throw 'La signature se fait sur le PC de l''auteur, jamais en CI.' }
+# `npm ci` et la construction exécutent du code tiers, qui lirait l'environnement : aucun secret n'y est
+# avant la signature. La CI fournit ainsi son mot de passe jetable, retiré aussitôt.
+$secrets = 'TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD'
+$definis = @($secrets | Where-Object { Test-Path "Env:$_" })
+if ($definis -and -not $env:GITHUB_ACTIONS) { throw "à retirer de l'environnement avant de publier : $($definis -join ', ')" }
+$motDePasse = $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+$definis | ForEach-Object { Remove-Item "Env:$_" }
 & "$PSScriptRoot/garde-essai.ps1" -Sources
 if (-not $publique) { throw 'Pas de clé publique dans tauri.conf.json : les versions publiées ne pourraient jamais se mettre à jour.' }
 if (-not (Test-Path $Cle)) { throw "clé introuvable : $Cle" }
@@ -28,10 +36,17 @@ $commit = git -C $root rev-parse HEAD
 if (-not $SansBrouillon) {
   gh auth status *> $null
   if ($LASTEXITCODE) { throw 'gh n''est pas connecté à GitHub.' }
-  git -C $root fetch --quiet origin
-  if (-not (git -C $root branch --remotes --contains $commit)) { throw 'Ce commit n''est pas sur GitHub.' }
-  if (git -C $root ls-remote --tags origin "refs/tags/$tag") { throw "la version $version est déjà publiée" }
-  if ((gh release list --limit 100 --json tagName --jq '.[].tagName') -contains $tag) { throw "un brouillon $tag existe déjà : le supprimer d'abord sur GitHub" }
+  # Le dépôt public, quel que soit celui que désigne `origin` ici.
+  $adresse = "https://github.com/$depot"
+  $main = (git ls-remote $adresse refs/heads/main) -split '\s' | Select-Object -First 1
+  if ($LASTEXITCODE -or -not $main) { throw 'branche main illisible sur GitHub' }
+  if ($commit -ne $main) { throw "HEAD ($commit) n'est pas la branche main de GitHub ($main)" }
+  $ci = gh run list --repo $depot --workflow ci.yml --branch main --commit $commit --limit 1 --json status,conclusion --jq '.[0] | .status + " " + .conclusion'
+  if ($LASTEXITCODE -or $ci -ne 'completed success') { throw "la CI de ce commit n'est pas verte : $(if ($ci) { $ci } else { 'aucune exécution' })" }
+  if (git ls-remote --tags $adresse "refs/tags/$tag") { throw "la version $version est déjà publiée" }
+  $releases = gh release list --repo $depot --limit 100 --json tagName --jq '.[].tagName'
+  if ($LASTEXITCODE) { throw 'releases illisibles sur GitHub' }
+  if ($releases -contains $tag) { throw "un brouillon $tag existe déjà : le supprimer d'abord sur GitHub" }
 }
 
 & "$PSScriptRoot/installateur.ps1"
@@ -44,15 +59,18 @@ Remove-Item $sortie -Recurse -Force -ErrorAction SilentlyContinue
 $null = New-Item $sortie -ItemType Directory
 $setup = (Copy-Item $source $sortie -PassThru).FullName
 
+node "$PSScriptRoot/licences.mjs" "$sortie/LICENCES.txt"
+if ($LASTEXITCODE) { throw 'liste des licences incomplète' }
+
 # --- Signature. Le mot de passe ne vit que dans l'environnement de cette seule commande.
 $tauri = "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js"
-$avant = $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+if (-not $motDePasse) { $motDePasse = Read-Host 'Mot de passe de la clé' -MaskInput }
 try {
-  if (-not $avant) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = Read-Host 'Mot de passe de la clé' -MaskInput }
+  $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $motDePasse
   node $tauri signer sign -f $Cle --app-version $version $setup | Out-Null
   if ($LASTEXITCODE) { throw 'signature impossible : mot de passe ou clé incorrects' }
 }
-finally { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $avant }
+finally { Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD; $motDePasse = $null }
 
 # Avec la clé publique livrée dans le programme, pas celle qui accompagne la clé privée.
 $cleLivree = New-TemporaryFile
@@ -69,7 +87,7 @@ $nom = Split-Path $setup -Leaf
   pub_date  = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
   platforms = @{ 'windows-x86_64' = [ordered]@{
       signature = (Get-Content "$setup.sig" -Raw).Trim()
-      url       = "https://github.com/IvyNotFound/razzia/releases/download/$tag/$nom"
+      url       = "https://github.com/$depot/releases/download/$tag/$nom"
     } }
 } | ConvertTo-Json -Depth 4 | Set-Content "$sortie/latest.json" -Encoding utf8NoBOM
 $empreinte = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -83,8 +101,8 @@ $texte = if ($Notes) { Get-Content $Notes -Raw } else { "Razzia $version" }
 $fichierNotes = New-TemporaryFile
 try {
   Set-Content $fichierNotes "$($texte.TrimEnd())`n`nSHA-256 ``$nom`` : ``$empreinte``" -Encoding utf8NoBOM
-  gh release create $tag --draft --target $commit --title "Razzia $version" --notes-file $fichierNotes $setup "$sortie/latest.json" "$sortie/SHA256SUMS"
+  gh release create $tag --repo $depot --draft --target $commit --title "Razzia $version" --notes-file $fichierNotes $setup "$sortie/latest.json" "$sortie/SHA256SUMS" "$sortie/LICENCES.txt"
   if ($LASTEXITCODE) { throw 'brouillon non créé' }
 }
 finally { Remove-Item $fichierNotes }
-Write-Host "`nBrouillon prêt, rien n'est publié. À relire puis publier à la main : https://github.com/IvyNotFound/razzia/releases" -ForegroundColor Green
+Write-Host "`nBrouillon prêt, rien n'est publié. À relire puis publier à la main : https://github.com/$depot/releases" -ForegroundColor Green

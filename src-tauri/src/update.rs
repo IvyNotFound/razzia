@@ -20,6 +20,8 @@ const SEARCH_TIMEOUT: Duration = Duration::from_secs(20);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 /// Silence maximal du serveur : un gros fichier sur une ligne lente n'est pas une coupure.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
+/// L'installateur pèse environ 4 Mo.
+const MAX_PACKAGE: usize = 50 * 1024 * 1024;
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R, Config> {
     tauri_plugin_updater::Builder::new().build()
@@ -110,6 +112,11 @@ impl<R: Runtime> Updater for GithubUpdater<R> {
         };
         let found = found.map_err(|e| classify("recherche", &e))?;
         let version = found.as_ref().map(|update| update.version.clone());
+        // Affiché dans une notification et dans la fenêtre avant toute vérification de signature.
+        if version.as_deref().is_some_and(|v| !is_plain(v)) {
+            tracing::warn!("mise à jour ignorée : numéro de version inattendu");
+            return Err(UpdateError::Internal);
+        }
         tracing::info!(version, "recherche de mise à jour");
         *lock(&self.found) = found;
         Ok(version)
@@ -119,9 +126,11 @@ impl<R: Runtime> Updater for GithubUpdater<R> {
         let Some(update) = lock(&self.found).clone() else {
             return Err(UpdateError::Internal);
         };
-        // `download` vérifie la signature et la version signée avant de rendre le paquet.
-        let package = update.download(|_, _| (), || ()).await;
-        let package = package.map_err(|e| classify("téléchargement", &e))?;
+        // Pas `update.download` : il garderait en mémoire tout ce que le serveur envoie.
+        let package = fetch(update.download_url.as_str(), MAX_PACKAGE).await?;
+        // Signature et version signée.
+        let checked = update.verify(&package);
+        checked.map_err(|e| classify("vérification", &e))?;
         *lock(&self.ready) = Some((update, package));
         Ok(())
     }
@@ -133,6 +142,36 @@ impl<R: Runtime> Updater for GithubUpdater<R> {
             Err(e) => classify("installation", &e),
         }
     }
+}
+
+/// « 1.2.3 » : trois nombres courts, rien d'autre.
+fn is_plain(version: &str) -> bool {
+    let number =
+        |part: &str| (1..=4).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit());
+    version.split('.').count() == 3 && version.split('.').all(number)
+}
+
+/// Lit au plus `max` octets : au-delà, abandonne sans attendre la fin. L'en-tête de taille peut
+/// mentir, seul le compte de ce qui arrive décide.
+async fn fetch(url: &str, max: usize) -> Result<Vec<u8>, UpdateError> {
+    let failed = |e: reqwest::Error| classify("téléchargement", &e.into());
+    let client = reqwest::Client::builder()
+        .user_agent("razzia")
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(READ_TIMEOUT)
+        .build()
+        .map_err(failed)?;
+    let answer = client.get(url).send().await.map_err(failed)?;
+    let mut answer = answer.error_for_status().map_err(failed)?;
+    let mut package = Vec::new();
+    while let Some(chunk) = answer.chunk().await.map_err(failed)? {
+        if package.len() + chunk.len() > max {
+            tracing::warn!("mise à jour refusée : fichier trop gros");
+            return Err(UpdateError::Refused);
+        }
+        package.extend_from_slice(&chunk);
+    }
+    Ok(package)
 }
 
 fn classify(step: &str, error: &Error) -> UpdateError {
@@ -299,6 +338,56 @@ mod tests {
         }
         let newer = find(manifest("9.9.9", SIGNED_9, 1));
         assert_eq!(newer, Ok(Some("9.9.9".into())));
+    }
+
+    #[test]
+    fn only_a_plain_version_is_shown() {
+        for version in ["99.0.0", "9999.9999.9999"] {
+            assert!(is_plain(version), "{version}");
+        }
+        for version in [
+            "",
+            "99",
+            "99.0",
+            "99.0.0.1",
+            "99.0.0-beta",
+            "99.0.0+gratuit-sur-example.com",
+            "99..0",
+            "99999.0.0",
+            "٩٩.0.0",
+        ] {
+            assert!(!is_plain(version), "{version}");
+        }
+        for version in [
+            "99.0.0-beta.1",
+            "99.0.0+gratuit-sur-example.com",
+            "99999.0.0",
+        ] {
+            let result = find(manifest(version, SIGNED_9, 1));
+            assert_eq!(result, Err(UpdateError::Internal), "{version}");
+        }
+    }
+
+    /// Ni la taille annoncée ni son absence ne trompent la limite.
+    #[test]
+    fn an_oversized_package_is_dropped() {
+        let get = |answer: Vec<u8>, max| {
+            block_on(fetch(
+                &format!("http://127.0.0.1:{}/", serve(vec![answer])),
+                max,
+            ))
+        };
+        let body = [7; 1000];
+        let unannounced = [b"HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n", &body[..]].concat();
+        assert_eq!(get(unannounced.clone(), 1000), Ok(body.to_vec()));
+        for answer in [
+            unannounced,
+            http("200 OK", 1000, &body),
+            // Annonce énorme, jamais envoyée en entier : la limite tombe avant la coupure.
+            http("200 OK", 1 << 40, &body),
+        ] {
+            assert_eq!(get(answer, 999), Err(UpdateError::Refused));
+        }
     }
 
     #[test]
