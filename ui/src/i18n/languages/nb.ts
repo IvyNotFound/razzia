@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} ber deg godta en tekst",
   "action.accept_terms.todo":
     "Razzia kjenner den ikke igjen og har stoppet. Åpne siden, les teksten, og legg det til hvis du er enig.",
+  "action.store_refused.what": "{store} avviste å legge det til",
+  "action.store_refused.todo": "Åpne siden og se hva butikken skriver. Razzia prøver ikke igjen.",
   "action.check_possession.what": "{store} har ikke bekreftet at det ble lagt til",
   "action.check_possession.todo": "Åpne siden og se om det allerede er ditt.",
   "action.marketing_opt_out.what": "Spillet er ditt, men {store} har meldt deg på e-postene sine",

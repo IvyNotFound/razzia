@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "Το {store} ζητά να αποδεχτείτε ένα κείμενο",
   "action.accept_terms.todo":
     "Το Razzia δεν το αναγνωρίζει και σταμάτησε. Ανοίξτε τη σελίδα, διαβάστε το και ολοκληρώστε την προσθήκη αν συμφωνείτε.",
+  "action.store_refused.what": "Το {store} αρνήθηκε την προσθήκη",
+  "action.store_refused.todo": "Ανοίξτε τη σελίδα και δείτε τι λέει το κατάστημα. Το Razzia δεν θα ξαναπροσπαθήσει.",
   "action.check_possession.what": "Το {store} δεν επιβεβαίωσε την προσθήκη",
   "action.check_possession.todo": "Ανοίξτε τη σελίδα και δείτε αν είναι ήδη δικό σας.",
   "action.marketing_opt_out.what": "Το παιχνίδι είναι δικό σας, αλλά το {store} σας έγραψε στα διαφημιστικά email του",

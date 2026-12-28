@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} bir metni kabul etmenizi istiyor",
   "action.accept_terms.todo":
     "Razzia bu metni tanımıyor ve durdu. Sayfayı açın, metni okuyun, kabul ediyorsanız eklemeyi tamamlayın.",
+  "action.store_refused.what": "{store} eklemeyi reddetti",
+  "action.store_refused.todo": "Mağazanın ne dediğini görmek için sayfayı açın. Razzia yeniden denemeyecek.",
   "action.check_possession.what": "{store} eklendiğini onaylamadı",
   "action.check_possession.todo": "Sayfayı açın ve zaten sizin olup olmadığına bakın.",
   "action.marketing_opt_out.what": "Oyun sizin, ancak {store} sizi e-postalarına abone yaptı",

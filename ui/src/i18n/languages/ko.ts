@@ -147,6 +147,8 @@ export default language({
   "action.accept_terms.what": "{store}에서 약관 동의를 요구해요",
   "action.accept_terms.todo":
     "Razzia가 모르는 내용이라 멈췄어요. 페이지를 열어 읽어 보고, 동의한다면 추가를 마무리하세요.",
+  "action.store_refused.what": "{store}에서 추가를 거부했어요",
+  "action.store_refused.todo": "페이지를 열고 스토어의 안내를 살펴보세요. Razzia는 다시 시도하지 않아요.",
   "action.check_possession.what": "{store}에서 추가 여부를 확인해 주지 않았어요",
   "action.check_possession.todo": "페이지를 열고 이미 보유하고 있는지 살펴보세요.",
   "action.marketing_opt_out.what": "게임은 받았지만 {store} 이메일 수신도 신청됐어요",

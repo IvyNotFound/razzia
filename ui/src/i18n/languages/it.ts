@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} chiede di accettare un testo",
   "action.accept_terms.todo":
     "Razzia non lo riconosce e si è fermato. Apri la pagina, leggilo, poi completa l’aggiunta se sei d’accordo.",
+  "action.store_refused.what": "{store} ha rifiutato l’aggiunta",
+  "action.store_refused.todo": "Apri la pagina per vedere cosa dice lo store. Razzia non riproverà.",
   "action.check_possession.what": "{store} non ha confermato l’aggiunta",
   "action.check_possession.todo": "Apri la pagina e guarda se è già tuo.",
   "action.marketing_opt_out.what": "Il gioco è tuo, ma {store} ti ha iscritto alle sue e-mail",

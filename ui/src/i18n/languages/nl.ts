@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} vraagt je akkoord te gaan met een tekst",
   "action.accept_terms.todo":
     "Razzia herkent de tekst niet en is gestopt. Open de pagina, lees de tekst en rond het toevoegen af als je akkoord gaat.",
+  "action.store_refused.what": "{store} heeft het toevoegen geweigerd",
+  "action.store_refused.todo": "Open de pagina om te zien wat de winkel zegt. Razzia probeert het niet opnieuw.",
   "action.check_possession.what": "{store} heeft het toevoegen niet bevestigd",
   "action.check_possession.todo": "Open de pagina en kijk of het al van jou is.",
   "action.marketing_opt_out.what": "Het spel is van jou, maar {store} heeft je aangemeld voor reclamemails",

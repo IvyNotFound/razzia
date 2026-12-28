@@ -146,6 +146,8 @@ export default language({
   "action.two_factor.todo": "Mở trang, nhập mã bạn nhận được rồi hoàn tất việc thêm.",
   "action.accept_terms.what": "{store} yêu cầu chấp nhận một văn bản",
   "action.accept_terms.todo": "Razzia không nhận ra văn bản này nên đã dừng lại. Hãy mở trang, đọc kỹ rồi hoàn tất việc thêm nếu bạn đồng ý.",
+  "action.store_refused.what": "{store} đã từ chối thêm",
+  "action.store_refused.todo": "Mở trang để xem cửa hàng thông báo gì. Razzia sẽ không thử lại.",
   "action.check_possession.what": "{store} chưa xác nhận đã thêm",
   "action.check_possession.todo": "Mở trang và xem đã là của bạn chưa.",
   "action.marketing_opt_out.what": "Game đã là của bạn, nhưng {store} đã đăng ký cho bạn nhận email của họ",

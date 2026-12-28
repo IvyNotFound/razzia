@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} pyytää hyväksymään ehdot",
   "action.accept_terms.todo":
     "Razzia ei tunnista niitä ja pysähtyi. Avaa sivu, lue ehdot ja viimeistele lisäys, jos hyväksyt ne.",
+  "action.store_refused.what": "{store} hylkäsi lisäyksen",
+  "action.store_refused.todo": "Avaa sivu ja katso, mitä kauppa kertoo. Razzia ei yritä uudelleen.",
   "action.check_possession.what": "{store} ei vahvistanut lisäystä",
   "action.check_possession.todo": "Avaa sivu ja katso, onko se jo sinun.",
   "action.marketing_opt_out.what": "Peli on sinun, mutta {store} lisäsi sinut sähköpostilistalleen",

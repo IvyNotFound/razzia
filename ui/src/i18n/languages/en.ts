@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} is asking you to accept some terms",
   "action.accept_terms.todo":
     "Razzia doesn’t recognise them and has stopped. Open the page, read them, then finish adding it if you agree.",
+  "action.store_refused.what": "{store} refused to add it",
+  "action.store_refused.todo": "Open the page to see what the store says. Razzia won’t try again.",
   "action.check_possession.what": "{store} didn’t confirm it was added",
   "action.check_possession.todo": "Open the page and see whether it is already yours.",
   "action.marketing_opt_out.what": "The game is yours, but {store} subscribed you to its emails",

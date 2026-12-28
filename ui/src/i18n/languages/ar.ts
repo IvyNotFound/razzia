@@ -192,6 +192,8 @@ export default language({
   "action.two_factor.todo": "افتح الصفحة، وأدخل الرمز الذي وصلك، ثم أكمل الإضافة.",
   "action.accept_terms.what": "يطلب {store} الموافقة على شروط",
   "action.accept_terms.todo": "لم يتعرّف Razzia على هذه الشروط فتوقف. افتح الصفحة واقرأها، ثم أكمل الإضافة إن كنت موافقًا.",
+  "action.store_refused.what": "رفض {store} الإضافة",
+  "action.store_refused.todo": "افتح الصفحة لترى ما يقوله المتجر. لن يعيد Razzia المحاولة.",
   "action.check_possession.what": "لم يؤكد {store} الإضافة",
   "action.check_possession.todo": "افتح الصفحة وانظر هل تمت الإضافة.",
   "action.marketing_opt_out.what": "اللعبة لك، لكن {store} اشترك باسمك في رسائله الإلكترونية",

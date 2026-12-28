@@ -148,6 +148,8 @@ export default language({
   "action.two_factor.todo": "פתחו את הדף, הזינו את הקוד שקיבלתם והשלימו את ההוספה.",
   "action.accept_terms.what": "{store} מבקשת לאשר תנאים",
   "action.accept_terms.todo": "Razzia לא מזהה את התנאים ולכן עצר. פתחו את הדף, קראו אותם, והשלימו את ההוספה אם אתם מסכימים.",
+  "action.store_refused.what": "{store} סירבה להוספה",
+  "action.store_refused.todo": "פתחו את הדף כדי לראות מה החנות אומרת. Razzia לא ינסה שוב.",
   "action.check_possession.what": "{store} לא אישרה שההוספה הצליחה",
   "action.check_possession.todo": "פתחו את הדף ובדקו אם זה כבר שלכם.",
   "action.marketing_opt_out.what": "המשחק שלכם, אבל {store} רשמה אתכם לקבלת המיילים שלה",

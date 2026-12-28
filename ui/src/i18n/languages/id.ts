@@ -147,6 +147,8 @@ export default language({
   "action.accept_terms.what": "{store} meminta persetujuan atas sebuah ketentuan",
   "action.accept_terms.todo":
     "Razzia tidak mengenali ketentuan itu dan berhenti. Buka halamannya, baca, lalu tuntaskan penambahannya jika kamu setuju.",
+  "action.store_refused.what": "{store} menolak penambahannya",
+  "action.store_refused.todo": "Buka halamannya untuk melihat keterangan toko. Razzia tidak akan mencoba lagi.",
   "action.check_possession.what": "{store} belum mengonfirmasi penambahannya",
   "action.check_possession.todo": "Buka halamannya dan lihat apakah sudah jadi milikmu.",
   "action.marketing_opt_out.what": "Game sudah jadi milikmu, tetapi {store} mendaftarkanmu ke email langganannya",

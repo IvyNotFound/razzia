@@ -170,6 +170,8 @@ export default language({
   "action.accept_terms.what": "Магазин {store} просит принять условия",
   "action.accept_terms.todo":
     "Razzia не узнал этот текст и остановился. Откройте страницу, прочитайте условия и, если согласны, завершите добавление.",
+  "action.store_refused.what": "Магазин {store} отказал в добавлении",
+  "action.store_refused.todo": "Откройте страницу и посмотрите, что пишет магазин. Razzia не будет повторять попытку.",
   "action.check_possession.what": "Магазин {store} не подтвердил добавление",
   "action.check_possession.todo": "Откройте страницу и посмотрите, есть ли это уже у вас.",
   "action.marketing_opt_out.what": "Игра ваша, но магазин {store} подписал вас на свою рассылку",

@@ -147,6 +147,8 @@ export default language({
   "action.accept_terms.what": "{store} ขอให้คุณยอมรับข้อกำหนด",
   "action.accept_terms.todo":
     "Razzia ไม่รู้จักข้อกำหนดนี้จึงหยุดไว้ก่อน เปิดหน้าเว็บแล้วอ่านข้อกำหนด หากคุณยอมรับ จึงค่อยเพิ่มให้เสร็จ",
+  "action.store_refused.what": "{store} ปฏิเสธการเพิ่ม",
+  "action.store_refused.todo": "เปิดหน้าเว็บเพื่อดูว่าร้านค้าแจ้งว่าอะไร Razzia จะไม่ลองใหม่",
   "action.check_possession.what": "{store} ไม่ได้ยืนยันว่าเพิ่มแล้ว",
   "action.check_possession.todo": "เปิดหน้าเว็บแล้วดูว่าเป็นของคุณแล้วหรือยัง",
   "action.marketing_opt_out.what": "เกมเป็นของคุณแล้ว แต่ {store} สมัครรับอีเมลโฆษณาให้คุณด้วย",

@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} иска да приемете условия",
   "action.accept_terms.todo":
     "Razzia не разпознава този текст и спря. Отворете страницата, прочетете го и довършете добавянето, ако сте съгласни.",
+  "action.store_refused.what": "{store} отказа добавянето",
+  "action.store_refused.todo": "Отворете страницата и вижте какво пише магазинът. Razzia няма да опита отново.",
   "action.check_possession.what": "{store} не потвърди добавянето",
   "action.check_possession.todo": "Отворете страницата и вижте дали вече е ваше.",
   "action.marketing_opt_out.what": "Играта е ваша, но {store} ви абонира за имейлите си",

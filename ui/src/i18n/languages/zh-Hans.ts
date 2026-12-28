@@ -147,6 +147,8 @@ export default language({
   "action.accept_terms.what": "{store} 要求接受一份条款",
   "action.accept_terms.todo":
     "Razzia 不认识这份条款，已停止操作。请打开页面仔细阅读，如果您同意，再完成添加。",
+  "action.store_refused.what": "{store} 拒绝了添加",
+  "action.store_refused.todo": "请打开页面，查看商店的说明。Razzia 不会重试。",
   "action.check_possession.what": "{store} 没有确认已添加",
   "action.check_possession.todo": "请打开页面，看看是否已经属于您。",
   "action.marketing_opt_out.what": "游戏已归您，但 {store} 为您订阅了营销邮件",

@@ -96,7 +96,7 @@ test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
   expect(all("#todo")[0]!.textContent).toBe("Epic demande une vérification anti-robot");
   await press("Ouvrir Epic");
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
-  expect(text()).toContain("5 jeux attendent");
+  expect(text()).toContain("6 jeux attendent");
   expect(all("#todo")[0]!.textContent).toBe("À récupérer dans Steam");
   expect(document.activeElement?.textContent).toContain("Ouvrir dans Steam");
 });
@@ -146,7 +146,7 @@ test("offre terminée ou abonnement : pas de fausse échéance", async () => {
 test("« Je l'ai ajouté » : seulement là où Razzia ne voit pas le jeu", async () => {
   const shown = () => all("button").filter((b) => b.textContent!.includes("Je l’ai ajouté")).length;
   await open("action_required");
-  expect(shown()).toBe(1); // Steam ; ni Epic ni GOG, connectés en automatique
+  expect(shown()).toBe(2); // les deux de Steam ; ni Epic ni GOG, connectés en automatique
   stop();
   await open("active");
   expect(shown()).toBe(0);
@@ -763,7 +763,7 @@ test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché",
   expect(all(".failed li")).toHaveLength(5);
   stop();
   await open("action_required");
-  expect(all(".focus, .rows li").length).toBe(6);
+  expect(all(".focus, .rows li").length).toBe(7);
   stop();
   await open("crowded");
   expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["gog"]));

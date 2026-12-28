@@ -147,6 +147,8 @@ export default language({
   "action.two_factor.todo": "पेज खोलें, मिला हुआ कोड डालें और इसे जोड़ लें।",
   "action.accept_terms.what": "{store} कुछ शर्तें स्वीकार करने को कह रहा है",
   "action.accept_terms.todo": "Razzia इन शर्तों को नहीं पहचानता, इसलिए रुक गया। पेज खोलें, इन्हें पढ़ें और सहमत हों तो इसे जोड़ लें।",
+  "action.store_refused.what": "{store} ने जोड़ने से मना कर दिया",
+  "action.store_refused.todo": "स्टोर क्या कहता है, यह देखने के लिए पेज खोलें। Razzia दोबारा कोशिश नहीं करेगा।",
   "action.check_possession.what": "{store} ने जुड़ने की पुष्टि नहीं की",
   "action.check_possession.todo": "पेज खोलें और देखें कि यह आपका हो चुका है या नहीं।",
   "action.marketing_opt_out.what": "गेम आपका है, लेकिन {store} ने आपको अपने ईमेल का सब्सक्राइबर बना दिया है",

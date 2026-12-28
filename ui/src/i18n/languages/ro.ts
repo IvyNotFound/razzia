@@ -149,6 +149,8 @@ export default language({
   "action.accept_terms.what": "{store} cere acceptarea unui text",
   "action.accept_terms.todo":
     "Razzia nu îl recunoaște și s-a oprit. Deschideți pagina, citiți-l, apoi terminați adăugarea dacă sunteți de acord.",
+  "action.store_refused.what": "{store} a refuzat adăugarea",
+  "action.store_refused.todo": "Deschideți pagina pentru a vedea ce spune magazinul. Razzia nu va reîncerca.",
   "action.check_possession.what": "{store} nu a confirmat adăugarea",
   "action.check_possession.todo": "Deschideți pagina și vedeți dacă îl aveți deja.",
   "action.marketing_opt_out.what": "Jocul este al dumneavoastră, dar {store} v-a abonat la e-mailurile sale",

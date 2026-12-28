@@ -157,6 +157,8 @@ export default language({
   "action.accept_terms.what": "Obchod {store} žiada o súhlas s dokumentom",
   "action.accept_terms.todo":
     "Razzia ho nepozná, a preto končí. Otvorte stránku, dokument si prečítajte, a ak súhlasíte, dokončite pridanie.",
+  "action.store_refused.what": "Obchod {store} pridanie odmietol",
+  "action.store_refused.todo": "Otvorte stránku a pozrite sa, čo obchod uvádza. Razzia to znova skúšať nebude.",
   "action.check_possession.what": "Obchod {store} pridanie nepotvrdil",
   "action.check_possession.todo": "Otvorte stránku a pozrite sa, či je to už vaše.",
   "action.marketing_opt_out.what": "Hra je vaša, ale obchod {store} vás prihlásil na odber svojich e-mailov",

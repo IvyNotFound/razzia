@@ -170,6 +170,8 @@ export default language({
   "action.accept_terms.what": "Sklep {store} prosi o akceptację dokumentu",
   "action.accept_terms.todo":
     "Razzia go nie rozpoznaje, więc przerywa. Otwórz stronę, przeczytaj dokument i dokończ dodawanie, jeśli się zgadzasz.",
+  "action.store_refused.what": "Sklep {store} odmówił dodania",
+  "action.store_refused.todo": "Otwórz stronę i zobacz, co podaje sklep. Razzia nie spróbuje ponownie.",
   "action.check_possession.what": "Sklep {store} nie potwierdził dodania",
   "action.check_possession.todo": "Otwórz stronę i zobacz, czy masz już to na koncie.",
   "action.marketing_opt_out.what": "Gra jest twoja, ale sklep {store} zapisał cię na swoje e-maile",

@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "{store} verlangt, dass du einem Text zustimmst",
   "action.accept_terms.todo":
     "Razzia kennt ihn nicht und hat angehalten. Öffne die Seite, lies ihn und schließe das Hinzufügen ab, wenn du einverstanden bist.",
+  "action.store_refused.what": "{store} hat das Hinzufügen abgelehnt",
+  "action.store_refused.todo": "Öffne die Seite und sieh nach, was der Shop sagt. Razzia versucht es nicht noch einmal.",
   "action.check_possession.what": "{store} hat das Hinzufügen nicht bestätigt",
   "action.check_possession.todo": "Öffne die Seite und sieh nach, ob es dir schon gehört.",
   "action.marketing_opt_out.what": "Das Spiel gehört dir, aber {store} schickt dir jetzt Werbe-E-Mails",

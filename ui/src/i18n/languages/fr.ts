@@ -166,6 +166,8 @@ export default {
   "action.accept_terms.what": "{store} demande d’accepter un texte",
   "action.accept_terms.todo":
     "Razzia ne le reconnaît pas et s’est arrêté. Ouvrez la page, lisez-le, puis terminez l’ajout si vous êtes d’accord.",
+  "action.store_refused.what": "{store} a refusé l’ajout",
+  "action.store_refused.todo": "Ouvrez la page pour voir ce que dit la boutique. Razzia ne réessaiera pas.",
   "action.check_possession.what": "{store} n’a pas confirmé l’ajout",
   "action.check_possession.todo": "Ouvrez la page et regardez si l’ajout a bien eu lieu.",
   // Juridique : abonnement publicitaire

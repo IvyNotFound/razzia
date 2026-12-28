@@ -148,6 +148,8 @@ export default language({
   "action.accept_terms.what": "A {store} egy szöveg elfogadását kéri",
   "action.accept_terms.todo":
     "Razzia nem ismeri fel a szöveget, ezért leállt. Nyissa meg az oldalt, olvassa el, és ha egyetért vele, fejezze be a hozzáadást.",
+  "action.store_refused.what": "A {store} elutasította a hozzáadást",
+  "action.store_refused.todo": "Nyissa meg az oldalt, és nézze meg, mit ír az áruház. Razzia nem próbálja újra.",
   "action.check_possession.what": "A {store} nem erősítette meg a hozzáadást",
   "action.check_possession.todo": "Nyissa meg az oldalt, és nézze meg, hogy már az Öné-e.",
   "action.marketing_opt_out.what": "A játék az Öné, de a {store} feliratkoztatta Önt az e-mailjeire",
