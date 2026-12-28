@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "在 {store} 客户端打开",
   "button.verify": "去看看",
   "button.owned": "我已入库",
+  "button.hide": "不再显示",
+  "hidden.done": "已隐藏：{title}",
   "button.window_open": "窗口已打开",
 
   "mode.label": "{store} 的模式",

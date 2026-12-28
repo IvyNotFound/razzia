@@ -90,7 +90,7 @@ fn a_new_base_is_migrated_and_reopened() {
             })
             .unwrap()
         };
-        assert_eq!(pragma("user_version"), "Integer(4)");
+        assert_eq!(pragma("user_version"), "Integer(5)");
         assert_eq!(pragma("foreign_keys"), "Integer(1)");
         assert_eq!(pragma("synchronous"), "Integer(2)");
         assert_eq!(pragma("journal_mode"), "Text(\"wal\")");
@@ -113,7 +113,7 @@ fn an_unreadable_base_is_refused_and_left_untouched() {
 #[test]
 fn a_newer_or_foreign_base_is_refused_and_left_untouched() {
     for (name, sql, version) in [
-        ("newer", "CREATE TABLE futur (x)", 5),
+        ("newer", "CREATE TABLE futur (x)", 6),
         ("foreign", "CREATE TABLE autre (x)", 0),
         ("negative", "CREATE TABLE autre (x)", -1),
     ] {
@@ -170,7 +170,11 @@ fn fill(file: &TempFile, version: i64) {
         2 => filled_v2(file),
         _ => {
             filled_v2(file);
-            Db::prepare(Connection::open(&file.0).unwrap(), &MIGRATIONS[..3]).unwrap();
+            Db::prepare(
+                Connection::open(&file.0).unwrap(),
+                &MIGRATIONS[..version as usize],
+            )
+            .unwrap();
         }
     }
 }
@@ -214,7 +218,7 @@ fn content(c: &Connection) -> Vec<Vec<String>> {
 
 #[test]
 fn filled_v1_and_v2_bases_keep_every_row() {
-    for old in [1, 2, 3] {
+    for old in [1, 2, 3, 4] {
         let file = TempFile::new(&format!("v{old}"));
         fill(&file, old);
         let c = Connection::open(&file.0).unwrap();
@@ -233,7 +237,7 @@ fn filled_v1_and_v2_bases_keep_every_row() {
         // Deux ouvertures : la migration ne passe qu'une fois.
         for _ in 0..2 {
             let db = Db::open(&file.0).unwrap();
-            assert_eq!(version(&db.conn()), 4);
+            assert_eq!(version(&db.conn()), 5);
             assert_eq!(content(&db.conn()), before);
             assert!(!has_table(&db.conn(), "offer_v3"));
             assert!(has_table(&db.conn(), "offer_by_state"));
@@ -264,7 +268,7 @@ fn filled_v1_and_v2_bases_keep_every_row() {
 
 #[test]
 fn a_failed_migration_leaves_the_old_base_intact() {
-    for old in [1, 2, 3] {
+    for old in [1, 2, 3, 4] {
         let file = TempFile::new(&format!("v{old}-failed"));
         fill(&file, old);
         let read = |c: &Connection| (version(c), content(c), has_table(c, "game_details"));
@@ -279,7 +283,7 @@ fn a_failed_migration_leaves_the_old_base_intact() {
             assert_eq!(read(&Connection::open(&file.0).unwrap()), before);
         }
         // La version corrigée la reprend.
-        assert_eq!(version(&Db::open(&file.0).unwrap().conn()), 4);
+        assert_eq!(version(&Db::open(&file.0).unwrap().conn()), 5);
     }
 }
 

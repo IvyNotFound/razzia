@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "{store} uygulamasında aç",
   "button.verify": "Göz at",
   "button.owned": "Ekledim",
+  "button.hide": "Artık gösterme",
+  "hidden.done": "Gizlendi: {title}",
   "button.window_open": "Pencere açık",
 
   "mode.label": "{store} için mod",

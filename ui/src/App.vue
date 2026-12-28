@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
 import { setLanguage } from "./i18n";
+import HiddenNote from "./parts/HiddenNote.vue";
 import Problem from "./parts/Problem.vue";
 import SidePanel from "./parts/SidePanel.vue";
 import TitleBar from "./parts/TitleBar.vue";
@@ -79,6 +80,7 @@ watch(game, async (id, before) => {
         <Accounts v-else-if="route === 'comptes'" :snapshot="snapshot" />
         <Settings v-else :snapshot="snapshot" />
       </main>
+      <HiddenNote />
     </div>
   </div>
 </template>

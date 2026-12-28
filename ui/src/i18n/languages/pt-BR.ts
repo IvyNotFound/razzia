@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Abrir no app {store}",
   "button.verify": "Conferir",
   "button.owned": "Já adicionei",
+  "button.hide": "Não mostrar mais",
+  "hidden.done": "Oculto: {title}",
   "button.window_open": "Janela aberta",
 
   "mode.label": "Modo para {store}",

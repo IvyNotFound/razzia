@@ -36,6 +36,8 @@ export default {
   "button.open_client": "Ouvrir dans {store}",
   "button.verify": "Vérifier",
   "button.owned": "Je l’ai ajouté",
+  "button.hide": "Ne plus afficher",
+  "hidden.done": "Masqué\u00a0: {title}",
   "button.window_open": "Fenêtre ouverte",
 
   // Modes d'une boutique

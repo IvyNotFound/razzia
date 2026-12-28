@@ -126,6 +126,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   const { snapshot, history } = source;
   const now = Date.parse(source.now);
   const calls: string[] = [];
+  const hidden = new Map<string, { offer: OfferView; at: number }>();
   const undo = new Map<string, Partial<OfferView>>();
   const listeners = new Set<(snapshot: AppSnapshot) => void>();
 
@@ -237,6 +238,18 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       if (!offer?.declared) throw "internal" satisfies ApiError;
       history.items = history.items.filter((item) => item.id !== id);
       change(() => Object.assign(offer, undo.get(id), { declared: false }));
+    }),
+    dismissOffer: command("dismiss_offer", (id: string) => {
+      const at = snapshot.current.findIndex((o) => o.id === id);
+      if (at < 0) throw "unknown_offer" satisfies ApiError;
+      hidden.set(id, { offer: snapshot.current[at]!, at });
+      change(() => void snapshot.current.splice(at, 1));
+    }),
+    restoreOffer: command("restore_offer", (id: string) => {
+      const kept = hidden.get(id);
+      if (!kept) throw "unknown_offer" satisfies ApiError;
+      hidden.delete(id);
+      change(() => void snapshot.current.splice(kept.at, 0, kept.offer));
     }),
     getDetails: async (id: string) => {
       await wait();

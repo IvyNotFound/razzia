@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Megnyitás az alkalmazásban: {store}",
   "button.verify": "Megnézem",
   "button.owned": "Hozzáadtam",
+  "button.hide": "Ne jelenjen meg többé",
+  "hidden.done": "Elrejtve: {title}",
   "button.window_open": "Ablak nyitva",
 
   "mode.label": "A {store} áruház módja",

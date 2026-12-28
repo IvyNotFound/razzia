@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "{store}アプリで開く",
   "button.verify": "確認する",
   "button.owned": "追加しました",
+  "button.hide": "今後表示しない",
+  "hidden.done": "非表示にしました：{title}",
   "button.window_open": "ウィンドウ表示中",
 
   "mode.label": "{store}のモード",

@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Openen in {store}",
   "button.verify": "Bekijken",
   "button.owned": "Ik heb het",
+  "button.hide": "Niet meer tonen",
+  "hidden.done": "Verborgen: {title}",
   "button.window_open": "Venster open",
 
   "mode.label": "Modus voor {store}",

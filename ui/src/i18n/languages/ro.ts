@@ -29,6 +29,8 @@ export default language({
   "button.open_client": "Deschideți în {store}",
   "button.verify": "Vedeți pagina",
   "button.owned": "L-am adăugat",
+  "button.hide": "Nu mai afișa",
+  "hidden.done": "Ascuns: {title}",
   "button.window_open": "Fereastră deschisă",
 
   "mode.label": "Mod pentru {store}",

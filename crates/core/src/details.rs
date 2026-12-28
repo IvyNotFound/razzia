@@ -124,7 +124,9 @@ impl Engine {
         let now = self.clock.now();
         let settings = self.state().settings.clone();
         let (current, past): (Vec<_>, Vec<_>) = (self.db.offers()?.into_iter())
-            .filter(|o| o.offer.kind != OfferKind::Mystery && wanted(&settings, &o.offer))
+            .filter(|o| {
+                o.offer.kind != OfferKind::Mystery && !o.dismissed && wanted(&settings, &o.offer)
+            })
             .partition(|o| {
                 o.state != OfferState::Expired && o.offer.ends_at.is_none_or(|end| now < end)
             });
