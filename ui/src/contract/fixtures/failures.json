@@ -136,12 +136,14 @@
     "items": [
       {
         "acquired_at": "2026-12-27T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [
           "adventure",
           "puzzle"
         ],
         "id": "epic:les-jardins-de-brume",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
@@ -151,9 +153,11 @@
       },
       {
         "acquired_at": "2026-12-20T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [],
         "id": "gog:le-phare",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 999
@@ -163,9 +167,11 @@
       },
       {
         "acquired_at": "2026-12-13T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [],
         "id": "epic:cap-sur-orion",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 2499
@@ -210,6 +216,7 @@
     "current": [
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "total_not_zero",
@@ -230,6 +237,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "total_unreadable",
@@ -247,6 +255,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "proof_mismatch",
@@ -266,6 +275,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "store_changed",
@@ -283,6 +293,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "network",
@@ -312,6 +323,7 @@
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "include_dlc": false,
       "language": null,
       "modes": {
         "epic": "auto",

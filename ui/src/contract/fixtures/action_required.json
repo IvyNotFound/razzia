@@ -166,12 +166,14 @@
     "items": [
       {
         "acquired_at": "2026-12-27T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [
           "adventure",
           "puzzle"
         ],
         "id": "epic:les-jardins-de-brume",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
@@ -181,9 +183,11 @@
       },
       {
         "acquired_at": "2026-12-20T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [],
         "id": "gog:le-phare",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 999
@@ -193,9 +197,11 @@
       },
       {
         "acquired_at": "2026-12-13T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [],
         "id": "epic:cap-sur-orion",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 2499
@@ -240,6 +246,7 @@
     "current": [
       {
         "action": "captcha",
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-27T21:00:00Z",
         "failure": null,
@@ -260,6 +267,7 @@
       },
       {
         "action": "marketing_opt_out",
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T11:00:00Z",
         "failure": null,
@@ -279,6 +287,7 @@
       },
       {
         "action": "session_expired",
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-30T11:00:00Z",
         "failure": null,
@@ -296,6 +305,7 @@
       },
       {
         "action": "check_possession",
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-30T16:00:00Z",
         "failure": null,
@@ -313,6 +323,7 @@
       },
       {
         "action": "two_factor",
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-31T12:00:00Z",
         "failure": null,
@@ -333,6 +344,7 @@
       },
       {
         "action": "accept_terms",
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-31T16:00:00Z",
         "failure": null,
@@ -360,6 +372,7 @@
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "include_dlc": false,
       "language": null,
       "modes": {
         "epic": "auto",

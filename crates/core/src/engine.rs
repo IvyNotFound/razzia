@@ -376,6 +376,7 @@ fn view(o: &StoredOffer, genre_codes: Vec<Genre>) -> OfferView {
         store: offer.store,
         kind: offer.kind,
         title: offer.title.clone(),
+        base_game: offer.base_game.clone(),
         cover_url: offer.cover_url.clone(),
         original_price: offer.original_price.clone(),
         starts_at: offer.starts_at,

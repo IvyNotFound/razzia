@@ -554,12 +554,14 @@
     "items": [
       {
         "acquired_at": "2026-12-27T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [
           "adventure",
           "puzzle"
         ],
         "id": "epic:les-jardins-de-brume",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
@@ -569,9 +571,11 @@
       },
       {
         "acquired_at": "2026-12-20T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [],
         "id": "gog:le-phare",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 999
@@ -581,9 +585,11 @@
       },
       {
         "acquired_at": "2026-12-13T18:00:00Z",
+        "base_game": null,
         "cover_url": null,
         "genre_codes": [],
         "id": "epic:cap-sur-orion",
+        "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 2499
@@ -628,6 +634,7 @@
     "current": [
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-27T20:00:00Z",
         "failure": null,
@@ -648,6 +655,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-28T05:00:00Z",
         "failure": null,
@@ -668,6 +676,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-28T14:00:00Z",
         "failure": null,
@@ -688,6 +697,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-28T23:00:00Z",
         "failure": null,
@@ -708,6 +718,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T08:00:00Z",
         "failure": null,
@@ -728,6 +739,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T17:00:00Z",
         "failure": null,
@@ -748,6 +760,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-30T02:00:00Z",
         "failure": null,
@@ -768,6 +781,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-30T11:00:00Z",
         "failure": null,
@@ -788,6 +802,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-30T20:00:00Z",
         "failure": null,
@@ -808,6 +823,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-31T05:00:00Z",
         "failure": null,
@@ -828,6 +844,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-31T14:00:00Z",
         "failure": null,
@@ -848,6 +865,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-31T23:00:00Z",
         "failure": null,
@@ -868,6 +886,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2027-01-01T08:00:00Z",
         "failure": null,
@@ -888,6 +907,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2027-01-01T17:00:00Z",
         "failure": null,
@@ -915,6 +935,7 @@
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "include_dlc": false,
       "language": null,
       "modes": {
         "epic": "auto",
@@ -929,6 +950,7 @@
     "upcoming": [
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-29T18:00:00Z",
         "failure": null,
@@ -943,6 +965,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-30T18:00:00Z",
         "failure": null,
@@ -957,6 +980,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2026-12-31T18:00:00Z",
         "failure": null,
@@ -971,6 +995,7 @@
       },
       {
         "action": null,
+        "base_game": null,
         "cover_url": null,
         "ends_at": "2027-01-01T18:00:00Z",
         "failure": null,

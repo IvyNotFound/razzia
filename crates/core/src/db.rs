@@ -967,6 +967,8 @@ impl Db {
                 original_price: money(r.get(4)?, r.get(5)?),
                 acquired_at: parse_date(r.get(6)?)?,
                 genre_codes: vec![],
+                kind: OfferKind::Game,
+                base_game: None,
             });
         }
         Ok(out)
@@ -1005,6 +1007,7 @@ fn read_offer(r: &Row) -> Result<StoredOffer> {
             original_price: money(r.get("price_minor")?, r.get("price_currency")?),
             starts_at: opt_date("starts_at")?,
             ends_at: opt_date("ends_at")?,
+            base_game: None,
             sources: sources
                 .iter()
                 .flat_map(|s| s.split(','))
