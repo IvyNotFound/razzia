@@ -7,10 +7,10 @@ export default language({
   "window.close": "Закрити",
 
   "nav.label": "Екрани",
-  "nav.accueil": "Головна",
-  "nav.historique": "Історія",
-  "nav.comptes": "Акаунти",
-  "nav.reglages": "Налаштування",
+  "nav.home": "Головна",
+  "nav.history": "Історія",
+  "nav.accounts": "Акаунти",
+  "nav.settings": "Налаштування",
   opening: "Запуск Razzia",
 
   sentence: "{text}.",
@@ -334,7 +334,7 @@ export default language({
   },
   "settings.interval.day": "Раз на день",
   "settings.autostart": "Запускати разом із Windows",
-  "settings.autostart.note": "Із закритим вікном Razzia використовує приблизно {memory} пам’яті й майже не навантажує процесор.",
+  "settings.autostart.note": "Із закритим вікном Razzia використовує менш ніж {memory} пам’яті й майже не навантажує процесор.",
   "settings.notifications": "Сповіщення",
   "settings.notify_acquired": "Коли щось додано",
   "settings.notify_action": "Коли потрібна ваша дія",

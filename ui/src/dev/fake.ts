@@ -12,37 +12,37 @@ export const FIXTURES: Record<string, Fixture> = Object.fromEntries(
 
 export type Options = {
   dry?: boolean;
-  /** Langue enregistrée ; par défaut celle du navigateur. */
+  /** Saved language; the browser's by default. */
   language?: string | undefined;
-  /** Images fictives, en hauteur ou en largeur, ou adresse cassée. */
+  /** Fake images, tall or wide, or a broken address. */
   covers?: "tall" | "wide" | "broken" | undefined;
   mode?: Partial<Record<StoreId, StoreMode>>;
   account?: Partial<Record<StoreId, AccountState | "busy">>;
-  /** Les jeux de cette boutique ne sont pas encore ajoutés. */
+  /** This store's games are not added yet. */
   waiting?: StoreId;
-  /** Erreur rendue par toutes les commandes. */
+  /** Error returned by every command. */
   fail?: ApiError | undefined;
-  /** Erreur ou attente sans fin au chargement. */
+  /** Error or endless wait while loading. */
   load?: ApiError | "wait" | undefined;
   history?: ApiError | "wait" | undefined;
-  /** `false` : jeux sans genre connu. */
+  /** `false`: games with no known genre. */
   genres?: boolean;
-  /** Le jeu Steam est un DLC. */
+  /** The Steam game is a DLC. */
   dlc?: boolean;
-  /** Logiciels de boutique installés, et choix de la page web. */
+  /** Installed store clients, and the choice of the web page. */
   clients?: StoreId[];
   web?: boolean;
-  /** Jeux ajoutés à l'historique. */
+  /** Games added to the history. */
   games?: number;
-  /** Fiche d'un jeu : erreur, attente, incomplète, vide, sans capture, longue, ou dans une autre langue. */
+  /** Game page: error, waiting, partial, empty, no screenshots, long, or in another language. */
   sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | "long" | "arabic" | "no_shots" | undefined;
-  /** Mise à jour de razzia ; `null` : ce programme ne se met pas à jour. */
+  /** Razzia update; `null`: this program does not update itself. */
   update?: Partial<UpdateView> | null;
-  /** La recherche ne trouve rien. */
+  /** The search finds nothing. */
   latest?: boolean;
-  /** Bande-annonce de la fiche ; par défaut comme les vraies boutiques : Steam en vidéo, GOG sur YouTube, Epic sans. */
+  /** Trailer of the game page; like the real stores by default: a video for Steam, YouTube for GOG, none for Epic. */
   trailer?: Trailer | null;
-  /** Durée des opérations, en ms. */
+  /** Duration of operations, in ms. */
   delay?: number;
 };
 
@@ -70,29 +70,26 @@ function fakeCover(id: string, shape: "tall" | "wide" | "shot"): string {
 }
 
 const STORY = [
-  "La brume est retombée sur la vallée, et avec elle le silence. Vous êtes la dernière jardinière du domaine : rallumez les serres une à une, faites repousser ce qui avait disparu, et découvrez pourquoi tout le monde est parti.",
-  "Chaque plante a son caractère. Certaines n’aiment que la pluie, d’autres se souviennent des personnes qui les ont plantées. En les écoutant, vous ouvrirez des chemins, réveillerez de vieux mécanismes et rencontrerez des habitants bien étranges.",
-  "Un jeu d’exploration sans combat ni chronomètre, à parcourir à son rythme, seul ou à deux sur le même écran. Comptez une dizaine d’heures pour l’histoire, et bien plus pour remplir tout l’herbier.",
-];
-const FOREIGN = [
   "The mist has settled over the valley, and silence with it. You are the last gardener of the estate: light the greenhouses again one by one, bring back what had vanished, and find out why everyone left.",
-  "<b>Every plant has a mind of its own.</b> Some only like the rain, others remember the people who planted them.",
+  "Every plant has a mind of its own. Some only like the rain, others remember the people who planted them. By listening to them, you will open paths, wake old machines and meet some very odd residents.",
+  "An exploration game with no combat and no timer, to be played at your own pace, alone or with a friend on the same screen. Expect about ten hours for the story, and many more to fill the whole herbarium.",
 ];
-/** La forme des vraies fiches : intertitres en majuscules, listes à puces, beaucoup de texte. */
+const FOREIGN = [STORY[0], "<b>Every plant has a mind of its own.</b> Some only like the rain, others remember the people who planted them."];
+/** Shaped like real pages: headings in capitals, bullet lists, a lot of text. */
 const LONG = [
-  "EMBARQUEZ POUR UNE VALLÉE QUI CHANGE À CHAQUE MARÉE",
+  "SET OUT FOR A VALLEY THAT CHANGES WITH EVERY TIDE",
   STORY[0],
-  "Le domaine s’étend sur sept jardins suspendus, reliés par des canaux que la brume a figés. À vous de détourner l’eau, de tourner les ponts et de faire pivoter les tours pour ouvrir un passage là où il n’y en avait pas.",
-  "CARACTÉRISTIQUES",
-  "• Des énigmes d’architecture qui se résolvent en regardant autrement, jamais contre la montre.\n• Plus de soixante plantes à faire renaître, chacune avec son caractère et sa mélodie.\n• Un herbier dessiné à la main qui se remplit au fil de votre partie, avec les souvenirs des anciens jardiniers.\n• Une bande originale jouée en direct, qui suit vos gestes.",
-  "UN MONDE QUI SE SOUVIENT",
+  "The estate covers seven hanging gardens, linked by canals that the mist has frozen. It is up to you to divert the water, turn the bridges and rotate the towers to open a way where there was none.",
+  "FEATURES",
+  "• Architectural puzzles solved by looking at things differently, never against the clock.\n• More than sixty plants to revive, each with its own character and melody.\n• A hand-drawn herbarium that fills up as you play, with the memories of the former gardeners.\n• A soundtrack performed live, which follows your gestures.",
+  "A WORLD THAT REMEMBERS",
   STORY[1],
-  "Les habitants aussi changent. Certains vous attendent depuis des années, d’autres ne savent plus pourquoi ils sont là. Leurs histoires se croisent, et la fin de la vôtre dépend de celles que vous aurez pris le temps d’écouter.",
-  "JOUEZ À DEUX",
-  "Une deuxième personne peut vous rejoindre à tout moment sur le même écran. Chacune tient une lanterne, et certaines portes ne s’ouvrent que si les deux lumières se rencontrent.",
+  "The residents change too. Some have been waiting for you for years, others no longer know why they are there. Their stories cross, and the end of yours depends on those you took the time to hear.",
+  "PLAY TOGETHER",
+  "A second player can join you at any time on the same screen. Each of you holds a lantern, and some doors only open when both lights meet.",
   STORY[2],
-  "ACCESSIBILITÉ",
-  "• Textes agrandis et contrastes renforcés\n• Aucune action à répéter rapidement\n• Indices progressifs, à demander quand vous voulez",
+  "ACCESSIBILITY",
+  "• Larger texts and stronger contrasts\n• No action to repeat quickly\n• Gradual hints, whenever you ask for them",
 ];
 const ARABIC = [
   "انحسر الضباب عن الوادي وحلّ معه الصمت. أنت آخر بستاني في المزرعة: أعد إضاءة البيوت الزجاجية واحدًا تلو الآخر، وأعد الحياة إلى ما اختفى، واكتشف لماذا رحل الجميع.",
@@ -100,27 +97,28 @@ const ARABIC = [
   "لكل نبتة طباعها. بعضها لا يحب إلا المطر، وبعضها يتذكر من زرعه. أصغِ إليها لتفتح دروبًا جديدة وتوقظ آلات قديمة وتلتقي بسكان غريبي الأطوار.",
 ];
 function fakeTrailer(id: string): Trailer | null {
-  if (id.startsWith("steam:")) return { kind: "stream", url: "/fictif/bande-annonce.m3u8", poster: fakeCover(`${id}-film`, "shot") };
-  return id.startsWith("gog:") ? { kind: "youtube", video_id: "fictif-0000" } : null;
+  if (id.startsWith("steam:")) return { kind: "stream", url: "/fake/trailer.m3u8", poster: fakeCover(`${id}-trailer`, "shot") };
+  return id.startsWith("gog:") ? { kind: "youtube", video_id: "fake-000000" } : null;
 }
 function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetails {
   const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [], trailer: null };
   if (kind === "empty") return empty;
-  if (kind === "partial") return { ...empty, developer: "Atelier Sureau", genres: ["Aventure"] };
+  if (kind === "partial") return { ...empty, developer: "Elder Tree Studio", genres: ["Adventure"] };
   return {
     ...empty,
     description: ({ foreign: FOREIGN, long: LONG, arabic: ARABIC }[kind as string] ?? STORY).join("\n\n"),
+    // Claims the interface language, as a store answering in it would.
     language: { foreign: "en", arabic: "ar" }[kind as string] ?? "fr",
-    developer: "Atelier Sureau",
-    publisher: "Lanterne Éditions",
-    genres: ["Aventure", "Exploration", "Indépendant"],
+    developer: "Elder Tree Studio",
+    publisher: "Lantern Press",
+    genres: ["Adventure", "Exploration", "Indie"],
     released: "2024-03-14",
     trailer: fakeTrailer(id),
     screenshots: Array.from({ length: kind === "no_shots" ? 0 : 6 }, (_, i) => fakeCover(`${id}-${i}`, "shot")),
   };
 }
 
-/** Imite `FakeApi` (`crates/fakes`), horloge figée. */
+/** Mimics `FakeApi` (`crates/fakes`), with a frozen clock. */
 export function fakeApi(name: string, options: Options = {}): Api & { snapshot(): AppSnapshot; calls: string[] } {
   const source = structuredClone(FIXTURES[name] ?? FIXTURES.active) as Fixture;
   const { snapshot, history } = source;
@@ -144,9 +142,9 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   const CODES: Genre[] = ["action", "adventure", "rpg", "strategy", "puzzle", "racing", "narrative"];
   if (options.genres === false) for (const item of [...snapshot.current, ...history.items]) item.genre_codes = [];
   for (let i = 0; i < (options.games ?? 0); i++) {
-    const [store, title, minor] = [STORE_IDS[i % 3]!, `Partie ${i + 1}`, 999 + i * 100];
+    const [store, title, minor] = [STORE_IDS[i % 3]!, `Game ${i + 1}`, 999 + i * 100];
     history.items.push({
-      id: `${store}:partie-${i}`, store, kind: "game", title, base_game: null, cover_url: null, original_price: { minor, currency: "EUR" },
+      id: `${store}:game-${i}`, store, kind: "game", title, base_game: null, cover_url: null, original_price: { minor, currency: "EUR" },
       acquired_at: new Date(now - (i + 10) * 5 * 86_400_000).toISOString(), genre_codes: i % 9 > 6 ? [] : [CODES[i % 9]!], declared: false,
     });
     if (history.saved[0]) history.saved[0].minor += minor;
@@ -154,18 +152,18 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   if (options.dlc)
     for (const item of [...snapshot.current, ...history.items])
       if (item.store === "steam")
-        Object.assign(item, { kind: "dlc", title: "Les Terres du Nord", base_game: { product_ref: "1", title: "Turbo Taupe", is_free: false } });
+        Object.assign(item, { kind: "dlc", title: "The Northern Lands", base_game: { product_ref: "1", title: "Turbo Mole", is_free: false } });
   if (options.clients) snapshot.clients = options.clients;
   if (options.web) snapshot.settings.open_in = "web";
   if (options.covers)
     for (const item of [...snapshot.current, ...snapshot.upcoming, ...history.items])
       if (!("kind" in item) || item.kind === "game")
-        item.cover_url = options.covers === "broken" ? "/absente.png" : fakeCover(item.id, options.covers);
+        item.cover_url = options.covers === "broken" ? "/missing.png" : fakeCover(item.id, options.covers);
 
   const wait = (ms = options.delay ?? 0) => new Promise<void>((done) => setTimeout(done, ms));
   const change = (edit: () => void): void => {
     edit();
-    // Base illisible : aucun état ne part.
+    // Unreadable database: no state is sent.
     if (options.load) return;
     for (const listener of listeners) listener(structuredClone(snapshot));
   };
@@ -272,7 +270,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       change(() => Object.assign(update, { stage: "idle", available: options.latest ? null : "1.1.0" }));
       return update.available;
     },
-    // N'installe rien : la vraie commande ferme l'application, ou répond par une erreur.
+    // Installs nothing: the real command closes the application, or answers with an error.
     installUpdate: command("install_update", async () => {
       const { update } = snapshot;
       if (["checking", "claiming"].includes(snapshot.phase)) throw "busy" satisfies ApiError;

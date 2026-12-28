@@ -12,7 +12,7 @@ beforeAll(() => setLanguage("fr"));
 
 const NOW = Date.parse("2026-12-27T18:00:00Z");
 
-test("les heures sont locales", () => {
+test("times are local", () => {
   expect(clock("2026-12-27T23:48:00Z")).toBe("00:48");
   expect(moment("2026-12-27T21:00:00Z", NOW)).toBe("22:00");
   expect(moment("2026-12-28T16:00:00Z", NOW)).toBe("demain 17:00");
@@ -21,13 +21,13 @@ test("les heures sont locales", () => {
   expect(month("2026-12-31T23:30:00Z")).toBe("Janvier 2027");
 });
 
-test("un moment passé dit son jour", () => {
+test("a past moment names its day", () => {
   expect(moment("2026-12-27T17:48:00Z", NOW)).toBe("18:48");
   expect(moment("2026-12-26T17:48:00Z", NOW)).toBe("hier 18:48");
   expect(moment("2026-12-20T17:48:00Z", NOW)).toBe("20 déc., 18:48");
 });
 
-test("temps restant", () => {
+test("time left", () => {
   const left = (iso: string | null) => remaining(iso, NOW)?.replace(/\s/g, " ");
   expect(left("2026-12-27T18:00:20Z")).toBe("1 min");
   expect(left("2026-12-27T18:59:59Z")).toBe("59 min");
@@ -39,23 +39,23 @@ test("temps restant", () => {
   expect(left(null)).toBeUndefined();
 });
 
-test("les montants sont des centimes", () => {
+test("amounts are in cents", () => {
   expect(money({ minor: 5497, currency: "EUR" }).replace(/\s/g, " ")).toBe("54,97 €");
 });
 
-test("routage : les quatre noms, sinon l'accueil", () => {
-  for (const name of ["accueil", "historique", "comptes", "reglages"]) expect(parseRoute(`#/${name}`)).toBe(name);
-  for (const hash of ["", "#", "#/", "#/inconnu", "#/comptes/epic", "#constructor"]) expect(parseRoute(hash)).toBe("accueil");
+test("routing: the four names, or Home", () => {
+  for (const name of ["home", "history", "accounts", "settings"]) expect(parseRoute(`#/${name}`)).toBe(name);
+  for (const hash of ["", "#", "#/", "#/unknown", "#/accounts/epic", "#constructor"]) expect(parseRoute(hash)).toBe("home");
 });
 
-// `Record` : un code ajouté au contrat et oublié ici ne compile pas.
+// `Record`: a code added to the contract and forgotten here does not compile.
 const ACTIONS: Record<ActionReason, 0> = { session_expired: 0, captcha: 0, two_factor: 0, accept_terms: 0, store_refused: 0, check_possession: 0, marketing_opt_out: 0 };
 const FAILURES: Record<FailureReason, 0> = { total_unreadable: 0, total_not_zero: 0, proof_mismatch: 0, not_free_to_keep: 0, unavailable: 0, network: 0, store_changed: 0, internal: 0 };
 const ERRORS: Record<ApiError, 0> = { offline: 0, busy: 0, unknown_offer: 0, invalid_settings: 0, closed_by_user: 0, login_refused: 0, store_changed: 0, claim_pending: 0, update_refused: 0, storage: 0, internal: 0 };
 const ACCOUNTS: Record<AccountState, 0> = { connected: 0, disconnected: 0, expired: 0, unknown: 0 };
 const keys = <K extends string>(record: Record<K, 0>) => Object.keys(record) as K[];
 
-test("chaque code dit ce qui s'est passé et quoi faire", () => {
+test("each code says what happened and what to do", () => {
   for (const store of ["epic", "gog", "steam"] satisfies StoreId[]) {
     for (const texts of [
       keys(ACTIONS).map((r) => actionText(r, store, "auto")),
@@ -73,12 +73,12 @@ test("chaque code dit ce qui s'est passé et quoi faire", () => {
   }
 });
 
-test("une erreur hors contrat devient interne", () => {
+test("an error outside the contract becomes internal", () => {
   expect(toApiError("busy")).toBe("busy");
-  for (const odd of ["toString", "autre", new Error("x"), null, { code: "busy" }]) expect(toApiError(odd)).toBe("internal");
+  for (const odd of ["toString", "other", new Error("x"), null, { code: "busy" }]) expect(toApiError(odd)).toBe("internal");
 });
 
-test("l'état tient en une phrase", () => {
+test("the state fits in one sentence", () => {
   const title = (name: string) => headline(FIXTURES[name]!.snapshot, NOW).title;
   expect(title("active")).toBe("Tout est à jour");
   expect(headline(FIXTURES.active!.snapshot, NOW).detail).toBe("Prochain contrôle\u00a0: demain 00:48");
@@ -90,7 +90,7 @@ test("l'état tient en une phrase", () => {
   expect(title("offline")).toBe("Hors ligne");
 });
 
-test("« à jour » seulement quand tout va bien", () => {
+test("“up to date” only when all is well", () => {
   const { snapshot } = structuredClone(FIXTURES.empty!);
   const title = () => headline(snapshot, NOW).title;
   snapshot.failing_stores = ["gog"];
@@ -105,7 +105,7 @@ test("« à jour » seulement quand tout va bien", () => {
   expect(title()).toBe("Aucune boutique connectée");
 });
 
-test("un jeu qui ne sera pas ajouté n'est jamais « à jour »", () => {
+test("a game that will not be added is never “up to date”", () => {
   const { snapshot } = structuredClone(FIXTURES.active!);
   snapshot.accounts[1]!.state = "disconnected";
   expect(headline(snapshot, NOW).title).toBe("Un jeu attend une action de votre part");
@@ -113,13 +113,13 @@ test("un jeu qui ne sera pas ajouté n'est jamais « à jour »", () => {
   expect(headline(snapshot, NOW).more).toEqual(["Un jeu attend une action de votre part", "Dernier contrôle\u00a0: 18:48"]);
 });
 
-test("avant le premier contrôle, rien n'est « à jour »", () => {
+test("before the first check, nothing is “up to date”", () => {
   const { snapshot } = structuredClone(FIXTURES.empty!);
   snapshot.last_check_at = null;
   expect(headline(snapshot, NOW).title).toBe("Premier contrôle à venir");
 });
 
-test("aucun ajout promis quand il n'aura pas lieu", () => {
+test("no addition is promised when it will not happen", () => {
   const { snapshot } = structuredClone(FIXTURES.active!);
   const offer = snapshot.current.find((o) => o.state === "confirmed")!;
   expect(statusText(offer, snapshot).text).toBe("Ajout au prochain contrôle");
@@ -130,33 +130,33 @@ test("aucun ajout promis quand il n'aura pas lieu", () => {
   expect(statusText(offer, snapshot).text).toBe("GOG est désactivé");
 });
 
-test("description de boutique : intertitres, listes et paragraphes, texte inchangé", () => {
-  expect(readStory("EMBARQUEZ À 2 !\nUn voyage.\nSuite.\n\nCONTENU\n• Des énigmes\n• De l’eau\n\n• Une fin\n\nVoilà.\n\n…")).toEqual([
-    { kind: "heading", text: "EMBARQUEZ À 2 !" },
-    { kind: "text", text: "Un voyage.\nSuite." },
-    { kind: "heading", text: "CONTENU" },
-    { kind: "list", items: ["Des énigmes", "De l’eau", "Une fin"] },
-    { kind: "text", text: "Voilà." },
+test("store description: headings, lists and paragraphs, text unchanged", () => {
+  expect(readStory("WELCOME TO THE CAFÉ!\nA journey.\nMore.\n\nCONTENTS\n• Puzzles\n• The gardener’s diary\n\n• An ending\n\nThere.\n\n…")).toEqual([
+    { kind: "heading", text: "WELCOME TO THE CAFÉ!" },
+    { kind: "text", text: "A journey.\nMore." },
+    { kind: "heading", text: "CONTENTS" },
+    { kind: "list", items: ["Puzzles", "The gardener’s diary", "An ending"] },
+    { kind: "text", text: "There." },
     { kind: "text", text: "…" },
   ]);
-  // Ni une écriture sans majuscules, ni un nombre, ni un long passage crié ne sont des intertitres.
+  // Neither a script without capitals, nor a number, nor a long shouted passage is a heading.
   for (const text of ["これはゲームです", "لعبة جديدة", "2024", "OK", "A".repeat(91)]) expect(readStory(text)).toEqual([{ kind: "text", text }]);
-  expect(readStory("- <b>gras</b>")).toEqual([{ kind: "list", items: ["<b>gras</b>"] }]);
+  expect(readStory("- <b>bold</b>")).toEqual([{ kind: "list", items: ["<b>bold</b>"] }]);
 });
 
-test("une offre à venir nomme toujours son jour, minuit compris", () => {
+test("an upcoming offer always names its day, midnight included", () => {
   expect(dayAndTime("2026-12-27T20:00:00Z", NOW)).toBe("aujourd’hui 21:00");
   expect(dayAndTime("2026-12-27T22:59:00Z", NOW)).toBe("aujourd’hui 23:59");
   expect(dayAndTime("2026-12-27T23:00:00Z", NOW)).toBe("demain 00:00");
-  // Après minuit, le même moment devient « aujourd'hui ».
+  // After midnight, the same moment becomes “today”.
   const later = Date.parse("2026-12-27T23:05:00Z");
   expect(dayAndTime("2026-12-28T16:00:00Z", NOW)).toBe("demain 17:00");
   expect(dayAndTime("2026-12-28T16:00:00Z", later)).toBe("aujourd’hui 17:00");
-  // Ailleurs, l'heure seule suffit.
+  // Elsewhere, the time alone is enough.
   expect(moment("2026-12-27T20:00:00Z", NOW)).toBe("21:00");
 });
 
-test("jeux et DLC se comptent à part", async () => {
+test("games and DLC are counted separately", async () => {
   const of = (games: number, dlc: number) => [...Array(games).fill({ kind: "game" }), ...Array(dlc).fill({ kind: "dlc" })] as { kind: "game" | "dlc" }[];
   expect(quantity(of(3, 0)).replace(/\s/g, " ")).toBe("3 jeux");
   expect(quantity(of(0, 3)).replace(/\s/g, " ")).toBe("3 DLC");

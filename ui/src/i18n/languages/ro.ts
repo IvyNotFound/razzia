@@ -7,10 +7,10 @@ export default language({
   "window.close": "Închidere",
 
   "nav.label": "Ecrane",
-  "nav.accueil": "Acasă",
-  "nav.historique": "Istoric",
-  "nav.comptes": "Conturi",
-  "nav.reglages": "Setări",
+  "nav.home": "Acasă",
+  "nav.history": "Istoric",
+  "nav.accounts": "Conturi",
+  "nav.settings": "Setări",
   opening: "Se deschide Razzia",
 
   sentence: "{text}.",
@@ -299,7 +299,7 @@ export default language({
   "settings.interval.hours": { one: "În fiecare oră", few: "La fiecare {n} ore", other: "La fiecare {n} de ore" },
   "settings.interval.day": "O dată pe zi",
   "settings.autostart": "Pornire odată cu Windows",
-  "settings.autostart.note": "Cu fereastra închisă, Razzia folosește aproximativ {memory} de memorie și aproape deloc procesorul.",
+  "settings.autostart.note": "Cu fereastra închisă, Razzia folosește mai puțin de {memory} de memorie și aproape deloc procesorul.",
   "settings.notifications": "Notificări",
   "settings.notify_acquired": "Când se adaugă ceva",
   "settings.notify_action": "Când este necesară o acțiune",

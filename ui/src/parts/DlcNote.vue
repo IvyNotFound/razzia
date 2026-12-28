@@ -2,7 +2,7 @@
 import type { BaseGame, OfferKind } from "../contract/contract";
 import { t } from "../i18n";
 
-/** « DLC de <jeu de base> », rien pour un jeu. Un DLC peut se suffire à lui-même : ne pas dire le contraire. */
+/** “DLC de <base game>”, nothing for a game. A DLC may work on its own: do not say otherwise. */
 defineProps<{ item: { kind: OfferKind; base_game: BaseGame | null } }>();
 </script>
 

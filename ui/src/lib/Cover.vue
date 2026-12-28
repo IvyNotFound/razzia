@@ -4,7 +4,7 @@ import type { OfferId, OfferKind, StoreId } from "../contract/contract";
 import StoreLogo from "../parts/StoreLogo.vue";
 import { motif, MOTIF_VIEW } from "./motif";
 
-/** `whole` : une image en largeur est montrée entière au lieu d'être rognée. `store` : son logo, sur le bas de l'image. */
+/** `whole`: a wide image is shown whole instead of cropped. `store`: its logo, at the bottom of the image. */
 const props = defineProps<{ id: OfferId; url: string | null; kind?: OfferKind; whole?: boolean; store?: StoreId }>();
 const broken = ref(false);
 const wide = ref(false);
@@ -21,7 +21,7 @@ const shapes = computed(() => motif(props.id));
 
 <template>
   <span class="cover" :class="{ wide: wide && whole }" aria-hidden="true">
-    <!-- Une image en largeur n'emplit pas le cadre : la même, agrandie et floue, prend le reste. -->
+    <!-- A wide image does not fill the frame: a larger, blurred copy takes the rest. -->
     <img v-if="url && !broken && wide && whole" class="fill" :src="url" alt="" decoding="async" referrerpolicy="no-referrer" />
     <img
       v-if="url && !broken"
@@ -49,12 +49,12 @@ const shapes = computed(() => motif(props.id));
 
 <style scoped>
 .cover { position: relative; display: block; flex: none; overflow: hidden; aspect-ratio: 3 / 4; border-radius: 10px; background: var(--cover-0); }
-.cover > img, .cover > svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; } /* le titre est presque toujours en haut */
+.cover > img, .cover > svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; } /* the title is almost always at the top */
 .wide > img { position: relative; object-fit: contain; object-position: center; }
 .wide > .fill { position: absolute; inset: 0; object-fit: cover; scale: 1.25; filter: blur(14px) brightness(0.72); }
 /*
- * Le bas s'assombrit juste assez : même sur une image blanche, le haut du logo garde un contraste de 3.
- * Le dégradé finit au quart de l'image, ou un peu au-dessus du logo sur les plus petites.
+ * The bottom is darkened just enough: even on a white image, the top of the logo keeps a contrast of 3.
+ * The gradient ends at a quarter of the image, or slightly above the logo on the smallest ones.
  */
 .shade {
   position: absolute;

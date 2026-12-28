@@ -14,7 +14,7 @@ import { app, login, logout } from "../store";
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
 const { draft, save } = useSettings(() => props.snapshot);
-/** Steam prévient seulement, ou est désactivé : se connecter revient à choisir l'ajout automatique. */
+/** Steam only notifies, or is off: connecting means choosing automatic adding. */
 const unlinked = (account: AccountView): boolean => !canLogin(account.store, props.snapshot.settings) && account.state !== "connected";
 const asking = ref(false);
 const reverted = ref(false);
@@ -22,13 +22,13 @@ async function answer(accepted: boolean): Promise<void> {
   asking.value = false;
   if (accepted) await linkSteam();
   await nextTick();
-  // Les boutons de l'avertissement ont disparu : le clavier revient à ceux de la ligne.
+  // The warning's buttons are gone: the focus returns to those of the row.
   if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-store="steam"] .buttons button')?.focus();
 }
 async function linkSteam(): Promise<void> {
   draft.value.modes.steam = "auto";
   if (!(await save()) || (await login("steam"))) return;
-  // Sans connexion, l'ajout automatique ne tient pas. L'enregistrement effacerait l'explication de l'échec.
+  // Without a login, automatic adding does not hold. Saving would erase the explanation of the failure.
   const why = app.problem;
   draft.value.modes.steam = "notify";
   await save();
@@ -40,12 +40,12 @@ async function start(account: AccountView): Promise<void> {
   reverted.value = false;
   if (!unlinked(account)) return void login(account.store);
   asking.value = true;
-  // L'avertissement remplace ce bouton : le clavier y entre, sur le choix sans risque.
+  // The warning replaces this button: the focus enters it, on the safe choice.
   await nextTick();
   document.querySelector<HTMLElement>('[data-store="steam"] .warning button')?.focus();
 }
 
-/** Epic pas encore connecté : ce que razzia déclarera se lit avant le bouton. */
+/** Epic not connected yet: what Razzia will declare comes before the button. */
 const declares = (account: AccountView): boolean => account.store === "epic" && account.state !== "connected";
 
 const leaving = ref<StoreId | null>(null);
@@ -74,7 +74,7 @@ async function confirm(): Promise<void> {
   const store = leaving.value;
   dialog.value?.close();
   if (!store || !(await logout(store)) || store !== "steam" || draft.value.modes.steam !== "auto") return;
-  // Sinon, chaque jeu offert demanderait une connexion.
+  // Otherwise every free game would ask for a login.
   draft.value.modes.steam = "notify";
   await save();
 }
@@ -82,7 +82,7 @@ async function confirm(): Promise<void> {
 
 <template>
   <header>
-    <h1 class="screen-title">{{ t("nav.comptes") }}</h1>
+    <h1 class="screen-title">{{ t("nav.accounts") }}</h1>
     <p class="dim prose">{{ t("accounts.intro") }}</p>
   </header>
   <ul class="accounts">

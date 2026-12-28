@@ -2,7 +2,7 @@
 import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 
-/** L'ajout automatique enfreint les conditions de Steam : un seul texte, partout où l'on peut l'activer. */
+/** Automatic adding breaks Steam's terms: one text, wherever it can be turned on. */
 defineProps<{ accept: string }>();
 defineEmits<{ answer: [accepted: boolean] }>();
 </script>

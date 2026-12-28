@@ -1,27 +1,27 @@
 /**
- * Langue de référence : ses clés, ses variables et ses pluriels sont exigés des autres langues.
- * `{store}` : Epic, GOG ou Steam. `{when}` : « 18:00 », « demain 17:00 » ou « 14 janv., 12:00 ».
- * `{left}` : « 22 h » ou « 1 j 17 h ». `{n}` : un nombre, déjà mis en forme.
+ * Reference language: the other languages must have the same keys, variables and plurals.
+ * `{store}`: Epic, GOG or Steam. `{when}`: “18:00”, “demain 17:00” or “14 janv., 12:00”.
+ * `{left}`: “22 h” or “1 j 17 h”. `{n}`: a number, already formatted.
  */
 export default {
-  // Boutons de la barre de titre, comme dans Windows
+  // Title bar buttons, as in Windows
   "window.minimize": "Réduire",
   "window.maximize": "Agrandir",
   "window.restore": "Restaurer",
   "window.close": "Fermer",
 
-  // Écrans
+  // Screens
   "nav.label": "Écrans",
-  "nav.accueil": "Accueil",
-  "nav.historique": "Historique",
-  "nav.comptes": "Comptes",
-  "nav.reglages": "Réglages",
+  "nav.home": "Accueil",
+  "nav.history": "Historique",
+  "nav.accounts": "Comptes",
+  "nav.settings": "Réglages",
   opening: "Ouverture de Razzia",
 
-  // Fin d'une phrase affichée en gras, avant son explication
+  // End of a sentence shown in bold, before its explanation
   sentence: "{text}.",
 
-  // Boutons
+  // Buttons
   "button.check": "Contrôler",
   "button.pause": "Pause",
   "button.resume": "Reprendre",
@@ -40,17 +40,17 @@ export default {
   "hidden.done": "Masqué\u00a0: {title}",
   "button.window_open": "Fenêtre ouverte",
 
-  // Modes d'une boutique
+  // Store modes
   "mode.label": "Mode pour {store}",
   "mode.auto": "Automatique",
   "mode.notify": "Notification seule",
   "mode.off": "Désactivée",
 
-  // Juridique : ce que Razzia déclare à Epic à la place de l'utilisateur. `{notify}` : nom du mode « Notification seule ».
+  // Legal: what Razzia declares to Epic on the user's behalf. `{notify}`: name of the notify-only mode.
   "epic.consent":
     "En mode automatique, Razzia confirme pour vous que vous avez plus de 18\u00a0ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation, uniquement pour des jeux à 0\u00a0€. Sinon, choisissez «\u00a0{notify}\u00a0».",
 
-  // Juridique : avant d'activer l'ajout automatique sur Steam
+  // Legal: before turning on automatic adding for Steam
   "steam.warning.text": "Les conditions de Steam interdisent l’ajout automatique. Votre compte pourrait être restreint, et Razzia ne peut pas vous garantir le contraire.",
   "steam.warning.accept": "Activer malgré tout",
   "steam.warning.login": "Activer et se connecter",
@@ -59,7 +59,7 @@ export default {
   "simulation.title": "Simulation",
   "simulation.text": "Razzia va jusqu’au dernier bouton, mais n’ajoute aucun jeu.",
 
-  // Volet gauche : l'état de Razzia
+  // Side panel: the state of Razzia
   "state.checking": "Contrôle en cours",
   "state.checking.detail": "Razzia interroge les boutiques",
   "state.claiming": "Ajout en cours",
@@ -88,7 +88,7 @@ export default {
   "check.none_planned": "Aucun contrôle prévu",
   "check.none_yet": "Aucun contrôle pour l’instant",
 
-  // Menu, à droite de chaque écran : très court
+  // Menu, to the right of each screen name: very short
   "note.saved": "{amount} économisés",
   "note.games": { one: "{n} jeu", other: "{n} jeux" },
   "note.dlc": { one: "{n} DLC", other: "{n} DLC" },
@@ -97,7 +97,7 @@ export default {
   "note.connected": { one: "{n} connecté", other: "{n} connectés" },
   "note.none_connected": "Aucun connecté",
 
-  // Accueil
+  // Home
   "home.next": "Ensuite",
   "home.failed": "Non ajoutés",
   "home.current": "En cours",
@@ -108,13 +108,13 @@ export default {
   "home.ended_at": "Offre terminée\u00a0: {when}",
   "home.ends_at": "Encore {left}, jusqu’à {when}",
   "home.end_unknown": "Date de fin inconnue",
-  // Après le nom de la boutique : « GOG · encore 22 h »
+  // After the store name: “GOG · encore 22 h”
   "offer.left": "encore {left}",
   "offer.ended": "offre terminée",
   "offer.end_unknown": "fin inconnue",
   "offer.starts": "dès {when}",
   "offer.start_unknown": "date inconnue",
-  // Seul, à la place du temps restant
+  // Alone, in place of the time left
   "time.ended": "terminée",
 
   "status.detected": "Gratuité à vérifier",
@@ -141,7 +141,7 @@ export default {
   "empty.none.what": "Rien d’offert en ce moment",
   "empty.none.todo": "Dès qu’un jeu payant devient gratuit à conserver sur une boutique suivie, il apparaît ici.",
 
-  // `{stores}` : une à trois boutiques, « Epic et GOG » ; le pluriel suit leur nombre
+  // `{stores}`: one to three stores, “Epic et GOG”; the plural follows their number
   "notice.failing": {
     one: "{stores} n’a pas répondu au dernier contrôle. Ses offres peuvent manquer ici, Razzia réessaiera au prochain.",
     other: "{stores} n’ont pas répondu au dernier contrôle. Leurs offres peuvent manquer ici, Razzia réessaiera au prochain.",
@@ -151,7 +151,7 @@ export default {
   "notice.no_account": "Aucune boutique n’est connectée. Razzia repère les offres, mais ne peut rien ajouter.",
   "notice.connect": "Connecter une boutique",
 
-  // Ce que l'utilisateur doit faire : ce qui s'est passé (titre, sans point), puis quoi faire
+  // What the user has to do: what happened (a title, no full stop), then what to do
   "task.manual.what": "Gratuit sur {store}, à vous de l’ajouter",
   "task.manual.todo": "Ouvrez la page et ajoutez-le à votre compte.",
   "task.client.what": "À récupérer dans {store}",
@@ -172,7 +172,7 @@ export default {
   "action.store_refused.todo": "Ouvrez la page pour voir ce que dit la boutique. Razzia ne réessaiera pas.",
   "action.check_possession.what": "{store} n’a pas confirmé l’ajout",
   "action.check_possession.todo": "Ouvrez la page et regardez si l’ajout a bien eu lieu.",
-  // Juridique : abonnement publicitaire
+  // Legal: marketing subscription
   "action.marketing_opt_out.what": "Le jeu est à vous, mais {store} vous a abonné à ses e-mails",
   "action.marketing_opt_out.todo": "Razzia n’a pas pu vous désabonner. Décochez-les dans les réglages de votre compte {store}.",
 
@@ -221,17 +221,17 @@ export default {
   "error.unchanged.what": "Razzia n’a pas vu de changement",
   "error.unchanged.todo": "Si vous venez de terminer sur la page, il le verra au prochain contrôle. Sinon, rouvrez-la.",
   "error.unseen.what": "Razzia ne voit pas votre bibliothèque Steam",
-  // `{owned}` : nom du bouton « Je l'ai ajouté »
+  // `{owned}`: name of the `button.owned` button
   "error.unseen.todo": "Si vous l’avez ajouté, dites-le-lui avec «\u00a0{owned}\u00a0».",
 
-  // Historique
+  // History
   "history.loading": "Chargement de l’historique",
   "history.error": "L’historique ne s’affiche pas",
   "history.empty.what": "Rien de récupéré pour l’instant",
   "history.empty.todo": "Chaque jeu que Razzia ajoute à votre compte s’inscrit ici, avec sa date et le prix que vous n’avez pas payé.",
   "history.count": { one: "Un jeu récupéré", other: "{n} jeux récupérés" },
 
-  // Filtres, au-dessus des jaquettes : très court. `{n}` jeux montrés sur `{total}`
+  // Filters, above the covers: very short. `{n}` games shown out of `{total}`
   "filter.label": "Filtrer la liste",
   "filter.clear": "Tout afficher",
   "filter.none.what": "Rien avec ces filtres",
@@ -254,7 +254,7 @@ export default {
   "genre.other": "Autre",
   "genre.none": "Sans genre",
 
-  // Fiche d'un jeu
+  // Game page
   "game.open": "Ouvrir sur {store}",
   "game.price": "Prix habituel\u00a0: {amount}",
   "game.about": "Présentation",
@@ -272,13 +272,13 @@ export default {
   "game.screenshot": "Capture {n} sur {total}",
   "game.previous": "Capture précédente",
   "game.next": "Capture suivante",
-  // `{language}` : « anglais », dans la langue de l'interface
+  // `{language}`: “anglais”, in the interface language
   "game.language": "Langue de la description\u00a0: {language}",
   "game.loading": "Chargement de la fiche",
   "game.nothing": "La boutique n’en dit pas plus.",
   "game.error": "Les informations de la boutique ne s’affichent pas",
 
-  // Comptes
+  // Accounts
   "accounts.intro": "Vous vous connectez sur la vraie page de chaque boutique. Razzia ne voit ni votre mot de passe ni vos codes.",
   "accounts.connected": "Connecté",
   "accounts.disconnected": "Non connecté",
@@ -302,12 +302,12 @@ export default {
   "accounts.leave.steam": "Steam repassera en «\u00a0{notify}\u00a0».",
   "accounts.leave.confirm": "Effacer et se déconnecter",
 
-  // Réglages
+  // Settings
   "settings.intro": "Chaque changement est enregistré aussitôt.",
   "settings.saved": "Enregistré",
   "settings.refused": "Le dernier changement n’a pas été enregistré.",
   "settings.language": "Langue",
-  // `{language}` : nom de la langue, dans cette langue
+  // `{language}`: the language's name, in that language
   "settings.language.windows": "Celle de Windows ({language})",
   "settings.stores": "Boutiques",
   "settings.steam": "Vous ajoutez les jeux vous-même.",
@@ -325,8 +325,8 @@ export default {
   "settings.interval.hours": { one: "Toutes les heures", other: "Toutes les {n} heures" },
   "settings.interval.day": "Une fois par jour",
   "settings.autostart": "Démarrer avec Windows",
-  // `{memory}` : « 3 Mo », avec l'unité de la langue
-  "settings.autostart.note": "Fenêtre fermée, Razzia utilise environ {memory} de mémoire et presque pas de processeur.",
+  // `{memory}`: “10 Mo”, with the language's own unit
+  "settings.autostart.note": "Fenêtre fermée, Razzia utilise moins de {memory} de mémoire et presque pas de processeur.",
   "settings.notifications": "Notifications",
   "settings.notify_acquired": "Après un ajout",
   "settings.notify_action": "Quand une action est requise",
@@ -340,7 +340,7 @@ export default {
   "update.latest": "Razzia est à jour",
   "settings.search_updates": "Rechercher les mises à jour",
   "settings.search_updates.note": "Au démarrage, puis chaque jour. Rien ne s’installe sans votre accord.",
-  // `{link}` : lien vers GamerPower.com
+  // `{link}`: link to GamerPower.com
   "settings.about.source": "Une partie des offres est signalée par {link}.",
   "settings.about.project": "Projet sur GitHub",
   "settings.about.bug": "Signaler un bug",
@@ -348,7 +348,7 @@ export default {
   "settings.about.brands": "Les noms et logos des boutiques appartiennent à leurs propriétaires. Razzia n’est affilié à aucune d’elles.",
   "settings.tour": "Revoir le tutoriel",
 
-  // Tutoriel. « say » : bulles du raton laveur, familières et très courtes
+  // Tutorial. “say”: the raccoon's speech bubbles, casual and very short
   "tour.step": "{n} sur {total}",
   "tour.skip": "Passer le tutoriel",
   "tour.close": "Fermer le tutoriel",
@@ -381,11 +381,11 @@ export default {
   "tour.login.done.off": "Connecté, mais Razzia n’y cherche aucun jeu.",
   "tour.gog.say": "Votre mot de passe\u00a0? Je ne regarde pas\u00a0!",
   "tour.gog.say_done": "Et la pub, à la poubelle\u00a0!",
-  // Juridique : abonnement publicitaire
+  // Legal: marketing subscription
   "tour.gog.note": "Recevoir un cadeau vous abonne aux e-mails de GOG. Razzia vous désabonne aussitôt.",
   "tour.epic.say": "Il me manque encore cette clé.",
   "tour.epic.say_done": "Super, c’est ouvert\u00a0!",
-  // Juridique : règles de Steam
+  // Legal: Steam rules
   "tour.steam.say": "Je sonne, vous cliquez.",
   "tour.steam.title": "Steam, c’est vous qui cliquez",
   "tour.steam.text": "Quand un jeu est offert sur Steam, Razzia vous prévient. Vous l’ajoutez vous-même dans Steam.",

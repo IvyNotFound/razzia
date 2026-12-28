@@ -7,10 +7,10 @@ export default language({
   "window.close": "Tutup",
 
   "nav.label": "Layar",
-  "nav.accueil": "Beranda",
-  "nav.historique": "Riwayat",
-  "nav.comptes": "Akun",
-  "nav.reglages": "Pengaturan",
+  "nav.home": "Beranda",
+  "nav.history": "Riwayat",
+  "nav.accounts": "Akun",
+  "nav.settings": "Pengaturan",
   opening: "Membuka Razzia",
 
   sentence: "{text}.",
@@ -296,7 +296,7 @@ export default language({
   "settings.interval.hours": { other: "Setiap {n} jam" },
   "settings.interval.day": "Sekali sehari",
   "settings.autostart": "Mulai bersama Windows",
-  "settings.autostart.note": "Saat jendelanya ditutup, Razzia memakai sekitar {memory} memori dan hampir tidak memakai prosesor.",
+  "settings.autostart.note": "Saat jendelanya ditutup, Razzia memakai kurang dari {memory} memori dan hampir tidak memakai prosesor.",
   "settings.notifications": "Notifikasi",
   "settings.notify_acquired": "Saat ada yang ditambahkan",
   "settings.notify_action": "Saat perlu tindakan",

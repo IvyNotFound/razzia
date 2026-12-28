@@ -7,10 +7,10 @@ export default language({
   "window.close": "关闭",
 
   "nav.label": "页面",
-  "nav.accueil": "首页",
-  "nav.historique": "历史记录",
-  "nav.comptes": "账号",
-  "nav.reglages": "设置",
+  "nav.home": "首页",
+  "nav.history": "历史记录",
+  "nav.accounts": "账号",
+  "nav.settings": "设置",
   opening: "正在打开 Razzia",
 
   sentence: "{text}。",
@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { other: "每 {n} 小时" },
   "settings.interval.day": "每天一次",
   "settings.autostart": "随 Windows 启动",
-  "settings.autostart.note": "窗口关闭时，Razzia 仅占用约 {memory} 内存，几乎不占用处理器。",
+  "settings.autostart.note": "窗口关闭时，Razzia 占用不到 {memory} 内存，几乎不占用处理器。",
   "settings.notifications": "通知",
   "settings.notify_acquired": "添加成功时",
   "settings.notify_action": "需要您处理时",

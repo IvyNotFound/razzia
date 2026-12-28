@@ -7,10 +7,10 @@ export default language({
   "window.close": "Κλείσιμο",
 
   "nav.label": "Οθόνες",
-  "nav.accueil": "Αρχική",
-  "nav.historique": "Ιστορικό",
-  "nav.comptes": "Λογαριασμοί",
-  "nav.reglages": "Ρυθμίσεις",
+  "nav.home": "Αρχική",
+  "nav.history": "Ιστορικό",
+  "nav.accounts": "Λογαριασμοί",
+  "nav.settings": "Ρυθμίσεις",
   opening: "Άνοιγμα του Razzia",
 
   sentence: "{text}.",
@@ -298,7 +298,7 @@ export default language({
   "settings.interval.hours": { one: "Κάθε ώρα", other: "Κάθε {n} ώρες" },
   "settings.interval.day": "Μία φορά την ημέρα",
   "settings.autostart": "Εκκίνηση με τα Windows",
-  "settings.autostart.note": "Με κλειστό παράθυρο, το Razzia χρησιμοποιεί περίπου {memory} μνήμης και σχεδόν καθόλου επεξεργαστή.",
+  "settings.autostart.note": "Με κλειστό παράθυρο, το Razzia χρησιμοποιεί λιγότερα από {memory} μνήμης και σχεδόν καθόλου επεξεργαστή.",
   "settings.notifications": "Ειδοποιήσεις",
   "settings.notify_acquired": "Όταν προστίθεται κάτι",
   "settings.notify_action": "Όταν απαιτείται ενέργεια",

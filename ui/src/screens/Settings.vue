@@ -18,8 +18,8 @@ const props = defineProps<{ snapshot: AppSnapshot }>();
 const { draft, outcome, save } = useSettings(() => props.snapshot);
 
 /**
- * Une mention par boutique, en anglais comme chez elles. Epic : contrat du magasin (legal.epicgames.com), réduit aux
- * marques affichées ici. GOG : pied de page de gog.com. Steam : texte imposé par les règles de marque de Valve.
+ * One notice per store, in English as they write it. Epic: store agreement (legal.epicgames.com), reduced to the
+ * brands shown here. GOG: gog.com footer. Steam: text required by Valve's branding guidelines.
  */
 const RIGHTS = [
   "Epic, Epic Games and their respective logos are trademarks or registered trademarks of Epic Games, Inc. and its affiliates in the United States of America and elsewhere.",
@@ -36,13 +36,13 @@ function every(minutes: number): string {
   return minutes % 60 === 0 ? t("settings.interval.hours", { n: minutes / 60 }) : t("settings.interval.minutes", { n: minutes });
 }
 
-// Le lien se place où la langue le veut.
+// The link goes where the language wants it.
 const source = computed(() => t("settings.about.source", { link: "|" }).replace(/[\u2068\u2069]/g, "").split("|"));
 </script>
 
 <template>
   <header>
-    <h1 class="screen-title">{{ t("nav.reglages") }}</h1>
+    <h1 class="screen-title">{{ t("nav.settings") }}</h1>
     <p class="dim">{{ t("settings.intro") }}</p>
   </header>
   <div class="saved" role="status"><p v-if="outcome"><Icon :name="outcome === 'saved' ? 'check' : 'alert'" />{{ t(`settings.${outcome}`) }}</p></div>
@@ -154,17 +154,17 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 header p { margin-top: 0.4rem; }
 section, header { max-width: 50rem; }
 li { --inset: 1.9rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.4rem; min-height: 3.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
-/* Suit le défilement, sans prendre de place : la réponse se voit où que soit le réglage. */
+/* Follows the scrolling and takes no space: the answer is visible wherever the setting is. */
 .saved { position: sticky; top: 1rem; z-index: 2; align-self: flex-end; height: 0; margin-block: -1rem; }
 .saved p { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border: 1px solid var(--edge); border-radius: 8px; background: var(--side); }
 .saved .icon { color: var(--accent); }
 .store { display: flex; align-items: center; gap: 0.6rem; }
-/* « À propos » à gauche, les mentions au bord droit. Elles passent dessous quand la place manque. */
+/* “About” on the left, the notices at the right edge. They move below when space runs out. */
 .end { display: flex; flex-wrap: wrap; margin-top: -0.8rem; align-items: flex-end; justify-content: space-between; gap: 2rem; }
 .end section { flex: 1 1 36rem; }
 footer { flex: 0 1 28rem; margin-inline-start: auto; font-size: 0.8rem; line-height: 1.4; text-align: right; text-wrap: balance; }
 footer p + p { margin-top: 0.3rem; }
-/* Les lignes anglaises gardent leur sens de lecture, mais suivent le même bord que les autres. */
+/* The English lines keep their reading direction, but align to the same edge as the others. */
 :root:dir(rtl) footer { text-align: left; }
 .version { width: fit-content; margin-bottom: 0.5rem; font-weight: 600; user-select: text; }
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }

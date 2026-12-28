@@ -2,7 +2,7 @@
 import type { OfferKind } from "../contract/contract";
 import { gameHref } from "../router";
 
-/** Le titre d'un jeu. `store` : la boutique, quand seul son logo la montre. Son lien couvre toute la carte (`.card`) ; les boutons de la carte passent au-dessus. */
+/** A game's title. `store`: the store, when only its logo shows it. The link covers the whole card (`.card`); the card's buttons sit above it. */
 defineProps<{ id: string; title: string; kind?: OfferKind; store?: string }>();
 </script>
 

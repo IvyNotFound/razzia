@@ -15,7 +15,7 @@ const text = () => document.body.textContent!.replace(/\s+/g, " ").trim();
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
 const button = (label: string) => {
   const found = all("button").find((b) => b.textContent!.replace(/\s+/g, " ").includes(label));
-  if (!found) throw new Error(`bouton absent : ${label}`);
+  if (!found) throw new Error(`missing button: ${label}`);
   return found;
 };
 async function press(label: string): Promise<void> {
@@ -28,7 +28,7 @@ async function go(name: string): Promise<void> {
   dispatchEvent(new Event("hashchange"));
   await settle();
 }
-async function open(scenario: string, options: Options = {}, route = "accueil") {
+async function open(scenario: string, options: Options = {}, route = "home") {
   const api = fakeApi(scenario, { language: "fr", ...options });
   const app = createApp(App);
   app.config.warnHandler = (message) => warnings.push(message);
@@ -48,8 +48,8 @@ beforeEach(async () => {
   document.body.innerHTML = "";
   warnings.length = 0;
   localStorage.clear();
-  clearFilter(filters.accueil);
-  clearFilter(filters.historique);
+  clearFilter(filters.home);
+  clearFilter(filters.history);
   vi.stubGlobal("scrollTo", () => {});
 });
 afterEach(() => {
@@ -57,7 +57,7 @@ afterEach(() => {
   expect(warnings).toEqual([]);
 });
 
-test.each(Object.keys(FIXTURES))("%s : chaque écran s'affiche", async (scenario) => {
+test.each(Object.keys(FIXTURES))("%s: every screen renders", async (scenario) => {
   for (const { name } of ROUTES) {
     await open(scenario, {}, name);
     expect(text()).not.toMatch(/undefined|null|NaN|Invalid|\[object/);
@@ -71,16 +71,16 @@ test.each(Object.keys(FIXTURES))("%s : chaque écran s'affiche", async (scenario
   await open(scenario);
 });
 
-test("un clic sur une notification change d'écran", async () => {
+test("clicking a notification changes the screen", async () => {
   await open("active");
-  await go("comptes");
+  await go("accounts");
   expect(all("h1")[0]!.textContent).toBe("Comptes");
   expect(all('nav [aria-current="page"]').map((a) => a.textContent)).toEqual([expect.stringContaining("Comptes")]);
-  await go("nimporte");
+  await go("whatever");
   expect(all("h1")[0]!.textContent).toBe("Accueil");
 });
 
-test("chargement, puis erreur au démarrage avec nouvel essai", async () => {
+test("loading, then a startup error with a retry", async () => {
   await open("active", { load: "wait" });
   expect(text()).toContain("Ouverture de Razzia");
   stop();
@@ -91,17 +91,17 @@ test("chargement, puis erreur au démarrage avec nouvel essai", async () => {
   expect(text()).toContain("Tout est à jour");
 });
 
-test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
+test("the most urgent action comes first, then the next one", async () => {
   const api = await open("action_required");
   expect(all("#todo")[0]!.textContent).toBe("Epic demande une vérification anti-robot");
   await press("Ouvrir Epic");
-  expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
+  expect(api.calls).toEqual(["open_offer epic:the-mist-gardens"]);
   expect(text()).toContain("6 jeux attendent");
   expect(all("#todo")[0]!.textContent).toBe("À récupérer dans Steam");
   expect(document.activeElement?.textContent).toContain("Ouvrir dans Steam");
 });
 
-test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () => {
+test("expired session: the button leads to Accounts, except for Steam", async () => {
   await open("active", { account: { epic: "expired" } });
   expect(text()).toContain("Epic a fermé votre session");
   stop();
@@ -112,22 +112,22 @@ test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () 
   expect(text()).toContain("Razzia ne voit pas votre bibliothèque Steam");
 });
 
-test("compte absent : le jeu menacé passe en action, pas en « à jour »", async () => {
+test("missing account: the game at risk needs action, and is not “up to date”", async () => {
   const api = await open("active", { account: { gog: "disconnected" } });
   expect(text()).not.toContain("Tout est à jour");
   await press("Se connecter");
   expect(api.calls).toEqual(["login gog"]);
 });
 
-test("fenêtre refermée sans effet : c'est dit", async () => {
+test("window closed with no effect: it is said", async () => {
   const api = await open("action_required");
   api.openOffer = async () => {};
   await press("Ouvrir Epic");
   expect(all('[role="alert"]')[0]!.textContent).toContain("n’a pas vu de changement");
 });
 
-test("le clavier garde sa place quand un bouton disparaît", async () => {
-  await open("active", {}, "comptes");
+test("the focus keeps its place when a button disappears", async () => {
+  await open("active", {}, "accounts");
   await press("Se déconnecter : Epic");
   await press("Effacer et se déconnecter");
   expect(document.activeElement?.textContent).toContain("Se connecter : Epic");
@@ -135,7 +135,7 @@ test("le clavier garde sa place quand un bouton disparaît", async () => {
   expect(document.activeElement?.textContent).toContain("Reprendre");
 });
 
-test("offre terminée ou abonnement : pas de fausse échéance", async () => {
+test("ended offer or subscription: no false deadline", async () => {
   const api = await open("action_required");
   api.now = () => Date.parse("2027-01-02T10:00:00Z");
   await press("Pause");
@@ -143,10 +143,10 @@ test("offre terminée ou abonnement : pas de fausse échéance", async () => {
   expect(text()).not.toMatch(/[Ee]ncore terminé/);
 });
 
-test("« Je l'ai ajouté » : seulement là où Razzia ne voit pas le jeu", async () => {
+test("“I added it”: only where Razzia does not see the game", async () => {
   const shown = () => all("button").filter((b) => b.textContent!.includes("Je l’ai ajouté")).length;
   await open("action_required");
-  expect(shown()).toBe(2); // les deux de Steam ; ni Epic ni GOG, connectés en automatique
+  expect(shown()).toBe(2); // the two from Steam; neither Epic nor GOG, connected in automatic mode
   stop();
   await open("active");
   expect(shown()).toBe(0);
@@ -168,13 +168,13 @@ test("« Je l'ai ajouté » : seulement là où Razzia ne voit pas le jeu", asyn
   expect(shown()).toBe(1);
 });
 
-test("notification seule : l'utilisateur ajoute le jeu lui-même", async () => {
+test("notify only: the user adds the game", async () => {
   await open("active", { mode: { gog: "notify" } });
   expect(text()).toContain("Un jeu à récupérer vous-même");
   expect(text()).toContain("Gratuit sur GOG, à vous de l’ajouter");
 });
 
-test("une commande refusée s'explique, et le message se ferme", async () => {
+test("a refused command is explained, and the message closes", async () => {
   await open("active", { fail: "busy" });
   await press("Contrôler");
   expect(all('[role="alert"]')[0]!.textContent).toContain("Une opération est déjà en cours");
@@ -183,15 +183,15 @@ test("une commande refusée s'explique, et le message se ferme", async () => {
   expect(all('[role="alert"]')).toHaveLength(0);
 });
 
-test("hors ligne : le contrôle est bloqué", async () => {
+test("offline: checking is blocked", async () => {
   const api = await open("offline");
   expect(button("Contrôler").getAttribute("aria-disabled")).toBe("true");
   await press("Contrôler");
   expect(api.calls).toEqual([]);
 });
 
-test("la déconnexion prévient et attend une confirmation", async () => {
-  const api = await open("active", {}, "comptes");
+test("logging out warns and waits for a confirmation", async () => {
+  const api = await open("active", {}, "accounts");
   await press("Se déconnecter : Epic");
   expect(all("dialog")[0]!.textContent).toContain("efface de ce PC votre session");
   await press("Annuler");
@@ -202,8 +202,8 @@ test("la déconnexion prévient et attend une confirmation", async () => {
   expect(text()).toContain("Non connecté");
 });
 
-test("réglages : enregistrés aussitôt, dans l'ordre", async () => {
-  const api = await open("active", {}, "reglages");
+test("settings: saved at once, in order", async () => {
+  const api = await open("active", {}, "settings");
   all("#autostart")[0]!.click();
   all("#acquired")[0]!.click();
   await settle();
@@ -212,8 +212,8 @@ test("réglages : enregistrés aussitôt, dans l'ordre", async () => {
   expect(text()).toContain("Enregistré");
 });
 
-test("réglage refusé : l'ancienne valeur revient", async () => {
-  await open("active", { fail: "invalid_settings" }, "reglages");
+test("refused setting: the previous value returns", async () => {
+  await open("active", { fail: "invalid_settings" }, "settings");
   const box = all("#autostart")[0] as HTMLInputElement;
   box.click();
   await settle();
@@ -221,12 +221,12 @@ test("réglage refusé : l'ancienne valeur revient", async () => {
   expect(text()).toContain("Vos réglages précédents sont conservés");
 });
 
-test("À propos : lien actif vers GamerPower", async () => {
-  await open("active", {}, "reglages");
+test("About: active link to GamerPower", async () => {
+  await open("active", {}, "settings");
   expect(all('a[href="https://www.gamerpower.com/"]')).toHaveLength(1);
 });
 
-test("tutoriel : sept étapes, rien ne s'ouvre sans clic", async () => {
+test("tutorial: seven steps, nothing opens without a click", async () => {
   const api = await open("onboarding");
   const steps: [string, string, string][] = [
     ["1 sur 7", "moi c’est Razzia", "Commencer"],
@@ -251,7 +251,7 @@ test("tutoriel : sept étapes, rien ne s'ouvre sans clic", async () => {
   expect(all("nav")).toHaveLength(1);
 });
 
-test("tutoriel : « Passer » mène à l'accueil sans rien ouvrir", async () => {
+test("tutorial: skipping leads to Home and opens nothing", async () => {
   const api = await open("onboarding");
   await press("Passer le tutoriel");
   expect(api.snapshot().settings.onboarding_done).toBe(true);
@@ -259,7 +259,7 @@ test("tutoriel : « Passer » mène à l'accueil sans rien ouvrir", async () => 
   expect(text()).toContain("Aucune boutique n’est connectée");
 });
 
-test("tutoriel : fermé en route, il reprend au même endroit avec ses connexions", async () => {
+test("tutorial: closed midway, it resumes at the same place with its logins", async () => {
   const api = await open("onboarding");
   await press("Commencer");
   await press("Continuer");
@@ -274,7 +274,7 @@ test("tutoriel : fermé en route, il reprend au même endroit avec ses connexion
   expect(text()).toContain("GOG est connecté");
 });
 
-test("tutoriel : connexion annulée, en échec, en cours", async () => {
+test("tutorial: login cancelled, failed, in progress", async () => {
   for (const [fail, words] of [["closed_by_user", "Connexion annulée"], ["store_changed", "La page de la boutique a changé"]] as const) {
     localStorage.setItem("razzia.tutoriel", "2");
     await open("onboarding", { fail });
@@ -292,7 +292,7 @@ test("tutoriel : connexion annulée, en échec, en cours", async () => {
   expect(text()).toContain("5 sur 7");
 });
 
-test("tutoriel : les choix de démarrage sont enregistrés aussitôt", async () => {
+test("tutorial: startup choices are saved at once", async () => {
   localStorage.setItem("razzia.tutoriel", "5");
   const api = await open("onboarding");
   all("#t-autostart")[0]!.click();
@@ -300,7 +300,7 @@ test("tutoriel : les choix de démarrage sont enregistrés aussitôt", async () 
   expect(api.snapshot().settings).toMatchObject({ autostart: false, onboarding_done: false });
 });
 
-test("Epic : ce que Razzia déclare est dit à côté du choix du mode", async () => {
+test("Epic: what Razzia declares is said next to the mode choice", async () => {
   const said = "plus de 18 ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation";
   const notify = () => all('input[name="mode-epic"][value="notify"]')[0]!;
   localStorage.setItem("razzia.tutoriel", "3");
@@ -310,7 +310,7 @@ test("Epic : ce que Razzia déclare est dit à côté du choix du mode", async (
   await settle();
   expect(tour.snapshot().settings).toMatchObject({ onboarding_done: false, modes: { epic: "notify", gog: "auto" } });
   stop();
-  const api = await open("active", {}, "reglages");
+  const api = await open("active", {}, "settings");
   expect(text()).toContain(said);
   notify().click();
   await settle();
@@ -319,15 +319,15 @@ test("Epic : ce que Razzia déclare est dit à côté du choix du mode", async (
 
 const DECLARES = "vous avez plus de 18 ans";
 
-test("Comptes : la déclaration d'Epic précède la connexion, tant qu'il n'est pas connecté", async () => {
+test("Accounts: Epic's declaration comes before the login, while it is not connected", async () => {
   for (const state of ["disconnected", "expired", "unknown", "busy"] as const) {
-    await open("active", { account: { epic: state === "busy" ? "disconnected" : state } }, "comptes");
+    await open("active", { account: { epic: state === "busy" ? "disconnected" : state } }, "accounts");
     const consent = all("#epic-consent")[0]!;
     expect(consent.textContent!.replace(/\s/g, " ")).toContain(DECLARES);
     expect(consent.compareDocumentPosition(button(": Epic")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     stop();
   }
-  const api = await open("active", { account: { epic: "disconnected" } }, "comptes");
+  const api = await open("active", { account: { epic: "disconnected" } }, "accounts");
   all('input[name="mode-epic"][value="notify"]')[0]!.click();
   await settle();
   expect(api.snapshot().settings.modes.epic).toBe("notify");
@@ -336,16 +336,16 @@ test("Comptes : la déclaration d'Epic précède la connexion, tant qu'il n'est 
   expect(text()).not.toContain(DECLARES);
 });
 
-test("accueil : aucune connexion à Epic sans avoir vu la déclaration", async () => {
-  // Jamais connecté : toujours par Comptes.
+test("Home: no Epic login before the declaration was seen", async () => {
+  // Never connected: always through Accounts.
   let api = await open("active", { waiting: "epic", account: { epic: "disconnected" } });
   await press("Se connecter");
   expect(api.calls).toEqual([]);
-  expect(location.hash).toBe("#/comptes");
-  await go("accueil");
+  expect(location.hash).toBe("#/accounts");
+  await go("home");
   stop();
 
-  // Session expirée : par Comptes la première fois, directement ensuite.
+  // Expired session: through Accounts the first time, directly afterwards.
   localStorage.clear();
   api = await open("active", { waiting: "epic", account: { epic: "expired" } });
   await press("Se connecter");
@@ -353,22 +353,22 @@ test("accueil : aucune connexion à Epic sans avoir vu la déclaration", async (
   dispatchEvent(new Event("hashchange"));
   await settle();
   expect(text()).toContain(DECLARES);
-  await go("accueil");
+  await go("home");
   await press("Se connecter");
   expect(api.calls).toEqual(["login epic"]);
-  await go("accueil");
+  await go("home");
   stop();
 
-  // La page d'une offre permet aussi de se connecter.
+  // An offer's page also lets the user log in.
   localStorage.clear();
   api = await open("action_required", { account: { epic: "expired" } });
   await press("Ouvrir Epic");
   expect(api.calls).toEqual([]);
-  expect(location.hash).toBe("#/comptes");
+  expect(location.hash).toBe("#/accounts");
 });
 
-test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
-  const api = await open("active", {}, "reglages");
+test("tutorial: reopened from Settings, it changes nothing", async () => {
+  const api = await open("active", {}, "settings");
   await press("Revoir le tutoriel");
   expect(text()).toContain("1 sur 7");
   await press("Fermer le tutoriel");
@@ -376,18 +376,18 @@ test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
   expect(api.calls).toEqual([]);
 });
 
-test("Steam prévient seulement : pas de session à surveiller, mais un bouton pour se connecter", async () => {
-  await open("active", { account: { steam: "expired" } }, "comptes");
+test("Steam only notifies: no session to watch, but a button to connect", async () => {
+  await open("active", { account: { steam: "expired" } }, "accounts");
   const row = all('[data-store="steam"]')[0]!;
   expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Se connecter : Steam"]);
   expect(row.textContent).toContain("Connectez-vous si vous préférez l’ajout automatique");
   expect(text()).not.toContain("Steam à reconnecter");
 });
 
-test("Comptes, Steam : l'accord active et connecte ; rien avant, retour en arrière sinon", async () => {
+test("Accounts, Steam: consent turns it on and connects; nothing before, undone otherwise", async () => {
   const note = () => all("nav a")[2]!.textContent;
   for (const mode of ["notify", "off"] as const) {
-    const api = await open("active", { mode: { steam: mode }, account: { steam: "disconnected" } }, "comptes");
+    const api = await open("active", { mode: { steam: mode }, account: { steam: "disconnected" } }, "accounts");
     expect(note()).toContain("2 connectés");
     await press("Se connecter : Steam");
     expect(text()).toContain("Votre compte pourrait être restreint");
@@ -425,8 +425,8 @@ test("Comptes, Steam : l'accord active et connecte ; rien avant, retour en arri�
   }
 });
 
-test("Comptes, Steam : un échec garde son explication après le retour en arrière", async () => {
-  const api = await open("active", { account: { steam: "disconnected" } }, "comptes");
+test("Accounts, Steam: a failure keeps its explanation after the undo", async () => {
+  const api = await open("active", { account: { steam: "disconnected" } }, "accounts");
   api.login = async () => {
     throw "login_refused";
   };
@@ -437,8 +437,8 @@ test("Comptes, Steam : un échec garde son explication après le retour en arri�
   expect(all('[role="alert"]')[0]!.textContent).toContain("La connexion a été refusée");
 });
 
-test("Steam automatique : l'avertissement d'abord, rien d'enregistré sans accord", async () => {
-  const api = await open("active", { account: { steam: "disconnected" } }, "reglages");
+test("automatic Steam: the warning first, nothing saved without consent", async () => {
+  const api = await open("active", { account: { steam: "disconnected" } }, "settings");
   const auto = () => all('input[name="mode-steam"][value="auto"]')[0] as HTMLInputElement;
   auto().click();
   await settle();
@@ -452,14 +452,14 @@ test("Steam automatique : l'avertissement d'abord, rien d'enregistré sans accor
   await press("Activer malgré tout");
   expect(api.snapshot().settings.modes.steam).toBe("auto");
   expect(text()).toContain("Razzia les ajoute aussi");
-  // Accepté : le rappel reste écrit, et Steam se connecte comme les autres.
+  // Accepted: the reminder stays, and Steam connects like the others.
   expect(text()).toContain("Votre compte pourrait être restreint");
-  await go("comptes");
+  await go("accounts");
   await press("Se connecter : Steam");
   expect(api.calls.at(-1)).toBe("login steam");
 });
 
-test("tutoriel, Steam automatique : connexion réussie, abandonnée, ou remise à plus tard", async () => {
+test("tutorial, automatic Steam: login succeeded, abandoned, or put off", async () => {
   const start = async (options: Options = {}) => {
     localStorage.setItem("razzia.tutoriel", "4");
     const api = await open("onboarding", options);
@@ -491,7 +491,7 @@ test("tutoriel, Steam automatique : connexion réussie, abandonnée, ou remise �
   expect(api.snapshot().settings.modes.steam).toBe("notify");
 });
 
-test("simulation : annoncée partout", async () => {
+test("simulation: announced everywhere", async () => {
   for (const scenario of ["active", "onboarding"]) {
     await open(scenario, { dry: true });
     expect(text()).toContain("n’ajoute aucun jeu");
@@ -501,11 +501,11 @@ test("simulation : annoncée partout", async () => {
   expect(text()).not.toContain("n’ajoute aucun jeu");
 });
 
-test("historique : vide, en erreur, puis relu après un ajout", async () => {
-  await open("empty", {}, "historique");
+test("history: empty, in error, then read again after an addition", async () => {
+  await open("empty", {}, "history");
   expect(text()).toContain("Rien de récupéré");
   stop();
-  await open("active", { history: "storage" }, "historique");
+  await open("active", { history: "storage" }, "history");
   expect(text()).toContain("L’historique ne s’affiche pas");
   stop();
   const api = await open("failures");
@@ -514,7 +514,7 @@ test("historique : vide, en erreur, puis relu après un ajout", async () => {
   expect(reload).toHaveBeenCalled();
 });
 
-test("jaquette en erreur : le dessin la remplace", async () => {
+test("broken cover: the drawing replaces it", async () => {
   await open("active", { covers: "broken" });
   const before = all(".shelf img").length;
   expect(before).toBeGreaterThan(0);
@@ -524,29 +524,29 @@ test("jaquette en erreur : le dessin la remplace", async () => {
   expect(all(".shelf .cover > svg")).toHaveLength(before);
 });
 
-test("le raton : un par écran, et il rit si on le chatouille", async () => {
+test("the raccoon: one per screen, and it laughs when tickled", async () => {
   await open("active");
   expect(all("img.mascot")).toHaveLength(1);
   for (let i = 0; i < 5; i++) {
-    expect(all("img.mascot")[0]!.className).toContain("dort");
+    expect(all("img.mascot")[0]!.className).toContain("asleep");
     all("img.mascot")[0]!.click();
     await settle();
   }
-  expect(all("img.mascot")[0]!.className).toContain("rigole");
+  expect(all("img.mascot")[0]!.className).toContain("laughing");
   expect(all("img.mascot")[0]!.getAttribute("alt")).toBe("");
   stop();
   for (const [scenario, options, route, pose] of [
-    ["action_required", {}, "accueil", "presse"],
-    ["active", { mode: { gog: "notify" } }, "accueil", "a_toi"],
-    ["failures", {}, "accueil", "desole"],
-    ["checking", {}, "accueil", "patiente"],
-    ["claiming", {}, "accueil", "ajout"],
-    ["paused", {}, "accueil", "pause"],
-    ["offline", {}, "accueil", "debranche"],
-    ["empty", {}, "accueil", "perdu"],
-    ["active", {}, "historique", "collection"],
-    ["empty", {}, "historique", "perdu"],
-    ["active", {}, "reglages", "reflechit"],
+    ["action_required", {}, "home", "hurrying"],
+    ["active", { mode: { gog: "notify" } }, "home", "your_turn"],
+    ["failures", {}, "home", "sorry"],
+    ["checking", {}, "home", "waiting"],
+    ["claiming", {}, "home", "adding"],
+    ["paused", {}, "home", "paused"],
+    ["offline", {}, "home", "unplugged"],
+    ["empty", {}, "home", "lost"],
+    ["active", {}, "history", "collection"],
+    ["empty", {}, "history", "lost"],
+    ["active", {}, "settings", "thinking"],
   ] as const) {
     await open(scenario, options, route);
     expect(all("img.mascot").map((i) => i.className.split(" ").find((c) => !["mascot", "pose", "big"].includes(c)))).toEqual([pose]);
@@ -555,14 +555,14 @@ test("le raton : un par écran, et il rit si on le chatouille", async () => {
   await open("active");
 });
 
-test("ni v-html, ni style écrit dans un gabarit", () => {
+test("no v-html, and no style written in a template", () => {
   const sources = import.meta.glob<string>("../src/**/*.vue", { eager: true, query: "?raw", import: "default" });
   expect(Object.keys(sources).length).toBeGreaterThan(10);
   for (const source of Object.values(sources)) expect(source).not.toMatch(/v-html|innerHTML|[\s"]style="/);
 });
 
-test("langue : choisie dans Réglages, appliquée aussitôt et enregistrée", async () => {
-  const api = await open("active", {}, "reglages");
+test("language: chosen in Settings, applied at once and saved", async () => {
+  const api = await open("active", {}, "settings");
   const select = all("#language")[0] as HTMLSelectElement;
   select.value = "ar";
   select.dispatchEvent(new Event("change"));
@@ -578,7 +578,7 @@ test("langue : choisie dans Réglages, appliquée aussitôt et enregistrée", as
   expect(api.snapshot().settings.language).toBeNull();
 });
 
-test("langue : proposée dès le premier écran du tutoriel", async () => {
+test("language: offered from the first tutorial screen", async () => {
   const api = await open("onboarding");
   const select = all("#language")[0] as HTMLSelectElement;
   select.value = "ja";
@@ -587,7 +587,7 @@ test("langue : proposée dès le premier écran du tutoriel", async () => {
   expect(api.snapshot().settings).toMatchObject({ language: "ja", onboarding_done: false });
 });
 
-test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async () => {
+test("title bar: three named buttons, no error outside Tauri", async () => {
   await open("active");
   const buttons = all(".bar button");
   expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réduire", "Agrandir", "Fermer"]);
@@ -598,7 +598,7 @@ test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async 
   expect(all(".bar")[0]!.className).toContain("asleep");
 });
 
-test("décor : un lieu par écran, et l'état de Razzia passe avant la pose du lieu", async () => {
+test("scenery: one place per screen, and the state of Razzia wins over the place's pose", async () => {
   const seen = async (state: string, options: Options = {}) => {
     const found: string[] = [];
     await open(state, options);
@@ -611,24 +611,24 @@ test("décor : un lieu par écran, et l'état de Razzia passe avant la pose du l
     stop();
     return found;
   };
-  expect(await seen("active")).toEqual(["ile dort", "terrier collection", "cabane connecte", "atelier reflechit"]);
-  expect(await seen("paused")).toEqual(["ile pause", "terrier pause", "cabane pause", "atelier pause"]);
+  expect(await seen("active")).toEqual(["island asleep", "burrow collection", "cabin connected", "workshop thinking"]);
+  expect(await seen("paused")).toEqual(["island paused", "burrow paused", "cabin paused", "workshop paused"]);
 });
 
-test("fiche : la carte l'ouvre, Échap et le bouton ramènent à la liste", async () => {
-  const back = vi.spyOn(history, "back").mockImplementation(() => void (location.hash = "#/accueil"));
+test("game page: the card opens it, Escape and the button return to the list", async () => {
+  const back = vi.spyOn(history, "back").mockImplementation(() => void (location.hash = "#/home"));
   const api = await open("active");
   const link = all('[data-game="gog:memento-quest"] a')[0] as HTMLAnchorElement;
-  expect(link.getAttribute("href")).toBe("#/jeu/gog%3Amemento-quest");
-  // Un jeu mystère n'a rien à montrer.
+  expect(link.getAttribute("href")).toBe("#/game/gog%3Amemento-quest");
+  // A mystery game has nothing to show.
   expect(all(".upcoming a")).toHaveLength(0);
   for (const leave of [() => press("Retour"), async () => void dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))]) {
-    location.hash = "#/jeu/gog%3Amemento-quest";
+    location.hash = "#/game/gog%3Amemento-quest";
     dispatchEvent(new Event("hashchange"));
     await settle();
     await settle();
     expect(all(".sheet h1")[0]!.textContent).toBe("Memento Quest");
-    expect(text()).toContain("La brume est retombée");
+    expect(text()).toContain("The mist has settled");
     expect(text()).toContain("14 mars 2024");
     await leave();
     dispatchEvent(new Event("hashchange"));
@@ -641,44 +641,44 @@ test("fiche : la carte l'ouvre, Échap et le bouton ramènent à la liste", asyn
   expect(api.calls).toEqual([]);
 });
 
-test("fiche : ce que Razzia sait s'affiche avant la réponse, puis chaque manque se dit", async () => {
+test("game page: what Razzia knows shows before the answer, then each gap is explained", async () => {
   const cases: [Options, string][] = [
     [{ sheet: "wait" }, "Chargement de la fiche"],
     [{ sheet: "empty" }, "La boutique n’en dit pas plus"],
-    [{ sheet: "partial" }, "Atelier Sureau"],
+    [{ sheet: "partial" }, "Elder Tree Studio"],
     [{ sheet: "offline" }, "Pas de connexion à internet"],
     [{ sheet: "internal" }, "Les informations de la boutique ne s’affichent pas"],
   ];
   for (const [options, words] of cases) {
     await open("active", options);
-    await go("jeu/gog%3Amemento-quest");
+    await go("game/gog%3Amemento-quest");
     await settle();
     expect(text()).toContain("encore 1 j 17 h GOG");
     expect(text()).toContain(words);
     expect(button("Ouvrir sur GOG")).toBeTruthy();
-    await go("accueil");
+    await go("home");
     stop();
   }
   await open("active");
-  await go("jeu/epic%3Arien");
+  await go("game/epic%3Anothing");
   expect(text()).toContain("Cette offre n’existe plus");
-  await go("accueil");
+  await go("home");
 });
 
-test("fiche : le texte de la boutique n'est jamais du HTML, et sa langue est annoncée", async () => {
+test("game page: the store's text is never HTML, and its language is announced", async () => {
   await open("active", { sheet: "foreign" });
-  await go("jeu/gog%3Amemento-quest");
+  await go("game/gog%3Amemento-quest");
   await settle();
   expect(all(".story b")).toHaveLength(0);
   expect(text()).toContain("<b>Every plant has a mind of its own.</b>");
   expect(all(".story")[0]!.lang).toBe("en");
   expect(text()).toContain("Langue de la description : anglais");
-  await go("accueil");
+  await go("home");
 });
 
-test("fiche : une seule action, celle de l'état, et une capture qui s'agrandit", async () => {
+test("game page: a single action, the one for its state, and a screenshot that enlarges", async () => {
   const api = await open("action_required");
-  await go("jeu/epic%3Ales-jardins-de-brume");
+  await go("game/epic%3Athe-mist-gardens");
   await settle();
   expect(all(".sheet .go").map((b) => b.textContent!.trim())).toEqual(["Ouvrir Epic"]);
   expect(all(".sheet header")[0]!.textContent).not.toContain("Récupéré");
@@ -690,37 +690,37 @@ test("fiche : une seule action, celle de l'état, et une capture qui s'agrandit"
   expect(all("dialog")[0]!.textContent).toContain("3 sur 6");
   await press("Fermer");
   await press("Ouvrir Epic");
-  expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
-  await go("accueil");
+  expect(api.calls).toEqual(["open_offer epic:the-mist-gardens"]);
+  await go("home");
 });
 
-test("fiche : captures avant le texte, et rien de réservé quand il n'y en a pas", async () => {
+test("game page: screenshots before the text, and no space reserved when there are none", async () => {
   await open("active", { sheet: "long" });
-  await go("jeu/gog%3Amemento-quest");
+  await go("game/gog%3Amemento-quest");
   await settle();
   expect(all(".split-view")).toHaveLength(1);
   expect(all(".shots")[0]!.compareDocumentPosition(all(".story")[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(all(".story h3").map((h) => h.textContent)).toContain("CARACTÉRISTIQUES");
-  expect(all(".story li")[0]!.textContent).toMatch(/^Des énigmes/);
-  await go("accueil");
+  expect(all(".story h3").map((h) => h.textContent)).toContain("FEATURES");
+  expect(all(".story li")[0]!.textContent).toMatch(/^Architectural puzzles/);
+  await go("home");
   stop();
   await open("active", { sheet: "no_shots", trailer: null });
-  await go("jeu/gog%3Amemento-quest");
+  await go("game/gog%3Amemento-quest");
   await settle();
   expect(all(".split-view, .shots")).toHaveLength(0);
-  expect(text()).toContain("Atelier Sureau");
-  await go("accueil");
+  expect(text()).toContain("Elder Tree Studio");
+  await go("home");
 });
 
-test("filtres : absents tant que la liste est courte ou uniforme", async () => {
-  await open("active", {}, "historique");
+test("filters: absent while the list is short or uniform", async () => {
+  await open("active", {}, "history");
   expect(all(".filters")).toHaveLength(0);
-  await go("accueil");
+  await go("home");
   expect(all(".filters")).toHaveLength(0);
 });
 
-test("filtres de l'historique : boutique et genre, total ajusté, choix gardés au retour", async () => {
-  await open("active", { games: 12 }, "historique");
+test("history filters: store and genre, adjusted total, choices kept on return", async () => {
+  await open("active", { games: 12 }, "history");
   const cards = () => all(".grid li").length;
   expect(cards()).toBe(15);
   expect(all(".filters .chip").map((b) => b.textContent!.trim())).toEqual(["Epic", "GOG", "Steam", "Genres"]);
@@ -738,27 +738,27 @@ test("filtres de l'historique : boutique et genre, total ajusté, choix gardés 
   button("Genres").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   await settle();
   expect(all("#genres")).toHaveLength(0);
-  await go("comptes");
-  await go("historique");
+  await go("accounts");
+  await go("history");
   expect(text()).toContain("Avec ces filtres");
   await press("Tout afficher");
   expect(cards()).toBe(15);
   expect(document.activeElement?.closest(".filters")).toBeTruthy();
 });
 
-test("filtre sans résultat : c'est dit, avec un seul raton", async () => {
-  await open("active", { games: 12 }, "historique");
-  filters.historique.genres.push("fighting");
+test("filter with no result: it is said, with a single raccoon", async () => {
+  await open("active", { games: 12 }, "history");
+  filters.history.genres.push("fighting");
   await settle();
   expect(text()).toContain("Rien avec ces filtres");
-  expect(all("img.mascot").map((m) => m.className)).toEqual([expect.stringContaining("perdu")]);
+  expect(all("img.mascot").map((m) => m.className)).toEqual([expect.stringContaining("lost")]);
   await press("Tout afficher");
   expect(text()).not.toContain("Rien avec ces filtres");
 });
 
-test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché", async () => {
+test("Home filter: a game that needs action or failed is never hidden", async () => {
   await open("failures");
-  filters.accueil.stores.push("gog");
+  filters.home.stores.push("gog");
   await settle();
   expect(all(".failed li")).toHaveLength(5);
   stop();
@@ -769,15 +769,15 @@ test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché",
   expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["gog"]));
 });
 
-test("filtres : sans genre connu, seules les boutiques se choisissent", async () => {
+test("filters: with no known genre, only stores can be chosen", async () => {
   await open("crowded", { genres: false });
   expect(all(".filters .chip")).toHaveLength(3);
 });
 
-test("Steam dans son logiciel : pas de fausse alerte, un rappel de « Je l'ai ajouté »", async () => {
+test("Steam in its client: no false alarm, a reminder to declare the game", async () => {
   const api = await open("action_required");
   await press("Ouvrir dans Steam");
-  expect(api.calls).toEqual(["open_offer steam:turbo-taupe"]);
+  expect(api.calls).toEqual(["open_offer steam:turbo-mole"]);
   expect(all('[role="alert"]')).toHaveLength(0);
   expect(text()).toContain("C’est fait dans Steam ? Cliquez sur « Je l’ai ajouté ».");
   await press("Je l’ai ajouté");
@@ -785,32 +785,32 @@ test("Steam dans son logiciel : pas de fausse alerte, un rappel de « Je l'ai aj
   expect(text()).not.toContain("À récupérer dans Steam");
 });
 
-test("fiche : le bouton dit où le jeu s'ouvrira vraiment", async () => {
+test("game page: the button says where the game will really open", async () => {
   const label = async (scenario: string, id: string, options: Options = {}) => {
     await open(scenario, options);
-    await go(`jeu/${encodeURIComponent(id)}`);
+    await go(`game/${encodeURIComponent(id)}`);
     await settle();
     const found = all(".sheet .buttons button")[0]!.textContent!.trim();
-    await go("accueil");
+    await go("home");
     stop();
     return found;
   };
-  expect(await label("active", "epic:les-jardins-de-brume")).toBe("Ouvrir dans Epic");
-  expect(await label("active", "epic:les-jardins-de-brume", { web: true })).toBe("Ouvrir sur Epic");
-  expect(await label("active", "epic:les-jardins-de-brume", { clients: [] })).toBe("Ouvrir sur Epic");
-  // Un jeu que Razzia doit encore ajouter ou finir reste dans sa fenêtre.
+  expect(await label("active", "epic:the-mist-gardens")).toBe("Ouvrir dans Epic");
+  expect(await label("active", "epic:the-mist-gardens", { web: true })).toBe("Ouvrir sur Epic");
+  expect(await label("active", "epic:the-mist-gardens", { clients: [] })).toBe("Ouvrir sur Epic");
+  // A game that Razzia still has to add or finish stays in its own window.
   expect(await label("active", "gog:memento-quest", { clients: ["gog"] })).toBe("Ouvrir sur GOG");
-  expect(await label("action_required", "epic:les-jardins-de-brume")).toBe("Ouvrir Epic");
+  expect(await label("action_required", "epic:the-mist-gardens")).toBe("Ouvrir Epic");
 });
 
-test("DLC : option, mention, jeu de base et filtre", async () => {
+test("DLC: option, label, base game and filter", async () => {
   const api = await open("active", { dlc: true });
-  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC de Turbo Taupe"))).toHaveLength(1);
-  await go("reglages");
+  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC de Turbo Mole"))).toHaveLength(1);
+  await go("settings");
   all("#dlc")[0]!.click();
   await settle();
   expect(api.snapshot().settings.include_dlc).toBe(true);
-  // Steam désactivé : la case reste visible, grisée, et garde son choix.
+  // Steam off: the box stays visible, greyed out, and keeps its choice.
   all('input[name="mode-steam"][value="off"]')[0]!.click();
   await settle();
   expect((all("#dlc")[0] as HTMLInputElement).disabled).toBe(true);
@@ -826,7 +826,7 @@ test("DLC : option, mention, jeu de base et filtre", async () => {
   expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["steam"]));
 });
 
-test("tutoriel : l'option DLC est à l'étape Steam, décochée", async () => {
+test("tutorial: the DLC option is on the Steam step, unchecked", async () => {
   localStorage.setItem("razzia.tutoriel", "4");
   const api = await open("onboarding");
   const box = all("#dlc")[0] as HTMLInputElement;
@@ -836,31 +836,31 @@ test("tutoriel : l'option DLC est à l'étape Steam, décochée", async () => {
   expect(api.snapshot().settings).toMatchObject({ include_dlc: true, onboarding_done: false });
 });
 
-test("historique : relu quand un état identique annonce des genres", async () => {
-  const api = await open("active", {}, "historique");
+test("history: read again when an identical state announces genres", async () => {
+  const api = await open("active", {}, "history");
   const read = vi.spyOn(api, "getHistory");
   await api.saveSettings(structuredClone(api.snapshot().settings));
   expect(read).toHaveBeenCalledTimes(1);
 });
 
-test("fiche : Epic ne s'ouvre jamais sans la déclaration, quel que soit l'état du jeu", async () => {
-  for (const [scenario, id] of [["failures", "epic:cap-sur-orion"], ["active", "epic:les-jardins-de-brume"]] as const) {
+test("game page: Epic never opens without the declaration, whatever the game's state", async () => {
+  for (const [scenario, id] of [["failures", "epic:bound-for-orion"], ["active", "epic:the-mist-gardens"]] as const) {
     localStorage.clear();
     const api = await open(scenario, { web: true, account: { epic: "disconnected" } });
-    await go(`jeu/${encodeURIComponent(id)}`);
+    await go(`game/${encodeURIComponent(id)}`);
     await settle();
     all(".sheet .buttons button")[0]!.click();
     await settle();
     expect(api.calls).toEqual([]);
-    expect(location.hash).toBe("#/comptes");
+    expect(location.hash).toBe("#/accounts");
     dispatchEvent(new Event("hashchange"));
     await settle();
-    await go("accueil");
+    await go("home");
     stop();
   }
 });
 
-test("« Tout est à jour » nomme la boutique automatique qui n'est pas connectée", async () => {
+test("“Everything is up to date” names the automatic store that is not connected", async () => {
   await open("active", { account: { epic: "disconnected" } });
   expect(all(".side .status")[0]!.textContent).toContain("Epic n’est pas connecté");
   stop();
@@ -868,40 +868,40 @@ test("« Tout est à jour » nomme la boutique automatique qui n'est pas connect
   expect(all(".side .status")[0]!.textContent).not.toContain("Epic n’est pas connecté");
 });
 
-test("fiche : « Réessayer » garde le clavier dans la fiche, historique en erreur compris", async () => {
+test("game page: retrying keeps the focus on the page, even when the history failed", async () => {
   const api = await open("active", { sheet: "internal" });
-  await go("jeu/gog%3Amemento-quest");
+  await go("game/gog%3Amemento-quest");
   await settle();
-  api.getDetails = async (id) => ({ id, title: "", description: "Voilà.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [], trailer: null });
+  api.getDetails = async (id) => ({ id, title: "", description: "There.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [], trailer: null });
   await press("Réessayer");
   await vi.waitFor(() => expect(document.activeElement?.closest(".sheet")).toBeTruthy());
-  await go("accueil");
+  await go("home");
   stop();
   await open("active", { history: "storage" });
-  await go("jeu/epic%3Arien");
+  await go("game/epic%3Anothing");
   expect(text()).toContain("Les données de Razzia sont illisibles");
   expect(all(".sheet button").map((b) => b.textContent!.trim())).toContain("Réessayer");
-  await go("accueil");
+  await go("home");
 });
 
-test("« Je l'ai ajouté » entre dans l'historique, et s'annule tant que l'offre est là", async () => {
+test("“I added it” enters the history, and can be undone while the offer is there", async () => {
   const api = await open("action_required");
   await press("Je l’ai ajouté");
   await settle();
-  expect(api.snapshot().current.find((o) => o.id === "steam:turbo-taupe")).toMatchObject({ state: "already_owned", declared: true });
-  await go("historique");
-  expect(all(".grid li").map((li) => li.dataset.game)).toContain("steam:turbo-taupe");
-  await go("accueil");
+  expect(api.snapshot().current.find((o) => o.id === "steam:turbo-mole")).toMatchObject({ state: "already_owned", declared: true });
+  await go("history");
+  expect(all(".grid li").map((li) => li.dataset.game)).toContain("steam:turbo-mole");
+  await go("home");
   await press("Annuler");
   await settle();
-  expect(api.calls.at(-1)).toBe("unmark_owned steam:turbo-taupe");
+  expect(api.calls.at(-1)).toBe("unmark_owned steam:turbo-mole");
   expect(text()).toContain("Je l’ai ajouté");
-  await go("historique");
-  expect(all(".grid li").map((li) => li.dataset.game)).not.toContain("steam:turbo-taupe");
+  await go("history");
+  expect(all(".grid li").map((li) => li.dataset.game)).not.toContain("steam:turbo-mole");
 });
 
-test("mentions : une par boutique, hors d'« À propos »", async () => {
-  await open("active", {}, "reglages");
+test("notices: one per store, outside “About”", async () => {
+  await open("active", {}, "settings");
   const rights = all("footer p").map((p) => p.textContent!);
   expect(rights).toHaveLength(4);
   for (const [i, owner] of ["Epic Games, Inc.", "GOG sp. z o.o.", "Valve Corporation"].entries()) expect(rights[i]).toContain(owner);
@@ -910,8 +910,8 @@ test("mentions : une par boutique, hors d'« À propos »", async () => {
   expect(text()).not.toMatch(/humble/i);
 });
 
-test("À propos : le projet et le signalement s'ouvrent par une adresse que l'interface ne connaît pas", async () => {
-  const api = await open("active", {}, "reglages");
+test("About: the project and the bug report open through an address the interface does not know", async () => {
+  const api = await open("active", {}, "settings");
   await press("Projet sur GitHub");
   await press("Signaler un bug");
   expect(api.calls).toEqual(["open_link project", "open_link bug"]);
@@ -919,9 +919,9 @@ test("À propos : le projet et le signalement s'ouvrent par une adresse que l'in
   expect(all('[href*="github"]')).toHaveLength(0);
 });
 
-test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue", async () => {
-  const words = "environ 3 Mo de mémoire et presque pas de processeur";
-  await open("active", {}, "reglages");
+test("start with Windows: the memory is given in the language's unit", async () => {
+  const words = "moins de 10 Mo de mémoire et presque pas de processeur";
+  await open("active", {}, "settings");
   expect(text()).toContain(words);
   stop();
   localStorage.setItem("razzia.tutoriel", "5");
@@ -930,12 +930,12 @@ test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue"
   stop();
   await setLanguage("ru");
   localStorage.clear();
-  await open("active", { language: "ru" }, "reglages");
-  expect(text()).toMatch(/3 МБ/);
+  await open("active", { language: "ru" }, "settings");
+  expect(text()).toMatch(/менее 10 МБ/);
 });
 
-test("À propos : la version du programme, ou rien si elle est inconnue", async () => {
-  const api = await open("active", {}, "reglages");
+test("About: the program's version, or nothing if unknown", async () => {
+  const api = await open("active", {}, "settings");
   expect(all(".version")[0]!.textContent).toBe("Razzia 1.0.0");
   stop();
   api.getVersion = async () => { throw "internal"; };
@@ -947,16 +947,16 @@ test("À propos : la version du programme, ou rien si elle est inconnue", async 
 
 const notice = () => all(".side .update")[0]!;
 
-test("mise à jour : visible depuis chaque écran, refus expliqué", async () => {
+test("update: visible from every screen, refusal explained", async () => {
   const api = await open("update");
-  for (const name of [...ROUTES.map((r) => r.name), "jeu/gog:memento-quest"]) {
+  for (const name of [...ROUTES.map((r) => r.name), "game/gog:memento-quest"]) {
     await go(name);
     expect(notice().textContent).toContain("Razzia 1.1.0 est disponible");
   }
   notice().querySelector("button")!.click();
   await settle();
   expect(api.calls).toEqual(["install_update"]);
-  // Sur une fiche ouverte aussi.
+  // On an open game page too.
   expect(all(".problem")[0]!.textContent).toContain("La mise à jour a été refusée");
   expect(notice().querySelector("button")!.getAttribute("aria-disabled")).toBe("false");
   stop();
@@ -966,7 +966,7 @@ test("mise à jour : visible depuis chaque écran, refus expliqué", async () =>
   expect(text()).toContain("Un ajout n’est pas encore confirmé");
 });
 
-test("mise à jour : elle attend la fin d'un ajout, et n'est pas lancée deux fois", async () => {
+test("update: it waits for an addition to finish, and does not start twice", async () => {
   for (const options of [{ account: { epic: "busy" } }, { update: { stage: "searching" } }] as Options[]) {
     const api = await open("update", options);
     expect(notice().textContent).toContain("Possible dès la fin de l’opération en cours");
@@ -992,8 +992,8 @@ test("mise à jour : elle attend la fin d'un ajout, et n'est pas lancée deux fo
   expect(notice().textContent).toContain("Installation, Razzia va redémarrer");
 });
 
-test("À propos : rechercher une mise à jour, ou couper la recherche", async () => {
-  const api = await open("active", { latest: true }, "reglages");
+test("About: search for an update, or turn the search off", async () => {
+  const api = await open("active", { latest: true }, "settings");
   expect(notice().textContent!.trim()).toBe("");
   await press("Rechercher une mise à jour");
   expect(text()).toContain("Razzia est à jour");
@@ -1001,30 +1001,30 @@ test("À propos : rechercher une mise à jour, ou couper la recherche", async ()
   await settle();
   expect(api.snapshot().settings.search_updates).toBe(false);
   stop();
-  await open("active", {}, "reglages");
+  await open("active", {}, "settings");
   await press("Rechercher une mise à jour");
   expect(notice().textContent).toContain("Razzia 1.1.0 est disponible");
   expect(all("main .update button")).toHaveLength(1);
 });
 
-test("mise à jour impossible : tout est masqué, sauf la version", async () => {
-  await open("active", { update: null }, "reglages");
+test("update not possible: everything is hidden except the version", async () => {
+  await open("active", { update: null }, "settings");
   expect(all(".update, .updates")).toHaveLength(0);
   expect(text()).not.toContain("mise à jour");
   expect(text()).toContain("Razzia 1.0.0");
 });
 
-test("un DLC n'est jamais appelé « jeu »", async () => {
+test("a DLC is never called a game", async () => {
   await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } });
   const title = () => all(".lead-title")[0]!.textContent!.replace(/\s/g, " ");
   expect(title()).toBe("À vous d’ajouter : 1 DLC");
   stop();
-  await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } }, "historique");
+  await open("active", { dlc: true, waiting: "steam", mode: { steam: "notify" } }, "history");
   expect(all("main header p")[0]!.textContent).toMatch(/^\d+ jeux( et \d+ DLC)?$|^\d+ jeux récupérés$/);
 });
 
-test("base illisible : une mise à jour reste possible, sur toutes les adresses", async () => {
-  for (const route of ["accueil", "reglages"]) {
+test("unreadable database: an update stays possible, on every address", async () => {
+  for (const route of ["home", "settings"]) {
     const api = await open("update", { load: "storage", delay: 20 }, route);
     await new Promise((done) => setTimeout(done, 40));
     expect(text()).toContain("Les données de Razzia sont illisibles");
@@ -1039,7 +1039,7 @@ test("base illisible : une mise à jour reste possible, sur toutes les adresses"
   }
 });
 
-test("base illisible : à jour, sans mise à jour possible, ou hors ligne", async () => {
+test("unreadable database: up to date, no update possible, or offline", async () => {
   for (const options of [{ latest: true }, { update: null }] as Options[]) {
     await open("update", { load: "storage", ...options });
     expect(all("button").map((b) => b.textContent!.trim()).filter((label) => /jour|Réessayer/.test(label))).toEqual(["Réessayer"]);
@@ -1053,7 +1053,7 @@ test("base illisible : à jour, sans mise à jour possible, ou hors ligne", asyn
   expect(text()).toContain("Razzia 1.1.0 est disponible");
 });
 
-test("base illisible : une recherche déjà en cours est attendue", async () => {
+test("unreadable database: a search already running is waited for", async () => {
   const api = fakeApi("update", { load: "storage" });
   let turn = 0;
   api.searchUpdate = async () => {
@@ -1071,30 +1071,30 @@ test("base illisible : une recherche déjà en cours est attendue", async () => 
   vi.useRealTimers();
 });
 
-const STEAM = "jeu/steam:turbo-taupe";
-const GOG = "jeu/gog:memento-quest";
+const STEAM = "game/steam:turbo-mole";
+const GOG = "game/gog:memento-quest";
 const film = () => all(".film .film, li.film > div")[0]!;
 
-test("bande-annonce : à la première place, et rien n'est chargé avant le clic", async () => {
+test("trailer: in first place, and nothing loads before the click", async () => {
   await open("active", {}, STEAM);
   expect(all(".shots li")[0]!.classList.contains("film")).toBe(true);
   expect(all("video, iframe")).toHaveLength(0);
   expect(text()).not.toContain("Vidéo YouTube");
   await press("Lire la bande-annonce");
   const video = document.querySelector("video")!;
-  expect(video.getAttribute("src")).toBe("/fictif/bande-annonce.m3u8");
+  expect(video.getAttribute("src")).toBe("/fake/trailer.m3u8");
   expect(video.controls).toBe(true);
   expect(video.getAttribute("preload")).toBe("none");
-  // Choisir une capture arrête la vidéo.
+  // Choosing a screenshot stops the video.
   all(".shots li:nth-child(2) button")[0]!.click();
   await settle();
   expect(all("video")).toHaveLength(0);
   stop();
-  await open("active", {}, "jeu/epic:les-jardins-de-brume");
+  await open("active", {}, "game/epic:the-mist-gardens");
   expect(all(".film")).toHaveLength(0);
 });
 
-test("bande-annonce : vidéo impossible à lire, puis nouvel essai", async () => {
+test("trailer: unplayable video, then a retry", async () => {
   await open("active", {}, STEAM);
   await press("Lire la bande-annonce");
   document.querySelector("video")!.dispatchEvent(new Event("error"));
@@ -1104,11 +1104,11 @@ test("bande-annonce : vidéo impossible à lire, puis nouvel essai", async () =>
   expect(document.activeElement?.textContent).toContain("Lire la bande-annonce");
   await press("Lire la bande-annonce");
   expect(film().textContent).not.toContain("ne peut pas");
-  await go("accueil");
+  await go("home");
   expect(all("video")).toHaveLength(0);
 });
 
-test("bande-annonce YouTube : domaine sans cookie, page enfermée, fin et erreur entendues", async () => {
+test("YouTube trailer: cookieless domain, sandboxed page, end and error heard", async () => {
   await open("active", {}, GOG);
   expect(film().textContent).toContain("Vidéo YouTube");
   expect(document.body.innerHTML).not.toMatch(/youtube\.com|youtube-nocookie|ytimg/);
@@ -1120,9 +1120,9 @@ test("bande-annonce YouTube : domaine sans cookie, page enfermée, fin et erreur
   for (const [message, words] of [[{ event: "onStateChange", info: 0 }, ""], [{ event: "onError", info: 153 }, "La vidéo ne peut pas être lue ici."]] as const) {
     await press("Lire la bande-annonce");
     const frame = document.querySelector("iframe")!;
-    expect(frame.getAttribute("src")).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/fictif-0000\?/);
+    expect(frame.getAttribute("src")).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/fake-000000\?/);
     expect(frame.getAttribute("sandbox")).not.toMatch(/popups|top-navigation|forms/);
-    await say(message, "https://exemple.com");
+    await say(message, "https://example.com");
     expect(all("iframe")).toHaveLength(1);
     await say(message);
     expect(all("iframe")).toHaveLength(0);
@@ -1130,7 +1130,7 @@ test("bande-annonce YouTube : domaine sans cookie, page enfermée, fin et erreur
   }
 });
 
-test("bande-annonce : un identifiant douteux n'est jamais ouvert", async () => {
+test("trailer: a suspicious id is never opened", async () => {
   for (const video_id of ["../../evil", "abc", "abcdefghijk?x"]) {
     await open("active", { trailer: { kind: "youtube", video_id } }, GOG);
     expect(all(".film")).toHaveLength(0);
@@ -1143,7 +1143,7 @@ const lead = () => all(".lead-title")[0]!.textContent!.replace(/\s/g, " ");
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const cards = () => all(".home [data-game]").map((card) => card.dataset.game);
 
-test("masquer : la carte part, le titre suit, le clavier passe à la suivante, puis on annule", async () => {
+test("hide: the card leaves, the title follows, the focus moves to the next one, then it is undone", async () => {
   const api = await open("action_required");
   const [first, second, third] = cards();
   await press(HIDE);
@@ -1153,8 +1153,8 @@ test("masquer : la carte part, le titre suit, le clavier passe à la suivante, p
   expect(cards()[0]).toBe(second);
   expect(lead()).toContain("6 jeux");
   expect(document.activeElement?.closest("[data-game]")?.getAttribute("data-game")).toBe(second);
-  expect(all(".hidden-note [role=status]")[0]!.textContent).toMatch(/^Masqué.: Les Jardins de Brume$/);
-  // Dans la liste aussi : la ligne suivante.
+  expect(all(".hidden-note [role=status]")[0]!.textContent).toMatch(/^Masqué.: The Mist Gardens$/);
+  // In the list too: the next row.
   const row = all(`[data-game="${third}"] button`).find((b) => b.textContent!.includes(HIDE))!;
   const after = cards()[cards().indexOf(third) + 1];
   row.focus();
@@ -1169,7 +1169,7 @@ test("masquer : la carte part, le titre suit, le clavier passe à la suivante, p
   expect(all(".hidden-note button")).toHaveLength(0);
 });
 
-test("masquer un échec, le dernier compris, et annuler au clavier", async () => {
+test("hide a failure, including the last one, and undo with the keyboard", async () => {
   await open("failures");
   const before = cards();
   while (all(".failed button").some((b) => b.textContent!.includes(HIDE))) {
@@ -1185,18 +1185,18 @@ test("masquer un échec, le dernier compris, et annuler au clavier", async () =>
   expect(before).toEqual(expect.arrayContaining(cards()));
 });
 
-test("masquer depuis la fiche la referme, et le clavier continue dans la liste", async () => {
+test("hiding from the game page closes it, and the focus continues in the list", async () => {
   await open("action_required");
   const [first, second] = cards();
-  await go(`jeu/${encodeURIComponent(first!)}`);
+  await go(`game/${encodeURIComponent(first!)}`);
   all(".sheet button").find((b) => b.textContent!.includes(HIDE))!.click();
   await wait(700);
-  expect(location.hash).toBe("#/accueil");
+  expect(location.hash).toBe("#/home");
   expect(cards()[0]).toBe(second);
   expect(document.activeElement?.closest("[data-game]")?.getAttribute("data-game")).toBe(second);
 });
 
-test("masquer : refusé, rien ne part ; un jeu qui attend une connexion ne se masque pas", async () => {
+test("hide: when refused, nothing leaves; a game waiting for a login cannot be hidden", async () => {
   await open("action_required", { fail: "busy" });
   const before = cards();
   await press(HIDE);
@@ -1204,7 +1204,7 @@ test("masquer : refusé, rien ne part ; un jeu qui attend une connexion ne se ma
   expect(text()).toContain("Une opération est déjà en cours");
   expect(all(".hidden-note button")).toHaveLength(0);
   stop();
-  // Un abonnement à retirer non plus : le jeu est déjà là.
+  // Nor can a subscription to remove: the game is already there.
   await open("action_required");
   const reminder = all(".home [data-game]").find((card) => card.textContent!.includes("vous a abonné"))!;
   expect(reminder.textContent).not.toContain(HIDE);
@@ -1214,7 +1214,7 @@ test("masquer : refusé, rien ne part ; un jeu qui attend une connexion ne se ma
   expect(all("button").some((b) => b.textContent!.includes(HIDE))).toBe(false);
 });
 
-test("« Masqué » part après dix secondes, sauf sous la souris", async () => {
+test("the “hidden” note leaves after ten seconds, except under the mouse", async () => {
   await open("action_required");
   await press(HIDE);
   await wait(40);
@@ -1231,12 +1231,12 @@ test("« Masqué » part après dix secondes, sauf sous la souris", async () => 
   vi.useRealTimers();
 });
 
-test("mise à jour injoignable : GitHub est nommé, pas le réseau ; ailleurs, rien ne change", async () => {
-  await open("active", { fail: "offline" }, "reglages");
+test("update unreachable: GitHub is named, not the network; elsewhere nothing changes", async () => {
+  await open("active", { fail: "offline" }, "settings");
   await press("Rechercher une mise à jour");
   expect(text()).toContain("Razzia n’a pas pu joindre GitHub. Réessayez plus tard.");
   expect(text()).not.toContain("Pas de connexion à internet");
-  // Hors de la page qui défile : il ne couvre aucun réglage.
+  // Outside the scrolling page: it covers no setting.
   expect(all(".problem")[0]!.closest(".page")).toBeNull();
   await press("Signaler un bug");
   expect(text()).toContain("Pas de connexion à internet");
@@ -1248,7 +1248,7 @@ test("mise à jour injoignable : GitHub est nommé, pas le réseau ; ailleurs, r
   expect(all(".problem")[0]!.textContent).toContain("joindre GitHub");
 });
 
-test("fréquence des contrôles : chaque démarrage compte aussi", async () => {
-  await open("active", {}, "reglages");
+test("check interval: each startup counts too", async () => {
+  await open("active", {}, "settings");
   expect(document.getElementById(all("#interval")[0]!.getAttribute("aria-describedby")!)!.textContent).toBe("Et à chaque démarrage de Razzia.");
 });

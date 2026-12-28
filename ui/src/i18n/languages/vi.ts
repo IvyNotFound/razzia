@@ -7,10 +7,10 @@ export default language({
   "window.close": "Đóng",
 
   "nav.label": "Màn hình",
-  "nav.accueil": "Trang chủ",
-  "nav.historique": "Lịch sử",
-  "nav.comptes": "Tài khoản",
-  "nav.reglages": "Cài đặt",
+  "nav.home": "Trang chủ",
+  "nav.history": "Lịch sử",
+  "nav.accounts": "Tài khoản",
+  "nav.settings": "Cài đặt",
   opening: "Đang mở Razzia",
 
   sentence: "{text}.",
@@ -295,7 +295,7 @@ export default language({
   "settings.interval.hours": { other: "{n} giờ một lần" },
   "settings.interval.day": "Mỗi ngày một lần",
   "settings.autostart": "Khởi động cùng Windows",
-  "settings.autostart.note": "Khi đóng cửa sổ, Razzia dùng khoảng {memory} bộ nhớ và gần như không dùng bộ xử lý.",
+  "settings.autostart.note": "Khi đóng cửa sổ, Razzia dùng chưa đến {memory} bộ nhớ và gần như không dùng bộ xử lý.",
   "settings.notifications": "Thông báo",
   "settings.notify_acquired": "Khi có nội dung được thêm",
   "settings.notify_action": "Khi cần bạn xử lý",

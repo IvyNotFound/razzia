@@ -15,7 +15,7 @@ import Opening from "./screens/Opening.vue";
 import Settings from "./screens/Settings.vue";
 import { app, loadHistory, snapshot } from "./store";
 
-// Le premier écran attend sa langue ; un changement garde l'ancienne jusqu'à l'arrivée de la nouvelle.
+// The first screen waits for its language; on a change, the old one stays until the new one arrives.
 const spoken = ref(false);
 watch(
   () => snapshot.value?.settings.language,
@@ -28,7 +28,7 @@ watch(
 );
 
 const page = ref<HTMLElement>();
-/** Au début de l'écran : sous le volet quand la fenêtre est trop étroite pour les mettre côte à côte. */
+/** To the start of the screen: under the side panel when the window is too narrow to put them side by side. */
 function toTop(screen: HTMLElement | undefined): void {
   if (page.value && screen) page.value.scrollTo(0, page.value.scrollTop + screen.getBoundingClientRect().top - page.value.getBoundingClientRect().top);
 }
@@ -36,13 +36,13 @@ const main = ref<HTMLElement>();
 watch(route, async (name) => {
   app.problem = null;
   app.tour = false;
-  if (name === "historique") void loadHistory();
+  if (name === "history") void loadHistory();
   await nextTick();
   toTop(main.value);
   main.value?.focus({ preventScroll: true });
 });
 
-// La fiche s'ouvre par-dessus l'écran, qui garde sa place et sa position de défilement.
+// A game page opens on top of the screen, which keeps its place and scroll position.
 const sheet = ref<HTMLElement>();
 let kept = 0;
 let origin = route.value;
@@ -75,9 +75,9 @@ watch(game, async (id, before) => {
         <Game :id="game" :key="game" :snapshot="snapshot" />
       </main>
       <main v-show="!game" ref="main" class="stage" tabindex="-1">
-        <Home v-if="route === 'accueil'" :snapshot="snapshot" />
-        <History v-else-if="route === 'historique'" />
-        <Accounts v-else-if="route === 'comptes'" :snapshot="snapshot" />
+        <Home v-if="route === 'home'" :snapshot="snapshot" />
+        <History v-else-if="route === 'history'" />
+        <Accounts v-else-if="route === 'accounts'" :snapshot="snapshot" />
         <Settings v-else :snapshot="snapshot" />
       </main>
       <HiddenNote />

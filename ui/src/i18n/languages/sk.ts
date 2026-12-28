@@ -7,10 +7,10 @@ export default language({
   "window.close": "Zavrieť",
 
   "nav.label": "Obrazovky",
-  "nav.accueil": "Domov",
-  "nav.historique": "História",
-  "nav.comptes": "Účty",
-  "nav.reglages": "Nastavenia",
+  "nav.home": "Domov",
+  "nav.history": "História",
+  "nav.accounts": "Účty",
+  "nav.settings": "Nastavenia",
   opening: "Razzia sa spúšťa",
 
   sentence: "{text}.",
@@ -306,7 +306,7 @@ export default language({
   "settings.interval.hours": { one: "Každú hodinu", few: "Každé {n} hodiny", other: "Každých {n} hodín" },
   "settings.interval.day": "Raz denne",
   "settings.autostart": "Spúšťať s Windows",
-  "settings.autostart.note": "So zatvoreným oknom Razzia využíva približne {memory} pamäte a takmer žiadny výkon procesora.",
+  "settings.autostart.note": "So zatvoreným oknom Razzia využíva menej ako {memory} pamäte a takmer žiadny výkon procesora.",
   "settings.notifications": "Upozornenia",
   "settings.notify_acquired": "Keď sa niečo pridá",
   "settings.notify_action": "Keď je potrebná vaša akcia",

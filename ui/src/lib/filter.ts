@@ -2,12 +2,12 @@ import { reactive, ref } from "vue";
 import type { Genre, OfferKind, StoreId } from "../contract/contract";
 import { STORE_IDS } from "./text";
 
-/** Dans l'ordre du menu. Un code ajouté au contrat et oublié ici ne compile pas. */
+/** In menu order. A code added to the contract and forgotten here does not compile. */
 const ORDER: Record<Genre, number> = {
   action: 0, adventure: 1, rpg: 2, strategy: 3, simulation: 4, puzzle: 5, platformer: 6, shooter: 7,
   racing: 8, sports: 9, fighting: 10, horror: 11, narrative: 12, casual: 13, other: 14,
 };
-/** `none` : aucun genre connu. */
+/** `none`: no known genre. */
 export type GenreChoice = Genre | "none";
 const GENRES: GenreChoice[] = [...(Object.keys(ORDER) as Genre[]).sort((a, b) => ORDER[a] - ORDER[b]), "none"];
 
@@ -15,12 +15,12 @@ type Game = { store: StoreId; kind: OfferKind; genre_codes: Genre[] };
 const has = (game: Game, genre: GenreChoice): boolean => (genre === "none" ? game.genre_codes.length === 0 : game.genre_codes.includes(genre));
 
 export type Filter = { stores: StoreId[]; genres: GenreChoice[]; dlc: boolean };
-/** Gardés d'un écran à l'autre et au retour d'une fiche, jamais enregistrés : la fermeture les oublie. */
-export const filters = reactive({ accueil: { stores: [], genres: [], dlc: false } as Filter, historique: { stores: [], genres: [], dlc: false } as Filter });
-/** Un filtre ne laisse aucun jeu : l'écran montre déjà le raton, le volet s'en passe. */
+/** Kept from one screen to another and when leaving a game page, never saved: closing the window forgets them. */
+export const filters = reactive({ home: { stores: [], genres: [], dlc: false } as Filter, history: { stores: [], genres: [], dlc: false } as Filter });
+/** A filter leaves no game: the screen already shows the raccoon, so the side panel does without it. */
 export const emptied = ref(false);
 
-/** En dessous, tout se voit d'un coup d'œil. */
+/** Below this, everything is visible at a glance. */
 const ENOUGH = 6;
 
 export const isActive = ({ stores, genres, dlc }: Filter): boolean => dlc || stores.length + genres.length > 0;
@@ -36,11 +36,11 @@ export function toggle<T>(list: T[], value: T): void {
 }
 
 const matches = (game: Game, { stores, dlc }: Filter): boolean => (stores.length === 0 || stores.includes(game.store)) && (!dlc || game.kind === "dlc");
-/** Une des boutiques choisies, un des genres choisis, et les DLC seuls si c'est demandé. */
+/** One of the chosen stores, one of the chosen genres, and only DLC if asked. */
 export const keep = <T extends Game>(games: T[], filter: Filter): T[] =>
   games.filter((game) => matches(game, filter) && (filter.genres.length === 0 || filter.genres.some((genre) => has(game, genre))));
 
-/** Ce que la liste permet de choisir. `null` : trop peu pour que filtrer serve. */
+/** What the list lets the user choose. `null`: too few games for filtering to help. */
 export function choices(games: Game[], filter: Filter): { stores: StoreId[]; genres: { genre: GenreChoice; count: number }[]; dlc: boolean } | null {
   const stores = STORE_IDS.filter((store) => games.some((game) => game.store === store));
   const here = games.filter((game) => matches(game, filter));

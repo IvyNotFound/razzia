@@ -7,10 +7,10 @@ export default language({
   "window.close": "Закрыть",
 
   "nav.label": "Экраны",
-  "nav.accueil": "Главная",
-  "nav.historique": "История",
-  "nav.comptes": "Аккаунты",
-  "nav.reglages": "Настройки",
+  "nav.home": "Главная",
+  "nav.history": "История",
+  "nav.accounts": "Аккаунты",
+  "nav.settings": "Настройки",
   opening: "Запуск Razzia",
 
   sentence: "{text}.",
@@ -329,7 +329,7 @@ export default language({
   "settings.interval.hours": { one: "Раз в {n} час", few: "Раз в {n} часа", many: "Раз в {n} часов", other: "Раз в {n} часа" },
   "settings.interval.day": "Раз в день",
   "settings.autostart": "Запускать вместе с Windows",
-  "settings.autostart.note": "При закрытом окне Razzia занимает около {memory} памяти и почти не нагружает процессор.",
+  "settings.autostart.note": "При закрытом окне Razzia занимает менее {memory} памяти и почти не нагружает процессор.",
   "settings.notifications": "Уведомления",
   "settings.notify_acquired": "Когда что-то добавлено",
   "settings.notify_action": "Когда нужно ваше действие",

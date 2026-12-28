@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import head from "../assets/tete.webp";
+import head from "../assets/head.webp";
 import { t } from "../i18n";
 import { clock } from "../lib/time";
 
 const evening = new Date(2026, 0, 1, 18).toISOString();
 </script>
 
-<!-- Schéma de la barre des tâches : la flèche ouvre les icônes cachées, razzia est dedans. -->
+<!-- Sketch of the taskbar: the arrow opens the hidden icons, and Razzia is among them. -->
 <template>
   <svg viewBox="0 0 400 260" role="img" :aria-label="t('tour.tray.picture')">
     <rect class="screen" x="1" y="1" width="398" height="258" rx="18" />

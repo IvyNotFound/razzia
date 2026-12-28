@@ -20,16 +20,16 @@ import { app, details, history, loadDetails, loadHistory } from "../store";
 
 const props = defineProps<{ id: string; snapshot: AppSnapshot }>();
 
-// Ce que razzia sait déjà s'affiche tout de suite.
+// What Razzia already knows shows at once.
 const upcoming = computed(() => props.snapshot.upcoming.find((o) => o.id === props.id));
-// Masquée d'ici, l'offre garde sa fiche le temps qu'elle se ferme.
+// Hidden from here, the offer keeps its page until it closes.
 let seen: OfferView | undefined;
 const offer = computed(() => {
   const found = upcoming.value ?? props.snapshot.current.find((o) => o.id === props.id);
   return found ? (seen = found) : app.hidden?.id === props.id ? seen : undefined;
 });
 const item = computed(() => history.value?.items.find((i) => i.id === props.id));
-/** Dans l'historique, et plus rien à finir pour lui. */
+/** In the history, with nothing left to finish for it. */
 const acquired = computed(() => {
   const o = offer.value;
   return !o || ["acquired", "already_owned"].includes(o.state) || o.action === "marketing_opt_out" ? item.value : undefined;
@@ -50,7 +50,7 @@ const inClient = computed(
   () => known.value !== undefined && opensInClient({ store: known.value.store, kind: known.value.kind, offer: offer.value, upcoming: upcoming.value !== undefined }, props.snapshot),
 );
 
-/** L'état du jeu en une ligne. */
+/** The game's state in one line. */
 const status = computed(() => {
   if (acquired.value) return { icon: "check" as const, text: `${t("status.acquired")} · ${fullDate(acquired.value.acquired_at)}` };
   if (!offer.value || upcoming.value || task.value || failure.value) return null;
@@ -69,7 +69,7 @@ const price = computed(() => {
   return acquired.value ? t("note.saved", { amount: money(paid) }) : t("game.price", { amount: money(paid) });
 });
 
-// Le reste vient de la boutique.
+// The rest comes from the store.
 watch(
   () => [props.id, details.has(props.id), known.value !== undefined] as const,
   ([id, here, exists]) => {
@@ -106,7 +106,7 @@ const facts = computed(() => {
 
 const broken = ref(new Set<string>());
 const shots = computed(() => (sheet.value?.screenshots ?? []).filter((url) => !broken.value.has(url)));
-/** Un identifiant YouTube devient une adresse : sa forme est revérifiée ici. */
+/** A YouTube id becomes an address: its format is checked again here. */
 const trailer = computed(() => {
   const found = sheet.value?.trailer;
   return found && (found.kind === "stream" || /^[\w-]{11}$/.test(found.video_id)) ? found : null;
@@ -114,7 +114,7 @@ const trailer = computed(() => {
 const player = ref<InstanceType<typeof TrailerPlayer>>();
 const backdrop = computed(() => shots.value[0] ?? null);
 const ready = ref<string | null>(null);
-// La colonne de droite suit la lecture, sauf si elle dépasse la fenêtre : on n'en verrait jamais le bas.
+// The right column follows the reading, unless it is taller than the window: its bottom would never be visible.
 const side = ref<HTMLElement>();
 const fits = ref(false);
 const measure = (): void => void (fits.value = (side.value?.offsetHeight ?? Infinity) < innerHeight - 90);
@@ -132,7 +132,7 @@ onUnmounted(() => {
   watcher?.disconnect();
 });
 
-// Capture agrandie
+// Enlarged screenshot
 const viewer = ref<HTMLDialogElement>();
 const at = ref<number | null>(null);
 async function enlarge(index: number): Promise<void> {
@@ -151,7 +151,7 @@ function turnByKey(event: KeyboardEvent): void {
 }
 
 function leave(event: KeyboardEvent): void {
-  // Échap ferme d'abord la capture agrandie.
+  // Escape first closes the enlarged screenshot.
   if (event.key === "Escape" && !document.fullscreenElement && !event.defaultPrevented && at.value === null) closeGame();
 }
 onMounted(() => addEventListener("keydown", leave));
@@ -197,7 +197,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
       </div>
     </header>
 
-    <!-- Mêmes places que le contenu attendu : son arrivée ne déplace rien de visible. -->
+    <!-- Same positions as the expected content: its arrival moves nothing visible. -->
     <div v-if="!sheet && !error" class="body split-view" aria-busy="true">
       <p class="sr" role="status">{{ t("game.loading") }}</p>
       <div class="side-view ghosts" aria-hidden="true">
@@ -256,13 +256,13 @@ onUnmounted(() => removeEventListener("keydown", leave));
 </template>
 
 <style scoped>
-/* Grande image en fond, fondue dans la page. Elle a sa place dès le départ. */
+/* Large background image, blended into the page. Its space is there from the start. */
 .sky { position: absolute; inset: 0 0 auto; z-index: -1; height: clamp(22rem, 62vh, 46rem); overflow: hidden; mask-image: linear-gradient(#000 25%, transparent); }
 .sky img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .blur { opacity: 0.3; scale: 1.2; filter: blur(36px); }
-/* Doux : ni pixels d'une petite image, ni texte d'une capture derrière le titre. */
+/* Soft: neither the pixels of a small image nor the text of a screenshot show behind the title. */
 .view { scale: 1.05; filter: blur(9px); opacity: 0; transition: opacity 0.35s; }
-.view.ready { opacity: 0.3; } /* une image blanche laisse encore 4,5 de contraste au texte */
+.view.ready { opacity: 0.3; } /* a white image still leaves the text a contrast of 4.5 */
 .blur { transition: opacity 0.35s; }
 .sky:has(.ready) .blur { opacity: 0; }
 .retry { margin-top: 1.2rem; }
@@ -272,10 +272,10 @@ onUnmounted(() => removeEventListener("keydown", leave));
 .next .icon:dir(rtl) { scale: none; }
 
 header { display: grid; grid-template-columns: clamp(9.5rem, min(17vw, 34vh), 21rem) minmax(0, 1fr); gap: clamp(1.5rem, 2.6vw, 3.4rem); align-items: end; }
-.jacket { view-transition-name: jaquette; box-shadow: 0 1rem 2.6rem rgb(0 0 0 / 0.5); }
+.jacket { view-transition-name: cover; box-shadow: 0 1rem 2.6rem rgb(0 0 0 / 0.5); }
 header h1 { overflow-wrap: anywhere; }
 .line, .dlc { margin-top: 0.6rem; }
-.dlc { color: var(--text); } /* sur une image */
+.dlc { color: var(--text); } /* on an image */
 .dlc + .line { margin-top: 0.3rem; }
 .mark { display: flex; align-items: baseline; gap: 0.45rem; margin-top: 0.3rem; }
 .mark .icon { position: relative; top: 0.17em; }
@@ -286,22 +286,22 @@ strong { font-weight: 600; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.2rem; }
 .buttons .quiet { background: var(--lift-2); }
 
-/* Petite fenêtre : informations, captures, puis le texte. Grande : le texte à gauche, le reste à droite. */
+/* Small window: facts, screenshots, then the text. Large: the text on the left, the rest on the right. */
 .body { display: grid; gap: 1.8rem; }
-.text, .lines { max-width: 61ch; } /* 65 à 75 signes par ligne */
+.text, .lines { max-width: 61ch; } /* 65 to 75 characters per line */
 .foreign { margin-top: 0.9rem; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.9rem 1.6rem; }
 dd { overflow-wrap: anywhere; }
 .side-view { display: grid; gap: 1.4rem; align-content: start; }
 
-/* La place de chaque image est réservée avant son arrivée. */
+/* Each image's space is reserved before it arrives. */
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
 .shots li > button, .shots i { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); }
 .shots li > button { cursor: zoom-in; }
-.shots li > button img { display: block; width: 100%; height: 100%; object-fit: contain; transition: scale 0.2s; } /* entière, même si elle n'est pas en 16:9 */
+.shots li > button img { display: block; width: 100%; height: 100%; object-fit: contain; transition: scale 0.2s; } /* whole, even if it is not 16:9 */
 .shots li > button:hover img { scale: 1.03; }
 
-/* En lecture, la vidéo prend toute la largeur. */
+/* While playing, the video takes the full width. */
 .film:has(.playing) { grid-column: 1 / -1; }
 
 .ghosts { animation: appear 0.2s 0.25s ease-out backwards; }
@@ -316,7 +316,7 @@ dd { overflow-wrap: anywhere; }
   .split-view > .text, .split-view > .lines { grid-column: 1; grid-row: 1; }
   .split-view dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .follows { position: sticky; top: 1.4rem; }
-  /* Une grande capture, les autres en vignettes sur une seule ligne. */
+  /* One large screenshot, the others as thumbnails on a single line. */
   .split-view .shots { grid-template-columns: repeat(var(--rest), 1fr); }
   .split-view .shots li:first-child { grid-column: 1 / -1; }
 }
@@ -332,7 +332,7 @@ dialog img { display: block; width: 100%; max-height: calc(92vh - 5rem); object-
 @media (min-width: 2200px) {
   .split-view dl { grid-template-columns: repeat(4, auto); justify-content: space-between; }
 }
-/* Écran très large : la page s'arrête avant le bord, l'image s'efface au lieu d'être coupée net. */
+/* Very wide screen: the page stops before the edge, so the image fades out instead of being cut. */
 @media (min-width: 2660px) {
   .sky { mask-image: linear-gradient(#000 25%, transparent), linear-gradient(to right, #000 60%, transparent); mask-composite: intersect; }
   .sky:dir(rtl) { mask-image: linear-gradient(#000 25%, transparent), linear-gradient(to left, #000 60%, transparent); }

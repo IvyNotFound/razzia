@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { LANGUAGES, matchLanguage } from "../i18n/list";
 import Icon from "../lib/Icon.vue";
 
-/** Étiquette BCP 47, `null` : celle de Windows. */
+/** BCP 47 tag, `null`: the Windows one. */
 const model = defineModel<string | null>({ required: true });
 const windows = LANGUAGES[matchLanguage(navigator.language)].name;
 const chosen = computed({
@@ -13,7 +13,7 @@ const chosen = computed({
 });
 </script>
 
-<!-- Le globe se reconnaît quand on ne lit pas la langue affichée. -->
+<!-- The globe is recognisable when the current language is not readable. -->
 <template>
   <div class="language">
     <label for="language"><Icon name="globe" />{{ t("settings.language") }}</label>

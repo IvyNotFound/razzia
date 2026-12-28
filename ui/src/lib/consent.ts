@@ -1,16 +1,16 @@
 import type { AppSnapshot, OfferView, StoreId } from "../contract/contract";
 import { modeOf, needsLogin } from "./text";
 
-/** À augmenter quand le sens de « epic.consent » change : le texte sera montré de nouveau. */
+/** Increase it when the meaning of “epic.consent” changes: the text will be shown again. */
 const VERSION = "2";
 const KEY = "razzia.declaration-epic";
 export const markConsentShown = (): void => localStorage.setItem(KEY, VERSION);
 const shown = (): boolean => localStorage.getItem(KEY) === VERSION;
 
 /**
- * Vrai si l'action peut connecter Epic alors que l'utilisateur doit d'abord lire la déclaration dans Comptes.
- * Ouvrir la page d'un jeu compte aussi, quel que soit son état : on peut s'y connecter, et razzia ajouterait
- * ensuite tout seul.
+ * True if the action can connect Epic while the user must first read the declaration in Accounts.
+ * Opening a game's page counts too, whatever its state: the user can log in there, and Razzia would then
+ * add games on its own.
  */
 export function consentFirst(store: StoreId, offer: OfferView | undefined, snapshot: AppSnapshot): boolean {
   if (store !== "epic") return false;

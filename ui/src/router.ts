@@ -1,27 +1,27 @@
 import { nextTick, ref } from "vue";
 
-/** Noms figés : l'enveloppe les utilise quand on clique sur une notification. */
-export const ROUTES = [{ name: "accueil" }, { name: "historique" }, { name: "comptes" }, { name: "reglages" }] as const;
+/** Fixed names: the shell uses them when a notification is clicked. */
+export const ROUTES = [{ name: "home" }, { name: "history" }, { name: "accounts" }, { name: "settings" }] as const;
 export type RouteName = (typeof ROUTES)[number]["name"];
 
 export function parseRoute(hash: string): RouteName {
   const name = hash.replace(/^#\/?/, "");
-  return ROUTES.find((route) => route.name === name)?.name ?? "accueil";
+  return ROUTES.find((route) => route.name === name)?.name ?? "home";
 }
-/** `#/jeu/<id>` : la fiche d'un jeu, par-dessus l'écran d'où l'on vient. */
+/** `#/game/<id>`: a game's page, on top of the screen it was opened from. */
 export function parseGame(hash: string): string | null {
-  const id = /^#\/jeu\/(.+)$/.exec(hash)?.[1];
+  const id = /^#\/game\/(.+)$/.exec(hash)?.[1];
   try {
     return id ? decodeURIComponent(id) : null;
   } catch {
     return null;
   }
 }
-export const gameHref = (id: string): string => `#/jeu/${encodeURIComponent(id)}`;
+export const gameHref = (id: string): string => `#/game/${encodeURIComponent(id)}`;
 
 export const route = ref<RouteName>(parseRoute(location.hash));
 export const game = ref<string | null>(parseGame(location.hash));
-/** Ouverte depuis l'application : revenir en arrière ramène au même endroit. */
+/** Opened from the application: going back returns to the same place. */
 let entered = false;
 
 function apply(): void {
@@ -33,10 +33,10 @@ function apply(): void {
 
 const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-game="${CSS.escape(id)}"] .cover`);
 
-/** La jaquette voyage entre sa carte et la fiche. */
+/** The cover travels between its card and the game page. */
 async function travel(id: string): Promise<void> {
   const opening = game.value === null;
-  const name = (on: boolean): void => void cardOf(id)?.style.setProperty("view-transition-name", on ? "jaquette" : "none");
+  const name = (on: boolean): void => void cardOf(id)?.style.setProperty("view-transition-name", on ? "cover" : "none");
   if (opening) name(true);
   const transition = document.startViewTransition(async () => {
     name(false);

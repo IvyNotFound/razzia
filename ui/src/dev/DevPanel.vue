@@ -47,17 +47,17 @@ const bare = url.has("bare");
 
 <template>
   <details v-if="!bare" class="dev">
-    <summary>État fictif : {{ pick.scenario }}</summary>
-    <label>Scénario <select v-model="pick.scenario"><option v-for="(_, name) in FIXTURES" :key="name">{{ name }}</option></select></label>
+    <summary>Fake state: {{ pick.scenario }}</summary>
+    <label>Scenario <select v-model="pick.scenario"><option v-for="(_, name) in FIXTURES" :key="name">{{ name }}</option></select></label>
     <label>Simulation <input v-model="pick.dry" type="checkbox" /></label>
     <label>Jaquettes
-      <select v-model="pick.covers"><option value="">absentes</option><option value="tall">en hauteur</option><option value="wide">en largeur</option><option value="broken">cassées</option></select>
+      <select v-model="pick.covers"><option value="">missing</option><option value="tall">tall</option><option value="wide">wide</option><option value="broken">broken</option></select>
     </label>
     <label>Langue <select v-model="pick.language"><option value="">navigateur</option><option v-for="(_, tag) in LANGUAGES" :key="tag">{{ tag }}</option></select></label>
-    <label>Commandes <select v-model="pick.fail"><option value="">réussies</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
-    <label>Chargement <select v-model="pick.load"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
-    <label>Historique <select v-model="pick.history"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
-    <label>Fiche <select v-model="pick.sheet"><option value="">complète</option><option>wait</option><option>partial</option><option>empty</option><option>foreign</option><option>long</option><option>arabic</option><option>no_shots</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
+    <label>Commands <select v-model="pick.fail"><option value="">succeed</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
+    <label>Loading <select v-model="pick.load"><option value="">succeeds</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
+    <label>History <select v-model="pick.history"><option value="">succeeds</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
+    <label>Game page <select v-model="pick.sheet"><option value="">complete</option><option>wait</option><option>partial</option><option>empty</option><option>foreign</option><option>long</option><option>arabic</option><option>no_shots</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
   </details>
 </template>
 

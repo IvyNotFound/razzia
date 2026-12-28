@@ -7,10 +7,10 @@ export default language({
   "window.close": "닫기",
 
   "nav.label": "화면",
-  "nav.accueil": "홈",
-  "nav.historique": "기록",
-  "nav.comptes": "계정",
-  "nav.reglages": "설정",
+  "nav.home": "홈",
+  "nav.history": "기록",
+  "nav.accounts": "계정",
+  "nav.settings": "설정",
   opening: "Razzia를 여는 중",
 
   sentence: "{text}.",
@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { other: "{n}시간마다" },
   "settings.interval.day": "하루에 한 번",
   "settings.autostart": "Windows 시작 시 실행",
-  "settings.autostart.note": "창을 닫아 두면 Razzia는 메모리를 약 {memory}만 쓰고 프로세서는 거의 쓰지 않아요.",
+  "settings.autostart.note": "창을 닫아 두면 Razzia는 메모리를 {memory} 미만으로 쓰고 프로세서는 거의 쓰지 않아요.",
   "settings.notifications": "알림",
   "settings.notify_acquired": "추가됐을 때",
   "settings.notify_action": "조치가 필요할 때",

@@ -19,7 +19,7 @@ export const STORE_IDS = Object.keys(STORES) as StoreId[];
 
 export const MODES: StoreMode[] = ["auto", "notify", "off"];
 export const modeOf = ({ modes }: Settings, store: StoreId): StoreMode => modes[store];
-/** Steam ne se connecte que si l'utilisateur a choisi l'ajout automatique, contraire à ses conditions. */
+/** Steam only connects if the user chose automatic adding, which is against its terms. */
 export const canLogin = (store: StoreId, settings: Settings): boolean => store !== "steam" || settings.modes.steam === "auto";
 
 const moneyFormat = perLocale((tag) => {
@@ -34,31 +34,31 @@ export const money = ({ minor, currency }: Money): string => moneyFormat()(curre
 
 export const total = (saved: Money[]): string => saved.map(money).join(" + ");
 
-/** Mémoire de razzia fenêtre fermée, mesurée sur la version livrée. À corriger ici seulement. */
-const IDLE_MEGABYTES = 3;
+/** Upper bound of Razzia's memory with its window closed: 7.2 MB measured on a user's PC. Only change it here. */
+const IDLE_MEGABYTES = 10;
 const megabytes = perLocale((tag) => new Intl.NumberFormat(tag, { style: "unit", unit: "megabyte", unitDisplay: "short" }));
 export const idleMemory = (): string => megabytes().format(IDLE_MEGABYTES);
 
 const listFormat = perLocale((tag) => new Intl.ListFormat(tag));
-/** « Epic et GOG ». */
+/** “Epic et GOG”. */
 export const storeList = (stores: StoreId[]): string => listFormat().format(stores.map((store) => STORES[store]));
 
 type Counted = { kind: OfferKind }[];
-/** « 2 jeux et 1 DLC » : un DLC n'est jamais appelé « jeu ». */
+/** “2 jeux et 1 DLC”: a DLC is never called a game. */
 export function quantity(items: Counted): string {
   const dlc = items.filter((item) => item.kind === "dlc").length;
   const games = items.length - dlc;
-  // Le nombre ne quitte pas son nom en fin de ligne.
+  // The number stays with its noun at the end of a line.
   const parts = [...(games ? [t("note.games", { n: games })] : []), ...(dlc ? [t("note.dlc", { n: dlc })] : [])];
   return listFormat().format(parts.map((part) => part.replace(/ /g, "\u00a0")));
 }
-/** Des jeux seuls ont leur phrase ; avec un DLC, un libellé puis le détail, sans rien à accorder. */
+/** Games alone have their own sentence; with a DLC, a label then the details, with nothing to inflect. */
 const counted = (key: "state.tasks" | "state.manual" | "state.failures", items: Counted): string =>
   items.some((item) => item.kind === "dlc") ? t(`${key}.items`, { items: quantity(items) }) : t(key, { n: items.length });
 
 export const titleOf = (offer: OfferView): string => (offer.kind === "mystery" ? t("home.mystery") : offer.title);
 
-/** Ce qui s'est passé, puis quoi faire. */
+/** What happened, then what to do. */
 export type Message = { what: string; todo: string };
 
 export function actionText(reason: ActionReason, id: StoreId, mode: StoreMode): Message & { button: string } {
@@ -72,7 +72,7 @@ export function actionText(reason: ActionReason, id: StoreId, mode: StoreMode): 
   };
 }
 
-/** Ouvrir la page peut aider. */
+/** Opening the page may help. */
 const OPENS: Record<FailureReason, boolean> = {
   total_unreadable: true,
   total_not_zero: true,
@@ -104,7 +104,7 @@ export function accountText(state: AccountState, id: StoreId, mode: StoreMode): 
 
 export type StatusIcon = "check" | "clock" | "spin";
 
-/** État d'une offre qui ne demande rien à l'utilisateur. */
+/** State of an offer that asks nothing of the user. */
 export function statusText(offer: OfferView, snapshot: AppSnapshot): { icon: StatusIcon; text: string } {
   const { state } = offer;
   if (state === "acquired" || state === "already_owned") return { icon: "check", text: t(`status.${state}`) };
@@ -122,12 +122,12 @@ export function statusText(offer: OfferView, snapshot: AppSnapshot): { icon: Sta
   return { icon: "clock", text: t(`status.${when}`) };
 }
 
-/** Mode « notification seule » : le jeu est confirmé, l'utilisateur l'ajoute lui-même. */
+/** Notify-only mode: the game is confirmed, and the user adds it. */
 export const isManual = (offer: OfferView, snapshot: AppSnapshot): boolean =>
   (offer.state === "confirmed" && modeOf(snapshot.settings, offer.store) === "notify") ||
   (offer.action === "session_expired" && !canLogin(offer.store, snapshot.settings));
 
-/** Sans connexion, un jeu confirmé en mode automatique ne sera jamais ajouté. */
+/** Without a login, a game confirmed in automatic mode will never be added. */
 function lacksAccount(offer: OfferView, snapshot: AppSnapshot): boolean {
   const account = snapshot.accounts.find((a) => a.store === offer.store)?.state;
   return (
@@ -143,7 +143,7 @@ export const needsLogin = (offer: OfferView, snapshot: AppSnapshot): boolean =>
 export const needsUser = (offer: OfferView, snapshot: AppSnapshot): boolean =>
   offer.action !== null || isManual(offer, snapshot) || lacksAccount(offer, snapshot);
 
-/** Là où razzia ne peut pas voir le jeu arriver, l'utilisateur peut le déclarer. */
+/** Where Razzia cannot see the game arrive, the user can declare it. */
 export function canDeclare(offer: OfferView, snapshot: AppSnapshot): boolean {
   if (offer.kind === "mystery" || offer.action === "marketing_opt_out") return false;
   if (!["detected", "confirmed", "action_required", "failed"].includes(offer.state)) return false;
@@ -152,15 +152,15 @@ export function canDeclare(offer: OfferView, snapshot: AppSnapshot): boolean {
 }
 
 /**
- * Une offre à traiter ou en échec peut être masquée. Pas s'il suffit de se connecter : le jeu serait perdu.
- * Ni pour un abonnement à retirer : le jeu est déjà acquis, et Razzia cesserait d'essayer de le retirer.
+ * An offer that needs action or failed can be hidden. Not if logging in is enough: the game would be lost.
+ * Nor for a subscription to remove: the game is already owned, and Razzia would stop trying to remove it.
  */
 export const canHide = (offer: OfferView, snapshot: AppSnapshot): boolean =>
   offer.kind !== "mystery" && offer.action !== "marketing_opt_out" && (offer.state === "failed" || needsUser(offer, snapshot)) && !needsLogin(offer, snapshot);
 
 /**
- * Vrai si le jeu s'ouvrira dans le logiciel de sa boutique. Même règle que le moteur (`shown_in_client`) :
- * ce que razzia doit relire après la visite reste dans sa fenêtre.
+ * True if the game will open in its store's client. Same rule as the engine (`shown_in_client`):
+ * what Razzia must read again after the visit stays in its own window.
  */
 export function opensInClient(game: { store: StoreId; kind: OfferKind; offer?: OfferView | undefined; upcoming?: boolean }, snapshot: AppSnapshot): boolean {
   const { settings, clients } = snapshot;
@@ -186,7 +186,7 @@ function nextCheck(snapshot: AppSnapshot, now: number): string {
   return Date.parse(next) <= now ? t("check.soon") : t("check.next", { when: moment(next, now) });
 }
 
-/** Boutiques suivies dont la session est fermée. */
+/** Followed stores whose session is closed. */
 export const expiredStores = ({ accounts, settings }: AppSnapshot): StoreId[] =>
   accounts.filter((a) => canLogin(a.store, settings) && a.state === "expired" && settings.modes[a.store] !== "off").map((a) => a.store);
 
@@ -206,13 +206,13 @@ function tasksTitle(snapshot: AppSnapshot): string | null {
   return counted(tasks.every((o) => isManual(o, snapshot)) ? "state.manual" : "state.tasks", tasks);
 }
 
-/** Échecs que l'utilisateur peut encore rattraper. */
+/** Failures the user can still fix. */
 function failuresTitle(snapshot: AppSnapshot): string | null {
   const failures = snapshot.current.filter(canRetry);
   return failures.length === 0 ? null : counted("state.failures", failures);
 }
 
-/** L'état de razzia en une phrase, sa suite, et ce que la phase ferait oublier. */
+/** The state of Razzia in one sentence, what comes next, and what the phase would hide. */
 export function headline(snapshot: AppSnapshot, now: number): { title: string; detail: string; more: string[] } {
   const { phase, last_check_at: last } = snapshot;
   const tasks = tasksTitle(snapshot);
@@ -234,7 +234,7 @@ export function headline(snapshot: AppSnapshot, now: number): { title: string; d
       };
     case "idle": {
       const quiet = last === null ? "state.first" : snapshot.failing_stores.length > 0 ? "state.partial" : "state.fine";
-      // « Tout est à jour » ne doit pas cacher une boutique où razzia ne peut rien ajouter.
+      // “Everything is up to date” must not hide a store where Razzia can add nothing.
       const idle = noAccount(snapshot) ? [] : snapshot.accounts.filter((a) => canLogin(a.store, snapshot.settings) && a.state === "disconnected" && modeOf(snapshot.settings, a.store) === "auto");
       const more = idle.map((a) => t("state.unlinked", { store: STORES[a.store] }));
       return { title: tasks ?? failuresTitle(snapshot) ?? accountsTitle(snapshot) ?? t(quiet), detail: nextCheck(snapshot, now), more };

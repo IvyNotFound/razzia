@@ -18,16 +18,16 @@ import { app, checkNow, login } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
-const STEPS = ["bienvenue", "principe", "gog", "epic", "steam", "horloge", "pret"] as const;
-const PRINCIPLES = { search: "recherche", verify: "verification", add: "ajout" } as const satisfies Record<string, Pose>;
+const STEPS = ["welcome", "how", "gog", "epic", "steam", "tray", "ready"] as const;
+const PRINCIPLES = { search: "searching", verify: "verifying", add: "adding" } as const satisfies Record<string, Pose>;
 const ORDER: StoreId[] = ["gog", "epic", "steam"];
 
-// La fenêtre peut être fermée en route : on reprend à la même étape, comptes déjà connectés.
+// The window may be closed midway: the tutorial resumes at the same step, with accounts already connected.
 const KEY = "razzia.tutoriel";
 const replay = props.snapshot.settings.onboarding_done;
 const saved = replay ? 0 : Number(localStorage.getItem(KEY));
 const index = ref(STEPS[saved] ? saved : 0);
-const step = computed(() => STEPS[index.value] ?? "bienvenue");
+const step = computed(() => STEPS[index.value] ?? "welcome");
 
 const main = ref<HTMLElement>();
 async function go(to: number): Promise<void> {
@@ -42,12 +42,12 @@ async function go(to: number): Promise<void> {
 
 const { draft, save } = useSettings(() => props.snapshot);
 
-/** Boutique à connecter à cette étape. Steam seulement si l'ajout automatique a été accepté. */
+/** Store to connect at this step. Steam only if automatic adding was accepted. */
 const linking = computed((): StoreId | null => {
   if (step.value === "gog" || step.value === "epic") return step.value;
   return step.value === "steam" && draft.value.modes.steam === "auto" ? "steam" : null;
 });
-// Sans connexion, l'ajout automatique choisi ici ne tient pas : Steam revient à son réglage d'avant.
+// Without a login, automatic adding chosen here does not hold: Steam returns to its previous setting.
 const before = props.snapshot.settings.modes.steam;
 const reverted = ref(false);
 function settleSteam(): boolean {
@@ -65,29 +65,29 @@ async function leave(search: boolean): Promise<void> {
     localStorage.removeItem(KEY);
   }
   app.tour = false;
-  location.hash = "#/accueil";
+  location.hash = "#/home";
   if (search) void checkNow();
 }
 
 const account = (store: StoreId) => props.snapshot.accounts.find((a) => a.store === store);
 const connected = (store: StoreId): boolean => account(store)?.state === "connected";
-/** Le raton et ce qu'il dit à cette étape. */
+/** The raccoon and what it says at this step. */
 const scene = computed(() => {
   const scenes: Record<(typeof STEPS)[number], [pose: Pose, says: string] | null> = {
-    bienvenue: ["bienvenue", t("tour.welcome.say")],
-    principe: null,
-    gog: connected("gog") ? ["refuse_pub", t("tour.gog.say_done")] : ["cache_yeux", t("tour.gog.say")],
-    epic: connected("epic") ? ["pret", t("tour.epic.say_done")] : ["connecte", t("tour.epic.say")],
-    steam: draft.value.modes.steam !== "auto" ? ["previent", t("tour.steam.say")] : connected("steam") ? ["pret", t("tour.epic.say_done")] : ["cache_yeux", t("tour.gog.say")],
-    horloge: ["horloge", t("tour.tray.say")],
-    pret: ["pret", t("tour.ready.say")],
+    welcome: ["welcome", t("tour.welcome.say")],
+    how: null,
+    gog: connected("gog") ? ["refusing_ads", t("tour.gog.say_done")] : ["hiding_eyes", t("tour.gog.say")],
+    epic: connected("epic") ? ["ready", t("tour.epic.say_done")] : ["connected", t("tour.epic.say")],
+    steam: draft.value.modes.steam !== "auto" ? ["warning", t("tour.steam.say")] : connected("steam") ? ["ready", t("tour.epic.say_done")] : ["hiding_eyes", t("tour.gog.say")],
+    tray: ["clock", t("tour.tray.say")],
+    ready: ["ready", t("tour.ready.say")],
   };
   const found = scenes[step.value];
   return found && { pose: found[0], says: found[1] };
 });
 const busy = (store: StoreId): boolean => account(store)?.busy === true || app.pending.has(`login:${store}`);
 
-// Gardé par boutique : la réponse peut arriver alors qu'on est déjà plus loin.
+// Kept per store: the answer may arrive when the user is already further on.
 const failures = reactive<Partial<Record<StoreId, ApiError>>>({});
 async function connect(store: StoreId): Promise<void> {
   if (busy(store)) return;
@@ -123,7 +123,7 @@ function recap(store: StoreId): string {
     <header>
       <p>{{ t("tour.step", { n: index + 1, total: STEPS.length }) }}</p>
       <div class="progress" aria-hidden="true"><i v-for="(name, i) in STEPS" :key="name" :class="{ done: i <= index }" /></div>
-      <button v-if="replay || step !== 'pret'" class="plain" type="button" @click="leave(false)">
+      <button v-if="replay || step !== 'ready'" class="plain" type="button" @click="leave(false)">
         {{ t(replay ? "tour.close" : "tour.skip") }}
       </button>
     </header>
@@ -132,22 +132,22 @@ function recap(store: StoreId): string {
       <div :key="step" class="step" :class="[step, { pictured: scene }]">
         <div v-if="scene" class="scene">
           <p class="bubble">{{ scene.says }}</p>
-          <template v-if="step === 'horloge'">
+          <template v-if="step === 'tray'">
             <Mascot :pose="scene.pose" />
             <Tray />
           </template>
-          <Scene v-else :place="step === 'pret' ? 'ile' : 'sentier'" :pose="scene.pose" :near="index / STEPS.length" />
+          <Scene v-else :place="step === 'ready' ? 'island' : 'trail'" :pose="scene.pose" :near="index / STEPS.length" />
         </div>
 
         <section>
-          <template v-if="step === 'bienvenue'">
+          <template v-if="step === 'welcome'">
             <h1 id="step-title" class="lead-title">{{ t("tour.welcome.title") }}</h1>
             <p class="pitch">{{ t("tour.welcome.text") }}</p>
             <LanguagePicker v-model="draft.language" class="speech" @update:model-value="save" />
             <Simulation v-if="snapshot.dry_run" />
           </template>
 
-          <template v-else-if="step === 'principe'">
+          <template v-else-if="step === 'how'">
             <h1 id="step-title" class="lead-title">{{ t("tour.how.title") }}</h1>
             <ol>
               <li v-for="(pose, name, i) in PRINCIPLES" :key="name">
@@ -190,7 +190,7 @@ function recap(store: StoreId): string {
             <div class="live" role="status"><p v-if="reverted">{{ t("tour.steam.cancelled", { notify: t("mode.notify") }) }}</p></div>
           </template>
 
-          <template v-else-if="step === 'horloge'">
+          <template v-else-if="step === 'tray'">
             <h1 id="step-title" class="lead-title">{{ t("tour.tray.title") }}</h1>
             <p class="pitch">{{ t("tour.tray.text") }}</p>
             <ul class="choices">
@@ -232,7 +232,7 @@ function recap(store: StoreId): string {
               <button class="quiet" type="button" @click="go(index + 1)">{{ t("tour.later") }}</button>
             </template>
             <button
-              v-else-if="step === 'pret'"
+              v-else-if="step === 'ready'"
               key="last"
               class="go"
               type="button"
@@ -242,7 +242,7 @@ function recap(store: StoreId): string {
               {{ t(replay ? "tour.search" : "tour.search_first") }}
             </button>
             <button v-else key="next" class="go" type="button" @click="go(index + 1)">
-              {{ t(step === "bienvenue" ? "tour.start" : "tour.next") }}
+              {{ t(step === "welcome" ? "tour.start" : "tour.next") }}
             </button>
             <button v-if="index > 0" class="plain" type="button" @click="go(index - 1)">{{ t("tour.back") }}</button>
           </div>
@@ -269,11 +269,11 @@ main { display: flex; flex-direction: column; justify-content: safe center; gap:
 .scene-room { width: 100%; aspect-ratio: 460 / 400; max-height: 60vh; }
 .bubble { position: relative; z-index: 1; margin-block-end: -0.6rem; padding: 0.7rem 1.1rem; border-radius: 1.1rem; background: #f6ead2; color: #26304a; font-weight: 600; text-align: center; text-wrap: balance; }
 .bubble::after { content: ""; position: absolute; top: calc(100% - 1px); left: 50%; border: 0.55rem solid transparent; border-top-color: #f6ead2; border-bottom: 0; }
-/* Sur le sentier, le raton est décalé vers le texte. */
-.pictured:not(.pret, .horloge) .bubble { margin-inline-start: 26%; }
-.horloge .bubble { margin-block-end: 1rem; }
-.horloge .scene { width: min(100%, 25rem); }
-.horloge .mascot { --forward: 1; width: 62%; height: auto; margin-bottom: -0.5rem; }
+/* On the trail, the raccoon is shifted towards the text. */
+.pictured:not(.ready, .tray) .bubble { margin-inline-start: 26%; }
+.tray .bubble { margin-block-end: 1rem; }
+.tray .scene { width: min(100%, 25rem); }
+.tray .mascot { --forward: 1; width: 62%; height: auto; margin-bottom: -0.5rem; }
 
 .pitch { max-width: 42ch; margin-top: 1rem; font-size: 1.2rem; text-wrap: pretty; }
 .prose { margin-top: 0.9rem; }

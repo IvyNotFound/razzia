@@ -7,10 +7,10 @@ export default language({
   "window.close": "Stäng",
 
   "nav.label": "Vyer",
-  "nav.accueil": "Hem",
-  "nav.historique": "Historik",
-  "nav.comptes": "Konton",
-  "nav.reglages": "Inställningar",
+  "nav.home": "Hem",
+  "nav.history": "Historik",
+  "nav.accounts": "Konton",
+  "nav.settings": "Inställningar",
   opening: "Razzia öppnas",
 
   sentence: "{text}.",
@@ -298,7 +298,7 @@ export default language({
   "settings.interval.hours": { one: "Varje timme", other: "Med {n} timmars mellanrum" },
   "settings.interval.day": "En gång om dagen",
   "settings.autostart": "Starta med Windows",
-  "settings.autostart.note": "Med stängt fönster använder Razzia ungefär {memory} minne och nästan ingen processorkraft.",
+  "settings.autostart.note": "Med stängt fönster använder Razzia mindre än {memory} minne och nästan ingen processorkraft.",
   "settings.notifications": "Aviseringar",
   "settings.notify_acquired": "När något har lagts till",
   "settings.notify_action": "När du behöver göra något",

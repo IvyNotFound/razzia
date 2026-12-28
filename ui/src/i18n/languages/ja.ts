@@ -7,10 +7,10 @@ export default language({
   "window.close": "閉じる",
 
   "nav.label": "画面",
-  "nav.accueil": "ホーム",
-  "nav.historique": "履歴",
-  "nav.comptes": "アカウント",
-  "nav.reglages": "設定",
+  "nav.home": "ホーム",
+  "nav.history": "履歴",
+  "nav.accounts": "アカウント",
+  "nav.settings": "設定",
   opening: "Razziaを起動しています",
 
   sentence: "{text}。",
@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { other: "{n}時間ごと" },
   "settings.interval.day": "1日1回",
   "settings.autostart": "Windowsの起動時に開始",
-  "settings.autostart.note": "ウィンドウを閉じているとき、Razziaが使うメモリは約{memory}で、CPUはほとんど使いません。",
+  "settings.autostart.note": "ウィンドウを閉じているとき、Razziaが使うメモリは{memory}未満で、CPUはほとんど使いません。",
   "settings.notifications": "通知",
   "settings.notify_acquired": "追加されたとき",
   "settings.notify_action": "操作が必要なとき",

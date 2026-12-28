@@ -7,10 +7,10 @@ export default language({
   "window.close": "Sluiten",
 
   "nav.label": "Schermen",
-  "nav.accueil": "Start",
-  "nav.historique": "Geschiedenis",
-  "nav.comptes": "Accounts",
-  "nav.reglages": "Instellingen",
+  "nav.home": "Start",
+  "nav.history": "Geschiedenis",
+  "nav.accounts": "Accounts",
+  "nav.settings": "Instellingen",
   opening: "Razzia wordt geopend",
 
   sentence: "{text}.",
@@ -298,7 +298,7 @@ export default language({
   "settings.interval.hours": { one: "Elk uur", other: "Elke {n} uur" },
   "settings.interval.day": "Eén keer per dag",
   "settings.autostart": "Starten met Windows",
-  "settings.autostart.note": "Met gesloten venster gebruikt Razzia ongeveer {memory} geheugen en bijna geen processorkracht.",
+  "settings.autostart.note": "Met gesloten venster gebruikt Razzia minder dan {memory} geheugen en bijna geen processorkracht.",
   "settings.notifications": "Meldingen",
   "settings.notify_acquired": "Als er iets is toegevoegd",
   "settings.notify_action": "Als je iets moet doen",

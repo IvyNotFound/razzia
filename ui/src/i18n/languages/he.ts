@@ -7,10 +7,10 @@ export default language({
   "window.close": "סגירה",
 
   "nav.label": "מסכים",
-  "nav.accueil": "בית",
-  "nav.historique": "היסטוריה",
-  "nav.comptes": "חשבונות",
-  "nav.reglages": "הגדרות",
+  "nav.home": "בית",
+  "nav.history": "היסטוריה",
+  "nav.accounts": "חשבונות",
+  "nav.settings": "הגדרות",
   opening: "Razzia נפתח",
 
   sentence: "{text}.",
@@ -297,7 +297,7 @@ export default language({
   "settings.interval.hours": { one: "כל שעה", two: "כל שעתיים", other: "כל {n} שעות" },
   "settings.interval.day": "פעם ביום",
   "settings.autostart": "הפעלה עם Windows",
-  "settings.autostart.note": "כשהחלון סגור, Razzia משתמש בכ-{memory} של זיכרון וכמעט לא במעבד.",
+  "settings.autostart.note": "כשהחלון סגור, Razzia משתמש בפחות מ-{memory} של זיכרון וכמעט לא במעבד.",
   "settings.notifications": "התראות",
   "settings.notify_acquired": "כשמשהו נוסף",
   "settings.notify_action": "כשנדרשת פעולה",

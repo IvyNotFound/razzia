@@ -6,7 +6,7 @@ import { canHide, titleOf } from "../lib/text";
 import { closeGame, game } from "../router";
 import { app, hideOffer } from "../store";
 
-/** « Ne plus afficher », pour une offre qui attend quelqu'un ou qui a échoué. */
+/** “Do not show again”, for an offer that waits for the user or failed. */
 const props = defineProps<{ offer: OfferView; snapshot: AppSnapshot; row?: boolean }>();
 async function hide(): Promise<void> {
   const { id } = props.offer;

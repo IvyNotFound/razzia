@@ -9,7 +9,7 @@ type VariablesOf<Entry> = Entry extends string ? Names<Entry> : Names<Entry[keyo
 export type Variables<K extends Key> = K extends Key ? VariablesOf<French[K]> : never;
 export type PluralKey = { [K in Key]: French[K] extends string ? never : K }[Key];
 
-/** Une langue complète. */
+/** A complete language. */
 export type Messages = { [K in Key]: K extends PluralKey ? PluralForms : string };
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -17,9 +17,9 @@ type Checked<T> = {
   [K in keyof T]: K extends Key
     ? Same<VariablesOf<T[K]>, Variables<K>> extends true
       ? T[K]
-      : { "variables attendues": Variables<K>; reçues: VariablesOf<T[K]> }
-    : "clé inconnue";
+      : { "expected variables": Variables<K>; received: VariablesOf<T[K]> }
+    : "unknown key";
 };
 
-/** Refuse à la compilation une clé absente ou inconnue, et une variable absente ou inventée. */
+/** Rejects at compile time a missing or unknown key, and a missing or invented variable. */
 export const language = <const T extends Messages>(messages: T & Checked<T>): Messages => messages;

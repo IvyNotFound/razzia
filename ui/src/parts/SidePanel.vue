@@ -21,7 +21,7 @@ const pose = computed(() =>
       ? null
       : panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null),
 );
-const PLACES: Record<RouteName, Place> = { accueil: "ile", historique: "terrier", comptes: "cabane", reglages: "atelier" };
+const PLACES: Record<RouteName, Place> = { home: "island", history: "burrow", accounts: "cabin", settings: "workshop" };
 const paused = computed(() => props.snapshot.phase === "paused");
 const working = computed(() => ["checking", "claiming"].includes(props.snapshot.phase) || app.pending.has("check"));
 const updating = computed(() => ["downloading", "installing"].includes(props.snapshot.update?.stage ?? ""));
@@ -33,16 +33,16 @@ const notes = computed(() => {
   const connected = accounts.filter((a) => a.state === "connected").length;
   const saved = history.value?.saved ?? [];
   return {
-    accueil: "",
-    historique: saved.length > 1 ? quantity(history.value?.items ?? []) : saved.length === 1 ? t("note.saved", { amount: total(saved) }) : "",
-    comptes: expired[1]
+    home: "",
+    history: saved.length > 1 ? quantity(history.value?.items ?? []) : saved.length === 1 ? t("note.saved", { amount: total(saved) }) : "",
+    accounts: expired[1]
       ? t("note.relogins", { n: expired.length })
       : expired[0]
         ? t("note.relogin", { store: STORES[expired[0]] })
         : connected === 0
           ? t("note.none_connected")
           : t("note.connected", { n: connected }),
-    reglages: "",
+    settings: "",
   };
 });
 </script>
@@ -50,7 +50,7 @@ const notes = computed(() => {
 <template>
   <header class="side">
     <Simulation v-if="snapshot.dry_run" />
-    <Scene v-if="pose" class="pose" :place="game ? 'lecture' : PLACES[route]" :pose="pose" />
+    <Scene v-if="pose" class="pose" :place="game ? 'reading' : PLACES[route]" :pose="pose" />
     <div class="status">
       <div role="status">
         <p class="lead-title">{{ state.title }}</p>
@@ -81,7 +81,7 @@ const notes = computed(() => {
 </template>
 
 <style scoped>
-/* Le raton prend la place qui reste, et s'efface plutôt que de pousser le texte. */
+/* The raccoon takes the space left, and disappears rather than push the text. */
 .pose { flex: 0 1 calc(var(--panel) * 0.87); margin-block-start: auto; margin-inline: calc(var(--panel-pad) * -1); }
 .pose + .status { margin-top: -0.7rem; }
 .status { flex: none; margin-block: auto; }

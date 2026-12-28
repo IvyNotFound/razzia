@@ -5,13 +5,13 @@ import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 import { app, installUpdate } from "../store";
 
-/** `announce` : une seule des deux annonces parle au lecteur d'écran. */
+/** `announce`: only one of the two notices speaks to the screen reader. */
 const props = defineProps<{ snapshot: AppSnapshot; announce?: boolean }>();
 const id = useId();
 
 const update = computed(() => props.snapshot.update);
 const running = computed(() => app.pending.has("update:install") || ["downloading", "installing"].includes(update.value?.stage ?? ""));
-/** Les cas où `install_update` répondrait « occupé ». */
+/** The cases where `install_update` would answer `busy`. */
 const waiting = computed(
   () =>
     !running.value &&
@@ -21,7 +21,7 @@ const text = computed(() => {
   const version = update.value?.available;
   if (!version) return "";
   if (update.value?.stage === "installing") return t("update.installing");
-  // « Razzia 1.1.0 » se lit d'un bloc, même dans une phrase arabe ou hébraïque.
+  // “Razzia 1.1.0” reads as one block, even in an Arabic or Hebrew sentence.
   return t(running.value ? "update.downloading" : "update.available", { version }).replace(/Razzia (\u2068[^\u2069]*\u2069)/, "\u2066Razzia $1\u2069");
 });
 </script>

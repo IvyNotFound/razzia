@@ -7,10 +7,10 @@ export default language({
   "window.close": "Cerrar",
 
   "nav.label": "Pantallas",
-  "nav.accueil": "Inicio",
-  "nav.historique": "Historial",
-  "nav.comptes": "Cuentas",
-  "nav.reglages": "Ajustes",
+  "nav.home": "Inicio",
+  "nav.history": "Historial",
+  "nav.accounts": "Cuentas",
+  "nav.settings": "Ajustes",
   opening: "Abriendo Razzia",
 
   sentence: "{text}.",
@@ -298,7 +298,7 @@ export default language({
   "settings.interval.hours": { one: "Cada hora", other: "Cada {n} horas" },
   "settings.interval.day": "Una vez al día",
   "settings.autostart": "Iniciar con Windows",
-  "settings.autostart.note": "Con la ventana cerrada, Razzia usa unos {memory} de memoria y casi nada de procesador.",
+  "settings.autostart.note": "Con la ventana cerrada, Razzia usa menos de {memory} de memoria y casi nada de procesador.",
   "settings.notifications": "Notificaciones",
   "settings.notify_acquired": "Cuando se añade algo",
   "settings.notify_action": "Cuando tienes que hacer algo",
