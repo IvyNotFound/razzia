@@ -26,7 +26,9 @@ function Get-Demarrages([string]$Version) {
   @(Select-String $log -Pattern "démarrage version=`"$([regex]::Escape($Version))`"" -Encoding utf8 -ErrorAction SilentlyContinue).Count
 }
 
-npm ci --prefix $PSScriptRoot --no-audit --no-fund
+Push-Location $PSScriptRoot
+npm ci --no-audit --no-fund
+Pop-Location
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [guid]::NewGuid().ToString()
 node "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js" signer generate --ci -p $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -w "$tmp/essai.key" | Out-Null
 if ($LASTEXITCODE) { throw 'clé jetable non créée' }

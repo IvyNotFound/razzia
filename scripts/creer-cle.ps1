@@ -13,7 +13,8 @@ if ($LASTEXITCODE -eq 0) { throw "$dossier est dans un dépôt git. Choisir un a
 
 $tauri = "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js"
 if (-not (Test-Path $tauri)) {
-  npm ci --prefix $PSScriptRoot --no-audit --no-fund
+  Push-Location $PSScriptRoot
+  try { npm ci --no-audit --no-fund } finally { Pop-Location }
   if ($LASTEXITCODE) { throw 'npm ci a échoué' }
 }
 Write-Host 'Choisissez un mot de passe long, et notez-le dans votre gestionnaire de mots de passe. Rien ne s''affiche pendant la saisie.' -ForegroundColor Yellow

@@ -50,6 +50,27 @@ jobs:
       - name: Workflows
         run: '"$RUNNER_TEMP/outils/actionlint"'
 
+  # À part : une interface en retard sur le contrat ne cache pas l'état du reste.
+  interface:
+    name: Interface
+    # Edge dessine la barre de titre pour les tests.
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Types et tests
+        working-directory: ui
+        shell: bash
+        run: |
+          npm ci
+          npm run check
+          npm run test
+
   verifications:
     name: Format, clippy, tests
     runs-on: windows-2025
@@ -74,8 +95,6 @@ jobs:
         shell: bash
         run: |
           npm ci
-          npm run check
-          npm run test
           npm run build
       - name: Format
         run: cargo fmt --all --check
@@ -87,7 +106,7 @@ jobs:
       # livré est vérifié plus loin.
       - name: Politique de clic et comptes
         run: |
-          npm ci --prefix scripts --no-audit --no-fund
+          Push-Location scripts; npm ci --no-audit --no-fund; Pop-Location
           ./scripts/garde-essai.ps1 -Sources
           ./scripts/garde-essai.ps1 -Preuves
       # Les tests viennent de régénérer les types et les états fictifs.
