@@ -15,26 +15,32 @@ use windows::{
         System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize},
         UI::{
             HiDpi::{GetDpiForSystem, GetDpiForWindow, GetSystemMetricsForDpi},
-            Shell::{SetCurrentProcessExplicitAppUserModelID, ShellExecuteW},
+            Shell::{
+                SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+                SetCurrentProcessExplicitAppUserModelID, ShellExecuteExW,
+            },
             WindowsAndMessaging::{FindWindowW, SM_CXSMICON, SW_SHOWNORMAL},
         },
     },
-    core::{HSTRING, PWSTR, w},
+    core::{HSTRING, PCWSTR, PWSTR, w},
 };
 
-/// Ouvre une adresse dans le navigateur. L'appelant l'a déjà validée.
-pub fn open_url(url: &str) {
-    // SAFETY: les chaînes vivent jusqu'à la fin de l'instruction, les autres pointeurs sont nuls.
-    unsafe {
-        ShellExecuteW(
-            None,
-            w!("open"),
-            &HSTRING::from(url),
-            None,
-            None,
-            SW_SHOWNORMAL,
-        )
+/// Confie une adresse au programme qui s'en charge. L'appelant l'a déjà validée. Faux si Windows
+/// refuse, sans rien afficher.
+pub fn open_url(url: &str) -> bool {
+    let url = HSTRING::from(url);
+    let mut request = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        // Sans attente différée : le fil appelant n'a pas de boucle de messages.
+        fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+        lpVerb: w!("open"),
+        lpFile: PCWSTR(url.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
     };
+    // SAFETY: `url` et `request` vivent pendant l'appel, la taille annoncée est la bonne, les autres
+    // pointeurs sont nuls.
+    unsafe { ShellExecuteExW(&mut request) }.is_ok()
 }
 
 /// Couleur RVB, dans l'ordre inverse attendu par Windows.
