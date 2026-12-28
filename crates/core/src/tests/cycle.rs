@@ -49,8 +49,8 @@ async fn free_games_are_acquired_once_and_announced_together() {
     b.first_check().await;
     b.next_check().await;
     assert_eq!(b.clicks(), 2);
-    let titles = offers.iter().map(|o| o.title.clone()).collect();
-    assert_eq!(b.shell.notices(), [Notice::Acquired { titles }]);
+    let items = offers.iter().map(|o| (o.kind, o.title.clone())).collect();
+    assert_eq!(b.shell.notices(), [Notice::Acquired { items }]);
     let history = b.engine.get_history().await.unwrap();
     assert_eq!(history.items.len(), 2);
     let total = Money {
@@ -144,7 +144,7 @@ async fn an_expired_session_asks_once_then_resumes_after_login() {
     assert_eq!(b.snapshot().await.accounts[0].state, AccountState::Expired);
     let asked = Notice::Action {
         store: StoreId::Epic,
-        title: None,
+        item: None,
         reason: ActionReason::SessionExpired,
     };
     assert_eq!(b.shell.notices(), [asked]);
@@ -181,7 +181,7 @@ async fn an_account_never_connected_is_told_not_nagged() {
     b.first_check().await;
     b.next_check().await;
     assert_eq!(b.state(&offer), state(OfferState::Confirmed));
-    let offers = vec![(StoreId::Epic, offer.title.clone())];
+    let offers = vec![(StoreId::Epic, offer.kind, offer.title.clone())];
     assert_eq!(b.shell.notices(), [Notice::Available { offers }]);
     assert_eq!(
         b.snapshot().await.accounts[0].state,
@@ -204,7 +204,7 @@ async fn a_captcha_waits_for_the_user_and_is_announced_once() {
     assert_eq!(b.epic.count(Call::Claim), 1);
     let asked = Notice::Action {
         store: StoreId::Epic,
-        title: Some(offer.title.clone()),
+        item: Some((offer.kind, offer.title.clone())),
         reason: ActionReason::Captcha,
     };
     assert_eq!(b.shell.notices(), std::slice::from_ref(&asked));
@@ -284,8 +284,8 @@ async fn a_game_listed_late_is_acquired_and_stays_claiming_meanwhile() {
     b.next_check().await;
     assert_eq!(b.clicks(), 1);
     assert_eq!(b.epic.count(Call::Claim), 1);
-    let titles = vec![offer.title.clone()];
-    assert_eq!(b.shell.notices(), [Notice::Acquired { titles }]);
+    let items = vec![(offer.kind, offer.title.clone())];
+    assert_eq!(b.shell.notices(), [Notice::Acquired { items }]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -375,7 +375,7 @@ async fn notify_mode_announces_once_and_never_claims() {
     let b = world.start();
     b.first_check().await;
     b.next_check().await;
-    let offers = vec![(StoreId::Steam, offer.title.clone())];
+    let offers = vec![(StoreId::Steam, offer.kind, offer.title.clone())];
     assert_eq!(b.shell.notices(), [Notice::Available { offers }]);
     assert_eq!(b.state(&offer), state(OfferState::Confirmed));
     assert_eq!(b.steam.count(Call::Claim), 0);
