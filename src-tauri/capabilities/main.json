@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Fenêtre locale de l'application. Aucune autre capacité ne doit exister, et jamais de champ remote.",
+  "description": "Local window of the application. No other capability may exist, and never a remote field.",
   "local": true,
   "windows": ["main"],
   "permissions": [

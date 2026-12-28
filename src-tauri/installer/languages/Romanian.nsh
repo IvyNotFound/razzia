@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_ROMANIAN} "Adaugă/Reinstalează componente"
 LangString alreadyInstalled ${LANG_ROMANIAN} "Deja instalat"
 LangString alreadyInstalledLong ${LANG_ROMANIAN} "${PRODUCTNAME} ${VERSION} este deja instalat. Selectează operația dorită și apasă pe Înainte pentru a continua."

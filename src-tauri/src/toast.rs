@@ -1,4 +1,4 @@
-//! Notifications Windows : textes, affichage, et page ouverte au clic.
+//! Windows notifications: texts, display, and page opened by a click.
 
 use crate::{
     autostart, events,
@@ -18,8 +18,8 @@ use windows::{
     core::{HSTRING, IInspectable, Ref, Result, h},
 };
 
-/// Windows n'affiche que les notifications d'une application qu'il connaît. L'installateur
-/// déclare la nôtre ; un build de développement emprunte celle de PowerShell.
+/// Windows only shows notifications from an application it knows. The installer declares ours; a
+/// development build borrows PowerShell's.
 fn app_id() -> HSTRING {
     if autostart::is_installed() {
         paths::IDENTIFIER.into()
@@ -33,7 +33,7 @@ struct Text {
     title: String,
     body: String,
     page: Page,
-    /// Une bonne nouvelle n'a pas besoin de sonner.
+    /// Good news does not need a sound.
     silent: bool,
 }
 
@@ -77,7 +77,7 @@ fn describe(lang: Lang, notice: &Notice) -> Text {
             item,
             reason,
         } => {
-            // La phrase vaut pour un jeu comme pour un DLC : le genre n'y change rien.
+            // The sentence fits a game as well as a DLC: the kind changes nothing.
             let title = item.as_ref().map(|(_, title)| title.as_str());
             describe_action(lang, store_name(*store), title, *reason)
         }
@@ -102,7 +102,7 @@ fn describe_action(lang: Lang, store: &str, title: Option<&str>, reason: ActionR
     let sentence = lang.line(sentence.into());
     Text {
         title: lang.label(store, what),
-        // Le jeu sur sa ligne : dans la phrase, beaucoup de langues devraient le décliner.
+        // The game on its own line: inside the sentence, many languages would have to decline it.
         body: match title {
             Some(game) => format!("{}\n{sentence}", lang.line(lang.quoted(game))),
             None => sentence,
@@ -112,7 +112,7 @@ fn describe_action(lang: Lang, store: &str, title: Option<&str>, reason: ActionR
     }
 }
 
-/// Une notification lâchée trop tôt ne signale plus son clic.
+/// A notification dropped too early no longer reports its click.
 static SHOWN: Mutex<VecDeque<ToastNotification>> = Mutex::new(VecDeque::new());
 const MAX_SHOWN: usize = 20;
 
@@ -137,7 +137,7 @@ pub fn show(notice: &Notice) -> Result<()> {
     Ok(())
 }
 
-/// Les titres viennent de l'extérieur : posés comme texte, jamais collés dans le XML.
+/// Titles come from outside: set as text, never pasted into the XML.
 fn document(text: &Text) -> Result<XmlDocument> {
     let xml = XmlDocument::new()?;
     xml.LoadXml(&HSTRING::from(format!(
@@ -153,7 +153,7 @@ fn document(text: &Text) -> Result<XmlDocument> {
     Ok(xml)
 }
 
-/// À l'arrêt : un clic sur une notification orpheline ne ferait rien.
+/// On exit: clicking an orphan notification would do nothing.
 pub fn clear() {
     let shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
     if !shown.is_empty() {
@@ -217,7 +217,7 @@ mod tests {
             action(Lang::En, Some("Hades")).body,
             "“Hades”\nCould not confirm that it was added to your account."
         );
-        // Le sens de lecture est imposé, le titre latin isolé.
+        // The reading direction is forced, the Latin title isolated.
         let arabic = action(Lang::Ar, Some("Hades"));
         assert!(arabic.title.starts_with("\u{200f}GOG: "));
         assert!(
@@ -242,7 +242,7 @@ mod tests {
         assert_eq!(free(2), "2 DLC gratuits à récupérer");
     }
 
-    /// Un titre qui ressemble à un emplacement de texte reste tel quel.
+    /// A title that looks like a placeholder stays as it is.
     #[test]
     fn a_title_is_never_a_template() {
         assert_eq!(
@@ -284,11 +284,11 @@ mod tests {
         );
     }
 
-    /// Affiche une vraie notification, sous le nom de PowerShell : jamais ailleurs qu'en CI.
+    /// Shows a real notification, under PowerShell's name: never outside CI.
     #[test]
     fn windows_accepts_the_notification() {
         if std::env::var_os("GITHUB_ACTIONS").is_none() {
-            return println!("ignoré hors CI : visible à l'écran");
+            return println!("skipped outside CI: visible on screen");
         }
         let count = || {
             let history = ToastNotificationManager::History().unwrap();
@@ -296,7 +296,7 @@ mod tests {
         };
         let before = count();
         show(&Notice::Acquired {
-            items: vec![(OfferKind::Game, "Essai de Razzia".into())],
+            items: vec![(OfferKind::Game, "Razzia test".into())],
         })
         .unwrap();
         std::thread::sleep(std::time::Duration::from_secs(2));

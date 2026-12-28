@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_GREEK} "Προσθήκη/επανεγκατάσταση στοιχείων"
 LangString alreadyInstalled ${LANG_GREEK} "Ήδη εγκατεστημένο"
 LangString alreadyInstalledLong ${LANG_GREEK} "Το ${PRODUCTNAME} ${VERSION} είναι ήδη εγκατεστημένο. Επιλέξτε την ενέργεια που θέλετε να εκτελέσετε και κάντε κλικ στο Επόμενο για να συνεχίσετε."

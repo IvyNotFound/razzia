@@ -1,5 +1,5 @@
-//! Tous les appels directs à Windows, et le seul `unsafe` de l'application.
-//! Le lint exige une justification `SAFETY` sur chaque bloc.
+//! Every direct call to Windows, and the only `unsafe` of the application.
+//! The lint requires a `SAFETY` note on each block.
 #![allow(unsafe_code)]
 #![warn(clippy::undocumented_unsafe_blocks)]
 
@@ -27,31 +27,31 @@ use windows::{
     core::{HSTRING, PCWSTR, PWSTR, w},
 };
 
-/// Confie une adresse au programme qui s'en charge. L'appelant l'a déjà validée. Faux si Windows
-/// refuse, sans rien afficher.
+/// Hands an address to the program in charge of it. The caller already validated it. False if
+/// Windows refuses, without showing anything.
 pub fn open_url(url: &str) -> bool {
     let url = HSTRING::from(url);
     let mut request = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        // Sans attente différée : le fil appelant n'a pas de boucle de messages.
+        // No deferred wait: the calling thread has no message loop.
         fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
         lpVerb: w!("open"),
         lpFile: PCWSTR(url.as_ptr()),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
-    // SAFETY: `url` et `request` vivent pendant l'appel, la taille annoncée est la bonne, les autres
-    // pointeurs sont nuls.
+    // SAFETY: `url` and `request` live during the call, the announced size is right, the other
+    // pointers are null.
     unsafe { ShellExecuteExW(&mut request) }.is_ok()
 }
 
-/// « 10.0.26300 ». `GetVersionEx` ment aux programmes qui ne se déclarent pas compatibles.
+/// "10.0.26300". `GetVersionEx` lies to programs that do not declare themselves compatible.
 pub fn version() -> String {
     let mut info = OSVERSIONINFOW {
         dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
         ..Default::default()
     };
-    // SAFETY: `info` vit pendant l'appel et annonce sa propre taille. L'appel n'échoue jamais.
+    // SAFETY: `info` lives during the call and announces its own size. The call never fails.
     let _ = unsafe { RtlGetVersion(&mut info) };
     let OSVERSIONINFOW {
         dwMajorVersion: major,
@@ -62,23 +62,23 @@ pub fn version() -> String {
     format!("{major}.{minor}.{build}")
 }
 
-/// Couleur RVB, dans l'ordre inverse attendu par Windows.
+/// RGB colour, in the reverse order that Windows expects.
 const fn color(r: u8, g: u8, b: u8) -> COLORREF {
     COLORREF(r as u32 | (g as u32) << 8 | (b as u32) << 16)
 }
 
-/// Langues d'affichage de Windows, préférée d'abord, en étiquettes BCP 47.
+/// Display languages of Windows, preferred first, as BCP 47 tags.
 pub fn ui_languages() -> Vec<String> {
     let (mut count, mut length) = (0, 0);
-    // SAFETY: sans tampon, Windows écrit seulement la taille voulue dans `length`, qui vit
-    // pendant l'appel comme `count`.
+    // SAFETY: without a buffer, Windows only writes the required size into `length`, which lives
+    // during the call, as does `count`.
     let sized =
         unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut length) };
     if sized.is_err() {
         return Vec::new();
     }
     let mut names = vec![0u16; length as usize];
-    // SAFETY: `names` a `length` éléments, la taille annoncée, et vit pendant l'appel.
+    // SAFETY: `names` has `length` elements, the announced size, and lives during the call.
     let read = unsafe {
         GetUserPreferredUILanguages(
             MUI_LANGUAGE_NAME,
@@ -90,20 +90,20 @@ pub fn ui_languages() -> Vec<String> {
     if read.is_err() {
         return Vec::new();
     }
-    // Chaque nom finit par un zéro, la liste par un second.
+    // Each name ends with a zero, the list with a second one.
     let names = names.split(|c| *c == 0).filter(|name| !name.is_empty());
     names.map(String::from_utf16_lossy).collect()
 }
 
-/// Relie la fenêtre au raccourci du menu Démarrer posé par l'installateur.
+/// Links the window to the Start menu shortcut left by the installer.
 pub fn set_app_id(id: &str) {
-    // SAFETY: la chaîne vit jusqu'à la fin de l'instruction, Windows la copie.
+    // SAFETY: the string lives until the end of the statement, Windows copies it.
     let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(id)) };
 }
 
-/// Côté d'une icône de la zone de notification, à l'échelle de l'écran qui porte la barre.
+/// Side of a notification area icon, at the scale of the screen that holds the taskbar.
 pub fn tray_icon_size() -> i32 {
-    // SAFETY: aucun pointeur transmis, sauf un nom de classe constant. Un `hwnd` périmé donne 0.
+    // SAFETY: no pointer is passed, except a constant class name. A stale `hwnd` gives 0.
     unsafe {
         let dpi = FindWindowW(w!("Shell_TrayWnd"), None)
             .map_or_else(|_| GetDpiForSystem(), |bar| GetDpiForWindow(bar));
@@ -111,9 +111,9 @@ pub fn tray_icon_size() -> i32 {
     }
 }
 
-/// Rend à Windows les pages dont l'application n'a plus besoin, surtout la DLL de WebView2,
-/// qui reste chargée après la fermeture. Ce qui sert encore revient tout seul.
+/// Gives back to Windows the pages the application no longer needs, mostly the WebView2 DLL, which
+/// stays loaded after closing. Whatever is still used comes back by itself.
 pub fn trim_memory() {
-    // SAFETY: pseudo-handle du processus courant ; les deux maximums demandent seulement de vider.
+    // SAFETY: pseudo-handle of the current process; both maximums only ask to empty it.
     let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
 }

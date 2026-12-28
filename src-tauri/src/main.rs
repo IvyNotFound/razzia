@@ -1,5 +1,5 @@
-//! Enveloppe Windows de razzia : zone de notification, fenêtre, notifications et signaux.
-//! Toute la logique est derrière `AppApi`.
+//! Windows shell of Razzia: notification area, window, notifications and signals.
+//! All the logic is behind `AppApi`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod about;
@@ -34,7 +34,7 @@ fn main() {
         return;
     }
     logs::init();
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), "démarrage");
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "started");
 
     let app = commands::register(tauri::Builder::default())
         .plugin(update::plugin())
@@ -47,7 +47,7 @@ fn main() {
             app.manage(api.clone());
             win32::signals::start()?;
             tauri::async_runtime::spawn(events::run(app.clone(), api, events));
-            // Lancé à la main, il faut montrer quelque chose. Lancé par Windows, rester discret.
+            // Started by hand, something must show. Started by Windows, stay quiet.
             if !std::env::args().any(|a| a == autostart::ARG) {
                 events::open(None);
             }
@@ -56,27 +56,27 @@ fn main() {
         .on_window_event(|_, event| {
             if let WindowEvent::Destroyed = event {
                 tauri::async_runtime::spawn(async {
-                    // Le temps que WebView2 finisse de s'arrêter.
+                    // Gives WebView2 time to finish closing.
                     tokio::time::sleep(Duration::from_secs(5)).await;
                     win32::trim_memory();
                 });
             }
         })
         .build(tauri::generate_context!())
-        .expect("démarrage de Tauri");
+        .expect("Tauri failed to start");
 
     app.run(|app, event| match event {
-        // La dernière fenêtre fermée n'arrête pas l'application.
+        // Closing the last window does not stop the application.
         RunEvent::ExitRequested {
             api, code: None, ..
         } => api.prevent_exit(),
-        // « Quitter », fin de session Windows ou mise à jour par l'installateur.
+        // "Quit", end of the Windows session, or update by the installer.
         RunEvent::Exit => shut_down(app),
         _ => {}
     });
 }
 
-/// Laisse `core` ranger son état avant la fin du processus. Windows tue après cinq secondes.
+/// Lets `core` save its state before the process ends. Windows kills it after five seconds.
 fn shut_down(app: &AppHandle) {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
@@ -88,6 +88,6 @@ fn shut_down(app: &AppHandle) {
         });
         let clean = wait.recv_timeout(Duration::from_secs(3)).is_ok();
         toast::clear();
-        tracing::info!(clean, "arrêt");
+        tracing::info!(clean, "stopped");
     });
 }

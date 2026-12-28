@@ -1,5 +1,5 @@
-//! Les textes, langue par langue. Un champ oublié arrête la compilation ; le nombre de formes de
-//! chaque pluriel est vérifié par les tests de `i18n`.
+//! The texts, language by language. A forgotten field stops the build; the tests of `i18n` check the
+//! number of forms of each plural.
 
 use super::{Texts, Titles};
 

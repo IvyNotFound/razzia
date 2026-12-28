@@ -1,7 +1,7 @@
-"""Prépare les icônes de l'application depuis docs/design/icone : `python scripts/icones.py`.
+"""Prepares the application icons from docs/design/icon: `python scripts/icons.py`.
 
-Demande Pillow. La même tête sert aux barres claires et sombres ; la pastille « action requise »
-change de teinte et garde un liseré transparent, pour rester lisible à 16 pixels.
+Needs Pillow. The same head is used on light and dark taskbars; the "action needed" badge changes color
+and keeps a transparent edge, to stay readable at 16 pixels.
 """
 import shutil
 import sys
@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "docs/design/icone"
+SOURCE = ROOT / "docs/design/icon"
 OUT = ROOT / "src-tauri/icons"
 SIZES = [16, 20, 24, 32, 40, 48]
 BADGES = {"dark": (255, 176, 46), "light": (201, 74, 0)}
@@ -18,7 +18,7 @@ ZOOM = 16
 
 
 def disc(size, radius):
-    """Disque lissé, dans le coin bas droit d'une icône de côté `size`."""
+    """Smooth disc, in the bottom right corner of an icon of side `size`."""
     mask = Image.new("L", (size * ZOOM, size * ZOOM))
     c = size * 0.73 * ZOOM
     r = radius * ZOOM
@@ -38,8 +38,8 @@ def alert(head, color):
 
 
 def main():
-    master = Image.open(SOURCE / "razzia-tete-1024.png").convert("RGBA")
-    # Toute la place compte à 16 pixels : on retire les marges vides.
+    master = Image.open(SOURCE / "razzia-head-1024.png").convert("RGBA")
+    # Every bit of space counts at 16 pixels: empty margins are removed.
     box = master.getchannel("A").point(lambda a: 255 if a > 16 else 0).getbbox()
     side = max(box[2] - box[0], box[3] - box[1])
     square = Image.new("RGBA", (side, side))
@@ -59,7 +59,7 @@ def main():
                 cell = Image.new("RGBA", (52, 52), back)
                 cell.alpha_composite(image, (2, 2))
                 sheet.paste(cell, ((col * 2 + i) * 52, row * 52))
-    # Planche de contrôle, hors du dépôt.
+    # Control sheet, outside the repository.
     if len(sys.argv) > 1:
         sheet.resize((sheet.width * 5, sheet.height * 5), Image.Resampling.NEAREST).save(sys.argv[1])
 

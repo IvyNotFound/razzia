@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_FINNISH} "Lisää osia tai asenna ne uudelleen"
 LangString alreadyInstalled ${LANG_FINNISH} "Jo asennettu"
 LangString alreadyInstalledLong ${LANG_FINNISH} "${PRODUCTNAME} ${VERSION} on jo asennettu. Valitse suoritettava toiminto ja jatka valitsemalla Seuraava."

@@ -1,4 +1,4 @@
-//! Langue des notifications et de la zone de notification. L'interface traduit les siennes.
+//! Language of the notifications and of the notification area. The interface translates its own texts.
 
 mod texts;
 
@@ -9,23 +9,23 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
-/// Dans un pluriel, `{n}` est le nombre. Le cas « un seul » a sa propre phrase, donc les formes
-/// commencent à deux, dans l'ordre de [`Lang::form`].
+/// In a plural, `{n}` is the number. "Just one" has its own sentence, so the forms start at two, in
+/// the order of [`Lang::form`].
 pub struct Texts {
     pub open: &'static str,
     pub check: &'static str,
     pub pause: &'static str,
     pub resume: &'static str,
     pub quit: &'static str,
-    /// Entre un nom et ce qu'on en dit.
+    /// Between a name and what is said about it.
     pub colon: &'static str,
     pub quotes: [&'static str; 2],
     pub comma: &'static str,
     pub and: &'static str,
-    /// Suite d'une liste de jeux trop longue.
+    /// End of a list of games that is too long.
     pub others: &'static [&'static str],
     pub added: Titles,
-    /// Au singulier, `{store}` est le nom de la boutique.
+    /// In the singular, `{store}` is the name of the store.
     pub free: Titles,
     pub action_one: &'static str,
     pub actions: &'static [&'static str],
@@ -34,7 +34,7 @@ pub struct Texts {
     pub claiming: &'static str,
     pub paused: &'static str,
     pub offline: &'static str,
-    /// Titre, puis phrase.
+    /// Title, then sentence.
     pub session_expired: [&'static str; 2],
     pub captcha: [&'static str; 2],
     pub two_factor: [&'static str; 2],
@@ -42,11 +42,11 @@ pub struct Texts {
     pub check_possession: [&'static str; 2],
     pub store_refused: [&'static str; 2],
     pub marketing: [&'static str; 2],
-    /// `{version}` est la nouvelle version de razzia.
+    /// `{version}` is the new version of Razzia.
     pub update: [&'static str; 2],
 }
 
-/// Titre d'une notification, selon ce qu'elle annonce. `mixed` : jeux et DLC ensemble.
+/// Title of a notification, depending on what it announces. `mixed`: games and DLC together.
 pub struct Titles {
     pub game: &'static str,
     pub games: &'static [&'static str],
@@ -72,7 +72,7 @@ macro_rules! languages {
                 match self { $(Lang::$lang => &texts::$texts),* }
             }
 
-            /// Étiquette exacte, en minuscules.
+            /// Exact tag, in lower case.
             fn exact(tag: &str) -> Option<Self> {
                 match tag { $(t if t.eq_ignore_ascii_case($tag) => Some(Lang::$lang),)* _ => None }
             }
@@ -116,7 +116,7 @@ languages! {
 }
 
 impl Lang {
-    /// Langue la plus proche d'une étiquette BCP 47 : « fr-CA » donne le français.
+    /// Closest language to a BCP 47 tag: "fr-CA" gives French.
     fn parse(tag: &str) -> Option<Self> {
         let mut parts = tag.split(['-', '_']);
         let primary = parts.next()?.to_ascii_lowercase();
@@ -126,7 +126,7 @@ impl Lang {
             "zh" if has(&["hans"]) => Some(Lang::ZhHans),
             "zh" if has(&["hant", "tw", "hk", "mo"]) => Some(Lang::ZhHant),
             "zh" => Some(Lang::ZhHans),
-            // Sans région, le portugais est celui du Brésil, comme dans Windows.
+            // Without a region, Portuguese is Brazilian, as in Windows.
             "pt" if rest.is_empty() || has(&["br"]) => Some(Lang::PtBr),
             "pt" => Some(Lang::PtPt),
             "no" | "nn" => Some(Lang::Nb),
@@ -134,13 +134,13 @@ impl Lang {
         }
     }
 
-    /// Première langue de Windows que l'application connaît, sinon l'anglais.
+    /// First Windows language that the application knows, otherwise English.
     fn of_windows() -> Self {
         static WINDOWS: OnceLock<Lang> = OnceLock::new();
         *WINDOWS.get_or_init(|| first_known(&win32::ui_languages()))
     }
 
-    /// Langue réglée par l'utilisateur, ou celle de Windows. Une langue inconnue donne l'anglais.
+    /// Language set by the user, or the Windows one. An unknown language gives English.
     fn chosen(setting: Option<&str>) -> Self {
         match setting {
             Some(tag) => Lang::parse(tag).unwrap_or(Lang::En),
@@ -148,7 +148,7 @@ impl Lang {
         }
     }
 
-    /// Forme du pluriel pour `n >= 2`, d'après les règles du CLDR.
+    /// Plural form for `n >= 2`, following the CLDR rules.
     fn form(self, n: usize) -> usize {
         let (tens, units) = (n % 100, n % 10);
         let few = (2..=4).contains(&units) && !(12..=14).contains(&tens);
@@ -169,7 +169,7 @@ impl Lang {
         }
     }
 
-    /// `one` pour un seul, sinon la forme voulue, nombre compris.
+    /// `one` for a single item, otherwise the right form, number included.
     pub fn count(self, n: usize, one: &str, forms: &[&str]) -> String {
         match n {
             1 => one.into(),
@@ -177,23 +177,23 @@ impl Lang {
         }
     }
 
-    /// Titre qui nomme ce que contient `kinds`.
+    /// Title that names what `kinds` contains.
     pub fn title(self, t: &Titles, kinds: &[OfferKind]) -> String {
         let dlcs = kinds.iter().filter(|k| **k == OfferKind::Dlc).count();
         match (kinds.len() - dlcs, dlcs) {
             (games, 0) => self.count(games, t.game, t.games),
             (0, dlcs) => self.count(dlcs, t.dlc, t.dlcs),
-            // Deux au moins : la phrase au singulier ne sert pas.
+            // At least two: the singular sentence is not used.
             (games, dlcs) => self.count(games + dlcs, t.game, t.mixed),
         }
     }
 
-    /// « Razzia : à jour ».
+    /// "Razzia: up to date".
     pub fn label(self, name: &str, what: &str) -> String {
         self.line(format!("{name}{}{what}", self.texts().colon))
     }
 
-    /// Une ligne arabe ou hébraïque qui commence par un nom latin se lirait à l'envers.
+    /// An Arabic or Hebrew line that starts with a Latin name would be read backwards.
     pub fn line(self, text: String) -> String {
         match self {
             Lang::Ar | Lang::He => format!("\u{200f}{text}"),
@@ -201,7 +201,7 @@ impl Lang {
         }
     }
 
-    /// Titre entre guillemets. En arabe et en hébreu, isolé du sens de la phrase.
+    /// Title in quotes. In Arabic and Hebrew, isolated from the direction of the sentence.
     pub fn quoted(self, title: &str) -> String {
         let [open, close] = self.texts().quotes;
         match self {
@@ -210,7 +210,7 @@ impl Lang {
         }
     }
 
-    /// « A », « A et B », « A, B et C », « A, B et 4 autres ».
+    /// "A", "A and B", "A, B and C", "A, B and 4 others".
     pub fn list(self, titles: &[&str]) -> String {
         let t = self.texts();
         let quoted = |titles: &[&str]| {
@@ -231,7 +231,7 @@ fn first_known(tags: &[String]) -> Lang {
     tags.iter().find_map(|t| Lang::parse(t)).unwrap_or(Lang::En)
 }
 
-/// Rang dans [`Lang::ALL`]. Celle de Windows tant que les réglages ne sont pas lus.
+/// Rank in [`Lang::ALL`]. The Windows language until the settings are read.
 static CURRENT: AtomicUsize = AtomicUsize::new(usize::MAX);
 
 pub fn current() -> Lang {
@@ -239,7 +239,7 @@ pub fn current() -> Lang {
     known.unwrap_or_else(Lang::of_windows)
 }
 
-/// À chaque instantané : applique le réglage de l'utilisateur.
+/// At every snapshot: applies the user's setting.
 pub fn set(setting: Option<&str>) -> Lang {
     let lang = Lang::chosen(setting);
     CURRENT.store(lang as usize, Ordering::Relaxed);
@@ -295,7 +295,7 @@ mod tests {
         );
     }
 
-    /// Chaque pluriel a exactement les formes que sa langue utilise.
+    /// Each plural has exactly the forms that its language uses.
     #[test]
     fn every_plural_has_the_forms_of_its_language() {
         for lang in Lang::ALL {
@@ -305,7 +305,7 @@ mod tests {
                 let all: BTreeSet<usize> = (0..forms.len()).collect();
                 assert_eq!(all, used, "{} : {forms:?}", lang.tag());
                 for n in 2..=200 {
-                    // Le duel arabe ou hébreu dit « deux » sans chiffre.
+                    // The Arabic or Hebrew dual says "two" without a digit.
                     let dual = n == 2 && matches!(lang, Lang::Ar | Lang::He);
                     assert_eq!(
                         forms[lang.form(n)].matches("{n}").count(),
@@ -369,7 +369,7 @@ mod tests {
         ]
     }
 
-    /// « DLC » se dit dans toutes ces langues ; un mélange ne parle ni de jeu ni de DLC.
+    /// "DLC" is used in all these languages; a mix mentions neither game nor DLC.
     #[test]
     fn a_dlc_is_never_called_a_game() {
         use OfferKind::{Dlc, Game};
@@ -435,7 +435,7 @@ mod tests {
         all
     }
 
-    /// Texte vide, resté dans une autre langue, ou copié d'une langue sur l'autre.
+    /// Empty text, left in another language, or copied from one language to another.
     #[test]
     fn nothing_is_left_untranslated() {
         let mut sentences = BTreeMap::new();
@@ -443,16 +443,16 @@ mod tests {
             let t = lang.texts();
             for text in all(t) {
                 assert!(!text.trim().is_empty(), "{}", lang.tag());
-                // Dans un menu Windows, « & » souligne la lettre suivante.
+                // In a Windows menu, "&" underlines the next letter.
                 assert!(!text.contains('&'), "{text}");
             }
             for text in [t.captcha[1], t.check_possession[1], t.marketing[1]] {
                 if let Some(other) = sentences.insert(text, lang.tag()) {
-                    // Les deux portugais partagent des phrases, pas toutes.
+                    // The two kinds of Portuguese share some sentences, not all.
                     assert_eq!((other, lang.tag()), ("pt-BR", "pt-PT"), "{text}");
                 }
             }
-            // Alphabet attendu, hors noms propres.
+            // Expected alphabet, apart from proper nouns.
             let script = |range: std::ops::RangeInclusive<char>| {
                 all(t).iter().all(|s| s.chars().any(|c| range.contains(&c)))
             };
@@ -474,7 +474,7 @@ mod tests {
         }
     }
 
-    /// L'installateur parle les mêmes langues, nos messages compris.
+    /// The installer speaks the same languages, our own messages included.
     #[test]
     fn the_installer_speaks_every_language() {
         const NSIS: &[(Lang, &str, u32)] = &[
@@ -517,17 +517,17 @@ mod tests {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         let nsis = &config["bundle"]["windows"]["nsis"];
-        // Dans l'ordre : la première est celle des Windows dont la langue n'est pas prévue.
+        // Order matters: the first one is used when Windows speaks a language we do not have.
         let names: Vec<&str> = NSIS.iter().map(|(_, name, _)| *name).collect();
         assert_eq!(nsis["languages"], serde_json::json!(names));
 
         let messages = include_str!("../../installer/messages.nsh");
         for (_, name, id) in NSIS {
             let calls = messages.matches(&format!("RAZZIA_MESSAGES {id} ")).count();
-            assert_eq!(calls, 1, "{name} dans messages.nsh");
+            assert_eq!(calls, 1, "{name} in messages.nsh");
         }
 
-        // Textes que Tauri n'a pas dans ces langues : mêmes clés partout.
+        // Texts that Tauri does not have in these languages: same keys everywhere.
         let keys = |file: &str, name: &str| -> BTreeSet<String> {
             let id = format!("${{LANG_{}}}", name.to_uppercase());
             let lines = file

@@ -1,4 +1,4 @@
-// Dans une base de razzia : tutoriel terminé, boutiques coupées. Chaque lancement déclencherait sinon un contrôle.
+// In a Razzia database: tutorial done, stores off. Each start would otherwise trigger a check.
 const { DatabaseSync } = require("node:sqlite");
 const value = JSON.stringify({
   autostart: true, check_interval_minutes: 360, notify_acquired: true, notify_action: true,

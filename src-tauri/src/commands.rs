@@ -1,5 +1,5 @@
-//! `AppApi` exposée à la fenêtre locale. L'accès est décidé par `capabilities/main.json`,
-//! et vérifié dans `isolation.rs`.
+//! `AppApi` exposed to the local window. Access is decided by `capabilities/main.json` and checked
+//! in `isolation.rs`.
 
 use razzia_contracts::{
     api::{ApiError, AppApi, AppSnapshot, GameDetails, History, Settings},
@@ -105,11 +105,11 @@ async fn search_update(api: Api<'_>) -> Result<Option<String>, ApiError> {
 
 #[tauri::command]
 async fn install_update(api: Api<'_>) -> Result<(), ApiError> {
-    // Un refus ne laisserait sinon aucune trace : l'interface le montre, le journal l'ignore.
-    tracing::info!("mise à jour demandée");
+    // A refusal would otherwise leave no trace: the interface shows it, the log does not.
+    tracing::info!("update requested");
     let result = api.install_update().await;
     if let Err(reason) = &result {
-        tracing::warn!(%reason, "mise à jour non faite");
+        tracing::warn!(%reason, "update not done");
     }
     result
 }

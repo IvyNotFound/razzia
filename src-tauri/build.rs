@@ -1,7 +1,8 @@
 use tauri_build::{AppManifest, Attributes};
 
-/// Chaque méthode d'`AppApi` sauf `signal`, et celles de `about.rs`. Déclarer cette liste soumet les commandes de
-/// l'application à l'ACL : sans permission dans `capabilities/`, aucune fenêtre ne les appelle.
+/// Every `AppApi` method except `signal`, and those of `about.rs`. Declaring this list puts the
+/// application's commands under the ACL: without a permission in `capabilities/`, no window can
+/// call them.
 const COMMANDS: &[&str] = &[
     "get_snapshot",
     "get_history",
@@ -24,14 +25,14 @@ const COMMANDS: &[&str] = &[
 ];
 
 fn main() {
-    // Tauri ne surveille pas l'icône : sans cette ligne, la remplacer laisse l'ancienne dans l'exécutable.
+    // Tauri does not watch the icon: without this line, replacing it keeps the old one in the program.
     println!("cargo:rerun-if-changed=icons/icon.ico");
-    // De même pour l'interface, embarquée dans l'exécutable.
+    // Same for the interface, which is embedded in the program.
     println!("cargo:rerun-if-changed=../ui/dist");
     assert!(
         std::path::Path::new("../ui/dist/index.html").exists(),
-        "interface absente : lancer d'abord `npm ci` puis `npm run build` dans ui/"
+        "interface missing: first run `npm ci` then `npm run build` in ui/"
     );
     tauri_build::try_build(Attributes::new().app_manifest(AppManifest::new().commands(COMMANDS)))
-        .expect("préparation du build Tauri");
+        .expect("Tauri build setup failed");
 }

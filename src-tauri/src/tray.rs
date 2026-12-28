@@ -1,4 +1,4 @@
-//! Icône et menu de la zone de notification.
+//! Icon and menu of the notification area.
 
 use crate::{
     events::{self, Event},
@@ -25,7 +25,7 @@ struct Tray {
     check: MenuItem<Wry>,
     pause: MenuItem<Wry>,
     quit: MenuItem<Wry>,
-    /// Vide tant qu'aucun instantané n'est arrivé.
+    /// Empty until a snapshot arrives.
     view: Mutex<Option<View>>,
     drawn: Mutex<Option<Look>>,
 }
@@ -133,12 +133,12 @@ pub fn update(app: &AppHandle, snapshot: &AppSnapshot) {
     redraw(app);
 }
 
-/// Sans attendre : `core` ne doit jamais dépendre du fil principal.
+/// Without waiting: `core` must never depend on the main thread.
 pub fn redraw(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Err(error) = draw(&handle.state::<Tray>()) {
-            tracing::warn!(%error, "zone de notification");
+            tracing::warn!(%error, "notification area");
         }
     });
 }
@@ -178,7 +178,7 @@ impl Look {
         }
     }
 
-    /// Plus petite image au moins aussi grande que demandé : Windows ne fait que réduire.
+    /// Smallest image at least as large as requested: Windows only ever shrinks.
     fn image(self) -> Image<'static> {
         let set = match (self.light, self.alert) {
             (false, false) => DARK,
@@ -194,8 +194,8 @@ impl Look {
 const SIZES: [i32; 6] = [16, 20, 24, 32, 40, 48];
 type Set = [Image<'static>; 6];
 
-/// Le nom est celui du thème de la barre des tâches. Produites par
-/// `scripts/icones.py`.
+/// Named after the taskbar theme. Produced by
+/// `scripts/icons.py`.
 const DARK: Set = [
     include_image!("icons/tray/dark-16.png"),
     include_image!("icons/tray/dark-20.png"),
@@ -260,7 +260,7 @@ mod tests {
         assert!(!View::new(Lang::Fr, &s).alert);
     }
 
-    /// Un réglage de langue change la vue, donc redessine le menu, même si rien d'autre ne bouge.
+    /// A language setting changes the view, so it redraws the menu even if nothing else moves.
     #[test]
     fn a_new_language_redraws_the_menu() {
         let mut s = Scenario::Paused.snapshot(Default::default());
@@ -277,7 +277,7 @@ mod tests {
         assert_eq!(i18n::current(), Lang::De);
     }
 
-    /// Windows coupe une infobulle à 127 caractères.
+    /// Windows cuts a tooltip at 127 characters.
     #[test]
     fn every_tooltip_fits() {
         for lang in Lang::ALL {

@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_HUNGARIAN} "Összetevők hozzáadása vagy újratelepítése"
 LangString alreadyInstalled ${LANG_HUNGARIAN} "Már telepítve van"
 LangString alreadyInstalledLong ${LANG_HUNGARIAN} "A(z) ${PRODUCTNAME} ${VERSION} már telepítve van. Válassza ki a kívánt műveletet, majd kattintson a Tovább gombra."

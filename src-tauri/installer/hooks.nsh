@@ -1,12 +1,12 @@
-; Complète le désinstallateur de Tauri, qui retire déjà l'exécutable, les raccourcis et la clé Run.
-; La case « supprimer les données » décide du sort des sessions et de la base. Tout le reste part
-; dans tous les cas.
+; Completes Tauri's uninstaller, which already removes the program, the shortcuts and the Run key.
+; The "delete the data" box decides for the sessions and the database. Everything else goes in all
+; cases.
 
 !include "${TAURIDIR}\installer\messages.nsh"
 
-; Jusqu'à la 0.1.9, le nom affiché était « razzia ». Windows ne distingue pas les deux : dossier, clés et
-; raccourcis sont donc repris, mais un fichier existant garde son ancienne écriture, que le menu
-; Démarrer et les notifications affichent.
+; Up to 0.1.9, the displayed name was "razzia". Windows does not tell the two apart: folder, keys and
+; shortcuts are taken over, but an existing file keeps its old spelling, which the Start menu and the
+; notifications show.
 !macro RAZZIA_RENAME FOLDER
   ${If} ${FileExists} "${FOLDER}\${PRODUCTNAME}.lnk"
     Rename "${FOLDER}\${PRODUCTNAME}.lnk" "${FOLDER}\${PRODUCTNAME}-.lnk"
@@ -17,7 +17,7 @@
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro RAZZIA_RENAME "$SMPROGRAMS"
   !insertmacro RAZZIA_RENAME "$DESKTOP"
-  ; Le désinstallateur parlera la même langue. Sans cette valeur, il la demanderait d'abord.
+  ; The uninstaller will speak the same language. Without this value, it would ask for it first.
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
 !macroend
 
@@ -25,15 +25,15 @@
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\${BUNDLEID}"
-    ; Traces que Windows garde sous notre nom.
+    ; Traces that Windows keeps under our name.
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Search\JumplistData" "${BUNDLEID}"
     DeleteRegValue HKCU "Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\${MAINBINARYNAME}.exe.FriendlyAppName"
     DeleteRegValue HKCU "Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\${MAINBINARYNAME}.exe.ApplicationCompany"
     DeleteRegKey HKCU "${MANUPRODUCTKEY}"
     DeleteRegKey /ifempty HKCU "${MANUKEY}"
 
-    ; WebView2 s'arrête quelques secondes après l'application et garde ses fichiers ouverts, cookies
-    ; compris. On ne sort que quand ce qui devait partir est vraiment parti, ou au bout de 20 s.
+    ; WebView2 stops a few seconds after the application and keeps its files open, cookies included. The
+    ; loop only ends once everything that had to go is really gone, or after 20 s.
     SetShellVarContext current
     StrCpy $R0 0
     ${Do}
@@ -45,10 +45,13 @@
         ${EndIf}
       ${Else}
         RMDir /r "$LOCALAPPDATA\${BUNDLEID}\interface"
+        RMDir /r "$LOCALAPPDATA\${BUNDLEID}\logs"
+        ; Name of the log folder up to 1.0.1.
         RMDir /r "$LOCALAPPDATA\${BUNDLEID}\journaux"
-        ; Seulement s'il est vide.
+        ; Only if it is empty.
         RMDir "$LOCALAPPDATA\${BUNDLEID}"
         ${If} ${FileExists} "$LOCALAPPDATA\${BUNDLEID}\interface\*.*"
+        ${OrIf} ${FileExists} "$LOCALAPPDATA\${BUNDLEID}\logs\*.*"
         ${OrIf} ${FileExists} "$LOCALAPPDATA\${BUNDLEID}\journaux\*.*"
           StrCpy $R1 "$LOCALAPPDATA\${BUNDLEID}"
         ${EndIf}

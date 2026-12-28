@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_HINDI} "कंपोनेंट जोड़ें/फिर से इंस्टॉल करें"
 LangString alreadyInstalled ${LANG_HINDI} "पहले से इंस्टॉल है"
 LangString alreadyInstalledLong ${LANG_HINDI} "${PRODUCTNAME} ${VERSION} पहले से इंस्टॉल है। आप जो करना चाहते हैं उसे चुनें और जारी रखने के लिए आगे पर क्लिक करें।"

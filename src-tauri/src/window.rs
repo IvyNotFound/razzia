@@ -1,4 +1,4 @@
-//! La fenêtre n'existe que quand l'utilisateur la regarde. La fermer la détruit, et WebView2 avec.
+//! The window exists only while the user looks at it. Closing it destroys it, and WebView2 with it.
 
 use crate::{
     client, paths,
@@ -13,11 +13,11 @@ use tauri::{
     webview::{Color, NewWindowResponse, PageLoadEvent},
 };
 
-/// Seule fenêtre à qui `capabilities/main.json` ouvre les commandes.
+/// The only window that `capabilities/main.json` gives commands to.
 pub const LABEL: &str = "main";
 const BACKGROUND: Color = Color(30, 31, 33, 255);
 
-/// Pages que les notifications savent ouvrir. L'interface lit `location.hash`.
+/// Pages that notifications can open. The interface reads `location.hash`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Home,
@@ -29,23 +29,23 @@ pub enum Page {
 impl Page {
     fn hash(self) -> &'static str {
         match self {
-            Page::Home => "#/accueil",
-            Page::History => "#/historique",
-            Page::Accounts => "#/comptes",
-            Page::Settings => "#/reglages",
+            Page::Home => "#/home",
+            Page::History => "#/history",
+            Page::Accounts => "#/accounts",
+            Page::Settings => "#/settings",
         }
     }
 }
 
-/// Jamais depuis le fil principal : y créer une webview en réponse à un message de Windows
-/// bloque l'application.
+/// Never from the main thread: creating a webview there while answering a Windows message freezes
+/// the application.
 pub async fn open(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<()> {
     client::refresh();
     if let Some(window) = app.get_webview_window(LABEL) {
         if reveal(&window, page).is_ok() {
             return Ok(());
         }
-        // Rouverte juste après sa fermeture : Tauri connaît encore la fenêtre détruite.
+        // Reopened right after closing: Tauri still knows the destroyed window.
         for _ in 0..100 {
             if app.get_webview_window(LABEL).is_none() {
                 break;
@@ -57,7 +57,7 @@ pub async fn open(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri:
 }
 
 fn reveal(window: &WebviewWindow, page: Option<Page>) -> tauri::Result<()> {
-    // Seule question à laquelle une fenêtre détruite ne répond pas.
+    // The only question a destroyed window does not answer.
     window.is_visible()?;
     if let Some(page) = page {
         window.eval(format!("location.hash = '{}'", page.hash()))?;
@@ -89,7 +89,7 @@ fn create(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<
             if load.event() == PageLoadEvent::Finished
                 && let Some(asked) = asked.lock().unwrap_or_else(|e| e.into_inner()).take()
             {
-                tracing::info!(ms = asked.elapsed().as_millis() as u64, "fenêtre prête");
+                tracing::info!(ms = asked.elapsed().as_millis() as u64, "window ready");
             }
         })
         .build()?;
@@ -97,8 +97,8 @@ fn create(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<
     window.set_focus()
 }
 
-/// La fenêtre locale, telle que les tests l'ouvrent aussi, cachée. Sans décorations, l'ombre garde
-/// les coins arrondis, et Windows l'ancrage et le redimensionnement : l'interface dessine la barre.
+/// The local window, which the tests also open, hidden. Without decorations, the shadow keeps the
+/// rounded corners, and Windows keeps snapping and resizing: the interface draws the bar.
 pub fn local(app: &AppHandle, url: String) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
         .title(paths::NAME)
@@ -110,11 +110,11 @@ pub fn local(app: &AppHandle, url: String) -> WebviewWindowBuilder<'_, Wry, AppH
         .background_color(BACKGROUND)
 }
 
-/// Ce que Tauri ne sait pas régler.
+/// What Tauri cannot set.
 pub fn dress(window: &WebviewWindow) -> tauri::Result<()> {
     if let Err(error) = frame::paint_border(window.hwnd()?) {
-        // Le contour garde alors la couleur de Windows.
-        tracing::warn!(%error, "cadre de la fenêtre");
+        // The border then keeps the colour chosen by Windows.
+        tracing::warn!(%error, "window frame");
     }
     frame::watch_bar(window)
 }
@@ -123,7 +123,7 @@ fn is_local(url: &Url) -> bool {
     url.scheme() == "http" && url.host_str() == Some("tauri.localhost") && url.port().is_none()
 }
 
-/// Le seul lien externe de l'application : GamerPower l'exige.
+/// The only external link of the application: GamerPower requires it.
 fn is_known_link(url: &Url) -> bool {
     url.scheme() == "https"
         && matches!(
@@ -134,7 +134,7 @@ fn is_known_link(url: &Url) -> bool {
 
 fn open_in_browser(url: &Url) {
     if !is_known_link(url) {
-        tracing::warn!(host = url.host_str(), "lien externe refusé");
+        tracing::warn!(host = url.host_str(), "external link refused");
         return;
     }
     if !win32::open_url(url.as_str()) {
@@ -153,7 +153,7 @@ mod tests {
             (is_local(&url), is_known_link(&url))
         };
         assert_eq!(
-            check("http://tauri.localhost/index.html#/comptes"),
+            check("http://tauri.localhost/index.html#/accounts"),
             (true, false)
         );
         assert_eq!(check("https://www.gamerpower.com/"), (false, true));
