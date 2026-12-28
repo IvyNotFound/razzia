@@ -5,7 +5,7 @@ import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
 import { clearFilter, filters } from "../src/lib/filter";
 import { ROUTES } from "../src/router";
 import { setLanguage } from "../src/i18n";
-import { connect } from "../src/store";
+import { app, connect } from "../src/store";
 
 let stop = (): void => {};
 const warnings: unknown[] = [];
@@ -376,10 +376,65 @@ test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
   expect(api.calls).toEqual([]);
 });
 
-test("Steam prévient seulement : ni connexion ni session à surveiller", async () => {
+test("Steam prévient seulement : pas de session à surveiller, mais un bouton pour se connecter", async () => {
   await open("active", { account: { steam: "expired" } }, "comptes");
-  expect(all(".accounts li")[2]!.querySelectorAll("button")).toHaveLength(0);
+  const row = all('[data-store="steam"]')[0]!;
+  expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Se connecter : Steam"]);
+  expect(row.textContent).toContain("Connectez-vous si vous préférez l’ajout automatique");
   expect(text()).not.toContain("Steam à reconnecter");
+});
+
+test("Comptes, Steam : l'accord active et connecte ; rien avant, retour en arrière sinon", async () => {
+  const note = () => all("nav a")[2]!.textContent;
+  for (const mode of ["notify", "off"] as const) {
+    const api = await open("active", { mode: { steam: mode }, account: { steam: "disconnected" } }, "comptes");
+    expect(note()).toContain("2 connectés");
+    await press("Se connecter : Steam");
+    expect(text()).toContain("Votre compte pourrait être restreint");
+    expect(api.calls).toEqual([]);
+    expect(document.activeElement?.textContent).toBe("Annuler");
+    await press("Annuler");
+    expect(document.activeElement?.textContent).toContain("Se connecter : Steam");
+    expect(api.calls).toEqual([]);
+
+    await press("Se connecter : Steam");
+    const login = api.login;
+    api.login = async () => {
+      throw "closed_by_user";
+    };
+    await press("Activer et se connecter");
+    await settle();
+    expect(api.snapshot().settings.modes.steam).toBe("notify");
+    expect(text()).toContain("Steam n’est pas connecté : il reste en « Notification seule ».");
+    expect(all('[role="alert"]')).toHaveLength(0);
+
+    api.login = login;
+    await press("Se connecter : Steam");
+    await press("Activer et se connecter");
+    await settle();
+    expect(api.snapshot().settings.modes.steam).toBe("auto");
+    expect(note()).toContain("3 connectés");
+
+    await press("Se déconnecter : Steam");
+    expect(all("dialog")[0]!.textContent!.replace(/\s/g, " ")).toContain("Steam repassera en « Notification seule ».");
+    await press("Effacer et se déconnecter");
+    await settle();
+    expect(api.snapshot().settings.modes.steam).toBe("notify");
+    expect(note()).toContain("2 connectés");
+    stop();
+  }
+});
+
+test("Comptes, Steam : un échec garde son explication après le retour en arrière", async () => {
+  const api = await open("active", { account: { steam: "disconnected" } }, "comptes");
+  api.login = async () => {
+    throw "login_refused";
+  };
+  await press("Se connecter : Steam");
+  await press("Activer et se connecter");
+  await settle();
+  expect(api.snapshot().settings.modes.steam).toBe("notify");
+  expect(all('[role="alert"]')[0]!.textContent).toContain("La connexion a été refusée");
 });
 
 test("Steam automatique : l'avertissement d'abord, rien d'enregistré sans accord", async () => {
@@ -853,4 +908,39 @@ test("mentions : une par boutique, hors d'« À propos »", async () => {
   expect(rights[3]).toContain("razzia n’est affilié à aucune d’elles");
   expect(all(".end section")[0]!.textContent).not.toMatch(/Valve|affilié/);
   expect(text()).not.toMatch(/humble/i);
+});
+
+test("À propos : le projet et le signalement s'ouvrent par une adresse que l'interface ne connaît pas", async () => {
+  const api = await open("active", {}, "reglages");
+  await press("Projet sur GitHub");
+  await press("Signaler un bug");
+  expect(api.calls).toEqual(["open_link project", "open_link bug"]);
+  expect(text()).toContain("Le signalement est public et demande un compte GitHub.");
+  expect(all('[href*="github"]')).toHaveLength(0);
+});
+
+test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue", async () => {
+  const words = "environ 3 Mo de mémoire et presque pas de processeur";
+  await open("active", {}, "reglages");
+  expect(text()).toContain(words);
+  stop();
+  localStorage.setItem("razzia.tutoriel", "5");
+  await open("onboarding");
+  expect(text()).toContain(words);
+  stop();
+  await setLanguage("ru");
+  localStorage.clear();
+  await open("active", { language: "ru" }, "reglages");
+  expect(text()).toMatch(/3 МБ/);
+});
+
+test("À propos : la version du programme, ou rien si elle est inconnue", async () => {
+  const api = await open("active", {}, "reglages");
+  expect(all(".version")[0]!.textContent).toBe("razzia 1.0.0");
+  stop();
+  api.getVersion = async () => { throw "internal"; };
+  stop = connect(api);
+  await settle();
+  expect(app.version).toBe("");
+  expect(app.problem).toBeNull();
 });

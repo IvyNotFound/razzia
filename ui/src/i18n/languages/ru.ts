@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Условия Steam запрещают автоматическое добавление. Ваш аккаунт могут ограничить, и razzia не может гарантировать, что этого не случится.",
   "steam.warning.accept": "Всё равно включить",
+  "steam.warning.login": "Включить и войти",
 
   "simulation.title": "Симуляция",
   "simulation.text": "razzia доходит до последней кнопки, но не добавляет игры.",
@@ -275,10 +276,12 @@ export default language({
   "accounts.busy.todo": "Завершите вход в окне {store} или закройте его для отмены.",
   "accounts.steam": "Вход не нужен",
   "accounts.steam.todo": "razzia сообщит, когда игру раздают бесплатно, а добавите её вы сами.",
+  "accounts.steam.link": "Войдите, если предпочитаете автоматическое добавление.",
   "accounts.leave.title": "Выйти из {store}?",
   "accounts.leave.text":
     "razzia удалит с этого компьютера ваш сеанс и все данные о посещении {store}. Чтобы razzia снова получил доступ, нужно будет войти ещё раз.",
   "accounts.leave.kept": "Уже полученные игры останутся в вашем аккаунте.",
+  "accounts.leave.steam": "Steam вернётся в режим «{notify}».",
   "accounts.leave.confirm": "Удалить и выйти",
 
   "settings.intro": "Все изменения сохраняются сразу.",
@@ -306,12 +309,16 @@ export default language({
   "settings.interval.hours": { one: "Раз в {n} час", few: "Раз в {n} часа", many: "Раз в {n} часов", other: "Раз в {n} часа" },
   "settings.interval.day": "Раз в день",
   "settings.autostart": "Запускать вместе с Windows",
+  "settings.autostart.note": "При закрытом окне razzia занимает около {memory} памяти и почти не нагружает процессор.",
   "settings.notifications": "Уведомления",
   "settings.notify_acquired": "Когда игра добавлена",
   "settings.notify_action": "Когда нужно ваше действие",
   "settings.about": "О программе",
   "settings.about.text": "razzia добавляет в ваши аккаунты платные игры, которые можно бесплатно забрать навсегда. И никогда ничего не покупает.",
   "settings.about.source": "О части раздач сообщает {link}.",
+  "settings.about.project": "Проект на GitHub",
+  "settings.about.bug": "Сообщить об ошибке",
+  "settings.about.bug.note": "Сообщение будет публичным, нужен аккаунт GitHub.",
   "settings.about.brands": "Названия и логотипы магазинов принадлежат их владельцам. razzia не связан ни с одним из них.",
   "settings.tour": "Посмотреть обучение снова",
 

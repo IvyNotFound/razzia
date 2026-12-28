@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steamの規約は自動での追加を禁止しています。アカウントが制限される可能性があり、razziaはそうならないことを保証できません。",
   "steam.warning.accept": "それでも有効にする",
+  "steam.warning.login": "有効にしてログイン",
 
   "simulation.title": "シミュレーション",
   "simulation.text": "razziaは最後のボタンの手前まで進みますが、ゲームは追加しません。",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "{store}のウィンドウで手続きを終えてください。閉じるとキャンセルされます。",
   "accounts.steam": "ログイン不要",
   "accounts.steam.todo": "無料配布があるとrazziaがお知らせします。追加はご自分で行います。",
+  "accounts.steam.link": "自動での追加をご希望の場合はログインしてください。",
   "accounts.leave.title": "{store}からログアウトしますか？",
   "accounts.leave.text":
     "razziaは、{store}のログイン情報とすべての閲覧データをこのPCから消去します。razziaがもう一度アクセスするには、再ログインが必要です。",
   "accounts.leave.kept": "入手済みのゲームはアカウントに残ります。",
+  "accounts.leave.steam": "Steamは「{notify}」に戻ります。",
   "accounts.leave.confirm": "消去してログアウト",
 
   "settings.intro": "変更はすぐに保存されます。",
@@ -274,12 +277,16 @@ export default language({
   "settings.interval.hours": { other: "{n}時間ごと" },
   "settings.interval.day": "1日1回",
   "settings.autostart": "Windowsの起動時に開始",
+  "settings.autostart.note": "ウィンドウを閉じているとき、razziaが使うメモリは約{memory}で、CPUはほとんど使いません。",
   "settings.notifications": "通知",
   "settings.notify_acquired": "ゲームが追加されたとき",
   "settings.notify_action": "操作が必要なとき",
   "settings.about": "razziaについて",
   "settings.about.text": "razziaは、無料でずっと自分のものにできるようになった有料ゲームを、あなたのアカウントに追加します。何かを購入することは決してありません。",
   "settings.about.source": "無料配布の情報の一部は{link}から届きます。",
+  "settings.about.project": "GitHubのプロジェクト",
+  "settings.about.bug": "不具合を報告",
+  "settings.about.bug.note": "報告は公開され、GitHubアカウントが必要です。",
   "settings.about.brands": "ストアの名称とロゴは、それぞれの所有者に帰属します。razziaはいずれのストアとも提携していません。",
   "settings.tour": "チュートリアルをもう一度見る",
 

@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Vilkårene til Steam forbyr at spill legges til automatisk. Kontoen din kan bli begrenset, og razzia kan ikke garantere at det ikke skjer.",
   "steam.warning.accept": "Slå på likevel",
+  "steam.warning.login": "Slå på og logg inn",
 
   "simulation.title": "Simulering",
   "simulation.text": "razzia går helt til siste knapp, men legger ikke til noen spill.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Fullfør i vinduet til {store}, eller lukk det for å avbryte.",
   "accounts.steam": "Uten innlogging",
   "accounts.steam.todo": "razzia sier fra når et spill er gratis, og du legger det til selv.",
+  "accounts.steam.link": "Logg inn hvis du heller vil at spill legges til automatisk.",
   "accounts.leave.title": "Logge ut av {store}?",
   "accounts.leave.text":
     "razzia sletter økten din og alle nettleserdata for {store} fra denne PC-en. For at razzia skal få tilgang igjen, må du logge inn på nytt.",
   "accounts.leave.kept": "Spill som allerede er hentet, blir værende på kontoen din.",
+  "accounts.leave.steam": "Steam går tilbake til «{notify}».",
   "accounts.leave.confirm": "Slett og logg ut",
 
   "settings.intro": "Hver endring lagres med en gang.",
@@ -275,12 +278,16 @@ export default language({
   "settings.interval.hours": { one: "Hver time", other: "Hver {n}. time" },
   "settings.interval.day": "Én gang om dagen",
   "settings.autostart": "Start med Windows",
+  "settings.autostart.note": "Med lukket vindu bruker razzia omtrent {memory} minne og nesten ingen prosessorkraft.",
   "settings.notifications": "Varsler",
   "settings.notify_acquired": "Når et spill er lagt til",
   "settings.notify_action": "Når du må gjøre noe",
   "settings.about": "Om razzia",
   "settings.about.text": "razzia legger til betalte spill som har blitt gratis å beholde, på kontoene dine. Det blir aldri kjøpt noe.",
   "settings.about.source": "En del av tilbudene kommer fra {link}.",
+  "settings.about.project": "Prosjektet på GitHub",
+  "settings.about.bug": "Rapporter en feil",
+  "settings.about.bug.note": "Rapporten er offentlig og krever en GitHub-konto.",
   "settings.about.brands": "Butikkenes navn og logoer tilhører sine respektive eiere. razzia er ikke tilknyttet noen av dem.",
   "settings.tour": "Se veiledningen igjen",
 

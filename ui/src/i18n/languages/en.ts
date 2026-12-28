@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam’s terms forbid adding games automatically. Your account could be restricted, and razzia can’t guarantee that it won’t be.",
   "steam.warning.accept": "Turn on anyway",
+  "steam.warning.login": "Turn on and sign in",
 
   "simulation.title": "Simulation",
   "simulation.text": "razzia goes all the way to the last button, but adds no games.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "Finish in the {store} window, or close it to cancel.",
   "accounts.steam": "No sign-in needed",
   "accounts.steam.todo": "razzia lets you know when a game is free, you add it yourself.",
+  "accounts.steam.link": "Sign in if you’d rather have games added automatically.",
   "accounts.leave.title": "Sign out of {store}?",
   "accounts.leave.text":
     "razzia erases your {store} session and all its browsing data from this PC. You’ll have to sign in again to give razzia access.",
   "accounts.leave.kept": "Games you’ve already claimed stay in your account.",
+  "accounts.leave.steam": "Steam will go back to “{notify}”.",
   "accounts.leave.confirm": "Erase and sign out",
 
   "settings.intro": "Every change is saved right away.",
@@ -274,12 +277,16 @@ export default language({
   "settings.interval.hours": { one: "Every hour", other: "Every {n} hours" },
   "settings.interval.day": "Once a day",
   "settings.autostart": "Start with Windows",
+  "settings.autostart.note": "With its window closed, razzia uses about {memory} of memory and almost no processor time.",
   "settings.notifications": "Notifications",
   "settings.notify_acquired": "When a game is added",
   "settings.notify_action": "When something needs you",
   "settings.about": "About",
   "settings.about.text": "razzia adds paid games that have become free to keep to your accounts. It never buys anything.",
   "settings.about.source": "Some offers are reported by {link}.",
+  "settings.about.project": "Project on GitHub",
+  "settings.about.bug": "Report a bug",
+  "settings.about.bug.note": "Reports are public and require a GitHub account.",
   "settings.about.brands": "Store names and logos belong to their respective owners. razzia is not affiliated with any of them.",
   "settings.tour": "Replay the tutorial",
 

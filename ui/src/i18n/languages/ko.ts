@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam 약관은 자동 추가를 금지해요. 계정이 제한될 수 있으며, razzia는 그런 일이 없다고 보장할 수 없어요.",
   "steam.warning.accept": "그래도 켜기",
+  "steam.warning.login": "켜고 로그인",
 
   "simulation.title": "시뮬레이션",
   "simulation.text": "razzia가 마지막 버튼 앞까지 가지만 게임은 추가하지 않아요.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "{store} 창에서 로그인을 마치거나, 취소하려면 창을 닫으세요.",
   "accounts.steam": "로그인 필요 없음",
   "accounts.steam.todo": "무료 게임이 나오면 razzia가 알려 드려요. 추가는 직접 하시면 돼요.",
+  "accounts.steam.link": "자동 추가를 원하시면 로그인하세요.",
   "accounts.leave.title": "{store}에서 로그아웃할까요?",
   "accounts.leave.text":
     "razzia가 이 PC에서 {store} 로그인 정보와 모든 브라우징 데이터를 지워요. razzia가 다시 접근하려면 회원님이 다시 로그인해야 해요.",
   "accounts.leave.kept": "이미 받은 게임은 계정에 그대로 남아요.",
+  "accounts.leave.steam": "Steam은 다시 ‘{notify}’ 상태가 돼요.",
   "accounts.leave.confirm": "지우고 로그아웃",
 
   "settings.intro": "변경한 내용은 바로 저장돼요.",
@@ -274,12 +277,16 @@ export default language({
   "settings.interval.hours": { other: "{n}시간마다" },
   "settings.interval.day": "하루에 한 번",
   "settings.autostart": "Windows 시작 시 실행",
+  "settings.autostart.note": "창을 닫아 두면 razzia는 메모리를 약 {memory}만 쓰고 프로세서는 거의 쓰지 않아요.",
   "settings.notifications": "알림",
   "settings.notify_acquired": "게임이 추가됐을 때",
   "settings.notify_action": "조치가 필요할 때",
   "settings.about": "정보",
   "settings.about.text": "razzia는 무료로 평생 소장할 수 있게 된 유료 게임을 회원님의 계정에 추가해요. 절대 아무것도 구매하지 않아요.",
   "settings.about.source": "무료 게임 정보 일부는 {link}에서 제공해요.",
+  "settings.about.project": "GitHub 프로젝트",
+  "settings.about.bug": "버그 신고",
+  "settings.about.bug.note": "신고 내용은 공개되며 GitHub 계정이 필요해요.",
   "settings.about.brands": "스토어 이름과 로고는 각 소유자의 자산이에요. razzia는 어느 스토어와도 제휴 관계가 없어요.",
   "settings.tour": "튜토리얼 다시 보기",
 

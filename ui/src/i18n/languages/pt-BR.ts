@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Os termos da Steam proíbem a adição automática. Sua conta pode ser restringida, e o razzia não pode garantir o contrário.",
   "steam.warning.accept": "Ativar mesmo assim",
+  "steam.warning.login": "Ativar e entrar",
 
   "simulation.title": "Simulação",
   "simulation.text": "O razzia vai até o último botão, mas não adiciona nenhum jogo.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Termine na janela da {store}, ou feche-a para cancelar.",
   "accounts.steam": "Sem login",
   "accounts.steam.todo": "O razzia avisa quando um jogo está de graça, e é você quem adiciona.",
+  "accounts.steam.link": "Entre se preferir a adição automática.",
   "accounts.leave.title": "Sair da {store}?",
   "accounts.leave.text":
     "O razzia apaga deste PC sua sessão e todos os dados de navegação da {store}. Para o razzia ter acesso de novo, você vai precisar entrar outra vez.",
   "accounts.leave.kept": "Os jogos já resgatados continuam na sua conta.",
+  "accounts.leave.steam": "A Steam voltará para “{notify}”.",
   "accounts.leave.confirm": "Apagar e sair",
 
   "settings.intro": "Cada mudança é salva na hora.",
@@ -275,12 +278,16 @@ export default language({
   "settings.interval.hours": { one: "A cada hora", other: "A cada {n} horas" },
   "settings.interval.day": "Uma vez por dia",
   "settings.autostart": "Iniciar com o Windows",
+  "settings.autostart.note": "Com a janela fechada, o razzia usa cerca de {memory} de memória e quase nada do processador.",
   "settings.notifications": "Notificações",
   "settings.notify_acquired": "Quando um jogo for adicionado",
   "settings.notify_action": "Quando algo precisar de você",
   "settings.about": "Sobre",
   "settings.about.text": "O razzia adiciona às suas contas os jogos pagos que ficaram grátis para sempre. Ele nunca compra nada.",
   "settings.about.source": "Algumas ofertas são informadas por {link}.",
+  "settings.about.project": "Projeto no GitHub",
+  "settings.about.bug": "Relatar um erro",
+  "settings.about.bug.note": "O relato é público e exige uma conta do GitHub.",
   "settings.about.brands": "Os nomes e logotipos das lojas pertencem aos seus respectivos donos. O razzia não é afiliado a nenhuma delas.",
   "settings.tour": "Rever o tutorial",
 

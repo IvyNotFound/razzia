@@ -34,6 +34,11 @@ export const money = ({ minor, currency }: Money): string => moneyFormat()(curre
 
 export const total = (saved: Money[]): string => saved.map(money).join(" + ");
 
+/** Mémoire de razzia fenêtre fermée, mesurée sur la version livrée. À corriger ici seulement. */
+const IDLE_MEGABYTES = 3;
+const megabytes = perLocale((tag) => new Intl.NumberFormat(tag, { style: "unit", unit: "megabyte", unitDisplay: "short" }));
+export const idleMemory = (): string => megabytes().format(IDLE_MEGABYTES);
+
 const listFormat = perLocale((tag) => new Intl.ListFormat(tag));
 /** « Epic et GOG ». */
 export const storeList = (stores: StoreId[]): string => listFormat().format(stores.map((store) => STORES[store]));
@@ -166,7 +171,7 @@ export const expiredStores = ({ accounts, settings }: AppSnapshot): StoreId[] =>
   accounts.filter((a) => canLogin(a.store, settings) && a.state === "expired" && settings.modes[a.store] !== "off").map((a) => a.store);
 
 export const noAccount = ({ accounts, settings }: AppSnapshot): boolean =>
-  accounts.every((a) => !canLogin(a.store, settings) || a.state === "disconnected");
+  accounts.every((a) => a.state === "disconnected" || (a.state !== "connected" && !canLogin(a.store, settings)));
 
 function accountsTitle(snapshot: AppSnapshot): string | null {
   const expired = expiredStores(snapshot);

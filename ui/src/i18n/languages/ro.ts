@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Condițiile Steam interzic adăugarea automată. Contul dumneavoastră ar putea fi restricționat, iar razzia nu vă poate garanta contrariul.",
   "steam.warning.accept": "Activați oricum",
+  "steam.warning.login": "Activați și conectați-vă",
 
   "simulation.title": "Simulare",
   "simulation.text": "razzia merge până la ultimul buton, dar nu adaugă niciun joc.",
@@ -250,10 +251,12 @@ export default language({
   "accounts.busy.todo": "Terminați în fereastra {store} sau închideți-o pentru a anula.",
   "accounts.steam": "Fără conectare",
   "accounts.steam.todo": "razzia vă anunță când un joc este oferit gratuit, iar dumneavoastră îl adăugați.",
+  "accounts.steam.link": "Conectați-vă dacă preferați adăugarea automată.",
   "accounts.leave.title": "Vă deconectați de la {store}?",
   "accounts.leave.text":
     "razzia șterge de pe acest PC sesiunea dumneavoastră și toate datele de navigare {store}. Pentru ca razzia să aibă din nou acces, va trebui să vă reconectați.",
   "accounts.leave.kept": "Jocurile deja obținute rămân în contul dumneavoastră.",
+  "accounts.leave.steam": "Steam va reveni la „{notify}”.",
   "accounts.leave.confirm": "Ștergeți și deconectați-vă",
 
   "settings.intro": "Fiecare modificare se salvează imediat.",
@@ -276,12 +279,16 @@ export default language({
   "settings.interval.hours": { one: "În fiecare oră", few: "La fiecare {n} ore", other: "La fiecare {n} de ore" },
   "settings.interval.day": "O dată pe zi",
   "settings.autostart": "Pornire odată cu Windows",
+  "settings.autostart.note": "Cu fereastra închisă, razzia folosește aproximativ {memory} de memorie și aproape deloc procesorul.",
   "settings.notifications": "Notificări",
   "settings.notify_acquired": "Când se adaugă un joc",
   "settings.notify_action": "Când este necesară o acțiune",
   "settings.about": "Despre",
   "settings.about.text": "razzia adaugă în conturile dumneavoastră jocurile cu plată devenite gratuite pentru totdeauna. Nu cumpără niciodată nimic.",
   "settings.about.source": "O parte dintre oferte sunt semnalate de {link}.",
+  "settings.about.project": "Proiectul pe GitHub",
+  "settings.about.bug": "Raportați o eroare",
+  "settings.about.bug.note": "Raportul este public și necesită un cont GitHub.",
   "settings.about.brands": "Numele și logourile magazinelor aparțin proprietarilor lor. razzia nu este afiliat niciunuia dintre ele.",
   "settings.tour": "Revedeți tutorialul",
 

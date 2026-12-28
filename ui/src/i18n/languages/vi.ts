@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Điều khoản của Steam cấm thêm game tự động. Tài khoản của bạn có thể bị hạn chế, và razzia không thể đảm bảo điều đó sẽ không xảy ra.",
   "steam.warning.accept": "Vẫn bật",
+  "steam.warning.login": "Bật và đăng nhập",
 
   "simulation.title": "Mô phỏng",
   "simulation.text": "razzia làm đến tận nút cuối cùng nhưng không thêm game nào.",
@@ -246,10 +247,12 @@ export default language({
   "accounts.busy.todo": "Hoàn tất trong cửa sổ {store}, hoặc đóng cửa sổ để hủy.",
   "accounts.steam": "Không cần đăng nhập",
   "accounts.steam.todo": "razzia báo cho bạn khi có game được tặng, bạn tự thêm game.",
+  "accounts.steam.link": "Hãy đăng nhập nếu bạn muốn game được thêm tự động.",
   "accounts.leave.title": "Đăng xuất khỏi {store}?",
   "accounts.leave.text":
     "razzia sẽ xóa khỏi PC này phiên đăng nhập của bạn và toàn bộ dữ liệu duyệt web của {store}. Để razzia truy cập lại được, bạn sẽ phải đăng nhập lại.",
   "accounts.leave.kept": "Các game đã nhận vẫn ở trong tài khoản của bạn.",
+  "accounts.leave.steam": "Steam sẽ trở về “{notify}”.",
   "accounts.leave.confirm": "Xóa và đăng xuất",
 
   "settings.intro": "Mọi thay đổi được lưu ngay.",
@@ -272,12 +275,16 @@ export default language({
   "settings.interval.hours": { other: "{n} giờ một lần" },
   "settings.interval.day": "Mỗi ngày một lần",
   "settings.autostart": "Khởi động cùng Windows",
+  "settings.autostart.note": "Khi đóng cửa sổ, razzia dùng khoảng {memory} bộ nhớ và gần như không dùng bộ xử lý.",
   "settings.notifications": "Thông báo",
   "settings.notify_acquired": "Khi có game được thêm",
   "settings.notify_action": "Khi cần bạn xử lý",
   "settings.about": "Giới thiệu",
   "settings.about.text": "razzia thêm vào tài khoản của bạn những game trả phí đang được tặng để giữ mãi mãi. razzia không bao giờ mua gì cả.",
   "settings.about.source": "Một phần ưu đãi do {link} cung cấp.",
+  "settings.about.project": "Dự án trên GitHub",
+  "settings.about.bug": "Báo lỗi",
+  "settings.about.bug.note": "Báo cáo là công khai và cần có tài khoản GitHub.",
   "settings.about.brands": "Tên và logo của các cửa hàng thuộc về chủ sở hữu tương ứng. razzia không liên kết với cửa hàng nào trong số đó.",
   "settings.tour": "Xem lại hướng dẫn",
 

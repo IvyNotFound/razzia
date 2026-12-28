@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam 的條款禁止自動加入遊戲。您的帳號可能會受到限制，razzia 無法保證不會發生這種情況。",
   "steam.warning.accept": "仍要啟用",
+  "steam.warning.login": "啟用並登入",
 
   "simulation.title": "模擬模式",
   "simulation.text": "razzia 會一路走到最後一個按鈕，但不會加入任何遊戲。",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "請在 {store} 視窗中完成登入，或關閉視窗以取消。",
   "accounts.steam": "不需登入",
   "accounts.steam.todo": "有遊戲贈送時，razzia 會通知您，由您自己加入。",
+  "accounts.steam.link": "如果您偏好自動加入，請登入。",
   "accounts.leave.title": "要登出 {store} 嗎？",
   "accounts.leave.text":
     "razzia 會從這台電腦清除您的 {store} 登入工作階段和所有瀏覽資料。若要讓 razzia 再次存取，您必須重新登入。",
   "accounts.leave.kept": "已領取的遊戲會留在您的帳號裡。",
+  "accounts.leave.steam": "Steam 將恢復為「{notify}」。",
   "accounts.leave.confirm": "清除並登出",
 
   "settings.intro": "每次變更都會立即儲存。",
@@ -274,12 +277,16 @@ export default language({
   "settings.interval.hours": { other: "每 {n} 小時" },
   "settings.interval.day": "每天一次",
   "settings.autostart": "隨 Windows 啟動",
+  "settings.autostart.note": "視窗關閉時，razzia 只使用約 {memory} 記憶體，幾乎不佔用處理器。",
   "settings.notifications": "通知",
   "settings.notify_acquired": "遊戲加入時",
   "settings.notify_action": "需要您處理時",
   "settings.about": "關於",
   "settings.about.text": "razzia 會把開放免費領取、永久保留的付費遊戲加入您的帳號。它絕不會購買任何東西。",
   "settings.about.source": "部分贈送資訊來自 {link}。",
+  "settings.about.project": "GitHub 上的專案",
+  "settings.about.bug": "回報問題",
+  "settings.about.bug.note": "回報內容是公開的，需要 GitHub 帳號。",
   "settings.about.brands": "商店名稱與標誌歸其各自擁有者所有。razzia 與其中任何一家均無關聯。",
   "settings.tour": "重看教學",
 

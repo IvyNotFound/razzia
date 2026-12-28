@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Os termos da Steam proíbem a adição automática. A tua conta pode ser restringida, e o razzia não te pode garantir o contrário.",
   "steam.warning.accept": "Ativar mesmo assim",
+  "steam.warning.login": "Ativar e iniciar sessão",
 
   "simulation.title": "Simulação",
   "simulation.text": "O razzia vai até ao último botão, mas não adiciona nenhum jogo.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Termina na janela da {store}, ou fecha-a para cancelar.",
   "accounts.steam": "Sem início de sessão",
   "accounts.steam.todo": "O razzia avisa-te quando um jogo é oferecido e és tu que o adicionas.",
+  "accounts.steam.link": "Inicia sessão se preferires a adição automática.",
   "accounts.leave.title": "Terminar sessão na {store}?",
   "accounts.leave.text":
     "O razzia apaga deste PC a tua sessão e todos os dados de navegação da {store}. Para o razzia voltar a ter acesso, terás de iniciar sessão de novo.",
   "accounts.leave.kept": "Os jogos já obtidos ficam na tua conta.",
+  "accounts.leave.steam": "A Steam voltará a «{notify}».",
   "accounts.leave.confirm": "Apagar e terminar sessão",
 
   "settings.intro": "Cada alteração é guardada de imediato.",
@@ -275,12 +278,16 @@ export default language({
   "settings.interval.hours": { one: "A cada hora", other: "A cada {n} horas" },
   "settings.interval.day": "Uma vez por dia",
   "settings.autostart": "Iniciar com o Windows",
+  "settings.autostart.note": "Com a janela fechada, o razzia usa cerca de {memory} de memória e quase nada do processador.",
   "settings.notifications": "Notificações",
   "settings.notify_acquired": "Quando um jogo é adicionado",
   "settings.notify_action": "Quando tens de fazer algo",
   "settings.about": "Acerca de",
   "settings.about.text": "O razzia adiciona às tuas contas os jogos pagos que passaram a ser grátis para sempre. Nunca compra nada.",
   "settings.about.source": "Algumas ofertas são indicadas por {link}.",
+  "settings.about.project": "Projeto no GitHub",
+  "settings.about.bug": "Comunicar um erro",
+  "settings.about.bug.note": "A comunicação é pública e exige uma conta GitHub.",
   "settings.about.brands": "Os nomes e logótipos das lojas pertencem aos respetivos proprietários. O razzia não está afiliado a nenhuma delas.",
   "settings.tour": "Rever o tutorial",
 

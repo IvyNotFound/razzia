@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "تحظر شروط Steam الإضافة التلقائية. قد يُقيَّد حسابك، ولا يستطيع razzia أن يضمن لك عكس ذلك.",
   "steam.warning.accept": "التفعيل رغم ذلك",
+  "steam.warning.login": "التفعيل وتسجيل الدخول",
 
   "simulation.title": "محاكاة",
   "simulation.text": "يصل razzia إلى الزر الأخير، لكنه لا يضيف أي لعبة.",
@@ -298,10 +299,12 @@ export default language({
   "accounts.busy.todo": "أكمل في نافذة {store}، أو أغلقها للإلغاء.",
   "accounts.steam": "بلا تسجيل دخول",
   "accounts.steam.todo": "ينبّهك razzia عندما تتوفر لعبة مجانًا، وتضيفها بنفسك.",
+  "accounts.steam.link": "سجّل الدخول إن كنت تفضّل الإضافة التلقائية.",
   "accounts.leave.title": "تسجيل الخروج من {store}؟",
   "accounts.leave.text":
     "يمسح razzia من هذا الكمبيوتر جلستك وجميع بيانات تصفح {store}. ليتمكن razzia من الوصول إليه مجددًا، عليك إعادة تسجيل الدخول.",
   "accounts.leave.kept": "الألعاب التي حصلت عليها تبقى في حسابك.",
+  "accounts.leave.steam": "سيعود Steam إلى «{notify}».",
   "accounts.leave.confirm": "مسح وتسجيل الخروج",
 
   "settings.intro": "يُحفظ كل تغيير فورًا.",
@@ -336,12 +339,16 @@ export default language({
   },
   "settings.interval.day": "مرة في اليوم",
   "settings.autostart": "التشغيل مع بدء Windows",
+  "settings.autostart.note": "عند إغلاق النافذة، يستخدم razzia نحو {memory} من الذاكرة ولا يكاد يستخدم المعالج.",
   "settings.notifications": "الإشعارات",
   "settings.notify_acquired": "عند إضافة لعبة",
   "settings.notify_action": "عندما يُطلب إجراء منك",
   "settings.about": "حول",
   "settings.about.text": "يضيف razzia إلى حساباتك الألعاب المدفوعة التي أصبحت مجانية وتبقى لك دائمًا. ولا يشتري أي شيء أبدًا.",
   "settings.about.source": "بعض العروض مصدرها {link}.",
+  "settings.about.project": "المشروع على GitHub",
+  "settings.about.bug": "الإبلاغ عن خطأ",
+  "settings.about.bug.note": "البلاغ علني ويتطلب حسابًا على GitHub.",
   "settings.about.brands": "أسماء المتاجر وشعاراتها ملك لأصحابها. لا يرتبط razzia بأي منها.",
   "settings.tour": "إعادة عرض الجولة",
 

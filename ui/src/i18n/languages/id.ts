@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Ketentuan Steam melarang penambahan otomatis. Akunmu bisa dibatasi, dan razzia tidak bisa menjamin hal itu tidak terjadi.",
   "steam.warning.accept": "Tetap aktifkan",
+  "steam.warning.login": "Aktifkan dan masuk",
 
   "simulation.title": "Simulasi",
   "simulation.text": "razzia berjalan sampai tombol terakhir, tetapi tidak menambahkan game apa pun.",
@@ -247,10 +248,12 @@ export default language({
   "accounts.busy.todo": "Selesaikan di jendela {store}, atau tutup untuk membatalkan.",
   "accounts.steam": "Tidak perlu masuk",
   "accounts.steam.todo": "razzia memberi tahu saat ada game gratis, kamu yang menambahkannya.",
+  "accounts.steam.link": "Masuk jika kamu lebih suka penambahan otomatis.",
   "accounts.leave.title": "Keluar dari {store}?",
   "accounts.leave.text":
     "razzia menghapus sesimu dan semua data penjelajahan {store} dari PC ini. Agar razzia bisa mengaksesnya lagi, kamu harus masuk kembali.",
   "accounts.leave.kept": "Game yang sudah diklaim tetap ada di akunmu.",
+  "accounts.leave.steam": "Steam akan kembali ke “{notify}”.",
   "accounts.leave.confirm": "Hapus dan keluar",
 
   "settings.intro": "Setiap perubahan langsung disimpan.",
@@ -273,12 +276,16 @@ export default language({
   "settings.interval.hours": { other: "Setiap {n} jam" },
   "settings.interval.day": "Sekali sehari",
   "settings.autostart": "Mulai bersama Windows",
+  "settings.autostart.note": "Saat jendelanya ditutup, razzia memakai sekitar {memory} memori dan hampir tidak memakai prosesor.",
   "settings.notifications": "Notifikasi",
   "settings.notify_acquired": "Saat game ditambahkan",
   "settings.notify_action": "Saat perlu tindakan",
   "settings.about": "Tentang",
   "settings.about.text": "razzia menambahkan ke akunmu game berbayar yang menjadi gratis untuk selamanya. razzia tidak pernah membeli apa pun.",
   "settings.about.source": "Sebagian penawaran berasal dari info {link}.",
+  "settings.about.project": "Proyek di GitHub",
+  "settings.about.bug": "Laporkan bug",
+  "settings.about.bug.note": "Laporan bersifat publik dan memerlukan akun GitHub.",
   "settings.about.brands": "Nama dan logo toko adalah milik pemiliknya masing-masing. razzia tidak berafiliasi dengan satu pun dari mereka.",
   "settings.tour": "Lihat lagi tutorial",
 

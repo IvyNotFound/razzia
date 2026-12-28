@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steams villkor förbjuder att spel läggs till automatiskt. Ditt konto kan begränsas, och razzia kan inte garantera att det inte händer.",
   "steam.warning.accept": "Aktivera ändå",
+  "steam.warning.login": "Aktivera och logga in",
 
   "simulation.title": "Simulering",
   "simulation.text": "razzia går ända till sista knappen, men lägger inte till några spel.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Gör klart i fönstret för {store}, eller stäng det för att avbryta.",
   "accounts.steam": "Utan inloggning",
   "accounts.steam.todo": "razzia säger till när ett spel är gratis och du lägger till det själv.",
+  "accounts.steam.link": "Logga in om du hellre vill att spel läggs till automatiskt.",
   "accounts.leave.title": "Logga ut från {store}?",
   "accounts.leave.text":
     "razzia raderar din session och alla webbdata för {store} från den här datorn. För att razzia ska få åtkomst igen måste du logga in på nytt.",
   "accounts.leave.kept": "Spel som redan har hämtats blir kvar på ditt konto.",
+  "accounts.leave.steam": "Steam går tillbaka till ”{notify}”.",
   "accounts.leave.confirm": "Radera och logga ut",
 
   "settings.intro": "Varje ändring sparas direkt.",
@@ -275,12 +278,16 @@ export default language({
   "settings.interval.hours": { one: "Varje timme", other: "Med {n} timmars mellanrum" },
   "settings.interval.day": "En gång om dagen",
   "settings.autostart": "Starta med Windows",
+  "settings.autostart.note": "Med stängt fönster använder razzia ungefär {memory} minne och nästan ingen processorkraft.",
   "settings.notifications": "Aviseringar",
   "settings.notify_acquired": "När ett spel har lagts till",
   "settings.notify_action": "När du behöver göra något",
   "settings.about": "Om razzia",
   "settings.about.text": "razzia lägger till betalspel som har blivit gratis att behålla på dina konton. Inget köps någonsin.",
   "settings.about.source": "En del av erbjudandena kommer från {link}.",
+  "settings.about.project": "Projektet på GitHub",
+  "settings.about.bug": "Rapportera ett fel",
+  "settings.about.bug.note": "Rapporten är offentlig och kräver ett GitHub-konto.",
   "settings.about.brands": "Butikernas namn och logotyper tillhör sina respektive ägare. razzia är inte anslutet till någon av dem.",
   "settings.tour": "Visa guiden igen",
 

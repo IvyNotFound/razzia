@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Die Nutzungsbedingungen von Steam verbieten das automatische Hinzufügen. Dein Konto könnte eingeschränkt werden, und razzia kann dir das Gegenteil nicht garantieren.",
   "steam.warning.accept": "Trotzdem aktivieren",
+  "steam.warning.login": "Aktivieren und anmelden",
 
   "simulation.title": "Simulation",
   "simulation.text": "razzia geht bis zum letzten Knopf, fügt aber kein Spiel hinzu.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Schließe die Anmeldung im Fenster von {store} ab oder mach es zu, um abzubrechen.",
   "accounts.steam": "Ohne Anmeldung",
   "accounts.steam.todo": "razzia sagt dir Bescheid, wenn es ein Gratisspiel gibt, und du fügst es selbst hinzu.",
+  "accounts.steam.link": "Melde dich an, wenn du sie lieber automatisch hinzufügen lässt.",
   "accounts.leave.title": "Von {store} abmelden?",
   "accounts.leave.text":
     "razzia löscht deine Sitzung und alle Browserdaten von {store} von diesem PC. Damit razzia wieder Zugriff hat, musst du dich neu anmelden.",
   "accounts.leave.kept": "Spiele, die du schon geholt hast, bleiben in deinem Konto.",
+  "accounts.leave.steam": "Steam wechselt zurück zu „{notify}“.",
   "accounts.leave.confirm": "Löschen und abmelden",
 
   "settings.intro": "Jede Änderung wird sofort gespeichert.",
@@ -275,12 +278,16 @@ export default language({
   "settings.interval.hours": { one: "Jede Stunde", other: "Alle {n} Stunden" },
   "settings.interval.day": "Einmal am Tag",
   "settings.autostart": "Mit Windows starten",
+  "settings.autostart.note": "Bei geschlossenem Fenster braucht razzia etwa {memory} Arbeitsspeicher und fast keine Prozessorleistung.",
   "settings.notifications": "Benachrichtigungen",
   "settings.notify_acquired": "Wenn ein Spiel hinzugefügt wurde",
   "settings.notify_action": "Wenn du etwas tun musst",
   "settings.about": "Über razzia",
   "settings.about.text": "razzia fügt deinen Konten Bezahlspiele hinzu, die gerade kostenlos sind und dir dann für immer gehören. Gekauft wird nie etwas.",
   "settings.about.source": "Ein Teil der Angebote wird von {link} gemeldet.",
+  "settings.about.project": "Projekt auf GitHub",
+  "settings.about.bug": "Fehler melden",
+  "settings.about.bug.note": "Die Meldung ist öffentlich und erfordert ein GitHub-Konto.",
   "settings.about.brands": "Namen und Logos der Shops gehören ihren jeweiligen Inhabern. razzia ist mit keinem von ihnen verbunden.",
   "settings.tour": "Tutorial noch einmal ansehen",
 

@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam’in koşulları otomatik eklemeyi yasaklıyor. Hesabınız kısıtlanabilir ve razzia bunun olmayacağını garanti edemez.",
   "steam.warning.accept": "Yine de etkinleştir",
+  "steam.warning.login": "Etkinleştir ve giriş yap",
 
   "simulation.title": "Simülasyon",
   "simulation.text": "razzia son düğmeye kadar gider ama hiçbir oyun eklemez.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "{store} penceresinde girişi tamamlayın veya iptal etmek için pencereyi kapatın.",
   "accounts.steam": "Giriş gerekmez",
   "accounts.steam.todo": "Bir oyun hediye edildiğinde razzia haber verir, oyunu siz eklersiniz.",
+  "accounts.steam.link": "Otomatik eklemeyi tercih ederseniz giriş yapın.",
   "accounts.leave.title": "{store} hesabından çıkış yapılsın mı?",
   "accounts.leave.text":
     "razzia, {store} oturumunuzu ve bu mağazaya ait tüm gezinme verilerini bu bilgisayardan siler. razzia yeniden erişebilsin diye tekrar giriş yapmanız gerekir.",
   "accounts.leave.kept": "Daha önce alınan oyunlar hesabınızda kalır.",
+  "accounts.leave.steam": "Steam yeniden “{notify}” olarak ayarlanacak.",
   "accounts.leave.confirm": "Sil ve çıkış yap",
 
   "settings.intro": "Her değişiklik hemen kaydedilir.",
@@ -274,12 +277,16 @@ export default language({
   "settings.interval.hours": { one: "Saatte bir", other: "{n} saatte bir" },
   "settings.interval.day": "Günde bir kez",
   "settings.autostart": "Windows ile başlat",
+  "settings.autostart.note": "Pencere kapalıyken razzia yaklaşık {memory} bellek kullanır ve işlemciyi neredeyse hiç kullanmaz.",
   "settings.notifications": "Bildirimler",
   "settings.notify_acquired": "Bir oyun eklendiğinde",
   "settings.notify_action": "İşlem gerektiğinde",
   "settings.about": "Hakkında",
   "settings.about.text": "razzia, kalıcı olarak sizin olmak üzere ücretsiz verilen ücretli oyunları hesaplarınıza ekler. Asla bir şey satın almaz.",
   "settings.about.source": "Fırsatların bir kısmının kaynağı: {link}.",
+  "settings.about.project": "GitHub’daki proje",
+  "settings.about.bug": "Hata bildir",
+  "settings.about.bug.note": "Bildirim herkese açıktır ve GitHub hesabı gerektirir.",
   "settings.about.brands": "Mağaza adları ve logoları ilgili sahiplerine aittir. razzia bunların hiçbiriyle bağlantılı değildir.",
   "settings.tour": "Tanıtımı yeniden izle",
 

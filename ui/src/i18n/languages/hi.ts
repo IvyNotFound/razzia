@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam की शर्तें गेम अपने आप जोड़ने की मनाही करती हैं। आपके खाते पर पाबंदी लग सकती है, और razzia इसकी गारंटी नहीं दे सकता कि ऐसा नहीं होगा।",
   "steam.warning.accept": "फिर भी चालू करें",
+  "steam.warning.login": "चालू करें और साइन इन करें",
 
   "simulation.title": "सिमुलेशन",
   "simulation.text": "razzia आखिरी बटन तक जाता है, लेकिन कोई गेम नहीं जोड़ता।",
@@ -247,10 +248,12 @@ export default language({
   "accounts.busy.todo": "{store} की विंडो में काम पूरा करें, या रद्द करने के लिए उसे बंद करें।",
   "accounts.steam": "साइन इन की ज़रूरत नहीं",
   "accounts.steam.todo": "कोई गेम मुफ़्त मिलने पर razzia आपको बताता है, उसे आप खुद जोड़ते हैं।",
+  "accounts.steam.link": "अगर आप चाहते हैं कि गेम अपने आप जुड़ें, तो साइन इन करें।",
   "accounts.leave.title": "{store} से साइन आउट करें?",
   "accounts.leave.text":
     "razzia इस PC से आपका {store} सेशन और {store} का पूरा ब्राउज़िंग डेटा मिटा देगा। razzia को फिर से एक्सेस देने के लिए आपको दोबारा साइन इन करना होगा।",
   "accounts.leave.kept": "जो गेम मिल चुके हैं, वे आपके खाते में बने रहेंगे।",
+  "accounts.leave.steam": "Steam वापस “{notify}” पर आ जाएगा।",
   "accounts.leave.confirm": "मिटाएँ और साइन आउट करें",
 
   "settings.intro": "हर बदलाव तुरंत सेव हो जाता है।",
@@ -273,12 +276,16 @@ export default language({
   "settings.interval.hours": { one: "हर घंटे", other: "हर {n} घंटे में" },
   "settings.interval.day": "दिन में एक बार",
   "settings.autostart": "Windows के साथ शुरू करें",
+  "settings.autostart.note": "विंडो बंद होने पर razzia लगभग {memory} मेमोरी इस्तेमाल करता है और प्रोसेसर लगभग नहीं।",
   "settings.notifications": "सूचनाएँ",
   "settings.notify_acquired": "जब कोई गेम जुड़े",
   "settings.notify_action": "जब आपको कुछ करना हो",
   "settings.about": "परिचय",
   "settings.about.text": "razzia उन पेड गेम को आपके खातों में जोड़ता है जो हमेशा के लिए मुफ़्त मिल रहे हों। यह कभी कुछ नहीं खरीदता।",
   "settings.about.source": "कुछ ऑफ़र की जानकारी {link} से मिलती है।",
+  "settings.about.project": "GitHub पर प्रोजेक्ट",
+  "settings.about.bug": "बग की रिपोर्ट करें",
+  "settings.about.bug.note": "रिपोर्ट सार्वजनिक होती है और इसके लिए GitHub खाता चाहिए।",
   "settings.about.brands": "स्टोर के नाम और लोगो उनके अपने मालिकों के हैं। razzia इनमें से किसी से भी जुड़ा नहीं है।",
   "settings.tour": "ट्यूटोरियल फिर देखें",
 

@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Οι όροι του Steam απαγορεύουν την αυτόματη προσθήκη. Ο λογαριασμός σας μπορεί να περιοριστεί και το razzia δεν μπορεί να εγγυηθεί το αντίθετο.",
   "steam.warning.accept": "Ενεργοποίηση παρ’ όλα αυτά",
+  "steam.warning.login": "Ενεργοποίηση και σύνδεση",
 
   "simulation.title": "Προσομοίωση",
   "simulation.text": "Το razzia φτάνει μέχρι το τελευταίο κουμπί, αλλά δεν προσθέτει κανένα παιχνίδι.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Ολοκληρώστε στο παράθυρο του {store} ή κλείστε το για ακύρωση.",
   "accounts.steam": "Χωρίς σύνδεση",
   "accounts.steam.todo": "Το razzia σας ειδοποιεί όταν χαρίζεται ένα παιχνίδι, εσείς το προσθέτετε.",
+  "accounts.steam.link": "Συνδεθείτε αν προτιμάτε την αυτόματη προσθήκη.",
   "accounts.leave.title": "Αποσύνδεση από το {store};",
   "accounts.leave.text":
     "Το razzia διαγράφει από αυτόν τον υπολογιστή τη σύνδεσή σας και όλα τα δεδομένα περιήγησης του {store}. Για να έχει ξανά πρόσβαση το razzia, θα πρέπει να συνδεθείτε πάλι.",
   "accounts.leave.kept": "Τα παιχνίδια που έχετε ήδη πάρει μένουν στον λογαριασμό σας.",
+  "accounts.leave.steam": "Το Steam θα επιστρέψει στο «{notify}».",
   "accounts.leave.confirm": "Διαγραφή και αποσύνδεση",
 
   "settings.intro": "Κάθε αλλαγή αποθηκεύεται αμέσως.",
@@ -275,12 +278,16 @@ export default language({
   "settings.interval.hours": { one: "Κάθε ώρα", other: "Κάθε {n} ώρες" },
   "settings.interval.day": "Μία φορά την ημέρα",
   "settings.autostart": "Εκκίνηση με τα Windows",
+  "settings.autostart.note": "Με κλειστό παράθυρο, το razzia χρησιμοποιεί περίπου {memory} μνήμης και σχεδόν καθόλου επεξεργαστή.",
   "settings.notifications": "Ειδοποιήσεις",
   "settings.notify_acquired": "Όταν προστίθεται ένα παιχνίδι",
   "settings.notify_action": "Όταν απαιτείται ενέργεια",
   "settings.about": "Σχετικά",
   "settings.about.text": "Το razzia προσθέτει στους λογαριασμούς σας παιχνίδια επί πληρωμή που δίνονται δωρεάν για να τα κρατήσετε. Δεν αγοράζει ποτέ τίποτα.",
   "settings.about.source": "Για ορισμένες προσφορές μάς ενημερώνει το {link}.",
+  "settings.about.project": "Το έργο στο GitHub",
+  "settings.about.bug": "Αναφορά σφάλματος",
+  "settings.about.bug.note": "Η αναφορά είναι δημόσια και απαιτεί λογαριασμό GitHub.",
   "settings.about.brands": "Τα ονόματα και τα λογότυπα των καταστημάτων ανήκουν στους ιδιοκτήτες τους. Το razzia δεν συνδέεται με κανένα από αυτά.",
   "settings.tour": "Επανάληψη της ξενάγησης",
 

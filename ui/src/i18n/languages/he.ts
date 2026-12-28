@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "התנאים של Steam אוסרים על הוספה אוטומטית. החשבון שלכם עלול להיות מוגבל, ו-razzia לא יכול להבטיח שזה לא יקרה.",
   "steam.warning.accept": "להפעיל בכל זאת",
+  "steam.warning.login": "להפעיל ולהתחבר",
 
   "simulation.title": "סימולציה",
   "simulation.text": "razzia מגיע עד הכפתור האחרון, אבל לא מוסיף אף משחק.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "סיימו בחלון של {store}, או סגרו אותו כדי לבטל.",
   "accounts.steam": "בלי התחברות",
   "accounts.steam.todo": "razzia מודיע לכם כשמשחק מחולק בחינם, ואתם מוסיפים אותו בעצמכם.",
+  "accounts.steam.link": "התחברו אם אתם מעדיפים הוספה אוטומטית.",
   "accounts.leave.title": "להתנתק מ-{store}?",
   "accounts.leave.text":
     "razzia מוחק מהמחשב הזה את ההתחברות שלכם ואת כל נתוני הגלישה של {store}. כדי ש-razzia יקבל שוב גישה, תצטרכו להתחבר מחדש.",
   "accounts.leave.kept": "המשחקים שכבר קיבלתם נשארים בחשבון שלכם.",
+  "accounts.leave.steam": "Steam תחזור למצב \"{notify}\".",
   "accounts.leave.confirm": "מחיקה והתנתקות",
 
   "settings.intro": "כל שינוי נשמר מיד.",
@@ -274,12 +277,16 @@ export default language({
   "settings.interval.hours": { one: "כל שעה", two: "כל שעתיים", other: "כל {n} שעות" },
   "settings.interval.day": "פעם ביום",
   "settings.autostart": "הפעלה עם Windows",
+  "settings.autostart.note": "כשהחלון סגור, razzia משתמש בכ-{memory} של זיכרון וכמעט לא במעבד.",
   "settings.notifications": "התראות",
   "settings.notify_acquired": "כשמשחק נוסף",
   "settings.notify_action": "כשנדרשת פעולה",
   "settings.about": "אודות",
   "settings.about.text": "razzia מוסיף לחשבונות שלכם משחקים בתשלום שמחולקים בחינם לתמיד. הוא אף פעם לא קונה כלום.",
   "settings.about.source": "חלק מהמבצעים מגיעים מ-{link}.",
+  "settings.about.project": "הפרויקט ב-GitHub",
+  "settings.about.bug": "דיווח על באג",
+  "settings.about.bug.note": "הדיווח פומבי ודורש חשבון GitHub.",
   "settings.about.brands": "השמות והלוגואים של החנויות שייכים לבעליהם. razzia אינו קשור לאף אחת מהן.",
   "settings.tour": "צפייה חוזרת במדריך",
 

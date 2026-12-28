@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "De voorwaarden van Steam verbieden automatisch toevoegen. Je account kan worden beperkt, en razzia kan niet garanderen dat dit niet gebeurt.",
   "steam.warning.accept": "Toch inschakelen",
+  "steam.warning.login": "Inschakelen en inloggen",
 
   "simulation.title": "Simulatie",
   "simulation.text": "razzia gaat door tot de laatste knop, maar voegt geen spellen toe.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Ga verder in het venster van {store}, of sluit het om te annuleren.",
   "accounts.steam": "Zonder inloggen",
   "accounts.steam.todo": "razzia laat het je weten als een spel gratis is, jij voegt het zelf toe.",
+  "accounts.steam.link": "Log in als je liever automatisch laat toevoegen.",
   "accounts.leave.title": "Uitloggen bij {store}?",
   "accounts.leave.text":
     "razzia wist je sessie en alle browsegegevens van {store} van deze pc. Om razzia weer toegang te geven, moet je opnieuw inloggen.",
   "accounts.leave.kept": "Spellen die al zijn opgehaald, blijven in je account.",
+  "accounts.leave.steam": "Steam gaat terug naar “{notify}”.",
   "accounts.leave.confirm": "Wissen en uitloggen",
 
   "settings.intro": "Elke wijziging wordt meteen opgeslagen.",
@@ -275,12 +278,16 @@ export default language({
   "settings.interval.hours": { one: "Elk uur", other: "Elke {n} uur" },
   "settings.interval.day": "Eén keer per dag",
   "settings.autostart": "Starten met Windows",
+  "settings.autostart.note": "Met gesloten venster gebruikt razzia ongeveer {memory} geheugen en bijna geen processorkracht.",
   "settings.notifications": "Meldingen",
   "settings.notify_acquired": "Als een spel is toegevoegd",
   "settings.notify_action": "Als je iets moet doen",
   "settings.about": "Over razzia",
   "settings.about.text": "razzia voegt betaalde spellen die tijdelijk gratis zijn toe aan je accounts, en je mag ze houden. Er wordt nooit iets gekocht.",
   "settings.about.source": "Een deel van de aanbiedingen wordt gemeld door {link}.",
+  "settings.about.project": "Project op GitHub",
+  "settings.about.bug": "Een bug melden",
+  "settings.about.bug.note": "De melding is openbaar en vereist een GitHub-account.",
   "settings.about.brands": "De namen en logo’s van de winkels zijn eigendom van hun rechthebbenden. razzia is aan geen van hen verbonden.",
   "settings.tour": "Uitleg opnieuw bekijken",
 

@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "ข้อกำหนดของ Steam ห้ามการเพิ่มเกมโดยอัตโนมัติ บัญชีของคุณอาจถูกจำกัด และ razzia รับประกันไม่ได้ว่าจะไม่เกิดขึ้น",
   "steam.warning.accept": "เปิดใช้อยู่ดี",
+  "steam.warning.login": "เปิดใช้และเข้าสู่ระบบ",
 
   "simulation.title": "โหมดจำลอง",
   "simulation.text": "razzia จะทำไปจนถึงปุ่มสุดท้าย แต่จะไม่เพิ่มเกมใดๆ",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "ทำให้เสร็จในหน้าต่าง {store} หรือปิดหน้าต่างเพื่อยกเลิก",
   "accounts.steam": "ไม่ต้องเข้าสู่ระบบ",
   "accounts.steam.todo": "razzia จะแจ้งเมื่อมีเกมแจกฟรี แล้วคุณเพิ่มเกมเอง",
+  "accounts.steam.link": "เข้าสู่ระบบหากต้องการให้เพิ่มเกมโดยอัตโนมัติ",
   "accounts.leave.title": "ออกจากระบบ {store} ไหม?",
   "accounts.leave.text":
     "razzia จะลบเซสชันและข้อมูลการท่องเว็บทั้งหมดของ {store} ออกจากพีซีเครื่องนี้ หากต้องการให้ razzia เข้าถึงได้อีก คุณจะต้องเข้าสู่ระบบใหม่",
   "accounts.leave.kept": "เกมที่ได้รับแล้วจะยังอยู่ในบัญชีของคุณ",
+  "accounts.leave.steam": "Steam จะกลับไปเป็น “{notify}”",
   "accounts.leave.confirm": "ลบและออกจากระบบ",
 
   "settings.intro": "ทุกการเปลี่ยนแปลงจะบันทึกทันที",
@@ -274,12 +277,16 @@ export default language({
   "settings.interval.hours": { other: "ทุก {n} ชั่วโมง" },
   "settings.interval.day": "วันละครั้ง",
   "settings.autostart": "เริ่มพร้อมกับ Windows",
+  "settings.autostart.note": "เมื่อปิดหน้าต่าง razzia ใช้หน่วยความจำประมาณ {memory} และแทบไม่ใช้โปรเซสเซอร์",
   "settings.notifications": "การแจ้งเตือน",
   "settings.notify_acquired": "เมื่อเพิ่มเกมแล้ว",
   "settings.notify_action": "เมื่อคุณต้องดำเนินการ",
   "settings.about": "เกี่ยวกับ",
   "settings.about.text": "razzia เพิ่มเกมที่ปกติต้องซื้อแต่แจกฟรีให้เก็บไว้ตลอดไปลงในบัญชีของคุณ และไม่ซื้ออะไรเลยเด็ดขาด",
   "settings.about.source": "ข้อมูลเกมแจกฟรีบางส่วนมาจาก {link}",
+  "settings.about.project": "โครงการบน GitHub",
+  "settings.about.bug": "รายงานข้อบกพร่อง",
+  "settings.about.bug.note": "รายงานเป็นสาธารณะและต้องมีบัญชี GitHub",
   "settings.about.brands": "ชื่อและโลโก้ของร้านค้าเป็นของเจ้าของแต่ละราย razzia ไม่มีส่วนเกี่ยวข้องกับร้านค้าใดๆ เหล่านี้",
   "settings.tour": "ดูบทแนะนำอีกครั้ง",
 

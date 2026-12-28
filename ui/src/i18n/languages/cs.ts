@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Podmínky služby Steam zakazují automatické přidávání. Váš účet může být omezen a razzia vám nemůže zaručit, že se to nestane.",
   "steam.warning.accept": "Přesto zapnout",
+  "steam.warning.login": "Zapnout a přihlásit se",
 
   "simulation.title": "Simulace",
   "simulation.text": "razzia dojde až k poslednímu tlačítku, ale žádnou hru nepřidá.",
@@ -257,10 +258,12 @@ export default language({
   "accounts.busy.todo": "Dokončete přihlášení v okně obchodu {store}, nebo ho zavřením zrušte.",
   "accounts.steam": "Bez přihlášení",
   "accounts.steam.todo": "razzia vás upozorní, když se hra rozdává, a vy si ji přidáte sami.",
+  "accounts.steam.link": "Přihlaste se, pokud dáváte přednost automatickému přidávání.",
   "accounts.leave.title": "Odhlásit se z obchodu {store}?",
   "accounts.leave.text":
     "razzia z tohoto počítače smaže vaši relaci a všechna data prohlížení obchodu {store}. Přístup k němu znovu získá, až se zase přihlásíte.",
   "accounts.leave.kept": "Už získané hry zůstanou na vašem účtu.",
+  "accounts.leave.steam": "Steam se vrátí do režimu „{notify}“.",
   "accounts.leave.confirm": "Smazat a odhlásit se",
 
   "settings.intro": "Každá změna se hned uloží.",
@@ -283,12 +286,16 @@ export default language({
   "settings.interval.hours": { one: "Každou hodinu", few: "Každé {n} hodiny", other: "Každých {n} hodin" },
   "settings.interval.day": "Jednou denně",
   "settings.autostart": "Spouštět s Windows",
+  "settings.autostart.note": "Se zavřeným oknem razzia využívá přibližně {memory} paměti a téměř žádný výkon procesoru.",
   "settings.notifications": "Upozornění",
   "settings.notify_acquired": "Když se přidá hra",
   "settings.notify_action": "Když je potřeba vaše akce",
   "settings.about": "O aplikaci",
   "settings.about.text": "razzia přidává na vaše účty placené hry, které jsou nově zdarma natrvalo. Nikdy nic nekupuje.",
   "settings.about.source": "Na část nabídek upozorňuje {link}.",
+  "settings.about.project": "Projekt na GitHubu",
+  "settings.about.bug": "Nahlásit chybu",
+  "settings.about.bug.note": "Hlášení je veřejné a vyžaduje účet GitHub.",
   "settings.about.brands": "Názvy a loga obchodů patří jejich vlastníkům. razzia není s žádným z nich nijak spojena.",
   "settings.tour": "Znovu přehrát průvodce",
 
