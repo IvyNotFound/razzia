@@ -2,10 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ApiError, AppSnapshot, GameDetails, History, OfferId, Settings, StoreId } from "./contract/contract";
 
-/** Page du projet, ou nouveau signalement avec les versions de razzia et de Windows. */
+/** Project page, or a new bug report with the Razzia and Windows versions. */
 export type Link = "project" | "bug";
 
-/** Les commandes d'`AppApi` (`crates/contracts/src/api.rs`). */
+/** The commands of `AppApi` (`crates/contracts/src/api.rs`). */
 export interface Api {
   getSnapshot(): Promise<AppSnapshot>;
   getHistory(): Promise<History>;
@@ -16,21 +16,21 @@ export interface Api {
   openOffer(offer: OfferId): Promise<void>;
   markOwned(offer: OfferId): Promise<void>;
   unmarkOwned(offer: OfferId): Promise<void>;
-  /** Retire une offre de l'accueil, ou l'y remet. */
+  /** Removes an offer from Home, or puts it back. */
   dismissOffer(offer: OfferId): Promise<void>;
   restoreOffer(offer: OfferId): Promise<void>;
   getDetails(offer: OfferId): Promise<GameDetails>;
   saveSettings(settings: Settings): Promise<void>;
-  /** La version trouvée, ou `null` si razzia est à jour. */
+  /** The version found, or `null` if Razzia is up to date. */
   searchUpdate(): Promise<string | null>;
-  /** Ferme l'application avant de répondre : une réponse est toujours une erreur. */
+  /** Closes the application before answering: an answer is always an error. */
   installUpdate(): Promise<void>;
-  /** Ouvre une adresse fixée côté Rust, dans le navigateur de l'utilisateur. */
+  /** Opens an address fixed on the Rust side, in the user's browser. */
   openLink(link: Link): Promise<void>;
-  /** Version du programme, la même que dans un signalement. */
+  /** Program version, the same as in a bug report. */
   getVersion(): Promise<string>;
   onSnapshot(listener: (snapshot: AppSnapshot) => void): Promise<unknown>;
-  /** L'heure courante, figée sur les données fictives. */
+  /** The current time, frozen with fake data. */
   now(): number;
 }
 
@@ -70,6 +70,6 @@ const API_ERRORS: Record<ApiError, true> = {
   internal: true,
 };
 
-/** Ce qui n'est pas un code du contrat est une erreur interne. */
+/** Anything that is not a contract code is an internal error. */
 export const toApiError = (error: unknown): ApiError =>
   typeof error === "string" && Object.hasOwn(API_ERRORS, error) ? (error as ApiError) : "internal";

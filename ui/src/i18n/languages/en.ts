@@ -7,10 +7,10 @@ export default language({
   "window.close": "Close",
 
   "nav.label": "Screens",
-  "nav.accueil": "Home",
-  "nav.historique": "History",
-  "nav.comptes": "Accounts",
-  "nav.reglages": "Settings",
+  "nav.home": "Home",
+  "nav.history": "History",
+  "nav.accounts": "Accounts",
+  "nav.settings": "Settings",
   opening: "Opening Razzia",
 
   sentence: "{text}.",

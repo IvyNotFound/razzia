@@ -7,10 +7,10 @@ export default language({
   "window.close": "Închidere",
 
   "nav.label": "Ecrane",
-  "nav.accueil": "Acasă",
-  "nav.historique": "Istoric",
-  "nav.comptes": "Conturi",
-  "nav.reglages": "Setări",
+  "nav.home": "Acasă",
+  "nav.history": "Istoric",
+  "nav.accounts": "Conturi",
+  "nav.settings": "Setări",
   opening: "Se deschide Razzia",
 
   sentence: "{text}.",

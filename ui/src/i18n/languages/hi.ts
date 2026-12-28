@@ -7,10 +7,10 @@ export default language({
   "window.close": "बंद करें",
 
   "nav.label": "स्क्रीन",
-  "nav.accueil": "होम",
-  "nav.historique": "इतिहास",
-  "nav.comptes": "खाते",
-  "nav.reglages": "सेटिंग",
+  "nav.home": "होम",
+  "nav.history": "इतिहास",
+  "nav.accounts": "खाते",
+  "nav.settings": "सेटिंग",
   opening: "Razzia खुल रहा है",
 
   sentence: "{text}।",

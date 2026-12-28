@@ -7,10 +7,10 @@ export default language({
   "window.close": "ปิด",
 
   "nav.label": "หน้าจอ",
-  "nav.accueil": "หน้าแรก",
-  "nav.historique": "ประวัติ",
-  "nav.comptes": "บัญชี",
-  "nav.reglages": "การตั้งค่า",
+  "nav.home": "หน้าแรก",
+  "nav.history": "ประวัติ",
+  "nav.accounts": "บัญชี",
+  "nav.settings": "การตั้งค่า",
   opening: "กำลังเปิด Razzia",
 
   sentence: "{text}",

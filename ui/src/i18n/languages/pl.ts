@@ -7,10 +7,10 @@ export default language({
   "window.close": "Zamknij",
 
   "nav.label": "Ekrany",
-  "nav.accueil": "Start",
-  "nav.historique": "Historia",
-  "nav.comptes": "Konta",
-  "nav.reglages": "Ustawienia",
+  "nav.home": "Start",
+  "nav.history": "Historia",
+  "nav.accounts": "Konta",
+  "nav.settings": "Ustawienia",
   opening: "Razzia się uruchamia",
 
   sentence: "{text}.",

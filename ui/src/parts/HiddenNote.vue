@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { t } from "../i18n";
 import { app, restoreOffer } from "../store";
 
-/** « Masqué », avec de quoi revenir en arrière. Le temps s'arrête sous la souris ou le clavier. */
+/** “Hidden”, with a way to undo. The timer stops under the mouse or the keyboard focus. */
 const DELAY = 10_000;
 const shown = computed(() => (app.hidden?.done ? app.hidden : null));
 const held = ref(false);
@@ -19,7 +19,7 @@ async function undo(): Promise<void> {
   if (!shown.value) return;
   const { id } = shown.value;
   if (!(await restoreOffer(id))) return;
-  // Le clavier retrouve l'offre revenue, dès que son état arrive.
+  // The focus returns to the restored offer as soon as its state arrives.
   for (let i = 0; i < 10; i++) {
     const card = document.querySelector<HTMLElement>(`main:not([style*="none"]) [data-game="${CSS.escape(id)}"] a`);
     if (card) return card.focus();

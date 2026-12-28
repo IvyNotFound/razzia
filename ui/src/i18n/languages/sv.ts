@@ -7,10 +7,10 @@ export default language({
   "window.close": "Stäng",
 
   "nav.label": "Vyer",
-  "nav.accueil": "Hem",
-  "nav.historique": "Historik",
-  "nav.comptes": "Konton",
-  "nav.reglages": "Inställningar",
+  "nav.home": "Hem",
+  "nav.history": "Historik",
+  "nav.accounts": "Konton",
+  "nav.settings": "Inställningar",
   opening: "Razzia öppnas",
 
   sentence: "{text}.",

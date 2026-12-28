@@ -7,10 +7,10 @@ export default language({
   "window.close": "Tutup",
 
   "nav.label": "Layar",
-  "nav.accueil": "Beranda",
-  "nav.historique": "Riwayat",
-  "nav.comptes": "Akun",
-  "nav.reglages": "Pengaturan",
+  "nav.home": "Beranda",
+  "nav.history": "Riwayat",
+  "nav.accounts": "Akun",
+  "nav.settings": "Pengaturan",
   opening: "Membuka Razzia",
 
   sentence: "{text}.",

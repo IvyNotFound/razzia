@@ -16,14 +16,14 @@ const TAGS = Object.keys(LANGUAGES) as Language[];
 const KEYS = Object.keys(french) as (keyof Messages)[];
 const formsOf = (entry: Messages[keyof Messages]): string[] => (typeof entry === "string" ? [entry] : Object.values(entry));
 
-test("un fichier par langue du menu, et inversement", () => {
+test("one file per language in the menu, and the reverse", () => {
   expect(Object.keys(files).map((path) => path.replace(/^.*\/|\.ts$/g, "")).sort()).toEqual([...TAGS].sort());
 });
 
 describe.each(TAGS)("%s", (tag) => {
   const messages = files[`../src/i18n/languages/${tag}.ts`]!;
 
-  test("textes propres", () => {
+  test("clean texts", () => {
     for (const key of KEYS)
       for (const text of formsOf(messages[key])) {
         expect(text, key).toBe(text.trim());
@@ -34,7 +34,7 @@ describe.each(TAGS)("%s", (tag) => {
       }
   });
 
-  test("toutes les formes du pluriel", () => {
+  test("every plural form", () => {
     const rules = new Intl.PluralRules(tag);
     const used = new Map<Intl.LDMLPluralRule, number[]>();
     for (let n = 1; n <= 200; n++) used.set(rules.select(n), [...(used.get(rules.select(n)) ?? []), n]);
@@ -43,14 +43,14 @@ describe.each(TAGS)("%s", (tag) => {
       if (typeof entry === "string") continue;
       expect(Object.keys(entry), key).toEqual(expect.arrayContaining([...used.keys()]));
       if (!entry.other.includes("{n}")) continue;
-      // Une forme sans son nombre ne peut servir que pour un seul nombre.
+      // A form without its number can only serve a single number.
       for (const [rule, numbers] of used) if (!entry[rule]!.includes("{n}")) expect(numbers, `${key} ${rule}`).toHaveLength(1);
     }
   });
 
-  test("chaque écran s'affiche", async () => {
+  test("every screen renders", async () => {
     await setLanguage(tag);
-    for (const [scenario, screens] of [["action_required", ROUTES.map((r) => r.name)], ["failures", ["accueil"]], ["active", ["jeu/gog:memento-quest"]], ["onboarding", ["accueil"]]] as const)
+    for (const [scenario, screens] of [["action_required", ROUTES.map((r) => r.name)], ["failures", ["home"]], ["active", ["game/gog:memento-quest"]], ["onboarding", ["home"]]] as const)
       for (const name of screens) {
         document.body.innerHTML = "";
         const app = createApp(App);
@@ -62,7 +62,7 @@ describe.each(TAGS)("%s", (tag) => {
         await nextTick();
         expect(document.querySelectorAll('main:not([style*="none"]) h1')).toHaveLength(1);
         expect(document.body.textContent).not.toMatch(/\b(undefined|null|NaN)\b|\{\w+\}/);
-        // Le nom affiché prend sa majuscule, libellés accessibles compris ; les adresses gardent la leur.
+        // The displayed name takes a capital, accessible labels included; addresses keep their own case.
         const labels = [...document.querySelectorAll("[aria-label], [title], [alt], [placeholder]")].flatMap((e) => ["aria-label", "title", "alt", "placeholder"].map((name) => e.getAttribute(name) ?? ""));
         expect([document.body.textContent, ...labels].join("\n").replace(/https?:\/\/\S+/g, "")).not.toContain("razzia");
         stop();
@@ -71,26 +71,26 @@ describe.each(TAGS)("%s", (tag) => {
   });
 });
 
-test("étiquette de Windows vers une langue prévue, sinon l'anglais", () => {
+test("from a Windows tag to a supported language, or English", () => {
   const expected: Record<string, Language> = {
     "fr-CA": "fr", "en-GB": "en", "de-AT": "de", "pt-BR": "pt-BR", pt: "pt-BR", "pt-PT": "pt-PT", "pt-AO": "pt-PT", "nb-NO": "nb", "nn-NO": "nb", no: "nb",
     "zh-CN": "zh-Hans", "zh-SG": "zh-Hans", zh: "zh-Hans", "zh-TW": "zh-Hant", "zh-HK": "zh-Hant", "zh-Hant": "zh-Hant", iw: "he", in: "id",
-    "ca-ES": "en", eo: "en", "": "en", "pas une étiquette": "en",
+    "ca-ES": "en", eo: "en", "": "en", "not a tag": "en",
   };
   for (const [tag, language] of Object.entries(expected)) expect(matchLanguage(tag), tag).toBe(language);
 });
 
-describe("formes propres à une langue", () => {
+describe("forms specific to a language", () => {
   const NOW = Date.parse("2026-12-27T18:00:00Z");
   beforeAll(() => setLanguage("fr"));
 
-  test("petit mot devant une voyelle", async () => {
+  test("small word before a vowel", async () => {
     await setLanguage("fr");
     expect(t("failure.store_changed.what", { store: "Epic" })).toBe("La page d’Epic a changé");
     expect(t("failure.store_changed.what", { store: "GOG" })).toBe("La page de GOG a changé");
   });
 
-  test("dates, durées, montants et pluriels suivent la langue", async () => {
+  test("dates, durations, amounts and plurals follow the language", async () => {
     await setLanguage("ru");
     expect([1, 3, 5, 21].map((n) => new Intl.PluralRules("ru").select(n))).toEqual(["one", "few", "many", "one"]);
     expect(moment("2026-12-28T16:00:00Z", NOW)).toBe("завтра 17:00");

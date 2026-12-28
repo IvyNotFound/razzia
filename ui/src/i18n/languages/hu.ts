@@ -7,10 +7,10 @@ export default language({
   "window.close": "Bezárás",
 
   "nav.label": "Képernyők",
-  "nav.accueil": "Kezdőlap",
-  "nav.historique": "Előzmények",
-  "nav.comptes": "Fiókok",
-  "nav.reglages": "Beállítások",
+  "nav.home": "Kezdőlap",
+  "nav.history": "Előzmények",
+  "nav.accounts": "Fiókok",
+  "nav.settings": "Beállítások",
   opening: "Razzia indul",
 
   sentence: "{text}.",

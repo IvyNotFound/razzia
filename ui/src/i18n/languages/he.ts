@@ -7,10 +7,10 @@ export default language({
   "window.close": "סגירה",
 
   "nav.label": "מסכים",
-  "nav.accueil": "בית",
-  "nav.historique": "היסטוריה",
-  "nav.comptes": "חשבונות",
-  "nav.reglages": "הגדרות",
+  "nav.home": "בית",
+  "nav.history": "היסטוריה",
+  "nav.accounts": "חשבונות",
+  "nav.settings": "הגדרות",
   opening: "Razzia נפתח",
 
   sentence: "{text}.",

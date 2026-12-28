@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import { titleOf } from "../lib/text";
 import { unmarkOwned } from "../store";
 
-/** Revient sur « Je l'ai ajouté », tant que l'offre est encore là. */
+/** Undoes “I added it”, while the offer is still there. */
 defineProps<{ offer: OfferView }>();
 </script>
 

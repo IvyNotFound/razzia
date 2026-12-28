@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { canDeclare, STORES, titleOf } from "../lib/text";
 import { app, markOwned } from "../store";
 
-/** « Je l'ai ajouté ». Après une visite dans le logiciel de la boutique, un rappel le met en avant. */
+/** “I added it”. After a visit to the store's client, a reminder brings it forward. */
 const props = defineProps<{ offer: OfferView; snapshot: AppSnapshot; row?: boolean }>();
 const visited = computed(() => app.visited.has(props.offer.id));
 </script>

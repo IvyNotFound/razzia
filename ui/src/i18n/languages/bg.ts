@@ -7,10 +7,10 @@ export default language({
   "window.close": "Затваряне",
 
   "nav.label": "Екрани",
-  "nav.accueil": "Начало",
-  "nav.historique": "История",
-  "nav.comptes": "Профили",
-  "nav.reglages": "Настройки",
+  "nav.home": "Начало",
+  "nav.history": "История",
+  "nav.accounts": "Профили",
+  "nav.settings": "Настройки",
   opening: "Отваряне на Razzia",
 
   sentence: "{text}.",

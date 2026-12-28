@@ -7,10 +7,10 @@ export default language({
   "window.close": "Sulje",
 
   "nav.label": "Näkymät",
-  "nav.accueil": "Etusivu",
-  "nav.historique": "Historia",
-  "nav.comptes": "Tilit",
-  "nav.reglages": "Asetukset",
+  "nav.home": "Etusivu",
+  "nav.history": "Historia",
+  "nav.accounts": "Tilit",
+  "nav.settings": "Asetukset",
   opening: "Razzia käynnistyy",
 
   sentence: "{text}.",

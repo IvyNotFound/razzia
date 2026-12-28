@@ -7,10 +7,10 @@ export default language({
   "window.close": "Закрити",
 
   "nav.label": "Екрани",
-  "nav.accueil": "Головна",
-  "nav.historique": "Історія",
-  "nav.comptes": "Акаунти",
-  "nav.reglages": "Налаштування",
+  "nav.home": "Головна",
+  "nav.history": "Історія",
+  "nav.accounts": "Акаунти",
+  "nav.settings": "Налаштування",
   opening: "Запуск Razzia",
 
   sentence: "{text}.",

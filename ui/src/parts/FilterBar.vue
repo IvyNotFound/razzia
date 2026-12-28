@@ -34,7 +34,7 @@ onUnmounted(() => {
 function clear(): void {
   clearFilter(props.filter);
   open.value = false;
-  // Ce bouton disparaît : le clavier reste sur la barre.
+  // This button disappears: the focus stays on the bar.
   first.value?.querySelector("button")?.focus();
 }
 </script>
@@ -73,7 +73,7 @@ function clear(): void {
 .chip { --logo: 1.05rem; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--dim); transition: background 0.12s; }
 .chip:hover { background: var(--lift); color: var(--text); }
 .chip[aria-pressed="true"], .chip.on { border-color: var(--accent); background: var(--lift); color: var(--text); }
-.plain { padding-block: 0.35rem; } /* même hauteur que les autres : la barre ne grandit pas */
+.plain { padding-block: 0.35rem; } /* same height as the others: the bar does not grow */
 .menu { position: relative; }
 fieldset {
   position: absolute;

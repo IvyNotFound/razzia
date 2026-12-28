@@ -9,7 +9,7 @@ import { app, findRescue, installUpdate, load } from "../store";
 
 const error = computed(() => app.loadError && apiErrorText(app.loadError));
 const version = computed(() => (typeof app.rescue === "object" ? app.rescue?.version : undefined));
-// Aucun état n'arrive ici : l'appel en cours dit seul où en est le téléchargement.
+// No state arrives here: only the call in progress tells where the download is.
 const running = computed(() => app.pending.has("update:install"));
 </script>
 
@@ -18,7 +18,7 @@ const running = computed(() => app.pending.has("update:install"));
     <div class="side" />
     <main v-if="error" class="stage" tabindex="-1">
       <div>
-        <Scene class="big" place="ile" pose="desole" />
+        <Scene class="big" place="island" pose="sorry" />
         <div role="alert">
           <h1 class="screen-title">{{ error.what }}</h1>
           <p class="prose todo">{{ error.todo }}</p>
@@ -47,7 +47,7 @@ const running = computed(() => app.pending.has("update:install"));
 .todo { margin-top: 0.7rem; }
 .news:not(:empty) { margin-top: 1.1rem; font-weight: 600; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.4rem; }
-/* N'apparaît que si le chargement dure : pas d'éclair au lancement. */
+/* Only appears if loading takes time: no flash at startup. */
 .ghosts div { display: grid; grid-template-columns: repeat(3, minmax(0, 22rem)); gap: clamp(1rem, 1.6vw, 2rem); animation: appear 0.2s 0.25s ease-out backwards; }
 .ghosts i { aspect-ratio: 3 / 4; border-radius: 10px; background: var(--cover-0); }
 @keyframes appear { from { opacity: 0; } }

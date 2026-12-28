@@ -4,14 +4,14 @@ import type { Trailer } from "../contract/contract";
 import { language, t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 
-/** `cover` : une image du jeu, quand la bande-annonce n'a pas la sienne. */
+/** `cover`: an image of the game, when the trailer has none of its own. */
 const props = defineProps<{ trailer: Trailer; cover: string | null }>();
 
 const YOUTUBE = "https://www.youtube-nocookie.com";
-/** Sans réponse du lecteur au bout de ce délai, la vidéo est bloquée ou hors ligne. */
+/** With no answer from the player after this delay, the video is blocked or offline. */
 const SILENCE = 12_000;
 
-/** Rien n'est créé, donc rien n'est chargé, avant le clic. */
+/** Nothing is created, so nothing is loaded, before the click. */
 const playing = ref(false);
 const failed = ref(false);
 const broken = ref(false);
@@ -19,7 +19,7 @@ const video = ref<HTMLVideoElement>();
 const frame = ref<HTMLIFrameElement>();
 const play = ref<HTMLButtonElement>();
 
-// Jamais l'image de YouTube : elle préviendrait Google dès l'ouverture de la fiche.
+// Never YouTube's own image: it would tell Google as soon as the page opens.
 const poster = computed(() => (props.trailer.kind === "stream" && !broken.value && props.trailer.poster) || props.cover);
 const embed = computed(() => {
   if (props.trailer.kind !== "youtube") return "";
@@ -41,7 +41,7 @@ async function start(): Promise<void> {
   await nextTick();
   (video.value ?? frame.value)?.focus();
 }
-/** Retire le lecteur : c'est ce qui l'arrête. */
+/** Removes the player: this is what stops it. */
 async function stop(): Promise<void> {
   if (!playing.value) return;
   const focused = document.activeElement !== null && [video.value, frame.value].includes(document.activeElement as never);
@@ -55,7 +55,7 @@ function fail(): void {
   failed.value = true;
   void stop();
 }
-/** Une vidéo détachée garderait son avance de chargement. */
+/** A detached video would keep its preloaded data. */
 function release(): void {
   quiet();
   if (!video.value) return;
@@ -64,7 +64,7 @@ function release(): void {
   video.value.load();
 }
 
-/** Le lecteur de YouTube dit ce qui lui arrive à qui le salue, sans qu'aucun de ses scripts n'entre dans cette page. */
+/** The YouTube player reports its events to whoever greets it, so none of its scripts enters this page. */
 function greet(): void {
   clearInterval(greeting);
   const say = (message: object): void => frame.value?.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: "widget", ...message }), YOUTUBE);
@@ -83,7 +83,7 @@ function hear({ origin, source, data }: MessageEvent): void {
   }
   quiet();
   if (message?.event === "onError") fail();
-  // 0 : terminée. L'écran de fin proposerait d'autres vidéos.
+  // 0: ended. The end screen would suggest other videos.
   else if (message?.event === "onStateChange" && message.info === 0) void stop();
 }
 onMounted(() => addEventListener("message", hear));

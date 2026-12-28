@@ -1,12 +1,12 @@
 import type { StoreId } from "../contract/contract";
 
 /**
- * Tracés de Simple Icons (CC0), commit bdb4f106a53f2468024038146b41b590200caa87, repère 24 × 24, non modifiés.
- * La licence couvre le tracé, pas la marque : les logos appartiennent aux boutiques (« À propos », dans Réglages).
- * Humble Bundle et Battle.net attendent leur connecteur : rien ne les affiche encore.
+ * Paths from Simple Icons (CC0), commit bdb4f106a53f2468024038146b41b590200caa87, 24 × 24 grid, unmodified.
+ * The licence covers the path, not the brand: the logos belong to the stores (“About”, in Settings).
+ * Humble Bundle and Battle.net are waiting for their connector: nothing shows them yet.
  */
 export type LogoId = StoreId | "humble" | "battlenet";
-/** `symbol` : ne se reconnaît pas sans son nom, écrit à côté. */
+/** `symbol`: not recognisable without its name next to it. */
 export const LOGOS: Record<LogoId, { name: string; path: string; symbol?: true }> = {
   epic: {
     name: "Epic Games",

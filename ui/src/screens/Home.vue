@@ -22,7 +22,7 @@ import { app } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
-// Un abonnement à retirer n'expire pas : le jeu est déjà acquis.
+// A subscription to remove does not expire: the game is already owned.
 const hasDeadline = (offer: OfferView): boolean => offer.action !== "marketing_opt_out";
 const end = (offer: OfferView): number =>
   offer.ends_at && hasDeadline(offer) ? Date.parse(offer.ends_at) : Infinity;
@@ -36,8 +36,8 @@ const failed = computed(() => props.snapshot.current.filter((o) => o.state === "
 const shelf = computed(() =>
   props.snapshot.current.filter((o) => o.state !== "failed" && !needsUser(o, props.snapshot)),
 );
-// Un filtre ne touche que les jeux tranquilles : ni ce qui attend une action, ni un échec.
-const shown = computed(() => keep(shelf.value, filters.accueil));
+// A filter only affects quiet games: neither those that need action nor failures.
+const shown = computed(() => keep(shelf.value, filters.home));
 const empty = computed(() => {
   const { current, upcoming, phase, last_check_at: last, failing_stores: failing, settings } = props.snapshot;
   if (current.length + upcoming.length > 0) return null;
@@ -55,11 +55,11 @@ const empty = computed(() => {
   return { what: t(`empty.${why}.what`), todo: t(`empty.${why}.todo`) };
 });
 
-// Rien à montrer : il cherche encore, ou il revient bredouille.
+// Nothing to show: it is still searching, or it comes back empty-handed.
 const emptyPose = computed(() => {
   const pose = statePose(props.snapshot, app.now);
-  if (pose !== "dort") return pose;
-  return props.snapshot.last_check_at === null ? "patiente" : "perdu";
+  if (pose !== "asleep") return pose;
+  return props.snapshot.last_check_at === null ? "waiting" : "lost";
 });
 
 const notices = computed(() => {
@@ -83,12 +83,12 @@ const notices = computed(() => {
 
 <template>
   <div class="home">
-    <h1 class="sr">{{ t("nav.accueil") }}</h1>
+    <h1 class="sr">{{ t("nav.home") }}</h1>
 
     <ul v-if="notices.length" class="notices">
       <li v-for="notice in notices" :key="notice.text">
         <Icon name="alert" />
-        <p class="prose">{{ notice.text }} <a v-if="notice.link" href="#/comptes">{{ notice.link }}</a></p>
+        <p class="prose">{{ notice.text }} <a v-if="notice.link" href="#/accounts">{{ notice.link }}</a></p>
       </li>
     </ul>
 
@@ -170,11 +170,11 @@ const notices = computed(() => {
     <section v-if="shelf.length" class="shelf">
       <div class="top">
         <h2 class="section-title">{{ t("home.current") }}</h2>
-        <FilterBar :games="shelf" :filter="filters.accueil" />
+        <FilterBar :games="shelf" :filter="filters.home" />
       </div>
-      <NoMatch v-if="shown.length === 0" place="ile" />
-      <!-- Filtrée, la grille garde ses colonnes : les cartes ne changent pas de taille. -->
-      <ul v-else :style="{ '--n': isActive(filters.accueil) ? shelf.length : shown.length }" :class="{ steady: isActive(filters.accueil) }">
+      <NoMatch v-if="shown.length === 0" place="island" />
+      <!-- When filtered, the grid keeps its columns: the cards do not change size. -->
+      <ul v-else :style="{ '--n': isActive(filters.home) ? shelf.length : shown.length }" :class="{ steady: isActive(filters.home) }">
         <li v-for="offer in shown" :key="offer.id" class="card" :data-game="offer.id">
           <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" :store="offer.store" whole />
           <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" :store="STORES[offer.store]" /></h3>
@@ -206,7 +206,7 @@ const notices = computed(() => {
     </section>
 
     <section v-if="empty" class="empty">
-      <Scene class="big" place="ile" :pose="emptyPose" />
+      <Scene class="big" place="island" :pose="emptyPose" />
       <h2 class="screen-title">{{ empty.what }}</h2>
       <p class="dim prose">{{ empty.todo }}</p>
     </section>
@@ -231,7 +231,7 @@ const notices = computed(() => {
 .name { overflow-wrap: anywhere; }
 .focus h2 { margin: 0.35rem 0 0.7rem; }
 .todo { max-width: 44ch; font-size: 1.07rem; text-wrap: pretty; }
-/* Les choix discrets passent ensemble à la ligne, alignés sur le texte. */
+/* The secondary choices wrap together, aligned with the text. */
 .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin-block: 1.4rem 1rem; }
 .others { display: flex; flex-wrap: wrap; align-items: center; margin-inline-start: -0.7rem; }
 .others :deep(p) { flex: 1 0 100%; margin-inline-start: 0.7rem; }
@@ -263,7 +263,7 @@ const notices = computed(() => {
   .thumb { width: 3.8rem; border-radius: 8px; }
   .rows li { padding: 0.6rem 0; }
 }
-/* Avec des boutons, la liste prend plus de place : en dessous, la carte d'action serait trop serrée. */
+/* With buttons, the list needs more space: below this, the action card would be too narrow. */
 @media (min-width: 2100px) {
   .home:has(.aside .quiet) { grid-template-columns: minmax(0, 1fr) 35rem; }
   .home:has(.aside .quiet) > * { grid-column: 1 / -1; }

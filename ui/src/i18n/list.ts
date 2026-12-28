@@ -1,4 +1,4 @@
-/** Chaque langue dans sa propre langue, dans l'ordre du menu. */
+/** Each language in its own language, in menu order. */
 const LIST = {
   id: { name: "Bahasa Indonesia" },
   cs: { name: "Čeština" },
@@ -39,7 +39,7 @@ export const LANGUAGES: Record<Language, { name: string; rtl?: true }> = LIST;
 
 const isLanguage = (tag: string): tag is Language => Object.hasOwn(LANGUAGES, tag);
 
-/** La langue la plus proche d'une étiquette BCP 47, sinon l'anglais. */
+/** The language closest to a BCP 47 tag, or English. */
 export function matchLanguage(tag: string): Language {
   let known: Intl.Locale;
   try {
@@ -49,7 +49,7 @@ export function matchLanguage(tag: string): Language {
   }
   const { language, region } = known;
   if (language === "zh") return known.maximize().script === "Hant" ? "zh-Hant" : "zh-Hans";
-  // Seul le Brésil écrit à la brésilienne ; « pt » seul désigne le Brésil.
+  // Only Brazil writes Brazilian Portuguese; “pt” alone means Brazil.
   if (language === "pt") return region && region !== "BR" ? "pt-PT" : "pt-BR";
   if (language === "no" || language === "nn") return "nb";
   return isLanguage(language) ? language : "en";

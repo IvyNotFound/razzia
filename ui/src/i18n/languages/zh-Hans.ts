@@ -7,10 +7,10 @@ export default language({
   "window.close": "关闭",
 
   "nav.label": "页面",
-  "nav.accueil": "首页",
-  "nav.historique": "历史记录",
-  "nav.comptes": "账号",
-  "nav.reglages": "设置",
+  "nav.home": "首页",
+  "nav.history": "历史记录",
+  "nav.accounts": "账号",
+  "nav.settings": "设置",
   opening: "正在打开 Razzia",
 
   sentence: "{text}。",

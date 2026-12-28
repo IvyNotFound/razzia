@@ -5,11 +5,11 @@ import { t } from "../i18n";
 import ModePicker from "./ModePicker.vue";
 import SteamWarning from "./SteamWarning.vue";
 
-/** Les choix propres à Steam, les mêmes dans Réglages et dans le tutoriel. */
+/** Steam's own choices, the same in Settings and in the tutorial. */
 const props = defineProps<{ draft: Settings }>();
 const emit = defineEmits<{ save: [] }>();
 
-// L'ajout automatique enfreint les conditions de Steam : rien n'est enregistré avant un accord explicite.
+// Automatic adding breaks Steam's terms: nothing is saved without explicit consent.
 const asking = ref(false);
 const picker = ref<HTMLElement>();
 const mode = computed({
@@ -27,7 +27,7 @@ function apply(wanted: StoreMode): void {
 async function answer(accepted: boolean): Promise<void> {
   asking.value = false;
   if (accepted) apply("auto");
-  // Les deux boutons disparaissent : le clavier revient au choix.
+  // Both buttons disappear: the focus returns to the choice.
   await nextTick();
   picker.value?.querySelector<HTMLElement>("input:checked")?.focus();
 }

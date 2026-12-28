@@ -3,14 +3,14 @@ import { onMounted, onUnmounted, ref } from "vue";
 import type { Pose } from "../lib/mascot";
 import Mascot from "./Mascot.vue";
 
-export type Place = "ile" | "terrier" | "cabane" | "atelier" | "sentier" | "lecture";
+export type Place = "island" | "burrow" | "cabin" | "workshop" | "trail" | "reading";
 
-/** Le raton dans son décor. `near` : de 0 à 1, les îles lointaines du sentier se rapprochent. */
+/** The raccoon in its scenery. `near`: from 0 to 1, the far islands of the trail come closer. */
 withDefaults(defineProps<{ place: Place; pose: Pose; near?: number }>(), { near: 0 });
 const files = import.meta.glob<string>("../assets/decor/*.svg", { eager: true, query: "?url", import: "default" });
 const plane = (place: Place, name: string): string | undefined => files[`../assets/decor/${place}-${name}.svg`];
 
-// Parallaxe : un seul calcul par image, et seulement quand la souris bouge. Le CSS adoucit.
+// Parallax: one computation per frame, only when the mouse moves. CSS smooths it.
 const world = ref<HTMLElement>();
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let frame = 0;
@@ -34,10 +34,10 @@ onUnmounted(() => {
     <div ref="world" class="world" :style="{ '--near': near }">
       <Transition name="place">
         <div :key="place" class="place" :class="place">
-          <img v-if="plane(place, 'loin')" class="far" :src="plane(place, 'loin')" alt="" draggable="false" />
-          <img :src="plane(place, 'sol')" alt="" draggable="false" />
+          <img v-if="plane(place, 'far')" class="far" :src="plane(place, 'far')" alt="" draggable="false" />
+          <img :src="plane(place, 'ground')" alt="" draggable="false" />
           <Mascot :pose="pose" />
-          <img class="front" :src="plane(place, 'devant')" alt="" draggable="false" />
+          <img class="front" :src="plane(place, 'front')" alt="" draggable="false" />
         </div>
       </Transition>
     </div>
@@ -45,22 +45,22 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* La scène prend la place offerte sans se déformer, et s'efface si elle devient illisible. */
+/* The scene takes the available space without distortion, and disappears if it becomes unreadable. */
 .scene-room { display: grid; place-items: end center; min-height: 0; container-type: size; pointer-events: none; }
 .world { position: relative; width: min(100cqw, 115cqh); aspect-ratio: 460 / 400; scale: var(--forward) 1; }
 @container (max-height: 80px) { .world { visibility: hidden; } }
 .place { position: absolute; inset: 0; --at: 17.4%; --size: 65.2%; }
-.terrier { --at: 15.2%; --size: 61.7%; }
-.cabane { --at: 34.3%; --size: 59.1%; }
-.atelier, .lecture { --at: 33%; --size: 60%; }
-.sentier { --at: 32.6%; --size: 60.9%; }
+.burrow { --at: 15.2%; --size: 61.7%; }
+.cabin { --at: 34.3%; --size: 59.1%; }
+.workshop, .reading { --at: 33%; --size: 60%; }
+.trail { --at: 32.6%; --size: 60.9%; }
 .place > img { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* 336 sur 400 : la ligne de sol, commune à toutes les poses. */
+/* 336 out of 400: the ground line, shared by every pose. */
 .place > .mascot { --forward: 1; inset: auto auto 16% var(--at); width: var(--size); height: auto; pointer-events: auto; }
 .far, .front { transition: transform 0.5s ease-out; }
 .far { transform: translate(calc(var(--x, 0) * -9px), calc(var(--y, 0) * -5px)); }
 .front { transform: translate(calc(var(--x, 0) * 5px), 0); }
-.sentier > .far { transform-origin: 85% 80%; scale: calc(1 + var(--near) * 0.22); }
+.trail > .far { transform-origin: 85% 80%; scale: calc(1 + var(--near) * 0.22); }
 
 .place-enter-active, .place-leave-active { transition: opacity 0.2s ease-out, translate 0.2s ease-out; }
 .place-enter-from { opacity: 0; translate: 10px 0; }

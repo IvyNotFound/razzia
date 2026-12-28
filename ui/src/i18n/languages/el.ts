@@ -7,10 +7,10 @@ export default language({
   "window.close": "Κλείσιμο",
 
   "nav.label": "Οθόνες",
-  "nav.accueil": "Αρχική",
-  "nav.historique": "Ιστορικό",
-  "nav.comptes": "Λογαριασμοί",
-  "nav.reglages": "Ρυθμίσεις",
+  "nav.home": "Αρχική",
+  "nav.history": "Ιστορικό",
+  "nav.accounts": "Λογαριασμοί",
+  "nav.settings": "Ρυθμίσεις",
   opening: "Άνοιγμα του Razzia",
 
   sentence: "{text}.",

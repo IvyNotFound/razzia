@@ -6,27 +6,27 @@ import type { ApiError, AppSnapshot, GameDetails, History, Settings } from "./co
 
 export const snapshot = shallowRef<AppSnapshot | null>(null);
 export const history = shallowRef<History | null>(null);
-/** Fiches déjà lues, et ce qui a empêché de lire les autres. */
+/** Game pages already read, and what prevented reading the others. */
 export const details = shallowReactive(new Map<string, GameDetails | ApiError>());
 export const app = reactive({
   now: 0,
-  /** Version de razzia, masquée tant qu'on ne la connaît pas. */
+  /** Razzia version, hidden until it is known. */
   version: "",
   loadError: null as ApiError | null,
   historyError: null as ApiError | null,
-  /** Base illisible : une version plus récente peut la réparer. `offline` si la recherche a échoué faute de réseau. */
+  /** Unreadable database: a newer version may repair it. `offline` if the search failed for lack of network. */
   rescue: null as { version: string } | "offline" | null,
-  /** Dernière commande refusée, affichée en haut de l'écran. */
+  /** Last refused command, shown at the top of the screen. */
   problem: null as ApiError | "unchanged" | "unseen" | "github" | null,
-  /** Tutoriel rouvert depuis les réglages. */
+  /** Tutorial reopened from Settings. */
   tour: false,
-  /** La dernière recherche demandée n'a rien trouvé de plus récent. */
+  /** The last requested search found nothing newer. */
   latest: false,
-  /** Offres ouvertes dans le logiciel de leur boutique : razzia ne verra pas la suite. */
+  /** Offers opened in their store's client: Razzia will not see what follows. */
   visited: new Set<string>(),
-  /** Dernière offre masquée, tant qu'on peut revenir en arrière. `done` : le moteur a répondu. */
+  /** Last hidden offer, while it can be undone. `done`: the engine has answered. */
   hidden: null as { id: string; title: string; done: boolean } | null,
-  /** Commandes en cours : `check`, `pause`, `login:epic`, `open:<offre>`. */
+  /** Commands in progress: `check`, `pause`, `login:epic`, `open:<offer>`. */
   pending: new Set<string>(),
 });
 
@@ -44,7 +44,7 @@ export function connect(source: Api): () => void {
     if (api !== source) return;
     app.now = api.now();
     app.loadError = null;
-    // Un état identique annonce une nouveauté de l'historique, comme des genres trouvés.
+    // An identical state announces a change in the history, such as genres found.
     if (JSON.stringify(next) === JSON.stringify(snapshot.value)) void loadHistory();
     snapshot.value = next;
   };
@@ -60,7 +60,7 @@ export async function load(): Promise<void> {
   app.loadError = null;
   try {
     const first = await source.getSnapshot();
-    // Un événement arrivé entre-temps est plus récent.
+    // An event that arrived in the meantime is more recent.
     if (api === source) snapshot.value ??= first;
   } catch (error) {
     if (api !== source) return;
@@ -69,14 +69,14 @@ export async function load(): Promise<void> {
   }
 }
 
-/** Sans état lisible, le moteur ne sait plus que chercher et installer une version. */
+/** Without a readable state, the engine can only search for a version and install it. */
 export async function findRescue(): Promise<void> {
   const source = api;
   app.rescue = null;
   for (;;) {
     const found = await source.searchUpdate().catch(toApiError);
     if (api !== source || snapshot.value) return;
-    // La recherche automatique est en cours.
+    // The automatic search is running.
     if (found === "busy") await new Promise((done) => setTimeout(done, 3_000));
     else return void (app.rescue = found === "offline" ? found : found === null || found === "internal" ? null : { version: found });
     if (api !== source || snapshot.value) return;
@@ -96,17 +96,17 @@ export async function loadHistory(): Promise<void> {
 
 export async function loadDetails(id: string): Promise<void> {
   const source = api;
-  // Une fiche lue le reste ; une erreur se retente.
+  // A page that was read stays; an error is tried again.
   if (typeof details.get(id) === "object") return;
   details.delete(id);
   const asked = snapshot.value?.settings.language;
   const found = await source.getDetails(id).catch(toApiError);
   if (api === source && asked === snapshot.value?.settings.language) details.set(id, found);
 }
-// La description suit la langue choisie.
+// The description follows the chosen language.
 watch(() => snapshot.value?.settings.language, () => details.clear());
 
-/** L'historique change quand une offre vient d'être acquise. */
+/** The history changes when an offer has just been acquired. */
 const acquired = computed(
   () =>
     snapshot.value?.current
@@ -133,7 +133,7 @@ async function execute(key: string, command: () => Promise<void>): Promise<boole
     return true;
   } catch (error) {
     const code = toApiError(error);
-    // Une mise à jour vient de GitHub : la panne peut être chez lui.
+    // An update comes from GitHub: the failure may be on its side.
     app.problem = code === "offline" && key.startsWith("update:") ? "github" : code;
     return false;
   } finally {
@@ -151,15 +151,15 @@ export const openOffer = (id: string) =>
     const before = find(snapshot.value);
     const elsewhere = before && snapshot.value && opensInClient({ ...before, offer: before }, snapshot.value);
     await api.openOffer(id);
-    // Le logiciel de la boutique rend la main aussitôt : rien n'a pu changer encore.
+    // The store's client returns at once: nothing can have changed yet.
     if (elsewhere) return void app.visited.add(id);
     const after = find(await api.getSnapshot());
-    // Fenêtre refermée sans effet visible : le dire plutôt que de laisser l'écran inchangé.
-    // Rien à dire si razzia n'attendait rien de cette visite.
+    // Window closed with no visible effect: say so rather than leave the screen unchanged.
+    // Nothing to say if Razzia expected nothing from this visit.
     const expected = before && snapshot.value && (before.failure !== null || needsUser(before, snapshot.value));
     if (expected && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store, snapshot.value!.settings) ? "unchanged" : "unseen";
   });
-/** Un jeu déclaré entre dans l'historique, et en sort si l'on revient dessus. */
+/** A declared game enters the history, and leaves it if the user undoes it. */
 const declare = (offer: string, command: (offer: string) => Promise<void>) =>
   run(`own:${offer}`, async () => {
     await command(offer);
@@ -168,7 +168,7 @@ const declare = (offer: string, command: (offer: string) => Promise<void>) =>
   });
 export const markOwned = (offer: string) => declare(offer, (id) => api.markOwned(id));
 export const unmarkOwned = (offer: string) => declare(offer, (id) => api.unmarkOwned(id));
-/** Le clavier est guidé par `focusAfter` : la carte disparaît. */
+/** `focusAfter` guides the focus: the card disappears. */
 export async function hideOffer(id: string, title: string): Promise<boolean> {
   app.hidden = { id, title, done: false };
   const done = await execute(`hide:${id}`, () => api.dismissOffer(id));

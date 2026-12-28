@@ -7,10 +7,10 @@ export default language({
   "window.close": "Đóng",
 
   "nav.label": "Màn hình",
-  "nav.accueil": "Trang chủ",
-  "nav.historique": "Lịch sử",
-  "nav.comptes": "Tài khoản",
-  "nav.reglages": "Cài đặt",
+  "nav.home": "Trang chủ",
+  "nav.history": "Lịch sử",
+  "nav.accounts": "Tài khoản",
+  "nav.settings": "Cài đặt",
   opening: "Đang mở Razzia",
 
   sentence: "{text}.",

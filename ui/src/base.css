@@ -8,10 +8,10 @@
   --text: #f4f4f3;
   --dim: #a9acb0;
   --accent: #62d2a8;
-  --bar: 34px; /* barre de titre */
-  --panel: clamp(16.5rem, 21vw, 28rem); /* volet gauche */
+  --bar: 34px; /* title bar */
+  --panel: clamp(16.5rem, 21vw, 28rem); /* side panel */
   --panel-pad: clamp(1.4rem, 1.6vw, 2.4rem);
-  --band: 0px; /* bandeau d'erreur, mesuré quand il est là */
+  --band: 0px; /* error band, measured while it is shown */
   --page: calc(100vh - var(--bar) - var(--band));
   --on-accent: #06231a;
   --cover-0: #2a2c2f;
@@ -21,10 +21,10 @@
   --script: "Segoe UI";
   --display: "Segoe UI Variable Display", var(--script), "Segoe UI", sans-serif;
   --body: "Segoe UI Variable Text", var(--script), "Segoe UI", sans-serif;
-  --tight: 1.12; /* interligne des grands titres */
-  --forward: 1; /* sens de lecture */
+  --tight: 1.12; /* line height of large titles */
+  --forward: 1; /* reading direction */
 }
-/* Polices de Windows pour les écritures que Segoe UI n'a pas. Les accents hauts et bas demandent plus d'interligne. */
+/* Windows fonts for scripts that Segoe UI lacks. Tall and low accents need more line height. */
 :lang(ja) { --script: "Yu Gothic UI"; --tight: 1.3; }
 :lang(ko) { --script: "Malgun Gothic"; --tight: 1.3; }
 :lang(zh-Hans) { --script: "Microsoft YaHei UI"; --tight: 1.3; }
@@ -49,7 +49,7 @@ body {
   line-height: 1.45;
 }
 #app { display: flex; flex-direction: column; height: 100vh; }
-/* Seul le contenu défile, sous la barre de titre. */
+/* Only the content scrolls, under the title bar. */
 .page { flex: 1; min-height: 0; overflow: hidden auto; }
 h1, h2, h3, p, ul, dl, dd, fieldset { margin: 0; padding: 0; font: inherit; }
 fieldset { min-width: 0; border: 0; }
@@ -71,7 +71,7 @@ main:focus-visible { outline: none; }
   white-space: nowrap;
 }
 
-/* Deux volets ; sur un très grand écran, l'ensemble reste au centre. */
+/* Two panels; on a very large screen, the whole stays centred. */
 .split {
   display: grid;
   grid-template-columns: var(--panel) minmax(0, 1fr);
@@ -106,13 +106,13 @@ main:focus-visible { outline: none; }
   padding: 1.8rem clamp(1.8rem, 3.6vw, 6rem);
 }
 
-/* Avec des filtres, la page reste en haut : leur barre ne bouge pas sous la souris quand la liste raccourcit. */
+/* With filters, the page stays at the top: their bar does not move under the mouse when the list gets shorter. */
 .stage:has(.filters) { justify-content: flex-start; }
 
-/* La fiche part du haut : ce qui arrive ensuite ne déplace jamais ce qu'on lit déjà. */
+/* A game page starts at the top: what arrives later never moves what is being read. */
 .sheet { position: relative; isolation: isolate; justify-content: flex-start; }
 
-/* Une carte de jeu s'ouvre au clic n'importe où, sauf sur ses propres boutons. */
+/* A game card opens with a click anywhere, except on its own buttons. */
 .card { position: relative; }
 .card button { position: relative; z-index: 1; }
 .card .cover { transition: filter 0.15s; }
@@ -134,7 +134,7 @@ main:focus-visible { outline: none; }
 }
 .section-title { margin-bottom: 0.8rem; color: var(--dim); }
 .item-title { font: 600 1rem/1.25 var(--display); overflow-wrap: anywhere; }
-/* Un texte prévu en milieu de phrase, affiché seul. */
+/* A text meant for the middle of a sentence, shown alone. */
 .starts::first-letter { text-transform: uppercase; }
 .dim { color: var(--dim); }
 .small { font-size: 0.93rem; }
@@ -145,7 +145,7 @@ main:focus-visible { outline: none; }
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  border: 1px solid transparent; /* visible en couleurs forcées */
+  border: 1px solid transparent; /* visible with forced colours */
   border-radius: 8px;
   text-decoration: none;
   transition: background 0.12s;
@@ -181,7 +181,7 @@ input[role="switch"]:checked::before { translate: calc(1.2rem * var(--forward));
 .plain { padding: 0.5rem 0.7rem; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--dim); }
 .plain:hover { color: var(--text); }
 
-/* Le resserrement casse les ligatures arabes et ne sied qu'aux alphabets latin, grec et cyrillique. */
+/* Tight spacing breaks Arabic ligatures and only suits the Latin, Greek and Cyrillic alphabets. */
 :is(:lang(ar), :lang(he), :lang(hi), :lang(th), :lang(ja), :lang(ko), :lang(zh)) :is(.lead-title, .screen-title) { letter-spacing: normal; }
 :lang(ja) :is(h1, h2, h3, p) { word-break: auto-phrase; }
 :lang(ko) { word-break: keep-all; }
@@ -197,7 +197,7 @@ input[role="switch"]:checked::before { translate: calc(1.2rem * var(--forward));
   .side { border-inline-end: 1px solid CanvasText; }
 }
 
-/* Fenêtre masquée ou réduite : plus aucun mouvement. */
+/* Hidden or minimised window: no more motion. */
 .hidden *, .hidden *::before { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {

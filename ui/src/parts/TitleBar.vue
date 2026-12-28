@@ -2,10 +2,10 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onMounted, onUnmounted, ref } from "vue";
-import head from "../assets/tete.webp";
+import head from "../assets/head.webp";
 import { t } from "../i18n";
 
-// Dans un navigateur, la barre s'affiche mais ne commande rien.
+// In a browser, the bar is shown but controls nothing.
 const shell = isTauri() ? getCurrentWindow() : null;
 const maximized = ref(false);
 const active = ref(document.hasFocus());
@@ -49,7 +49,7 @@ onUnmounted(() => {
 <style scoped>
 .bar { display: flex; flex: none; height: var(--bar); background: #1f4d3e; color: var(--text); user-select: none; transition: background 0.15s, color 0.15s; }
 .asleep { background: #182b25; color: #a7b8b1; }
-/* Sans pointeur propre, le texte laisse passer le déplacement de la fenêtre. */
+/* With no pointer events of its own, the text lets the window be dragged. */
 p { display: flex; align-items: center; gap: 0.55rem; margin-inline-end: auto; padding-inline-start: 0.75rem; font: 600 13px/1 var(--display); pointer-events: none; }
 .asleep img { opacity: 0.7; }
 button { display: grid; place-items: center; width: 46px; padding: 0; border: 0; background: none; cursor: default; transition: background 0.1s; }
@@ -57,8 +57,8 @@ button:hover { background: #33755f; color: #fff; }
 button:active { background: #15382c; color: var(--text); }
 button:focus-visible { outline-offset: -3px; }
 /*
- * Des bordures et non un SVG : Windows à 125 % coupe un trait posé au bord d'un SVG, alors que le navigateur
- * cale toujours une bordure sur des pixels entiers, au moins un. La croix, en biais, garde une marge de 2 px.
+ * Borders, not an SVG: at 125% Windows cuts a line at the edge of an SVG, while the browser always
+ * snaps a border to whole pixels, at least one. The cross is diagonal and keeps a 2 px margin.
  */
 i { position: relative; display: block; width: 10px; height: 10px; }
 .line { height: 0; border-top: 1px solid; }

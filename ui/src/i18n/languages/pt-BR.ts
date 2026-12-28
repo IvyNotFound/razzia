@@ -7,10 +7,10 @@ export default language({
   "window.close": "Fechar",
 
   "nav.label": "Telas",
-  "nav.accueil": "Início",
-  "nav.historique": "Histórico",
-  "nav.comptes": "Contas",
-  "nav.reglages": "Configurações",
+  "nav.home": "Início",
+  "nav.history": "Histórico",
+  "nav.accounts": "Contas",
+  "nav.settings": "Configurações",
   opening: "Abrindo o Razzia",
 
   sentence: "{text}.",

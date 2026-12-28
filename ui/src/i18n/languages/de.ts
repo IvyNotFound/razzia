@@ -7,10 +7,10 @@ export default language({
   "window.close": "Schließen",
 
   "nav.label": "Bereiche",
-  "nav.accueil": "Start",
-  "nav.historique": "Verlauf",
-  "nav.comptes": "Konten",
-  "nav.reglages": "Einstellungen",
+  "nav.home": "Start",
+  "nav.history": "Verlauf",
+  "nav.accounts": "Konten",
+  "nav.settings": "Einstellungen",
   opening: "Razzia wird geöffnet",
 
   sentence: "{text}.",

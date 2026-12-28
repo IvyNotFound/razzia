@@ -7,33 +7,33 @@ const files = import.meta.glob<Messages>("./languages/*.ts", { import: "default"
 const current = shallowRef<{ language: Language; locale: string; messages: Messages; plural: Intl.PluralRules } | null>(null);
 let wanted = 0;
 
-/** Charge et affiche une langue. `null` : celle de Windows. */
+/** Loads and shows a language. `null`: the Windows one. */
 export async function setLanguage(tag: string | null): Promise<void> {
   const turn = ++wanted;
   const language = matchLanguage(tag ?? navigator.language);
   if (current.value?.language === language) return;
   const messages = await files[`./languages/${language}.ts`]!();
   if (turn !== wanted) return;
-  // Le pays de Windows précise dates et montants : l'anglais du Royaume-Uni n'est pas celui des États-Unis.
+  // The Windows region refines dates and amounts: UK English is not US English.
   const locale = matchLanguage(navigator.language) === language ? navigator.language : language;
-  // `latn` : mêmes chiffres partout, comme sur les pages des boutiques.
+  // `latn`: the same digits everywhere, as on the store pages.
   current.value = { language, locale: new Intl.Locale(locale, { numberingSystem: "latn" }).toString(), messages, plural: new Intl.PluralRules(language) };
   Object.assign(document.documentElement, { lang: language, dir: LANGUAGES[language].rtl ? "rtl" : "ltr" });
 }
 
 function active() {
-  if (!current.value) throw new Error("aucune langue chargée");
+  if (!current.value) throw new Error("no language loaded");
   return current.value;
 }
 
 export const language = (): Language => active().language;
-/** Le nom d'une langue, dans celle de l'interface. */
+/** A language's name, in the interface language. */
 export const languageName = (tag: string): string => new Intl.DisplayNames(locale(), { type: "language" }).of(tag) ?? tag;
 
-/** Étiquette pour `Intl` : change avec la langue, y compris dans un `computed`. */
+/** Tag for `Intl`: changes with the language, even inside a `computed`. */
 export const locale = (): string => active().locale;
 
-/** Garde un formateur `Intl` par langue. */
+/** Keeps one `Intl` formatter per language. */
 export function perLocale<T>(make: (locale: string) => T): () => T {
   let last: { locale: string; format: T } | undefined;
   return () => {
@@ -43,7 +43,7 @@ export function perLocale<T>(make: (locale: string) => T): () => T {
 }
 const numbers = perLocale((tag) => new Intl.NumberFormat(tag));
 
-/** Le petit mot placé avant un nom change devant une voyelle : « d'Epic », « de GOG ». */
+/** The small word before a name changes before a vowel: “d’Epic”, “de GOG”. */
 const BEFORE_VOWEL: Partial<Record<Language, [RegExp, string]>> = {
   fr: [/(^|\s)de (?=[AEIOU])/g, "$1d’"],
   hu: [/(^|\s)([Aa]) (?=[AEIOU])/g, "$1$2z "],
@@ -60,7 +60,7 @@ export function t<K extends Key>(key: K, ...[values]: Arguments<K>): string {
   const filled = text.replace(/\{(\w+)\}/g, (_, name: string) => {
     const value = given[name];
     if (typeof value === "number") return numbers().format(value);
-    // Un nom latin garde son sens de lecture au milieu d'un texte arabe ou hébreu.
+    // A Latin name keeps its reading direction inside Arabic or Hebrew text.
     return LANGUAGES[language].rtl ? `\u2068${value}\u2069` : String(value);
   });
   const rule = BEFORE_VOWEL[language];

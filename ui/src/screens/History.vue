@@ -15,9 +15,9 @@ import Scene from "../parts/Scene.vue";
 import { app, history, loadHistory } from "../store";
 
 const all = computed(() => history.value?.items ?? []);
-const shown = computed(() => keep(all.value, filters.historique));
-const filtered = computed(() => isActive(filters.historique));
-/** Le total suit le filtre, une ligne par devise. */
+const shown = computed(() => keep(all.value, filters.history));
+const filtered = computed(() => isActive(filters.history));
+/** The total follows the filter, one line per currency. */
 const saved = computed((): Money[] => {
   if (!filtered.value) return history.value?.saved ?? [];
   const sums = new Map<string, number>();
@@ -40,31 +40,31 @@ const count = computed(() => all.value.length);
 
 <template>
   <section v-if="app.historyError && !history" role="alert">
-    <Scene class="big" place="ile" pose="desole" />
+    <Scene class="big" place="island" pose="sorry" />
     <h1 class="screen-title">{{ t("history.error") }}</h1>
     <p class="prose gap">{{ t("sentence", { text: apiErrorText(app.historyError).what }) }} {{ apiErrorText(app.historyError).todo }}</p>
     <button class="quiet" type="button" @click="followFocus(loadHistory)">{{ t("button.retry") }}</button>
   </section>
 
   <section v-else-if="!history" aria-busy="true">
-    <h1 class="screen-title">{{ t("nav.historique") }}</h1>
+    <h1 class="screen-title">{{ t("nav.history") }}</h1>
     <p class="sr" role="status">{{ t("history.loading") }}</p>
     <ul class="grid ghosts" aria-hidden="true"><li v-for="i in 3" :key="i"><i class="ghost" /></li></ul>
   </section>
 
   <section v-else-if="count === 0">
-    <Scene class="big" place="terrier" pose="perdu" />
+    <Scene class="big" place="burrow" pose="lost" />
     <h1 class="screen-title">{{ t("history.empty.what") }}</h1>
     <p class="dim prose gap">{{ t("history.empty.todo") }}</p>
   </section>
 
   <template v-else>
     <header>
-      <h1 class="screen-title">{{ saved.length ? t("note.saved", { amount: total(saved) }) : t("nav.historique") }}</h1>
+      <h1 class="screen-title">{{ saved.length ? t("note.saved", { amount: total(saved) }) : t("nav.history") }}</h1>
       <p class="dim" role="status">{{ filtered ? t("history.filtered", { n: shown.length, total: count }) : (all.some((item) => item.kind === "dlc") ? quantity(all) : t("history.count", { n: count })) }}</p>
-      <FilterBar class="bar" :games="all" :filter="filters.historique" />
+      <FilterBar class="bar" :games="all" :filter="filters.history" />
     </header>
-    <NoMatch v-if="shown.length === 0" place="terrier" />
+    <NoMatch v-if="shown.length === 0" place="burrow" />
     <section v-for="group in months" :key="group.title" class="month">
       <h2 class="section-title">{{ group.title }}</h2>
       <ul class="grid">

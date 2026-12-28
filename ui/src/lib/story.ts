@@ -1,13 +1,13 @@
 export type Block = { kind: "heading" | "text"; text: string } | { kind: "list"; items: string[] };
 
-/** Une ligne courte tout en majuscules tient lieu d'intertitre dans les textes des boutiques. */
+/** A short line in capitals acts as a heading in store texts. */
 function isHeading(line: string): boolean {
   const letters = line.match(/\p{L}/gu)?.length ?? 0;
-  // Le japonais ou l'arabe n'ont pas de majuscules : rien n'y ressemble à un intertitre.
+  // Japanese and Arabic have no capitals: nothing there looks like a heading.
   return letters >= 3 && line.length <= 90 && line === line.toUpperCase() && line !== line.toLowerCase();
 }
 
-/** Texte brut d'une boutique : paragraphes séparés par une ligne vide, puces en « • ». */
+/** Raw store text: paragraphs separated by an empty line, bullets as “•”. */
 export function readStory(raw: string): Block[] {
   const blocks: Block[] = [];
   for (const paragraph of raw.split(/\n\s*\n/)) {

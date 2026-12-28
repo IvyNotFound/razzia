@@ -7,10 +7,10 @@ export default language({
   "window.close": "Zavrieť",
 
   "nav.label": "Obrazovky",
-  "nav.accueil": "Domov",
-  "nav.historique": "História",
-  "nav.comptes": "Účty",
-  "nav.reglages": "Nastavenia",
+  "nav.home": "Domov",
+  "nav.history": "História",
+  "nav.accounts": "Účty",
+  "nav.settings": "Nastavenia",
   opening: "Razzia sa spúšťa",
 
   sentence: "{text}.",

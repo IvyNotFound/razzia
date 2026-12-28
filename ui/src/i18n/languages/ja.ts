@@ -7,10 +7,10 @@ export default language({
   "window.close": "閉じる",
 
   "nav.label": "画面",
-  "nav.accueil": "ホーム",
-  "nav.historique": "履歴",
-  "nav.comptes": "アカウント",
-  "nav.reglages": "設定",
+  "nav.home": "ホーム",
+  "nav.history": "履歴",
+  "nav.accounts": "アカウント",
+  "nav.settings": "設定",
   opening: "Razziaを起動しています",
 
   sentence: "{text}。",

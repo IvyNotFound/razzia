@@ -11,7 +11,7 @@ onUnmounted(() => (emptied.value = false));
 
 <template>
   <div role="status">
-    <Scene class="big" :place="place" pose="perdu" />
+    <Scene class="big" :place="place" pose="lost" />
     <p class="screen-title">{{ t("filter.none.what") }}</p>
     <p class="dim">{{ t("filter.none.todo") }}</p>
   </div>

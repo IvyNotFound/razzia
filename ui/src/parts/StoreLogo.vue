@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { LOGOS, type LogoId } from "../lib/logos";
 
-/** Le logo d'une boutique, de la couleur du texte. `quiet` : son nom est déjà écrit à côté. */
+/** A store's logo, in the text colour. `quiet`: its name is already written next to it. */
 defineProps<{ store: LogoId; quiet?: boolean }>();
 </script>
 

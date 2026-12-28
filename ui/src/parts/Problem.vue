@@ -9,7 +9,7 @@ import { app } from "../store";
 const text = computed(() => app.problem && apiErrorText(app.problem));
 const close = () => followFocus(() => void (app.problem = null));
 
-// Entre la barre de titre et la page : visible où qu'on ait défilé, sans rien couvrir. La page rend la place prise.
+// Between the title bar and the page: visible wherever the page is scrolled, and it covers nothing. The page gives up that height.
 const band = ref<HTMLElement>();
 const give = (height: number): void => document.documentElement.style.setProperty("--band", `${height}px`);
 const watcher = new ResizeObserver(() => give(band.value?.offsetHeight ?? 0));

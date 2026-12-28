@@ -7,10 +7,10 @@ export default language({
   "window.close": "Chiudi",
 
   "nav.label": "Schermate",
-  "nav.accueil": "Home",
-  "nav.historique": "Cronologia",
-  "nav.comptes": "Account",
-  "nav.reglages": "Impostazioni",
+  "nav.home": "Home",
+  "nav.history": "Cronologia",
+  "nav.accounts": "Account",
+  "nav.settings": "Impostazioni",
   opening: "Apertura di Razzia",
 
   sentence: "{text}.",

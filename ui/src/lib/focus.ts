@@ -1,8 +1,8 @@
 import { nextTick } from "vue";
 
 /**
- * Le bouton utilisé disparaît souvent une fois l'action faite. Le clavier reprend alors
- * sur ce qui le remplace, sinon sur l'action principale, sinon sur l'écran.
+ * The button just used often disappears once the action is done. The keyboard focus then moves
+ * to what replaces it, or to the main action, or to the screen.
  */
 export async function followFocus<T>(work: () => Promise<T> | T): Promise<T> {
   const from = document.activeElement;
@@ -14,18 +14,18 @@ export async function followFocus<T>(work: () => Promise<T> | T): Promise<T> {
 
 async function recover(from: HTMLElement, around: Element | null): Promise<void> {
   await nextTick();
-  // L'état peut arriver juste après la réponse de la commande.
+  // The state may arrive just after the command's answer.
   for (let i = 0; i < 10 && from.isConnected; i++) await new Promise((done) => setTimeout(done, 50));
   if (from.isConnected || document.activeElement !== document.body) return;
   const near = around?.isConnected ? around.querySelector<HTMLElement>("button:not([aria-disabled='true'])") : null;
-  // Sous une fiche ouverte, la liste reste dans la page, masquée.
+  // Under an open game page, the list stays in the document, hidden.
   const main = [...document.querySelectorAll<HTMLElement>("main")].find((m) => m.style.display !== "none");
   (near ?? main?.querySelector<HTMLElement>(".go") ?? main)?.focus();
 }
 
 /**
- * Une carte va partir : le clavier passe à la suivante, sinon à la précédente, sinon à l'écran.
- * Sur une fiche, ce sont les cartes de la liste restée dessous.
+ * A card is about to leave: the focus moves to the next one, or the previous one, or the screen.
+ * On a game page, these are the cards of the list underneath.
  */
 export async function focusAfter(id: string, work: () => Promise<boolean>): Promise<void> {
   const cards = [...document.querySelectorAll<HTMLElement>("[data-game]")].map((card) => card.dataset.game!);
@@ -34,7 +34,7 @@ export async function focusAfter(id: string, work: () => Promise<boolean>): Prom
   if (!(await work())) return;
   const gone = () => document.querySelector(`[data-game="${CSS.escape(id)}"]`) === null;
   const main = () => [...document.querySelectorAll<HTMLElement>("main")].find((m) => m.style.display !== "none" && !m.classList.contains("sheet"));
-  // L'état peut arriver après la réponse, et la fiche met un instant à se fermer.
+  // The state may arrive after the answer, and the game page takes a moment to close.
   for (let i = 0; i < 20 && !(gone() && main()); i++) await new Promise((done) => setTimeout(done, 25));
   await nextTick();
   const card = next === undefined ? null : main()?.querySelector<HTMLElement>(`[data-game="${CSS.escape(next)}"]`);

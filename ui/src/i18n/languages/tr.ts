@@ -7,10 +7,10 @@ export default language({
   "window.close": "Kapat",
 
   "nav.label": "Ekranlar",
-  "nav.accueil": "Ana sayfa",
-  "nav.historique": "Geçmiş",
-  "nav.comptes": "Hesaplar",
-  "nav.reglages": "Ayarlar",
+  "nav.home": "Ana sayfa",
+  "nav.history": "Geçmiş",
+  "nav.accounts": "Hesaplar",
+  "nav.settings": "Ayarlar",
   opening: "Razzia açılıyor",
 
   sentence: "{text}.",

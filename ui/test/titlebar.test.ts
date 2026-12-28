@@ -11,8 +11,8 @@ import { setLanguage } from "../src/i18n";
 import TitleBar from "../src/parts/TitleBar.vue";
 
 /**
- * Contrôle de pixels des boutons de fenêtre, dessinés par Edge sans fenêtre à chaque échelle de Windows.
- * Un trait posé au bord d'un SVG disparaît à 125 % : seule la vraie mise à l'échelle le montre.
+ * Pixel check of the window buttons, drawn by headless Edge at each Windows scale.
+ * A line at the edge of an SVG disappears at 125%: only real scaling shows it.
  */
 let maximized = false;
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
@@ -22,7 +22,7 @@ const EDGE = ["ProgramFiles(x86)", "ProgramFiles"].map((name) => join(process.en
 const SCALES = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3];
 const BAR = 34;
 const BUTTON = 46;
-const folder = mkdtempSync(join(tmpdir(), "razzia-barre-"));
+const folder = mkdtempSync(join(tmpdir(), "razzia-bar-"));
 afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
 async function markup(state: boolean): Promise<string> {
@@ -36,7 +36,7 @@ async function markup(state: boolean): Promise<string> {
   return html;
 }
 
-/** PNG de Chromium : 8 bits, RVB ou RVBA, sans entrelacement. */
+/** PNG from Chromium: 8 bits, RGB or RGBA, not interlaced. */
 function decode(png: Buffer): { width: number; height: number; light: (x: number, y: number) => number } {
   const width = png.readUInt32BE(16);
   const height = png.readUInt32BE(20);
@@ -64,21 +64,21 @@ function decode(png: Buffer): { width: number; height: number; light: (x: number
   return { width, height, light: (x, y) => out[y * row + x * size]! };
 }
 
-describe.skipIf(!EDGE && !process.env.CI)("boutons de fenêtre", () => {
+describe.skipIf(!EDGE && !process.env.CI)("window buttons", () => {
   let head = "";
   let bars: string[] = [];
-  // Toutes les façons de tomber entre deux pixels : au quart de pixel physique, puis largeurs paires et impaires.
+  // Every way to fall between two pixels: by a quarter of a physical pixel, then even and odd widths.
   const widths = (scale: number) => [...Array.from({ length: 8 }, (_, i) => 300 + i / 4 / scale), 301, 302, 303, 301.4];
 
   beforeAll(async () => {
     await setLanguage("fr");
     const css = /<style scoped>(.*)<\/style>/s.exec(readFileSync("src/parts/TitleBar.vue", "utf8"))![1]!;
     bars = [await markup(false), await markup(true)].map((html) => html.replace(/<img[^>]*>/g, "").replace("asleep", ""));
-    // Les styles communs comptent aussi : taille des boîtes, couleur des boutons.
+    // The shared styles count too: box sizes, button colours.
     head = `<!doctype html><style>${readFileSync("src/base.css", "utf8")}${css}html{background:#1f4d3e}section{position:absolute;top:0}</style>`;
   });
 
-  /** Dessine toutes les barres à chaque échelle, puis compte les traits. */
+  /** Draws every bar at each scale, then counts the lines. */
   async function verify(scales: number[], windows: number): Promise<void> {
     let left = 0;
     const blocks = scales.map((scale) => {
@@ -87,7 +87,7 @@ describe.skipIf(!EDGE && !process.env.CI)("boutons de fenêtre", () => {
       left += Math.ceil(320 * scale);
       return block;
     });
-    // L'échelle de Windows est un zoom de toute la page : `zoom` donne les mêmes arrondis, plusieurs fois par page.
+    // Windows scaling zooms the whole page: `zoom` rounds the same way, several times per page.
     const html = blocks.map(({ scale, rows, left: x }) => {
       const zoom = scale / windows;
       return `<section style="zoom:${zoom};left:${x / scale}px">${rows.map(({ bar, width }) => `<div style="width:${width}px">${bar}</div>`).join("")}</section>`;
@@ -97,16 +97,16 @@ describe.skipIf(!EDGE && !process.env.CI)("boutons de fenêtre", () => {
     writeFileSync(file, head + html.join(""));
     await promisify(execFile)(EDGE ?? "msedge", [
       "--headless", "--hide-scrollbars", "--no-first-run",
-      // Le défaut ne vient qu'avec le rendu graphique, simulé pour être le même sur toutes les machines.
+      // The defect only shows with GPU rasterization, emulated so that every machine gives the same result.
       "--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-      `--user-data-dir=${join(folder, `profil-${name}`)}`, `--force-device-scale-factor=${windows}`,
+      `--user-data-dir=${join(folder, `profile-${name}`)}`, `--force-device-scale-factor=${windows}`,
       `--window-size=${Math.ceil(left / windows)},${Math.ceil((24 * BAR * Math.max(...scales)) / windows) + 200}`, `--screenshot=${shot}`, pathToFileURL(file).href,
     ]);
-    if (process.env.GARDER) writeFileSync(join(process.env.GARDER, `${name}.png`), readFileSync(shot));
+    if (process.env.KEEP) writeFileSync(join(process.env.KEEP, `${name}.png`), readFileSync(shot));
     const image = decode(readFileSync(shot));
 
     for (const { scale, rows, left: x0 } of blocks) {
-      /** Nombre de traits croisés en partant d'un point du bouton, en pixels CSS depuis son centre. */
+      /** Number of lines crossed from a point of the button, in CSS pixels from its centre. */
       const crossed = (row: number, button: number, from: [number, number], step: [number, number], length: number): number => {
         const x = x0 + (rows[row]!.width - BUTTON * (2.5 - button) + from[0]) * scale;
         const y = (row * BAR + BAR / 2 + from[1]) * scale;
@@ -120,25 +120,25 @@ describe.skipIf(!EDGE && !process.env.CI)("boutons de fenêtre", () => {
         return count;
       };
       const around = (row: number, button: number, from: [number, number]) => ({
-        haut: crossed(row, button, from, [0, -1], 9),
-        droite: crossed(row, button, from, [1, 0], 9),
-        bas: crossed(row, button, from, [0, 1], 9),
-        gauche: crossed(row, button, from, [-1, 0], 9),
+        top: crossed(row, button, from, [0, -1], 9),
+        right: crossed(row, button, from, [1, 0], 9),
+        bottom: crossed(row, button, from, [0, 1], 9),
+        left: crossed(row, button, from, [-1, 0], 9),
       });
       rows.forEach(({ width }, row) => {
-        const where = `échelle ${scale}, largeur ${width}`;
+        const where = `scale ${scale}, width ${width}`;
         const restore = row >= rows.length / 2;
-        expect(crossed(row, 0, [0, -8], [0, 1], 16), `réduire, ${where}`).toBe(1);
-        expect(crossed(row, 0, [-3.5, -8], [0, 1], 16) + crossed(row, 0, [3.5, -8], [0, 1], 16), `réduire, bouts, ${where}`).toBe(2);
-        // Restaurer : le carré de devant, puis celui de derrière qui dépasse en haut et à droite.
-        if (restore) expect(around(row, 1, [-1, 1]), `restaurer, ${where}`).toEqual({ haut: 2, droite: 2, bas: 1, gauche: 1 });
-        else expect(around(row, 1, [0, 0]), `agrandir, ${where}`).toEqual({ haut: 1, droite: 1, bas: 1, gauche: 1 });
-        for (const y of [-3.5, 3.5]) expect(crossed(row, 2, [-8, y], [1, 0], 16), `fermer, ${y}, ${where}`).toBe(2);
+        expect(crossed(row, 0, [0, -8], [0, 1], 16), `minimize, ${where}`).toBe(1);
+        expect(crossed(row, 0, [-3.5, -8], [0, 1], 16) + crossed(row, 0, [3.5, -8], [0, 1], 16), `minimize, ends, ${where}`).toBe(2);
+        // Restore: the front square, then the one behind that sticks out at the top right.
+        if (restore) expect(around(row, 1, [-1, 1]), `restore, ${where}`).toEqual({ top: 2, right: 2, bottom: 1, left: 1 });
+        else expect(around(row, 1, [0, 0]), `maximize, ${where}`).toEqual({ top: 1, right: 1, bottom: 1, left: 1 });
+        for (const y of [-3.5, 3.5]) expect(crossed(row, 2, [-8, y], [1, 0], 16), `close, ${y}, ${where}`).toBe(2);
       });
     }
   }
 
-  test("tous les traits sont là, de 100 à 300 %", { timeout: 40_000 }, () => verify(SCALES, 1));
-  // Garde-fou : la vraie option de Windows, là où l'ancienne icône perdait un côté.
-  test("et avec la vraie échelle de 125 %", { timeout: 40_000 }, () => verify([1.25], 1.25));
+  test("every line is there, from 100 to 300%", { timeout: 40_000 }, () => verify(SCALES, 1));
+  // Safeguard: the real Windows option, where the old icon lost a side.
+  test("and with the real 125% scale", { timeout: 40_000 }, () => verify([1.25], 1.25));
 });

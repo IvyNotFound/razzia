@@ -7,10 +7,10 @@ export default language({
   "window.close": "닫기",
 
   "nav.label": "화면",
-  "nav.accueil": "홈",
-  "nav.historique": "기록",
-  "nav.comptes": "계정",
-  "nav.reglages": "설정",
+  "nav.home": "홈",
+  "nav.history": "기록",
+  "nav.accounts": "계정",
+  "nav.settings": "설정",
   opening: "Razzia를 여는 중",
 
   sentence: "{text}.",

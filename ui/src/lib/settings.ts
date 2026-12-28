@@ -4,14 +4,14 @@ import { saveSettings } from "../store";
 
 const copy = (settings: Settings): Settings => structuredClone(toRaw(settings));
 
-/** Brouillon des réglages : chaque changement est enregistré aussitôt, l'un après l'autre. */
+/** Settings draft: each change is saved at once, one after the other. */
 export function useSettings(snapshot: () => AppSnapshot) {
   const draft = ref(copy(snapshot().settings));
   const outcome = ref<"" | "saved" | "refused">("");
   let waiting = 0;
   let queue: Promise<unknown> = Promise.resolve();
 
-  // Un état reçu pendant l'enregistrement ne doit pas annuler un choix plus récent.
+  // A state received while saving must not undo a more recent choice.
   watch(
     () => snapshot().settings,
     (settings) => {

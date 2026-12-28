@@ -3,11 +3,11 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { t } from "../i18n";
 import { readStory } from "../lib/story";
 
-/** Description venue d'une boutique : toujours affichée telle quelle, jamais lue comme du HTML. */
+/** Description from a store: always shown as is, never read as HTML. */
 const props = defineProps<{ text: string; language: string | null }>();
 const blocks = computed(() => readStory(props.text));
 
-// Au-delà d'une quinzaine de lignes, la suite attend un clic. Pas pour deux lignes de plus.
+// Beyond about fifteen lines, the rest waits for a click. Not for two more lines.
 const LINES = 15;
 const SLACK = 3;
 const body = ref<HTMLElement>();
@@ -28,7 +28,7 @@ onUnmounted(() => watcher?.disconnect());
 
 function toggle(): void {
   open.value = !open.value;
-  // Replié depuis le bas du texte, on revient à son début.
+  // Folded from the bottom of the text: go back to its start.
   if (!open.value && (body.value?.getBoundingClientRect().top ?? 0) < 0) body.value?.scrollIntoView({ block: "start" });
 }
 </script>

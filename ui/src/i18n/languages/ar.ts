@@ -7,10 +7,10 @@ export default language({
   "window.close": "إغلاق",
 
   "nav.label": "الشاشات",
-  "nav.accueil": "الرئيسية",
-  "nav.historique": "السجل",
-  "nav.comptes": "الحسابات",
-  "nav.reglages": "الإعدادات",
+  "nav.home": "الرئيسية",
+  "nav.history": "السجل",
+  "nav.accounts": "الحسابات",
+  "nav.settings": "الإعدادات",
   opening: "جارٍ فتح Razzia",
 
   sentence: "{text}.",

@@ -19,18 +19,18 @@ const hourFormat = unit("hour");
 const dayCount = unit("day");
 const together = perLocale((tag) => new Intl.ListFormat(tag, { type: "unit", style: "narrow" }));
 
-/** Heure locale : « 18:00 ». */
+/** Local time: “18:00”. */
 export const clock = (iso: string): string => clockFormat().format(new Date(iso));
-/** Date locale : « 27 décembre ». */
+/** Local date: “27 décembre”. */
 export const date = (iso: string): string => dateFormat().format(new Date(iso));
-/** Avec l'année : « 27 décembre 2026 ». */
+/** With the year: “27 décembre 2026”. */
 export const fullDate = (iso: string): string => longFormat().format(new Date(iso));
-/** Un jour sans heure, `AAAA-MM-JJ`, le même partout. `null` s'il est illisible. */
+/** A day without a time, `YYYY-MM-DD`, the same everywhere. `null` if unreadable. */
 export function dayOnly(day: string): string | null {
   const [y, m, d] = day.split("-").map(Number);
   return y && m && d ? longFormat().format(new Date(y, m - 1, d)) : null;
 }
-/** Mois local : « Décembre 2026 ». */
+/** Local month: “Décembre 2026”. */
 export function month(iso: string): string {
   const text = monthFormat().format(new Date(iso));
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -42,21 +42,21 @@ function midnightAfter(time: number): number {
   return day.getTime();
 }
 
-/** « 22:00 », « hier 18:48 », « demain 17:00 », « mer. 30 12:00 », puis « 14 janv., 12:00 » au-delà d'une semaine. */
+/** “22:00”, “hier 18:48”, “demain 17:00”, “mer. 30 12:00”, then “14 janv., 12:00” beyond a week. */
 export function moment(iso: string, now: number): string {
   const time = Date.parse(iso);
-  // Arrondi : un changement d'heure donne un jour de 23 ou 25 heures.
+  // Rounded: a clock change makes a day of 23 or 25 hours.
   const days = Math.round((midnightAfter(time) - midnightAfter(now)) / DAY);
   if (days === 0) return clock(iso);
   if (Math.abs(days) === 1) return `${nearFormat().format(days, "day")} ${clock(iso)}`;
   return (days > 0 && time - now < 6 * DAY ? dayFormat : farFormat)().format(time);
 }
 
-/** Comme `moment`, mais nomme aussi le jour même : « aujourd'hui 17:00 ». Pour une date que rien d'autre ne situe. */
+/** Like `moment`, but also names today: “aujourd’hui 17:00”. For a date that nothing else puts in context. */
 export const dayAndTime = (iso: string, now: number): string =>
   midnightAfter(Date.parse(iso)) === midnightAfter(now) ? `${nearFormat().format(0, "day")} ${clock(iso)}` : moment(iso, now);
 
-/** « 45 min », « 22 h », « 1 j 17 h », puis « 12 j » au-delà d'une semaine. */
+/** “45 min”, “22 h”, “1 j 17 h”, then “12 j” beyond a week. */
 function duration(ms: number): string {
   if (ms < HOUR) return minuteFormat().format(Math.max(1, Math.floor(ms / 60_000)));
   const hours = Math.floor(ms / HOUR);
@@ -66,7 +66,7 @@ function duration(ms: number): string {
   return rest ? together().format([dayCount().format(days), hourFormat().format(rest)]) : dayCount().format(days);
 }
 
-/** Temps restant, ou `null` si la fin est inconnue. */
+/** Time left, or `null` if the end is unknown. */
 export function remaining(iso: string | null, now: number): string | null {
   if (iso === null) return null;
   const ms = Date.parse(iso) - now;
