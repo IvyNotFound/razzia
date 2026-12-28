@@ -209,7 +209,7 @@ export type Phase = "idle" | "checking" | "claiming" | "paused" | "offline";
 /**
  * Résultat de `humble_open`.
  */
-export type Redeemed = "nothing" | "to_check" | "owned";
+export type Redeemed = "nothing" | "to_check" | "payment_shown" | "owned";
 
 export type Settings = { autostart: boolean, 
 /**

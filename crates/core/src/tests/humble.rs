@@ -15,18 +15,14 @@ const STEAM: usize = 0;
 const GOG: usize = 1;
 const BATTLE_NET: usize = 2;
 
-/// Humble activé, liste lue, champ rempli partout.
+/// Humble activé, liste lue, champ rempli partout où c'est permis.
 async fn bench() -> Bench {
     bench_with(fill_all).await
 }
 
 fn fill_all(s: &mut Settings) {
     let choices = &mut s.humble_activation;
-    for choice in [
-        &mut choices.steam,
-        &mut choices.gog,
-        &mut choices.battle_net,
-    ] {
+    for choice in [&mut choices.steam, &mut choices.battle_net] {
         choice.mode = ActivationMode::Fill;
     }
 }
@@ -153,14 +149,19 @@ async fn each_platform_has_its_own_consent() {
 /// Par défaut, la page s'ouvre nue : rien n'y est rempli, rien n'est relu ensuite.
 #[tokio::test(start_paused = true)]
 async fn copy_mode_never_fills_nor_reads_the_platform() {
-    let b = bench_with(|s| s.humble_activation.gog.mode = ActivationMode::Fill).await;
+    let b = bench_with(|s| {
+        s.humble_activation.battle_net.mode = ActivationMode::Fill;
+        // Écrit à la main dans la base : GOG reste fermé.
+        s.humble_activation.gog.mode = ActivationMode::Fill;
+    })
+    .await;
     for page in &b.activations {
         page.edit(|s| {
             s.owns = Ok(Known::Yes);
             s.delay = seconds(5);
         });
     }
-    for (index, name) in [(STEAM, "steam"), (BATTLE_NET, "bnet")] {
+    for (index, name) in [(STEAM, "steam"), (GOG, "gog")] {
         let (opened, ()) = tokio::join!(b.open(name), async {
             sleep(seconds(1)).await;
             // « Copier » est proposé dès l'ouverture.
@@ -171,8 +172,8 @@ async fn copy_mode_never_fills_nor_reads_the_platform() {
         assert_eq!(b.activations[index].calls(), [HumbleCall::Activate]);
         assert!(b.activations[index].filled.lock().unwrap().is_empty());
     }
-    assert_eq!(b.open("gog").await, Ok(Redeemed::Owned));
-    assert_eq!(*b.activations[GOG].filled.lock().unwrap(), [KEY]);
+    assert_eq!(b.open("bnet").await, Ok(Redeemed::Owned));
+    assert_eq!(*b.activations[BATTLE_NET].filled.lock().unwrap(), [KEY]);
 }
 
 #[test]
@@ -282,7 +283,7 @@ async fn humble_and_battle_net_accounts_connect_and_leave_nothing() {
 
 #[tokio::test(start_paused = true)]
 async fn a_revealed_key_fills_its_own_platform() {
-    for (index, name) in [(STEAM, "steam"), (GOG, "gog"), (BATTLE_NET, "bnet")] {
+    for (index, name) in [(STEAM, "steam"), (BATTLE_NET, "bnet")] {
         let b = bench().await;
         assert_eq!(b.open(name).await, Ok(Redeemed::ToCheck));
         for (i, page) in b.activations.iter().enumerate() {
@@ -310,11 +311,11 @@ async fn only_the_library_or_the_user_says_a_game_arrived() {
         (Ok(Known::No), Redeemed::ToCheck),
         (Ok(Known::Yes), Redeemed::Owned),
     ] {
-        b.activations[GOG].edit(|s| s.owns = owns);
-        assert_eq!(b.open("gog").await, Ok(expected));
+        b.activations[BATTLE_NET].edit(|s| s.owns = owns);
+        assert_eq!(b.open("bnet").await, Ok(expected));
         assert_eq!(b.key().await.is_some(), expected == Redeemed::ToCheck);
     }
-    assert_eq!(b.item_state("gog").await, HumbleState::Owned);
+    assert_eq!(b.item_state("bnet").await, HumbleState::Owned);
     let unknown = b.engine.humble_confirm(id("absent"), true).await;
     assert_eq!(unknown, Err(ApiError::UnknownOffer));
     assert_eq!(b.open("absent").await, Err(ApiError::UnknownOffer));
@@ -338,8 +339,8 @@ async fn a_closed_page_without_a_key_changes_nothing() {
 async fn a_key_can_always_be_copied_when_its_page_fails() {
     let b = bench().await;
     b.activations[STEAM].edit(|s| s.activate = Err(StoreError::Network));
-    b.activations[GOG].edit(|s| s.activate = Ok(Filled::No));
-    for name in ["steam", "gog", "x"] {
+    b.activations[BATTLE_NET].edit(|s| s.activate = Ok(Filled::No));
+    for name in ["steam", "bnet", "x"] {
         assert_eq!(b.open(name).await, Ok(Redeemed::ToCheck));
         assert_eq!(b.key().await.unwrap().filled, Some(false), "{name}");
         b.engine.humble_copy_key().await.unwrap();
@@ -531,4 +532,27 @@ fn a_key_never_reaches_the_base_nor_the_interface() {
             }
         }
     });
+}
+
+#[tokio::test(start_paused = true)]
+async fn gog_cannot_be_filled_for_now() {
+    let b = World::new().start();
+    let gog = settings(|s| s.humble_activation.gog.mode = ActivationMode::Fill);
+    let refused = b.engine.save_settings(gog).await;
+    assert_eq!(refused, Err(ApiError::InvalidSettings));
+    assert_eq!(b.snapshot().await.settings, settings(|_| ()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_that_asks_for_money_is_reported_and_read_no_further() {
+    let b = bench().await;
+    b.activations[BATTLE_NET].edit(|s| {
+        s.activate = Ok(Filled::PaymentShown);
+        s.owns = Ok(Known::Yes);
+    });
+    assert_eq!(b.open("bnet").await, Ok(Redeemed::PaymentShown));
+    assert_eq!(b.activations[BATTLE_NET].calls(), [HumbleCall::Activate]);
+    assert_eq!(b.item_state("bnet").await, HumbleState::ToCheck);
+    assert_eq!(b.key().await.unwrap().filled, Some(false));
+    b.engine.humble_copy_key().await.unwrap();
 }

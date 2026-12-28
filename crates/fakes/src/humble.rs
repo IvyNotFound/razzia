@@ -146,6 +146,9 @@ impl Activation for FakeHumble {
     /// Le champ est rempli à la fin de l'attente, comme après une connexion.
     async fn activate(&self, _: &AccountId, with: ActivateWith<'_>) -> Result<Filled, StoreError> {
         let filled = self.enter(HumbleCall::Activate).await.activate?;
+        if filled == Filled::PaymentShown {
+            return Ok(filled);
+        }
         let ActivateWith::Fill(key) = with else {
             return Ok(Filled::No);
         };

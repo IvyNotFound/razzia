@@ -39,6 +39,11 @@ pub enum KeyPlatform {
 }
 
 impl KeyPlatform {
+    /// GOG : fermé tant que ses conditions d'utilisation ne sont pas vérifiées.
+    pub fn allows_fill(self) -> bool {
+        matches!(self, KeyPlatform::Steam | KeyPlatform::BattleNet)
+    }
+
     pub fn site(self) -> Option<SiteId> {
         match self {
             KeyPlatform::Steam => Some(SiteId::Steam),
@@ -138,7 +143,8 @@ pub enum ActivationMode {
     /// La page s'ouvre nue, l'utilisateur copie et colle. razzia ne lit rien ensuite.
     #[default]
     Copy,
-    /// razzia remplit le champ, puis relit la bibliothèque à la fermeture.
+    /// razzia remplit le champ, puis relit la bibliothèque à la fermeture. Refusé pour GOG :
+    /// [`KeyPlatform::allows_fill`].
     Fill,
 }
 
@@ -163,7 +169,11 @@ pub struct ActivationChoices {
 }
 
 impl ActivationChoices {
+    /// Le réglage, borné par ce que la plateforme permet.
     pub fn mode(&self, platform: KeyPlatform) -> ActivationMode {
+        if !platform.allows_fill() {
+            return ActivationMode::Copy;
+        }
         match platform {
             KeyPlatform::Steam => self.steam.mode,
             KeyPlatform::Gog => self.gog.mode,
@@ -220,6 +230,8 @@ pub enum Redeemed {
     /// Aucune clé révélée. Un jeu sans clé finit toujours ainsi.
     Nothing,
     ToCheck,
+    /// La page demandait de payer : razzia l'a fermée. La clé reste à copier, et le jeu à vérifier.
+    PaymentShown,
     /// Seulement après relecture de la bibliothèque.
     Owned,
 }
@@ -404,6 +416,9 @@ pub trait Activation: Account {
 pub enum Filled {
     Yes,
     No,
+    /// La page affiche un montant ou un moyen de paiement. Le connecteur l'a fermée aussitôt, sans
+    /// rien y lire d'autre.
+    PaymentShown,
 }
 
 #[cfg(test)]

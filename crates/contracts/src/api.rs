@@ -75,6 +75,12 @@ impl Settings {
     pub const MIN_INTERVAL: u32 = 60;
     pub const MAX_INTERVAL: u32 = 24 * 60;
 
+    /// Faux : à refuser, [`ApiError::InvalidSettings`].
+    pub fn is_valid(&self) -> bool {
+        (Self::MIN_INTERVAL..=Self::MAX_INTERVAL).contains(&self.check_interval_minutes)
+            && self.humble_activation.gog.mode == ActivationMode::Copy
+    }
+
     /// À appliquer avant d'enregistrer. Chaque accord est daté ici, à partir des réglages connus ;
     /// les dates envoyées par l'interface sont ignorées. Le rappel mensuel reste éteint.
     pub fn date_consents(&mut self, known: &Settings, now: DateTime<Utc>) {

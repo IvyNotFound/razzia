@@ -142,9 +142,7 @@ impl AppApi for FakeApi {
     }
 
     async fn save_settings(&self, mut settings: Settings) -> Result<(), ApiError> {
-        if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
-            .contains(&settings.check_interval_minutes)
-        {
+        if !settings.is_valid() {
             return Err(ApiError::InvalidSettings);
         }
         if let Some(shell) = &self.shell {

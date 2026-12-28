@@ -249,13 +249,12 @@ impl Engine {
         self.mark(&id, HumbleState::ToCheck);
         self.publish();
 
-        let owned = self.activate(&item, &key).await;
-        if owned {
+        let result = self.activate(&item, &key).await;
+        if result == Redeemed::Owned {
             self.mark(&id, HumbleState::Owned);
             self.humble.forget();
-            return Ok(Redeemed::Owned);
         }
-        Ok(Redeemed::ToCheck)
+        Ok(result)
     }
 
     fn activation_mode(&self, platform: KeyPlatform) -> ActivationMode {
@@ -288,13 +287,13 @@ impl Engine {
         key
     }
 
-    /// Vrai si le jeu est relu dans la bibliothèque. Toute panne laisse la clé à copier.
-    async fn activate(&self, item: &HumbleItem, key: &HeldKey) -> bool {
+    /// `Owned` si le jeu est relu dans la bibliothèque. Toute panne laisse la clé à copier.
+    async fn activate(&self, item: &HumbleItem, key: &HeldKey) -> Redeemed {
         let site = item.platform.site();
         let page = site.and_then(|site| Some((site, self.humble.activation(site)?)));
         let Some((site, page)) = page else {
             self.set_filled(false);
-            return false;
+            return Redeemed::ToCheck;
         };
         // Même profil que la boutique : un contrôle passe son tour et revient à la fermeture.
         let _window = match site.store() {
@@ -303,7 +302,7 @@ impl Engine {
                     Ok(window) => Some(window),
                     Err(_) => {
                         self.set_filled(false);
-                        return false;
+                        return Redeemed::ToCheck;
                     }
                 }
             }
@@ -318,14 +317,23 @@ impl Engine {
         };
         let filled = page.activate(&self.account, with).await;
         self.set_filled(fill && filled == Ok(Filled::Yes));
-        if let Err(e) = filled {
-            if e != StoreError::ClosedByUser {
-                tracing::warn!(%site, "activation : {e}");
+        match filled {
+            Ok(Filled::PaymentShown) => {
+                tracing::warn!(%site, "activation : paiement affiché, page fermée");
+                return Redeemed::PaymentShown;
             }
-            return false;
+            // Sans accord pour cette plateforme, razzia n'y lit rien : l'utilisateur répondra.
+            Ok(_) if fill => {}
+            Ok(_) | Err(StoreError::ClosedByUser) => return Redeemed::ToCheck,
+            Err(e) => {
+                tracing::warn!(%site, "activation : {e}");
+                return Redeemed::ToCheck;
+            }
         }
-        // Sans accord pour cette plateforme, razzia n'y lit rien : l'utilisateur répondra.
-        fill && bounded(page.owns_title(&self.account, &item.title)).await == Ok(Known::Yes)
+        match bounded(page.owns_title(&self.account, &item.title)).await {
+            Ok(Known::Yes) => Redeemed::Owned,
+            _ => Redeemed::ToCheck,
+        }
     }
 
     fn set_filled(&self, filled: bool) {
