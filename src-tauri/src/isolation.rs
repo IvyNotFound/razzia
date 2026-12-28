@@ -288,7 +288,7 @@ pub fn with_app(api: Arc<dyn AppApi>, checks: impl FnOnce(&AppHandle, &Path) + S
     with_app_in(tauri::generate_context!(), api, checks);
 }
 
-fn with_app_in(
+pub fn with_app_in(
     context: tauri::Context,
     api: Arc<dyn AppApi>,
     checks: impl FnOnce(&AppHandle, &Path) + Send + 'static,
@@ -296,10 +296,14 @@ fn with_app_in(
     static RUN: AtomicU32 = AtomicU32::new(0);
     let id = RUN.fetch_add(1, Ordering::Relaxed);
     let profile = std::env::temp_dir().join(format!("razzia-test-{}-{id}", std::process::id()));
-    let app = commands::register(Builder::default().any_thread())
-        .manage(api)
-        .build(context)
-        .unwrap();
+    let app = commands::register(
+        Builder::default()
+            .any_thread()
+            .plugin(crate::update::plugin()),
+    )
+    .manage(api)
+    .build(context)
+    .unwrap();
     let handle = app.handle().clone();
     let directory = profile.clone();
     let checks = std::thread::spawn(move || {

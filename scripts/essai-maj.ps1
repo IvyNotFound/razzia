@@ -57,21 +57,32 @@ function Test-Installation([string]$Version) {
 
 # Par son nom, comme un lecteur d'écran. La machine de CI est en anglais.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-function Invoke-Bouton([string]$Nom) {
+Add-Type -Namespace Rz -Name Souris -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, int data, IntPtr extra);'
+# Un clic donné pendant que la page finit de s'afficher peut se perdre : `$Effet` dit s'il a compté, et
+# le second essai passe par la souris.
+function Invoke-Bouton([string]$Nom, [scriptblock]$Effet) {
   $A = [Windows.Automation.AutomationElement]
   $et = { param($x, $y) [Windows.Automation.AndCondition]::new($x, $y) }
   $est = { param($quoi, $valeur) [Windows.Automation.PropertyCondition]::new($quoi, $valeur) }
   $fenetre = & $et (& $est $A::NameProperty 'Razzia') (& $est $A::ProcessIdProperty (Get-Process razzia).Id)
   $bouton = & $et (& $est $A::NameProperty $Nom) (& $est $A::ControlTypeProperty ([Windows.Automation.ControlType]::Button))
-  for ($i = 0; $i -lt 60; $i++) {
+  $essais = 0
+  for ($i = 0; $i -lt 60 -and $essais -lt 4; $i++) {
+    Start-Sleep -Milliseconds 1000
+    if (& $Effet) { return Write-Output "ok : clic sur « $Nom », tardif" }
     $trouve = $A::RootElement.FindFirst('Children', $fenetre)?.FindFirst('Descendants', $bouton)
-    if ($trouve) {
-      $trouve.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-      return Write-Output "ok : clic sur « $Nom »"
+    if (-not $trouve) { continue }
+    $essais++
+    if ($essais % 2) { $trouve.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    else {
+      $r = $trouve.Current.BoundingRectangle
+      $null = [Rz.Souris]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2)
+      [Rz.Souris]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Rz.Souris]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
     }
-    Start-Sleep -Milliseconds 500
+    for ($j = 0; $j -lt 20; $j++) { if (& $Effet) { return Write-Output "ok : clic sur « $Nom », essai $essais" }; Start-Sleep -Milliseconds 200 }
   }
-  throw "ÉCHEC : bouton « $Nom » introuvable"
+  $vus = $A::RootElement.FindFirst('Children', $fenetre)?.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
+  throw "ÉCHEC : « $Nom » sans effet après $essais clics. À l'écran : $($vus -join ' | ')"
 }
 
 Push-Location $PSScriptRoot
@@ -123,7 +134,7 @@ createServer((ask, answer) => readFile(join(folder, basename(ask.url)), (error, 
   console.log(ask.url);
   answer.writeHead(error ? 404 : 200, { "content-length": file?.length ?? 0 });
   // L'installateur arrive lentement : le temps de fermer la fenêtre pendant le téléchargement.
-  setTimeout(() => answer.end(file), ask.url.endsWith(".exe") ? 6000 : 0);
+  setTimeout(() => answer.end(file), ask.url.endsWith(".exe") ? 15000 : 0);
 })).listen(+port, "127.0.0.1");
 '@
 Set-Content "$tmp/serveur.cjs" $code
@@ -171,9 +182,8 @@ try {
 
   # --- L'utilisateur ouvre la fenêtre, clique sur le vrai bouton, puis ferme la fenêtre.
   Start-Process "$app/razzia.exe" -Wait
-  Invoke-Bouton 'Update'
-  Wait-For 'téléchargement commencé' 10 { @(Get-Content "$tmp/requetes.txt") -match '\.exe$' }
-  Invoke-Bouton 'Close'
+  Invoke-Bouton 'Update' { @(Get-Content "$tmp/requetes.txt") -match '\.exe$' }
+  Invoke-Bouton 'Close' { -not $A::RootElement.FindFirst('Children', $fenetre) }
   $ouvertures = @(Select-String $log -Pattern 'fenêtre prête' -Encoding utf8).Count
 
   Wait-For "version $suivante relancée toute seule" 90 { (Get-Demarrages $suivante) -ge 1 }

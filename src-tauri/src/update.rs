@@ -134,11 +134,13 @@ impl<R: Runtime> Updater for GithubUpdater<R> {
         let Some(update) = lock(&self.found).clone() else {
             return Err(UpdateError::Internal);
         };
+        tracing::info!(version = update.version, "téléchargement de la mise à jour");
         // Pas `update.download` : il garderait en mémoire tout ce que le serveur envoie.
         let package = fetch(update.download_url.as_str(), MAX_PACKAGE).await?;
         // Signature et version signée.
         let checked = update.verify(&package);
         checked.map_err(|e| classify("vérification", &e))?;
+        tracing::info!(octets = package.len(), "mise à jour vérifiée");
         *lock(&self.ready) = Some((update, package));
         Ok(())
     }
@@ -231,10 +233,16 @@ fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::isolation::{eval, with_app_in};
+    use razzia_contracts::api::{AppApi, AppSnapshot, Notice, Shell, StoreMode, StoreModes};
+    use razzia_core::{Config as EngineConfig, Db, Engine};
+    use razzia_fakes::FakeDiscovery;
     use serde_json::{Value, json};
     use std::{
         io::{Read, Write},
         net::TcpListener,
+        sync::{Arc, OnceLock},
+        time::Instant,
     };
     use tauri::{
         async_runtime::block_on,
@@ -279,8 +287,7 @@ mod tests {
         http("200 OK", body.len(), body.as_bytes())
     }
 
-    fn context(port: u16) -> tauri::Context<MockRuntime> {
-        let mut context = tauri::generate_context!();
+    fn context<R: Runtime>(mut context: tauri::Context<R>, port: u16) -> tauri::Context<R> {
         let shipped = context.config_mut().plugins.0.get_mut("updater").unwrap();
         // Seuls changent la clé, l'adresse et le chiffrement : le reste est la configuration livrée.
         shipped["pubkey"] = json!(KEY);
@@ -292,7 +299,7 @@ mod tests {
     fn updater_at(port: u16) -> GithubUpdater<MockRuntime> {
         let app = mock_builder()
             .plugin(plugin())
-            .build(context(port))
+            .build(context(tauri::generate_context!(), port))
             .unwrap();
         GithubUpdater::new(app.handle().clone())
     }
@@ -485,5 +492,86 @@ mod tests {
                 "windows": { "installMode": "passive" },
             })
         );
+    }
+
+    struct Silent;
+
+    impl Shell for Silent {
+        fn snapshot_changed(&self, _: &AppSnapshot) {}
+        fn notify(&self, _: Notice) {}
+        fn set_autostart(&self, _: bool) {}
+    }
+
+    /// Le vrai module, sauf l'installation. L'application existe après le moteur : il est posé ensuite.
+    #[derive(Default)]
+    struct NeverInstalls {
+        real: OnceLock<GithubUpdater<tauri::Wry>>,
+        installed: Mutex<Option<Vec<u8>>>,
+    }
+
+    #[async_trait]
+    impl Updater for NeverInstalls {
+        async fn find(&self) -> Result<Option<String>, UpdateError> {
+            self.real.get().unwrap().find().await
+        }
+        async fn download(&self) -> Result<(), UpdateError> {
+            self.real.get().unwrap().download().await
+        }
+        fn install(&self) -> UpdateError {
+            let ready = lock(&self.real.get().unwrap().ready).take();
+            *lock(&self.installed) = ready.map(|(_, package)| package);
+            UpdateError::Internal
+        }
+    }
+
+    /// De bout en bout, fenêtre cachée : vrai bouton, vrai moteur, vrai téléchargement.
+    #[test]
+    fn the_button_downloads_and_installs_in_webview2() {
+        let package = serve(vec![http("200 OK", PACKAGE.len(), PACKAGE)]);
+        let port = serve(vec![manifest("9.9.9", SIGNED_9, package)]);
+        let data = std::env::temp_dir().join(format!("razzia-test-maj-{}", std::process::id()));
+        std::fs::create_dir_all(&data).unwrap();
+        let db = Db::open(&data.join("razzia.db")).unwrap();
+        let updater = Arc::new(NeverInstalls::default());
+        let mut config = EngineConfig::new("1.0.0");
+        config.updater = Some(updater.clone());
+        let discovery = Arc::new(FakeDiscovery::default());
+        let engine = Engine::new(db, discovery, vec![], Arc::new(Silent), config).unwrap();
+        let api: Arc<dyn AppApi> = Arc::new(engine);
+        let mut settings = block_on(api.get_snapshot()).unwrap().settings;
+        settings.onboarding_done = true;
+        settings.language = Some("en".into());
+        let off = StoreMode::Off;
+        settings.modes = StoreModes {
+            epic: off,
+            gog: off,
+            steam: off,
+        };
+        block_on(api.save_settings(settings)).unwrap();
+
+        let context = context(tauri::generate_context!(), port);
+        with_app_in(context, api.clone(), move |app, profile| {
+            let _ = updater.real.set(GithubUpdater::new(app.clone()));
+            assert_eq!(block_on(api.search_update()), Ok(Some("9.9.9".into())));
+            let window = window::local(app, "index.html".into())
+                .visible(false)
+                .focused(false)
+                .data_directory(profile.to_owned())
+                .build()
+                .unwrap();
+            let end = Instant::now() + Duration::from_secs(30);
+            let click = "(b => { b?.click(); return !!b })([...document.querySelectorAll('button')]
+                .find(b => b.textContent.trim() === 'Update'))";
+            while eval(&window, click) != json!(true) {
+                assert!(Instant::now() < end, "bouton « Update » absent");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            while lock(&updater.installed).is_none() {
+                assert!(Instant::now() < end, "rien n'a été installé");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            assert_eq!(lock(&updater.installed).as_deref(), Some(PACKAGE));
+        });
+        let _ = std::fs::remove_dir_all(data);
     }
 }
