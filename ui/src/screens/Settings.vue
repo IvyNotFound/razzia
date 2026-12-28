@@ -128,9 +128,10 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
 /* « À propos » à gauche, les mentions au bord droit. Elles passent dessous quand la place manque. */
 .end { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 2rem; }
 .end section { flex: 1 1 24rem; }
-footer { flex: 0 1 34rem; margin-inline-start: auto; font-size: 0.8rem; line-height: 1.4; text-align: end; text-wrap: pretty; }
+footer { flex: 0 1 34rem; margin-inline-start: auto; font-size: 0.8rem; line-height: 1.4; text-align: right; text-wrap: balance; }
 footer p + p { margin-top: 0.3rem; }
-footer p[lang]:dir(ltr) { text-align: inherit; }
+/* Les lignes anglaises gardent leur sens de lecture, mais suivent le même bord que les autres. */
+:root:dir(rtl) footer { text-align: left; }
 .tour { margin-top: 1.1rem; }
 li > label { flex: 1; }
 li > div { flex: 1; min-width: 9rem; text-wrap: balance; }
