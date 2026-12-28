@@ -1,6 +1,6 @@
 use crate::{
     money::Money,
-    offer::{ActionReason, FailureReason, OfferId, OfferKind, OfferState, StoreId},
+    offer::{ActionReason, FailureReason, Genre, OfferId, OfferKind, OfferState, StoreId},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -156,7 +156,12 @@ pub struct GameDetails {
     pub language: Option<String>,
     pub developer: Option<String>,
     pub publisher: Option<String>,
+    /// Noms de la boutique, pour l'affichage.
     pub genres: Vec<String>,
+    /// Pour filtrer, dans l'ordre de [`Genre`]. Vide : genre inconnu, ou fiche retenue avant ce
+    /// champ.
+    #[serde(default)]
+    pub genre_codes: Vec<Genre>,
     /// `AAAA-MM-JJ`.
     pub released: Option<String>,
     /// Six au plus, sur les domaines d'images des boutiques.
