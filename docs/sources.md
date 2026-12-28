@@ -168,3 +168,10 @@ Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documen
 - **Piège** : le bouton appelle `addToCart(<subid>)`. Si ce formulaire manque ou n'est pas gratuit, la même fonction ajoute au panier par `IAccountCartService`, sans passer par `/cart`. Le connecteur exige le formulaire par son nom et bloque ce service.
 - La page affiche un avis « nécessite le jeu de base ». Elle ne dit pas si le compte le possède ; l'ajout sans jeu de base n'est donc pas établi.
 - Possession : `dynamicstore/userdata`, par `rgOwnedApps` ou `rgOwnedPackages`. Laquelle des deux a répondu n'est pas journalisé.
+
+## Steam : ce que la boutique répond après le clic (2026-12-28)
+
+- `freelicense/addfreelicense` ouvert sans compte ni produit affiche « Oups ! » et un bloc `#error_box` contenant `.error`, en français comme en anglais. Le connecteur y lit un refus, sans citer le texte.
+- **Supposé** : un refus d'ajout avec un compte utilise ce même bloc. Pas encore observé. La forme d'une réussite est inconnue ; seule la possession la prouve.
+- `5557680` (lot `1999404`), cliqué par la 0.1.9 : page quittée, aucune possession après cinq minutes. Cause inconnue. `222621` et `4680240` sont passés, alors que leur page affiche le même avis « nécessite le jeu de base ». Aucun DLC n'est donc écarté d'avance.
+- L'API publique donne le jeu de base (`appdetails`, champ `fullgame`), mais aucune condition propre au lot gratuit (`packagedetails`).

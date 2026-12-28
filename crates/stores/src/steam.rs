@@ -495,6 +495,10 @@ impl Connector for Steam {
             ),
             None => tracing::warn!("clic Steam envoyé, aucune réponse lisible"),
         }
+        // Refus affiché : `core` relit une fois la possession, qui l'emporte, puis le dit.
+        if answer.is_some_and(|a| a.added && a.refused) {
+            return Err(StoreError::Action(ActionReason::StoreRefused));
+        }
         Ok(ClaimOutcome::Clicked)
     }
 }

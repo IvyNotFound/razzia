@@ -424,24 +424,40 @@ fn a_blocked_address_is_logged_without_anything_private() {
     }
 }
 
-/// Quoi que Steam réponde, un clic reste un clic : seule la possession conclut, et rien n'est rejoué.
+/// Une réponse absente ou inconnue ne change rien : la possession conclura. Un refus affiché est dit.
+/// Dans tous les cas, un seul clic.
 #[tokio::test(start_paused = true)]
-async fn the_answer_never_turns_into_a_proof_or_a_second_click() {
-    let silent = [Reply::Silence];
-    let unreadable = [Reply::Value(json!(null))];
-    let refused = [Reply::Value(answer(true))];
-    let late = [Reply::Value(json!(null)), Reply::Value(answer(true))];
-    for replies in [&silent[..], &unreadable, &refused, &late] {
-        let b = bench();
-        b.set(ANSWER_JS, replies.to_vec());
-        assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
-        assert_eq!((b.count(CLICK_JS), asked(&b)), (1, 1));
-        assert!(b.count(ANSWER_JS) <= 10);
-    }
-    let b = bench();
+async fn only_a_refusal_on_the_answer_page_is_reported() {
+    let clicked = || Ok(ClaimOutcome::Clicked);
+    let refused = || Err(StoreError::Action(ActionReason::StoreRefused));
     let captcha = page("store.steampowered.com", json!({ "captcha": true }));
-    b.set(ANSWER_JS, [captcha]);
-    let blocked = Err(StoreError::Action(ActionReason::Captcha));
-    assert_eq!(b.claim(&game()).await, blocked);
-    assert_eq!(b.count(CLICK_JS), 1);
+    let null = || Reply::Value(json!(null));
+    let elsewhere = edit(answer(true), json!({ "added": false }));
+    for (name, replies, want) in [
+        ("muette", vec![Reply::Silence], clicked()),
+        ("illisible", vec![null()], clicked()),
+        ("sans refus", vec![Reply::Value(answer(false))], clicked()),
+        (
+            "refus sur une autre page",
+            vec![Reply::Value(elsewhere)],
+            clicked(),
+        ),
+        ("refus", vec![Reply::Value(answer(true))], refused()),
+        (
+            "refus tardif",
+            vec![null(), Reply::Value(answer(true))],
+            refused(),
+        ),
+        (
+            "captcha",
+            vec![captcha],
+            Err(StoreError::Action(ActionReason::Captcha)),
+        ),
+    ] {
+        let b = bench();
+        b.set(ANSWER_JS, replies);
+        assert_eq!(b.claim(&game()).await, want, "{name}");
+        assert_eq!((b.count(CLICK_JS), asked(&b)), (1, 1), "{name}");
+        assert!(b.count(ANSWER_JS) <= 10, "{name}");
+    }
 }
