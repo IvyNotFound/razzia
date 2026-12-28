@@ -3,6 +3,7 @@
 
 use crate::{
     isolation::{eval, with_app},
+    win32,
     window::LABEL,
 };
 use razzia_contracts::api::{AppApi, AppSnapshot, Notice, SNAPSHOT_EVENT, Shell};
@@ -49,6 +50,8 @@ impl Page {
             .build()
             .unwrap();
         let page = Self(window);
+        // La même fonction que la vraie fenêtre, sur une fenêtre cachée.
+        win32::paint_frame(page.0.hwnd().unwrap()).unwrap();
         page.until("premier écran", "!!document.querySelector('main h1')");
         page
     }
@@ -98,6 +101,10 @@ impl Page {
 fn visit(scenario: Scenario, walk: impl FnOnce(Page) + Send + 'static) {
     let shell = Arc::new(EventsOnly::default());
     let api: Arc<dyn AppApi> = Arc::new(FakeApi::new(scenario, Some(shell.clone())));
+    // Les titres attendus sont en français, quelle que soit la langue de la machine.
+    let mut settings = scenario.snapshot(Default::default()).settings;
+    settings.language = Some("fr".into());
+    tauri::async_runtime::block_on(api.save_settings(settings)).unwrap();
     with_app(api, move |app, profile| {
         let _ = shell.0.set(app.clone());
         walk(Page::open(app, profile));
