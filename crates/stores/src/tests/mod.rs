@@ -50,6 +50,8 @@ pub(crate) struct World {
     marked: bool,
     pub user_closes: bool,
     pub google_refused: bool,
+    /// Aucun profil sur le disque.
+    pub unknown: bool,
 }
 
 pub(crate) type Shared = Arc<Mutex<World>>;
@@ -101,6 +103,10 @@ impl Browser for FakeBrowser {
             world: self.0.clone(),
             host: site.host,
         }))
+    }
+
+    fn knows(&self, _: &'static Site, _: &AccountId) -> bool {
+        !self.0.lock().unwrap().unknown
     }
 
     async fn erase(&self, _: &'static Site, _: &AccountId) -> Result<(), StoreError> {

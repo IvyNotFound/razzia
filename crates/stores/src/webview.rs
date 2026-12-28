@@ -327,6 +327,10 @@ impl Browser for Webviews {
         Ok(Box::new(window))
     }
 
+    fn knows(&self, site: &'static Site, account: &AccountId) -> bool {
+        profile_dir(&self.root, site, account).is_ok_and(|dir| dir.is_dir())
+    }
+
     async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError> {
         let dir = profile_dir(&self.root, site, account)?;
         for _ in 0..ERASE_TRIES {
