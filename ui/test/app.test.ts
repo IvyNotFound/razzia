@@ -707,6 +707,11 @@ test("DLC : option, mention, jeu de base et filtre", async () => {
   all("#dlc")[0]!.click();
   await settle();
   expect(api.snapshot().settings.include_dlc).toBe(true);
+  // Steam désactivé : la case reste visible, grisée, et garde son choix.
+  all('input[name="mode-steam"][value="off"]')[0]!.click();
+  await settle();
+  expect((all("#dlc")[0] as HTMLInputElement).disabled).toBe(true);
+  expect(api.snapshot().settings.include_dlc).toBe(true);
   const where = all("#open-in")[0] as HTMLSelectElement;
   where.value = "web";
   where.dispatchEvent(new Event("change"));

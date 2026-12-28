@@ -48,7 +48,7 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
           <EpicConsent v-if="store === 'epic'" class="small consent" />
         </div>
         <ModePicker v-model="draft.modes[store]" :store="store" :aria-describedby="store === 'epic' ? 'epic-consent' : undefined" @update:model-value="save" />
-        <SteamOptions v-if="store === 'steam' && draft.modes.steam !== 'off'" class="wide" :draft="draft" @save="save" />
+        <SteamOptions v-if="store === 'steam'" class="wide" :draft="draft" @save="save" />
       </li>
       <li>
         <label for="open-in">{{ t("settings.open_in") }}</label>
