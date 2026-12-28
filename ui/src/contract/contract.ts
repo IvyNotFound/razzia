@@ -36,6 +36,27 @@ dry_run: boolean, };
 
 export type FailureReason = "total_unreadable" | "total_not_zero" | "proof_mismatch" | "not_free_to_keep" | "unavailable" | "network" | "store_changed" | "internal";
 
+/**
+ * Fiche d'un jeu. Tout peut manquer sauf le titre : l'interface s'adapte.
+ */
+export type GameDetails = { id: OfferId, title: string, 
+/**
+ * Texte brut, paragraphes séparés par une ligne vide. Jamais de HTML.
+ */
+description: string | null, 
+/**
+ * Langue réelle de `description`, étiquette BCP 47.
+ */
+language: string | null, developer: string | null, publisher: string | null, genres: Array<string>, 
+/**
+ * `AAAA-MM-JJ`.
+ */
+released: string | null, 
+/**
+ * Six au plus, sur les domaines d'images des boutiques.
+ */
+screenshots: Array<string>, };
+
 export type History = { 
 /**
  * Du plus récent au plus ancien.
