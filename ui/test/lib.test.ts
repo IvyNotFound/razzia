@@ -1,10 +1,13 @@
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 import { toApiError } from "../src/api";
 import type { AccountState, ActionReason, ApiError, FailureReason, StoreId } from "../src/contract/contract";
 import { FIXTURES } from "../src/dev/fake";
 import { accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
-import { clock, moment, month, past, remaining } from "../src/lib/time";
+import { setLanguage } from "../src/i18n";
+import { clock, moment, month, remaining } from "../src/lib/time";
 import { parseRoute } from "../src/router";
+
+beforeAll(() => setLanguage("fr"));
 
 const NOW = Date.parse("2026-12-27T18:00:00Z");
 
@@ -12,19 +15,19 @@ test("les heures sont locales", () => {
   expect(clock("2026-12-27T23:48:00Z")).toBe("00:48");
   expect(moment("2026-12-27T21:00:00Z", NOW)).toBe("22:00");
   expect(moment("2026-12-28T16:00:00Z", NOW)).toBe("demain 17:00");
-  expect(moment("2026-12-29T23:30:00Z", NOW)).toBe("mer. 30, 00:30");
+  expect(moment("2026-12-29T23:30:00Z", NOW)).toBe("mer. 30 00:30");
   expect(moment("2027-01-14T11:00:00Z", NOW)).toBe("14 janv., 12:00");
   expect(month("2026-12-31T23:30:00Z")).toBe("Janvier 2027");
 });
 
 test("un moment passé dit son jour", () => {
-  expect(past("2026-12-27T17:48:00Z", NOW)).toBe("à 18:48");
-  expect(past("2026-12-26T17:48:00Z", NOW)).toBe("hier à 18:48");
-  expect(past("2026-12-20T17:48:00Z", NOW)).toBe("le 20 décembre à 18:48");
+  expect(moment("2026-12-27T17:48:00Z", NOW)).toBe("18:48");
+  expect(moment("2026-12-26T17:48:00Z", NOW)).toBe("hier 18:48");
+  expect(moment("2026-12-20T17:48:00Z", NOW)).toBe("20 déc., 18:48");
 });
 
 test("temps restant", () => {
-  const left = (iso: string | null) => remaining(iso, NOW)?.replaceAll("\u00a0", " ");
+  const left = (iso: string | null) => remaining(iso, NOW)?.replace(/\s/g, " ");
   expect(left("2026-12-27T18:00:20Z")).toBe("1 min");
   expect(left("2026-12-27T18:59:59Z")).toBe("59 min");
   expect(left("2026-12-28T16:00:00Z")).toBe("22 h");
@@ -77,7 +80,7 @@ test("une erreur hors contrat devient interne", () => {
 test("l'état tient en une phrase", () => {
   const title = (name: string) => headline(FIXTURES[name]!.snapshot, NOW).title;
   expect(title("active")).toBe("Tout est à jour");
-  expect(headline(FIXTURES.active!.snapshot, NOW).detail).toBe("Prochain contrôle demain 00:48");
+  expect(headline(FIXTURES.active!.snapshot, NOW).detail).toBe("Prochain contrôle\u00a0: demain 00:48");
   expect(title("action_required")).toBe("6 jeux attendent une action de votre part");
   expect(title("failures")).toBe("5 jeux n’ont pas été ajoutés");
   expect(title("checking")).toBe("Contrôle en cours");
@@ -106,7 +109,7 @@ test("un jeu qui ne sera pas ajouté n'est jamais « à jour »", () => {
   snapshot.accounts[1]!.state = "disconnected";
   expect(headline(snapshot, NOW).title).toBe("Un jeu attend une action de votre part");
   snapshot.phase = "paused";
-  expect(headline(snapshot, NOW).more).toEqual(["Un jeu attend une action de votre part", "Dernier contrôle à 18:48"]);
+  expect(headline(snapshot, NOW).more).toEqual(["Un jeu attend une action de votre part", "Dernier contrôle\u00a0: 18:48"]);
 });
 
 test("avant le premier contrôle, rien n'est « à jour »", () => {

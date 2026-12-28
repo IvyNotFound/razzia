@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { t } from "../i18n";
 import { followFocus } from "../lib/focus";
 import { apiErrorText } from "../lib/text";
 import Mascot from "../parts/Mascot.vue";
@@ -16,11 +17,11 @@ const error = computed(() => app.loadError && apiErrorText(app.loadError));
         <Mascot class="big" pose="desole" />
         <h1 class="screen-title">{{ error.what }}</h1>
         <p class="prose todo">{{ error.todo }}</p>
-        <button class="go" type="button" @click="followFocus(load)">Réessayer</button>
+        <button class="go" type="button" @click="followFocus(load)">{{ t("button.retry") }}</button>
       </div>
     </main>
     <main v-else class="stage ghosts" tabindex="-1" aria-busy="true">
-      <p class="sr" role="status">Ouverture de razzia</p>
+      <p class="sr" role="status">{{ t("opening") }}</p>
       <div aria-hidden="true"><i /><i /><i /></div>
     </main>
   </div>

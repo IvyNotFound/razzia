@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { nextTick, ref } from "vue";
 import type { AccountView, AppSnapshot, StoreId } from "../contract/contract";
+import { t } from "../i18n";
 import { useSettings } from "../lib/settings";
-import { accountText, canLogin, MODES, STORES } from "../lib/text";
-import { past } from "../lib/time";
+import { accountText, canLogin, type Message, STORES } from "../lib/text";
+import { moment } from "../lib/time";
 import EpicConsent from "../parts/EpicConsent.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import { app, login, logout } from "../store";
@@ -19,6 +20,18 @@ const dialog = ref<HTMLDialogElement>();
 
 const busy = (account: AccountView): boolean => account.busy || app.pending.has(`login:${account.store}`);
 
+function describe(account: AccountView): Message {
+  const store = STORES[account.store];
+  const mode = props.snapshot.settings.modes[account.store];
+  if (!canLogin(account.store))
+    return { what: t("accounts.steam"), todo: mode === "off" ? t("accounts.off", { store }) : t("accounts.steam.todo") };
+  if (busy(account)) return { what: t("accounts.busy"), todo: t("accounts.busy.todo", { store }) };
+  const text = accountText(account.state, account.store, mode);
+  if (text.todo) return text;
+  const checked = account.checked_at && t("check.last", { when: moment(account.checked_at, app.now) });
+  return { ...text, todo: [t(`mode.${mode}`), checked].filter(Boolean).join(" · ") };
+}
+
 async function ask(store: StoreId): Promise<void> {
   leaving.value = store;
   await nextTick();
@@ -33,37 +46,15 @@ function confirm(): void {
 
 <template>
   <header>
-    <h1 class="screen-title">Comptes</h1>
-    <p class="dim prose">Vous vous connectez sur la vraie page de chaque boutique. razzia ne voit ni votre mot de passe ni vos codes.</p>
+    <h1 class="screen-title">{{ t("nav.comptes") }}</h1>
+    <p class="dim prose">{{ t("accounts.intro") }}</p>
   </header>
   <ul class="accounts">
     <li v-for="account in snapshot.accounts" :key="account.store" :class="{ declares: declares(account) }">
-      <h2 class="screen-title">{{ STORES[account.store].name }}</h2>
+      <h2 class="screen-title">{{ STORES[account.store] }}</h2>
       <div class="text">
-        <template v-if="!canLogin(account.store)">
-          <p>Sans connexion</p>
-          <p class="dim small">
-            {{
-              snapshot.settings.modes[account.store] === "off"
-                ? `${STORES[account.store].name} est désactivé dans les réglages.`
-                : "razzia vous prévient quand un jeu est offert, vous l’ajoutez vous-même."
-            }}
-          </p>
-        </template>
-        <template v-else-if="busy(account)">
-          <p>Fenêtre de connexion ouverte</p>
-          <p class="dim small">Terminez dans la fenêtre {{ STORES[account.store].from }}, ou fermez-la pour annuler.</p>
-        </template>
-        <template v-else>
-          <p>{{ accountText(account.state, account.store, snapshot.settings.modes[account.store]).what }}</p>
-          <p v-if="accountText(account.state, account.store, snapshot.settings.modes[account.store]).todo" class="dim small">
-            {{ accountText(account.state, account.store, snapshot.settings.modes[account.store]).todo }}
-          </p>
-          <p v-else class="dim small">
-            {{ MODES[snapshot.settings.modes[account.store]]
-            }}<template v-if="account.checked_at">, vérifié {{ past(account.checked_at, app.now) }}</template>
-          </p>
-        </template>
+        <p>{{ describe(account).what }}</p>
+        <p class="dim small">{{ describe(account).todo }}</p>
         <template v-if="declares(account)">
           <EpicConsent class="small consent" />
           <ModePicker v-model="draft.modes.epic" store="epic" aria-describedby="epic-consent" @update:model-value="save" />
@@ -77,8 +68,8 @@ function confirm(): void {
           :aria-disabled="busy(account)"
           @click="busy(account) || login(account.store)"
         >
-          {{ account.state === "disconnected" ? "Se connecter" : "Se reconnecter"
-          }}<span class="sr"> à {{ STORES[account.store].name }}</span>
+          {{ t(account.state === "disconnected" ? "button.login" : "button.relogin")
+          }}<span class="sr">{{ ` : ${STORES[account.store]}` }}</span>
         </button>
         <button
           v-if="account.state !== 'disconnected'"
@@ -87,7 +78,7 @@ function confirm(): void {
           :aria-disabled="busy(account) || app.pending.has(`logout:${account.store}`)"
           @click="busy(account) || ask(account.store)"
         >
-          Se déconnecter<span class="sr">{{ ` ${STORES[account.store].from}` }}</span>
+          {{ t("button.logout") }}<span class="sr">{{ ` : ${STORES[account.store]}` }}</span>
         </button>
       </div>
     </li>
@@ -95,15 +86,14 @@ function confirm(): void {
 
   <dialog ref="dialog" aria-labelledby="leave" @close="leaving = null">
     <template v-if="leaving">
-      <h2 id="leave" class="screen-title">Se déconnecter {{ STORES[leaving].from }} ?</h2>
+      <h2 id="leave" class="screen-title">{{ t("accounts.leave.title", { store: STORES[leaving] }) }}</h2>
       <p>
-        razzia efface de ce PC votre session et toutes les données de navigation {{ STORES[leaving].from }}. Pour
-        que razzia y ait de nouveau accès, il faudra vous reconnecter.
+        {{ t("accounts.leave.text", { store: STORES[leaving] }) }}
       </p>
-      <p class="dim">Les jeux déjà récupérés restent sur votre compte.</p>
+      <p class="dim">{{ t("accounts.leave.kept") }}</p>
       <div class="choice">
-        <button class="quiet" type="button" autofocus @click="dialog?.close()">Annuler</button>
-        <button class="firm" type="button" @click="confirm">Effacer et se déconnecter</button>
+        <button class="quiet" type="button" autofocus @click="dialog?.close()">{{ t("button.cancel") }}</button>
+        <button class="firm" type="button" @click="confirm">{{ t("accounts.leave.confirm") }}</button>
       </div>
     </template>
   </dialog>

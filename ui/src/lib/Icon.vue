@@ -8,6 +8,7 @@ const PATHS = {
   alert: "M8 2.4L14.2 13H1.8zM8 6.4v3M8 11.1v.2",
   pause: "M5.6 3.4v9.2M10.4 3.4v9.2",
   play: "M5 3.2v9.6L12.6 8z",
+  globe: "M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM2.2 8h11.6M8 2.2c-4 3.600-4 8 0 11.6M8 2.2c4 3.600 4 8 0 11.6",
   close: "M4 4l8 8M12 4l-8 8",
 } as const;
 defineProps<{ name: keyof typeof PATHS }>();

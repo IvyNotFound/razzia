@@ -1,10 +1,11 @@
 import type { AppSnapshot, OfferView } from "../contract/contract";
-import { EPIC_CONSENT, modeOf, needsLogin } from "./text";
+import { modeOf, needsLogin } from "./text";
 
-// Le texte lui-même est gardé : s'il change, il sera montré de nouveau.
+/** À augmenter quand le sens de « epic.consent » change : le texte sera montré de nouveau. */
+const VERSION = "2";
 const KEY = "razzia.declaration-epic";
-export const markConsentShown = (): void => localStorage.setItem(KEY, EPIC_CONSENT);
-const shown = (): boolean => localStorage.getItem(KEY) === EPIC_CONSENT;
+export const markConsentShown = (): void => localStorage.setItem(KEY, VERSION);
+const shown = (): boolean => localStorage.getItem(KEY) === VERSION;
 
 /**
  * Vrai si l'action peut connecter Epic alors que l'utilisateur doit d'abord lire la déclaration dans Comptes.

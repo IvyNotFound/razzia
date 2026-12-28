@@ -2,10 +2,10 @@ import { ref } from "vue";
 
 /** Noms figés : l'enveloppe les utilise quand on clique sur une notification. */
 export const ROUTES = [
-  { name: "accueil", title: "Accueil" },
-  { name: "historique", title: "Historique" },
-  { name: "comptes", title: "Comptes" },
-  { name: "reglages", title: "Réglages" },
+  { name: "accueil" },
+  { name: "historique" },
+  { name: "comptes" },
+  { name: "reglages" },
 ] as const;
 
 export type RouteName = (typeof ROUTES)[number]["name"];

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { AppSnapshot } from "../contract/contract";
+import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 import { panelPose } from "../lib/mascot";
 import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
@@ -23,12 +24,14 @@ const notes = computed(() => {
   const saved = history.value?.saved ?? [];
   return {
     accueil: "",
-    historique: saved.length > 1 ? `${history.value?.items.length} jeux` : saved.length === 1 ? `${total(saved)} économisés` : "",
-    comptes: expired[0]
-      ? `${expired.length > 1 ? expired.length : STORES[expired[0]].name} à reconnecter`
-      : connected === 0
-        ? "Aucun connecté"
-        : `${connected} connecté${connected > 1 ? "s" : ""}`,
+    historique: saved.length > 1 ? t("note.games", { n: history.value?.items.length ?? 0 }) : saved.length === 1 ? t("note.saved", { amount: total(saved) }) : "",
+    comptes: expired[1]
+      ? t("note.relogins", { n: expired.length })
+      : expired[0]
+        ? t("note.relogin", { store: STORES[expired[0]] })
+        : connected === 0
+          ? t("note.none_connected")
+          : t("note.connected", { n: connected }),
     reglages: "",
   };
 });
@@ -47,21 +50,21 @@ const notes = computed(() => {
       </div>
       <div class="controls">
         <button v-if="!paused" class="quiet" type="button" :aria-disabled="blocked" @click="blocked || checkNow()">
-          <Icon :name="working ? 'spin' : 'refresh'" />Contrôler
+          <Icon :name="working ? 'spin' : 'refresh'" />{{ t("button.check") }}
         </button>
         <button key="pause" class="quiet" type="button" @click="setPaused(!paused)">
-          <Icon :name="paused ? 'play' : 'pause'" />{{ paused ? "Reprendre" : "Pause" }}
+          <Icon :name="paused ? 'play' : 'pause'" />{{ t(paused ? "button.resume" : "button.pause") }}
         </button>
       </div>
     </div>
-    <nav aria-label="Écrans">
+    <nav :aria-label="t('nav.label')">
       <a
         v-for="item in ROUTES"
         :key="item.name"
         :href="`#/${item.name}`"
         :aria-current="route === item.name ? 'page' : undefined"
       >
-        {{ item.title }}<small v-if="notes[item.name]" class="dim">{{ notes[item.name] }}</small>
+        {{ t(`nav.${item.name}`) }}<small v-if="notes[item.name]" class="dim">{{ notes[item.name] }}</small>
       </a>
     </nav>
   </header>

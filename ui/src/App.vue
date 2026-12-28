@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
+import { setLanguage } from "./i18n";
 import Problem from "./parts/Problem.vue";
 import SidePanel from "./parts/SidePanel.vue";
 import { route } from "./router";
@@ -10,6 +11,18 @@ import Tutorial from "./screens/Tutorial.vue";
 import Opening from "./screens/Opening.vue";
 import Settings from "./screens/Settings.vue";
 import { app, loadHistory, snapshot } from "./store";
+
+// Le premier écran attend sa langue ; un changement garde l'ancienne jusqu'à l'arrivée de la nouvelle.
+const spoken = ref(false);
+watch(
+  () => snapshot.value?.settings.language,
+  async (tag) => {
+    if (tag === undefined) return;
+    await setLanguage(tag);
+    spoken.value = true;
+  },
+  { immediate: true },
+);
 
 const main = ref<HTMLElement>();
 watch(route, async (name) => {
@@ -23,7 +36,7 @@ watch(route, async (name) => {
 </script>
 
 <template>
-  <Opening v-if="!snapshot" />
+  <Opening v-if="!snapshot || !spoken" />
   <Tutorial v-else-if="!snapshot.settings.onboarding_done || app.tour" :snapshot="snapshot" />
   <div v-else class="split">
     <SidePanel :snapshot="snapshot" />
