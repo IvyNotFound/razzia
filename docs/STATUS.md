@@ -2,7 +2,7 @@
 
 Mis à jour le 2026-12-27.
 
-**Phase : application assemblée, clics finals verrouillés. Reste : dernières corrections du relevé Epic, installation chez l'auteur, premier ajout automatique avec lui.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
+**Phase : verrou levé, version 0.1.2. Reste : premier clic GOG de l'application au prochain cadeau, redémarrage du PC, README final.** Étape 0 validée par l'auteur, contrats figés dans `crates/contracts`.
 
 ## Reprendre le projet comme leader
 
@@ -64,6 +64,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarra
 | 2026-12-27 | Icône : raton laveur sans contour, endormi sur sa manette, fond vert et écharpe corail ; 23 poses dans `docs/design/mascotte` |
 | 2026-12-27 | Steam : détection et notification seulement pour l'instant, ajout automatique reporté |
 | 2026-12-28 | Epic : au clic final, razzia confirme pour l'auteur qu'il a plus de 18 ans et accepte le CLUF, si la mention est exactement celle relevée |
+| 2026-12-28 | Verrou levé pour Epic et GOG, après l'ajout automatique de *Bunnyhop* |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
 ## Choix de conception
@@ -73,7 +74,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarra
 - Fenêtre au lancement : jamais au démarrage de Windows (argument `--hidden`), toujours sur un lancement manuel.
 - Interface : routage par hash, `#/accueil`, `#/historique`, `#/comptes`, `#/reglages`. CSP sans `'unsafe-inline'`. Liens externes en `<a href>` : l'enveloppe n'ouvre que GamerPower.com.
 - `system` appelle Windows par la caisse `windows` plutôt que par trois plugins Tauri ; tout `unsafe` reste dans un seul module.
-- `CLICK_POLICY` (`crates/contracts/src/policy.rs`) vaut `Aucun` : tout clic final est refusé. `RAZZIA_ESSAI=<offre>` à la compilation autorise un seul clic sur cette offre ; jamais dans une version livrée.
+- `CLICK_POLICY` (`crates/contracts/src/policy.rs`) vaut `Tous` depuis le 2026-12-28, avec l'accord de l'auteur. `RAZZIA_ESSAI=<offre>` à la compilation la restreint à un seul clic sur une offre ; jamais dans une version livrée.
 - Les types TypeScript et les états d'écran fictifs sont générés par `cargo test -p razzia-contracts -p razzia-fakes`.
 
 ## Règles non négociables

@@ -11,7 +11,7 @@ razzia est une application Windows 11 en Rust (Tauri 2, interface Vue 3 + TypeSc
 **Comptes**
 - L'utilisateur se connecte lui-même sur la vraie page de la boutique. L'application ne demande, ne lit et ne stocke ni mot de passe ni code 2FA.
 - Cookies, jetons, noms de compte et données de session n'apparaissent jamais dans les logs, tests, captures ou git. **Le dépôt est public.**
-- Aucun ajout réel pendant le développement. `CLICK_POLICY` reste à `Aucun` ; seul le leader le change.
+- Aucun ajout réel pendant le développement. `CLICK_POLICY` est ouverte dans la version livrée : tes essais utilisent les faux connecteurs ou un garde qui refuse, jamais un compte réel.
 - N'ouvre pas et ne copie pas `%LOCALAPPDATA%\razzia-proto` : ce sont les sessions réelles de l'auteur.
 
 **Captchas et anti-bot**

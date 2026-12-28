@@ -15,9 +15,10 @@ pub enum ClickPolicy {
     Tous,
 }
 
-/// Politique de production. Pour l'essai d'un seul jeu, compiler avec
+/// Politique de production : ouverte par l'auteur le 2026-12-28, après un ajout réel prouvé sur GOG
+/// (prototype) et sur Epic (application). Pour l'essai d'un seul jeu, compiler avec
 /// `RAZZIA_ESSAI=<boutique>:<référence>` ; une valeur vide ou mal formée arrête la compilation.
-pub const CLICK_POLICY: ClickPolicy = ClickPolicy::Aucun.with_trial(option_env!("RAZZIA_ESSAI"));
+pub const CLICK_POLICY: ClickPolicy = ClickPolicy::Tous.with_trial(option_env!("RAZZIA_ESSAI"));
 
 impl ClickPolicy {
     /// L'offre peut-elle être cliquée ? `Seulement` exige en plus qu'elle ne l'ait jamais été.
@@ -88,11 +89,15 @@ mod tests {
     use crate::offer::StoreId;
 
     #[test]
-    fn without_the_variable_nothing_is_clicked() {
+    fn the_shipped_policy_is_open_and_the_variable_only_narrows_it() {
         assert_eq!(ClickPolicy::Aucun.with_trial(None), ClickPolicy::Aucun);
+        assert_eq!(
+            ClickPolicy::Tous.with_trial(Some("epic:a")),
+            ClickPolicy::Seulement("epic:a")
+        );
         // La constante livrée, quand les tests sont compilés sans la variable.
         if option_env!("RAZZIA_ESSAI").is_none() {
-            assert_eq!(CLICK_POLICY, ClickPolicy::Aucun);
+            assert_eq!(CLICK_POLICY, ClickPolicy::Tous);
         }
         assert!(!ClickPolicy::Aucun.allows(&OfferId::new(StoreId::Epic, "a"), false));
     }

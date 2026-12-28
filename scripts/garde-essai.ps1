@@ -26,9 +26,9 @@ if ($Journal) {
   $lignes = @(Select-String -LiteralPath $Journal -Pattern 'politique=' -Encoding utf8 | ForEach-Object Line)
   if (-not $lignes) { throw "le programme n'annonce pas sa politique de clic" }
   # Libellé exact, jusqu'à la fin de la ligne, à chaque démarrage.
-  $autres = @($lignes | Where-Object { $_ -cnotmatch ' INFO razzia_core::engine: clic final politique=aucun$' })
+  $autres = @($lignes | Where-Object { $_ -cnotmatch ' INFO razzia_core::engine: clic final politique=tous$' })
   if ($autres) { throw "politique de clic inattendue : $($autres[0])" }
-  Write-Output "ok : politique=aucun, annoncé $($lignes.Count) fois"
+  Write-Output "ok : politique=tous, annoncé $($lignes.Count) fois"
 }
 
 if ($Preuves) {
@@ -67,14 +67,14 @@ if ($Preuves) {
     $debut = '2026-12-27T21:06:33.876300Z  INFO razzia_core::engine: clic final politique='
     foreach ($cas in @(
         @('journal sans annonce', "n'annonce pas", @('2026-12-27T21:06:33.876300Z  INFO razzia: démarrage version="0.1.0"')),
-        @('politique=tous', 'inattendue', @("${debut}tous")),
+        @('politique=aucun', 'inattendue', @("${debut}aucun")),
         @('politique=seulement', 'inattendue', @("${debut}seulement steam:1")),
         @('libellé voisin', 'inattendue', @("${debut}aucune")),
-        @('un seul mauvais démarrage sur deux', 'inattendue', @("${debut}aucun", "${debut}tous")))) {
+        @('un seul mauvais démarrage sur deux', 'inattendue', @("${debut}tous", "${debut}aucun")))) {
       Set-Content "$tmp/journal" $cas[2] -Encoding utf8
       Test-Refus $cas[0] $cas[1] { & $garde -Journal "$tmp/journal" }
     }
-    Set-Content "$tmp/journal" "${debut}aucun" -Encoding utf8
+    Set-Content "$tmp/journal" "${debut}tous" -Encoding utf8
     & $garde -Journal "$tmp/journal"
 
     # 4. Un vrai programme d'essai. Build de développement, jamais publié ; arrêté avant le premier
