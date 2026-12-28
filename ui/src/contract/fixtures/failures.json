@@ -31,7 +31,8 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Les Jardins de Brume"
+        "title": "Les Jardins de Brume",
+        "trailer": null
       },
       "error": null
     },
@@ -61,7 +62,11 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Le Phare"
+        "title": "Le Phare",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -81,7 +86,11 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Memento Quest"
+        "title": "Memento Quest",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fictif-0000"
+        }
       },
       "error": null
     },
@@ -111,7 +120,12 @@
           "/fictif/capture-5.jpg",
           "/fictif/capture-6.jpg"
         ],
-        "title": "Petite Forge"
+        "title": "Petite Forge",
+        "trailer": {
+          "kind": "stream",
+          "poster": "/fictif/bande-annonce.jpg",
+          "url": "/fictif/bande-annonce.m3u8"
+        }
       },
       "error": null
     },
@@ -127,7 +141,8 @@
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Turbo Taupe"
+        "title": "Turbo Taupe",
+        "trailer": null
       },
       "error": null
     }

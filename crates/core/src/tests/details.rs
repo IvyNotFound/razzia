@@ -472,7 +472,11 @@ async fn a_sheet_kept_before_genres_is_read_again_once() {
     }
     assert_eq!(b.asked().len(), 1);
     let sheets = b.engine.db.sheets().unwrap();
-    assert_eq!(sheets[&offer.id], crate::db::Sheet::Genres(vec![]));
+    let known = crate::db::Sheet::Known {
+        genres: vec![],
+        outdated: false,
+    };
+    assert_eq!(sheets[&offer.id], known);
 }
 
 #[tokio::test(start_paused = true)]
@@ -489,4 +493,66 @@ async fn a_due_check_interrupts_the_background() {
     b.engine.check_now().await.unwrap();
     tokio::time::sleep(Duration::from_millis(10)).await;
     assert_eq!(b.searches(), searches + 1);
+}
+
+/// Fiches de Steam et de GOG gardées avant les bandes-annonces : affichées comme avant, genres
+/// compris, et relues une fois en arrière-plan. Celles d'Epic n'en ont jamais.
+#[tokio::test(start_paused = true)]
+async fn a_sheet_kept_before_trailers_is_read_again_once() {
+    let world = World::new();
+    let offers = [
+        world.offer(StoreId::Epic, "a"),
+        world.offer(StoreId::Gog, "7"),
+        world.offer(StoreId::Steam, "42"),
+    ];
+    let long = offers.map(|o| Offer {
+        ends_at: Some(world.clock.now() + TimeDelta::days(60)),
+        ..o
+    });
+    world.publish(long.clone());
+    let db = Db::open_in_memory().unwrap();
+    db.save_settings(&settings(|_| ())).unwrap();
+    for offer in &long {
+        db.record_discovered(offer, world.clock.now()).unwrap();
+        let old = with_genres(offer, &[Genre::Rpg]);
+        db.save_details(&offer.id, "fr-FR", Some(&old), world.clock.now())
+            .unwrap();
+    }
+    let sql = "UPDATE game_details SET details_json = json_remove(details_json, '$.trailer')";
+    db.conn().execute(sql, []).unwrap();
+    // Plus aucune fiche chez la boutique : l'ancienne n'est pas perdue pour autant.
+    let nothing = empty(&long[1].id, "x");
+    *world.discovery.inner.details.lock().unwrap() = Some(Ok(nothing));
+    let engine = world.engine(db);
+    let before = engine.get_details(long[1].id.clone()).await.unwrap();
+    assert!(before.description.is_some() && before.trailer.is_none());
+    assert!(
+        world
+            .discovery
+            .inner
+            .details_asked
+            .lock()
+            .unwrap()
+            .is_empty()
+    );
+    let b = Bench {
+        task: spawn(&engine),
+        engine,
+        world,
+    };
+    minutes(1).await;
+    let codes = |s: AppSnapshot| s.current.into_iter().map(|o| o.genre_codes);
+    assert!(codes(b.snapshot().await).all(|c| c == [Genre::Rpg]));
+    for _ in 0..4 {
+        b.next_check().await;
+    }
+    let mut asked = b.asked_ids();
+    asked.sort();
+    assert_eq!(asked, ["gog:7", "steam:42"]);
+    assert_eq!(b.details(&long[1]).await.unwrap(), before);
+    assert!(codes(b.snapshot().await).all(|c| c == [Genre::Rpg]));
+    // Rien à refaire au prochain lancement.
+    let outdated =
+        |s: &crate::db::Sheet| matches!(s, crate::db::Sheet::Known { outdated: true, .. });
+    assert!(!b.engine.db.sheets().unwrap().values().any(outdated));
 }

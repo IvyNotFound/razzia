@@ -81,7 +81,12 @@ released: string | null,
 /**
  * Six au plus, sur les domaines d'images des boutiques.
  */
-screenshots: Array<string>, };
+screenshots: Array<string>, 
+/**
+ * Première bande-annonce que donne la boutique du jeu. Clé absente du JSON : fiche retenue
+ * avant ce champ. Clé à `null` : la boutique n'en donne pas.
+ */
+trailer: Trailer | null, };
 
 /**
  * Genre commun à toutes les boutiques, pour filtrer. Les noms affichés viennent de l'interface.
@@ -198,3 +203,8 @@ export type StoreId = "epic" | "gog" | "steam";
 export type StoreMode = "auto" | "notify" | "off";
 
 export type StoreModes = { epic: StoreMode, gog: StoreMode, steam: StoreMode, };
+
+/**
+ * Bande-annonce. Rien n'est chargé avant le clic, sauf `poster`.
+ */
+export type Trailer = { "kind": "stream", url: string, poster: string | null, } | { "kind": "youtube", video_id: string, };

@@ -110,8 +110,12 @@ pub(crate) struct Attempt {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Sheet {
-    /// Vide si la boutique ne donne aucun genre connu.
-    Genres(Vec<Genre>),
+    Known {
+        /// Vide si la boutique ne donne aucun genre connu.
+        genres: Vec<Genre>,
+        /// Gardée avant l'arrivée des bandes-annonces : à relire une fois.
+        outdated: bool,
+    },
     Absent(DateTime<Utc>),
 }
 
@@ -968,7 +972,10 @@ impl Db {
         let mut stmt = conn.prepare(
             "SELECT offer_id, fetched_at, details_json IS NULL,
                CASE WHEN json_valid(details_json)
-                    THEN json_extract(details_json, '$.genre_codes') END
+                    THEN json_extract(details_json, '$.genre_codes') END,
+               -- Epic n'en donne jamais : ses fiches sont à jour.
+               offer_id NOT LIKE 'epic:%' AND json_valid(details_json)
+                 AND json_type(details_json, '$.trailer') IS NULL
              FROM game_details ORDER BY details_json IS NOT NULL, fetched_at",
         )?;
         let mut rows = stmt.query([])?;
@@ -976,7 +983,10 @@ impl Db {
         while let Some(r) = rows.next()? {
             let codes: Option<String> = r.get(3)?;
             let sheet = match codes.map(|c| serde_json::from_str(&c)) {
-                Some(Ok(codes)) => Sheet::Genres(codes),
+                Some(Ok(genres)) => Sheet::Known {
+                    genres,
+                    outdated: r.get(4)?,
+                },
                 None if r.get(2)? => Sheet::Absent(parse_date(r.get(1)?)?),
                 _ => continue,
             };
