@@ -28,7 +28,7 @@ const blocked = computed(() => working.value || props.snapshot.phase === "offlin
 const notes = computed(() => {
   const accounts = props.snapshot.accounts;
   const expired = expiredStores(props.snapshot);
-  const connected = accounts.filter((a) => canLogin(a.store) && a.state === "connected").length;
+  const connected = accounts.filter((a) => canLogin(a.store, props.snapshot.settings) && a.state === "connected").length;
   const saved = history.value?.saved ?? [];
   return {
     accueil: "",

@@ -29,6 +29,6 @@ pub fn all(app: &tauri::AppHandle, profiles: PathBuf) -> Vec<Arc<dyn Store>> {
     vec![
         Arc::new(shop::Shop::new(browser.clone(), epic::Epic::new())),
         Arc::new(shop::Shop::new(browser.clone(), gog::Gog)),
-        Arc::new(steam::Steam(browser)),
+        Arc::new(shop::Shop::new(browser, steam::Steam::new())),
     ]
 }

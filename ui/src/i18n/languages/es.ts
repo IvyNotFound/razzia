@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "En modo automático, razzia declara en tu nombre que eres mayor de 18\u00a0años, que aceptas el acuerdo de licencia de usuario final de Epic y que aceptas renunciar a tu derecho de desistimiento, únicamente para juegos a 0\u00a0€. Si no estás de acuerdo, elige “{notify}”.",
 
+  "steam.warning.text": "Las condiciones de Steam prohíben añadir juegos de forma automática. Tu cuenta podría quedar restringida, y razzia no puede garantizarte lo contrario.",
+  "steam.warning.accept": "Activar de todos modos",
+
   "simulation.title": "Simulación",
   "simulation.text": "razzia llega hasta el último botón, pero no añade ningún juego.",
 
@@ -259,6 +262,7 @@ export default language({
   "settings.language.windows": "El de Windows ({language})",
   "settings.stores": "Tiendas",
   "settings.steam": "Los juegos los añades tú.",
+  "settings.dlc.auto": "En modo automático, razzia también los añade.",
   "settings.open_in": "Abrir los juegos en",
   "settings.open_in.note": "Salvo cuando razzia debe comprobar que se añadió.",
   "settings.open_in.client": "La aplicación, si está instalada",
@@ -318,7 +322,8 @@ export default language({
   "tour.steam.say": "Yo aviso, tú haces clic.",
   "tour.steam.title": "En Steam, el clic lo haces tú",
   "tour.steam.text": "Cuando un juego es gratis en Steam, razzia te avisa. Tú lo añades en Steam.",
-  "tour.steam.note": "Steam prohíbe añadir juegos de forma automática, así que no hay nada que conectar.",
+  "tour.steam.note": "Steam prohíbe añadir juegos de forma automática. razzia puede hacerlo si tú lo decides, bajo tu responsabilidad.",
+  "tour.steam.cancelled": "Steam no está conectado: se queda en “{notify}”.",
   "tour.tray.say": "Estoy aquí mismo, abajo.",
   "tour.tray.title": "Duerme junto al reloj",
   "tour.tray.text": "Cierra la ventana y razzia sigue. Para encontrarlo de nuevo, haz clic en la flechita junto al reloj, en la parte inferior de la pantalla.",

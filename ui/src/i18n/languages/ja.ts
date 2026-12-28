@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "自動モードでのみ、razziaがあなたに代わって、18歳以上であることを申告し、Epicのエンドユーザー使用許諾契約に同意し、撤回権（購入後に契約を取り消す権利）を放棄することに同意します。対象は価格が0のゲームだけです。希望しない場合は「{notify}」を選んでください。",
 
+  "steam.warning.text": "Steamの規約は自動での追加を禁止しています。アカウントが制限される可能性があり、razziaはそうならないことを保証できません。",
+  "steam.warning.accept": "それでも有効にする",
+
   "simulation.title": "シミュレーション",
   "simulation.text": "razziaは最後のボタンの手前まで進みますが、ゲームは追加しません。",
 
@@ -258,6 +261,7 @@ export default language({
   "settings.language.windows": "Windowsと同じ（{language}）",
   "settings.stores": "ストア",
   "settings.steam": "ゲームの追加はご自分で行います。",
+  "settings.dlc.auto": "自動モードでは、razziaがDLCも追加します。",
   "settings.open_in": "ゲームを開く場所",
   "settings.open_in.note": "razziaが追加を確認する必要がある場合を除きます。",
   "settings.open_in.client": "アプリ（インストール済みの場合）",
@@ -317,7 +321,8 @@ export default language({
   "tour.steam.say": "ぼくが知らせて、あなたがクリック。",
   "tour.steam.title": "Steamでは、クリックするのはあなた",
   "tour.steam.text": "Steamでゲームが無料になると、razziaがお知らせします。追加はSteamでご自身で行います。",
-  "tour.steam.note": "Steamは自動での追加を禁止しています。そのため、接続は必要ありません。",
+  "tour.steam.note": "Steamは自動での追加を禁止しています。ご自身の判断と責任で、razziaに任せることもできます。",
+  "tour.steam.cancelled": "Steamに接続されていないため、「{notify}」のままです。",
   "tour.tray.say": "すぐそこ、下にいますよ。",
   "tour.tray.title": "時計のそばで眠っています",
   "tour.tray.text": "ウィンドウを閉じても、razziaは動き続けます。また開くには、画面の下、時計の横にある小さな矢印をクリックしてください。",

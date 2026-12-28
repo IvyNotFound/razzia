@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "Automatikus módban razzia az Ön nevében kijelenti, hogy Ön elmúlt 18\u00a0éves, továbbá az Ön nevében elfogadja az Epic végfelhasználói licencszerződését, és lemond az elállási jogról, kizárólag olyan játékoknál, amelyek ára\u00a00. Ha ezt nem szeretné, válassza a következőt: „{notify}”.",
 
+  "steam.warning.text": "A Steam feltételei tiltják az automatikus hozzáadást. A fiókját korlátozhatják, és razzia nem tudja garantálni, hogy ez nem történik meg.",
+  "steam.warning.accept": "Bekapcsolás mindenképp",
+
   "simulation.title": "Szimuláció",
   "simulation.text": "razzia eljut az utolsó gombig, de egyetlen játékot sem ad hozzá.",
 
@@ -258,6 +261,7 @@ export default language({
   "settings.language.windows": "A Windows nyelve ({language})",
   "settings.stores": "Áruházak",
   "settings.steam": "A játékokat Ön adja hozzá.",
+  "settings.dlc.auto": "Automatikus módban razzia ezeket is hozzáadja.",
   "settings.open_in": "Játékok megnyitása",
   "settings.open_in.note": "Kivéve, ha a hozzáadást ellenőrizni kell.",
   "settings.open_in.client": "Az alkalmazásban, ha telepítve van",
@@ -317,7 +321,8 @@ export default language({
   "tour.steam.say": "Én csengetek, Ön kattint.",
   "tour.steam.title": "A Steamen Ön kattint",
   "tour.steam.text": "Ha egy játék ingyenes a Steamen, razzia értesíti Önt. Ön adja hozzá a Steam alkalmazásban.",
-  "tour.steam.note": "A Steam tiltja az automatikus hozzáadást, ezért nincs mit csatlakoztatni.",
+  "tour.steam.note": "A Steam tiltja az automatikus hozzáadást. razzia megteheti, ha Ön így dönt, saját felelősségére.",
+  "tour.steam.cancelled": "A Steam nincs csatlakoztatva: marad a következő: „{notify}”.",
   "tour.tray.say": "Itt vagyok lent.",
   "tour.tray.title": "Az óra mellett alszik",
   "tour.tray.text": "Zárja be az ablakot, razzia tovább dolgozik. Ha újra meg szeretné nyitni, kattintson az óra melletti kis nyílra a képernyő alján.",

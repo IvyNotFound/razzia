@@ -376,14 +376,62 @@ test("tutoriel : revu depuis Réglages, il ne change rien", async () => {
   expect(api.calls).toEqual([]);
 });
 
-test("Steam : ni connexion ni mode automatique, nulle part", async () => {
-  const api = await open("active", { mode: { steam: "auto" }, account: { steam: "expired" } }, "comptes");
+test("Steam prévient seulement : ni connexion ni session à surveiller", async () => {
+  await open("active", { account: { steam: "expired" } }, "comptes");
   expect(all(".accounts li")[2]!.querySelectorAll("button")).toHaveLength(0);
   expect(text()).not.toContain("Steam à reconnecter");
-  await go("reglages");
-  expect(all('input[name="mode-steam"]').map((i) => (i as HTMLInputElement).value)).toEqual(["notify", "off"]);
-  expect((all('input[name="mode-steam"]')[0] as HTMLInputElement).checked).toBe(true);
-  all("#autostart")[0]!.click();
+});
+
+test("Steam automatique : l'avertissement d'abord, rien d'enregistré sans accord", async () => {
+  const api = await open("active", { account: { steam: "disconnected" } }, "reglages");
+  const auto = () => all('input[name="mode-steam"][value="auto"]')[0] as HTMLInputElement;
+  auto().click();
+  await settle();
+  expect(text()).toContain("Votre compte pourrait être restreint");
+  expect(api.calls).toEqual([]);
+  await press("Annuler");
+  expect((all('input[name="mode-steam"][value="notify"]')[0] as HTMLInputElement).checked).toBe(true);
+  expect(document.activeElement?.getAttribute("name")).toBe("mode-steam");
+  auto().click();
+  await settle();
+  await press("Activer malgré tout");
+  expect(api.snapshot().settings.modes.steam).toBe("auto");
+  expect(text()).toContain("razzia les ajoute aussi");
+  // Accepté : le rappel reste écrit, et Steam se connecte comme les autres.
+  expect(text()).toContain("Votre compte pourrait être restreint");
+  await go("comptes");
+  await press("Se connecter : Steam");
+  expect(api.calls.at(-1)).toBe("login steam");
+});
+
+test("tutoriel, Steam automatique : connexion réussie, abandonnée, ou remise à plus tard", async () => {
+  const start = async (options: Options = {}) => {
+    localStorage.setItem("razzia.tutoriel", "4");
+    const api = await open("onboarding", options);
+    all('input[name="mode-steam"][value="auto"]')[0]!.click();
+    await settle();
+    expect(api.calls).toEqual([]);
+    await press("Activer malgré tout");
+    expect(text()).toContain("Connectez Steam");
+    return api;
+  };
+  let api = await start();
+  await press("Se connecter");
+  expect(text()).toContain("Steam est connecté");
+  await press("Continuer");
+  expect(api.snapshot().settings.modes.steam).toBe("auto");
+  stop();
+  api = await start({ fail: undefined });
+  api.login = async () => {
+    throw "closed_by_user";
+  };
+  await press("Se connecter");
+  await settle();
+  expect(api.snapshot().settings.modes.steam).toBe("notify");
+  expect(text()).toContain("Steam n’est pas connecté : il reste en « Notification seule ».");
+  stop();
+  api = await start();
+  await press("Plus tard");
   await settle();
   expect(api.snapshot().settings.modes.steam).toBe("notify");
 });

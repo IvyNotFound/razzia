@@ -75,12 +75,12 @@ const langs = [
 pub(crate) const LANG_JS: &str = concat!(langs!(), "return langs;");
 
 const PRODUCT_LANGUAGE: Language = Language {
-    code: "fr",
+    codes: &["fr"],
     js: LANG_JS,
     what: "langue de la page produit Epic, français attendu",
 };
 const ORDER_LANGUAGE: Language = Language {
-    code: "fr",
+    codes: &["fr"],
     js: LANG_JS,
     what: "langue de la commande Epic, français attendu",
 };

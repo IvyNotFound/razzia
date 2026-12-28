@@ -38,6 +38,9 @@ export default language({
   "epic.consent":
     "W trybie automatycznym razzia w twoim imieniu potwierdza, że masz ukończone 18\u00a0lat, akceptuje umowę licencyjną użytkownika końcowego Epic i zrzeka się prawa do odstąpienia od umowy, wyłącznie w przypadku gier za\u00a00. Jeśli się na to nie zgadzasz, wybierz „{notify}”.",
 
+  "steam.warning.text": "Regulamin Steam zabrania automatycznego dodawania. Twoje konto może zostać ograniczone, a razzia nie może zagwarantować, że tak się nie stanie.",
+  "steam.warning.accept": "Włącz mimo to",
+
   "simulation.title": "Symulacja",
   "simulation.text": "razzia dochodzi do ostatniego przycisku, ale nie dodaje żadnej gry.",
 
@@ -280,6 +283,7 @@ export default language({
   "settings.language.windows": "Taki jak w Windows ({language})",
   "settings.stores": "Sklepy",
   "settings.steam": "Gry dodajesz samodzielnie.",
+  "settings.dlc.auto": "W trybie automatycznym razzia dodaje także DLC.",
   "settings.open_in": "Otwieraj gry w",
   "settings.open_in.note": "Z wyjątkiem sytuacji, gdy razzia musi sprawdzić dodanie gry.",
   "settings.open_in.client": "Aplikacji, jeśli jest zainstalowana",
@@ -339,7 +343,8 @@ export default language({
   "tour.steam.say": "Ja dzwonię, ty klikasz.",
   "tour.steam.title": "Na Steam klikasz ty",
   "tour.steam.text": "Gdy gra jest rozdawana na Steam, razzia da ci znać. Dodajesz ją samodzielnie w aplikacji Steam.",
-  "tour.steam.note": "Steam zabrania automatycznego dodawania, więc nie ma czego łączyć.",
+  "tour.steam.note": "Steam zabrania automatycznego dodawania. razzia może to robić, jeśli tak zdecydujesz, na własne ryzyko.",
+  "tour.steam.cancelled": "Steam nie jest połączony: pozostaje tryb „{notify}”.",
   "tour.tray.say": "Jestem tuż obok, na dole.",
   "tour.tray.title": "Śpi obok zegara",
   "tour.tray.text": "Zamknij okno, a razzia będzie działać dalej. Aby wrócić do aplikacji, kliknij małą strzałkę obok zegara na dole ekranu.",
