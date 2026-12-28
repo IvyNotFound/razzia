@@ -25,6 +25,7 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         save_settings,
         crate::about::get_version,
         crate::about::open_link,
+        crate::about::open_trailer,
     ])
 }
 

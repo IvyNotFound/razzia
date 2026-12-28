@@ -18,6 +18,7 @@
     "allow-save-settings",
     "allow-get-version",
     "allow-open-link",
+    "allow-open-trailer",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",

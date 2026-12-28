@@ -49,6 +49,7 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("get_version", json!({})),
         // Lien inconnu : l'accès est jugé, mais aucun navigateur ne s'ouvre.
         ("open_link", json!({ "link": "autre" })),
+        ("open_trailer", json!({ "offer": "epic:inconnue" })),
     ]
 }
 
