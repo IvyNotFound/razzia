@@ -27,6 +27,7 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         crate::about::open_link,
         search_update,
         install_update,
+        crate::about::open_trailer,
     ])
 }
 

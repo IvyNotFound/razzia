@@ -20,6 +20,7 @@
     "allow-open-link",
     "allow-search-update",
     "allow-install-update",
+    "allow-open-trailer",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",

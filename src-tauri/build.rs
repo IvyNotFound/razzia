@@ -18,6 +18,7 @@ const COMMANDS: &[&str] = &[
     "open_link",
     "search_update",
     "install_update",
+    "open_trailer",
 ];
 
 fn main() {
