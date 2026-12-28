@@ -9,7 +9,7 @@ use crate::{
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use razzia_contracts::{
-    api::GameDetails,
+    api::{GameDetails, Trailer},
     offer::{BaseGame, FailureReason, Genre, Offer, OfferId, OfferKind, SourceId, StoreId},
     store::{Confirmation, Discovery, DiscoveryReport, SourceFailure, StoreError},
 };
@@ -1201,6 +1201,7 @@ fn title_only(offer: &Offer) -> GameDetails {
         genre_codes: vec![],
         released: None,
         screenshots: vec![],
+        trailer: None,
     }
 }
 
@@ -1429,8 +1430,12 @@ async fn images_from_elsewhere_are_dropped() {
 #[test]
 fn sheets_without_codes_still_load() {
     let mut old = serde_json::to_value(title_only(&game(StoreId::Gog, "1"))).unwrap();
-    old.as_object_mut().unwrap().remove("genre_codes");
+    let fields = old.as_object_mut().unwrap();
+    fields.remove("genre_codes");
+    // `core` distingue la clé absente, à relire, de la clé à `null`, déjà cherchée.
+    assert_eq!(fields.remove("trailer"), Some(Value::Null));
     let sheet: GameDetails = serde_json::from_value(old).unwrap();
+    assert_eq!(sheet.trailer, None);
     assert!(sheet.genre_codes.is_empty());
     assert_eq!(serde_json::to_value(Genre::Rpg).unwrap(), json!("rpg"));
 }
@@ -1502,4 +1507,120 @@ async fn a_steam_dlc_has_its_own_sheet() {
     assert_eq!(sheet.released.as_deref(), Some("2013-12-04"));
     assert!(sheet.description.is_some());
     assert_eq!(sheet.screenshots.len(), 1);
+}
+
+const TRAILER: &str = "https://video.akamai.steamstatic.com/store_trailers/24010/1458853278/67dde5e1bd0d23d4562b593712eb93621471cf21/1761057137/hls_264_master.m3u8?t=1761152492";
+
+async fn steam_trailer(edit: impl FnOnce(&mut Value)) -> Option<Trailer> {
+    let web = sheets();
+    let mut sheet = parse(STEAM_FR);
+    edit(&mut sheet[TRAIN]["data"]["movies"]);
+    web.json(&details::steam_url(TRAIN, "french"), &sheet);
+    let sheet = details_of(&web, &game(StoreId::Steam, TRAIN)).await;
+    let sheet = sheet.unwrap();
+    // La fiche ne dépend jamais de sa vidéo.
+    assert!(sheet.description.is_some());
+    sheet.trailer
+}
+
+#[tokio::test]
+async fn steam_gives_its_first_playable_trailer() {
+    let poster = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/257220528/283effac161aad182b8cbc81a52827b084e31620/movie_600x337.jpg?t=1761152492";
+    let stream = |poster: Option<&str>| {
+        Some(Trailer::Stream {
+            url: TRAILER.into(),
+            poster: poster.map(str::to_owned),
+        })
+    };
+    assert_eq!(steam_trailer(|_| ()).await, stream(Some(poster)));
+    // Une vidéo illisible laisse sa place à la suivante.
+    let second = steam_trailer(|m| {
+        let good = m[0].take();
+        *m = json!([{ "hls_h264": "https://evil.test/a.m3u8" }, good]);
+    });
+    assert_eq!(second.await, stream(Some(poster)));
+    // Image d'ailleurs, ou absente : la vidéo reste.
+    for image in [json!("https://evil.test/a.jpg"), Value::Null] {
+        let trailer = steam_trailer(|m| m[0]["thumbnail"] = image).await;
+        assert_eq!(trailer, stream(None));
+    }
+}
+
+#[tokio::test]
+async fn an_unexpected_steam_trailer_is_ignored() {
+    for url in [
+        json!("http://video.akamai.steamstatic.com/a.m3u8"),
+        json!("https://video.akamai.steamstatic.com.evil.test/a.m3u8"),
+        json!("https://video.akamai.steamstatic.com/a.mpd"),
+        json!("https://video.akamai.steamstatic.com/a.mpd?x=.m3u8"),
+        json!("javascript:alert(1)//.m3u8"),
+        json!(42),
+        Value::Null,
+    ] {
+        let trailer = steam_trailer(|m| m[0]["hls_h264"] = url.clone()).await;
+        assert_eq!(trailer, None, "{url}");
+    }
+    for movies in [
+        json!([]),
+        json!({}),
+        json!("x"),
+        json!([1, null]),
+        Value::Null,
+    ] {
+        assert_eq!(steam_trailer(|m| *m = movies).await, None);
+    }
+}
+
+async fn gog_trailer(videos: Value) -> Option<Trailer> {
+    let web = sheets();
+    let mut sheet = parse(GOG_FR);
+    sheet["_embedded"]["videos"] = videos;
+    web.json(&details::gog_url(MEMORIA, "fr-FR"), &sheet);
+    let sheet = details_of(&web, &game(StoreId::Gog, MEMORIA))
+        .await
+        .unwrap();
+    assert!(sheet.description.is_some());
+    sheet.trailer
+}
+
+#[tokio::test]
+async fn gog_gives_a_youtube_identifier_and_nothing_else() {
+    // Première vidéo de Hollow Knight.
+    let real = json!({
+        "provider": "youtube",
+        "videoId": "jFwdbtqsM8c",
+        "thumbnailId": "jFwdbtqsM8c",
+        "_links": { "self": { "href": "https://www.youtube.com/embed/jFwdbtqsM8c?wmode=opaque&rel=0" } },
+    });
+    let youtube = |id: &str| {
+        Some(Trailer::Youtube {
+            video_id: id.into(),
+        })
+    };
+    assert_eq!(gog_trailer(json!([real])).await, youtube("jFwdbtqsM8c"));
+    for id in [
+        "",
+        "jFwdbtqsM8",
+        "jFwdbtqsM8cc",
+        "jFwdbtqsM8?",
+        "../../../ab",
+        "jFwdbtqsM8\u{e9}",
+        "https://x.y",
+    ] {
+        let bad = json!({ "provider": "youtube", "videoId": id });
+        assert_eq!(gog_trailer(json!([bad])).await, None, "{id}");
+        assert_eq!(
+            gog_trailer(json!([bad, real])).await,
+            youtube("jFwdbtqsM8c")
+        );
+    }
+    let elsewhere = json!({ "provider": "vimeo", "videoId": "jFwdbtqsM8c" });
+    for videos in [json!([elsewhere]), json!([]), json!("x"), Value::Null] {
+        assert_eq!(gog_trailer(videos).await, None);
+    }
+    // Memoria n'a pas de vidéo, Epic n'en donne jamais.
+    let web = sheets();
+    for offer in [game(StoreId::Gog, MEMORIA), game(StoreId::Epic, MONUMENT)] {
+        assert_eq!(details_of(&web, &offer).await.unwrap().trailer, None);
+    }
 }
