@@ -472,7 +472,6 @@ async fn a_trial_only_simulates_another_offer_or_store() {
         (StoreId::Epic, "b"),
         (StoreId::Epic, "a-deluxe"),
         (StoreId::Gog, "a"),
-        (StoreId::Steam, "a"),
     ] {
         let world = trial();
         let offer = world.offer(store, reference);
@@ -484,7 +483,7 @@ async fn a_trial_only_simulates_another_offer_or_store() {
             };
             probe.fake.edit(|s| s.proof = proof);
         }
-        let b = world.start_with(|s| s.modes.steam = StoreMode::Auto);
+        let b = world.start();
         b.first_check().await;
         let claims: usize = b.stores().iter().map(|s| s.count(Call::Claim)).sum();
         assert_eq!(claims, 1, "{}", offer.id);

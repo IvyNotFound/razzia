@@ -4,12 +4,12 @@ use crate::{
     clock::{Clock, SystemClock},
     db::{Db, DbError, Next, StoredOffer},
     details::Requests,
+    humble::{Desk, Humble},
     schedule::{Plan, STARTUP_DELAY},
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use razzia_contracts::{
     api::*,
-    humble::HumbleStatus,
     offer::*,
     policy::{CLICK_POLICY, ClickPolicy},
     store::*,
@@ -29,6 +29,8 @@ pub struct Config {
     /// Langue de Windows, étiquette BCP 47, pour les fiches des jeux. Le réglage de l'utilisateur
     /// passe avant ; vide, c'est l'anglais.
     pub language: String,
+    /// `None` : les commandes Humble rendent `Internal`.
+    pub humble: Option<Humble>,
     /// Invisible hors du crate : la production garde toujours [`CLICK_POLICY`].
     pub(crate) policy: ClickPolicy,
 }
@@ -39,6 +41,7 @@ impl Config {
             clock: Arc::new(SystemClock),
             version: version.into(),
             language: String::new(),
+            humble: None,
             policy: CLICK_POLICY,
         }
     }
@@ -55,6 +58,7 @@ pub struct Engine {
     pub(crate) account: AccountId,
     pub(crate) language: String,
     pub(crate) requests: Requests,
+    pub(crate) humble: Desk,
     state: Mutex<State>,
     pub(crate) wake: Notify,
     pub(crate) stop: watch::Sender<bool>,
@@ -170,6 +174,7 @@ impl Engine {
             account: AccountId::default(),
             language: config.language,
             requests: Requests::default(),
+            humble: Desk::new(config.humble),
             state: Mutex::new(state),
             wake: Notify::new(),
             stop: watch::Sender::new(false),
@@ -217,7 +222,7 @@ impl Engine {
     }
 
     pub(crate) fn mode(&self, store: StoreId) -> StoreMode {
-        self.state().settings.modes.get(store)
+        used_mode(&self.state().settings, store)
     }
 
     /// Vrai quand le contrôle en cours doit s'arrêter à la prochaine étape.
@@ -234,7 +239,7 @@ impl Engine {
             && !s.paused
             // Avant la fin du premier lancement, l'utilisateur n'a pas encore choisi ses modes.
             && s.settings.onboarding_done
-            && s.settings.modes.get(store) == StoreMode::Auto
+            && used_mode(&s.settings, store) == StoreMode::Auto
     }
 
     fn plan(&self, now: DateTime<Utc>, offers: &[StoredOffer]) -> Plan {
@@ -272,6 +277,8 @@ impl Engine {
                 .unwrap_or((AccountState::Disconnected, None));
             accounts.push((store, state, checked_at));
         }
+        let extra = self.extra_accounts()?;
+        let humble = self.humble_status();
         let next_check_at = self.plan(now, &offers).next().map(|(at, _)| at);
 
         let s = self.state();
@@ -309,8 +316,9 @@ impl Engine {
                     checked_at,
                     busy: s.logins.contains(&store),
                 })
+                .chain(extra)
                 .collect(),
-            humble: HumbleStatus::default(),
+            humble,
             settings: s.settings.clone(),
             dry_run: self.policy.dry_run(),
         })
@@ -328,6 +336,14 @@ impl Engine {
             Ok(_) => {}
             Err(e) => tracing::error!("instantané indisponible : {e}"),
         }
+    }
+}
+
+/// Le réglage, borné par ce que la boutique permet. Tout ajout passe par ici.
+fn used_mode(settings: &Settings, store: StoreId) -> StoreMode {
+    match settings.modes.get(store) {
+        StoreMode::Auto if !store.allows_auto() => StoreMode::Notify,
+        mode => mode,
     }
 }
 

@@ -1,8 +1,10 @@
-use crate::{Clock, Config, Db, Engine};
+use crate::{Clock, Config, Db, Engine, Humble};
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{api::*, offer::*, policy::ClickPolicy, proof::FreeProof, store::*};
-use razzia_fakes::{Call, FakeDiscovery, FakeStore, Script, scenario};
+use razzia_contracts::{
+    api::*, humble::*, offer::*, policy::ClickPolicy, proof::FreeProof, site::SiteId, store::*,
+};
+use razzia_fakes::{Call, FakeDiscovery, FakeStore, Script, humble::FakeHumble, scenario};
 use std::{
     fs,
     path::PathBuf,
@@ -33,11 +35,23 @@ impl Clock for TestClock {
     }
 }
 
-#[derive(Default)]
 pub struct Recorder {
     pub notices: Mutex<Vec<Notice>>,
     pub phases: Mutex<Vec<Phase>>,
     pub autostart: Mutex<Option<bool>>,
+    /// Faux : le presse-papiers refuse.
+    pub clipboard: Mutex<Result<Vec<String>, ()>>,
+}
+
+impl Default for Recorder {
+    fn default() -> Self {
+        Self {
+            notices: Mutex::default(),
+            phases: Mutex::default(),
+            autostart: Mutex::default(),
+            clipboard: Mutex::new(Ok(vec![])),
+        }
+    }
 }
 
 impl Recorder {
@@ -66,6 +80,16 @@ impl Shell for Recorder {
 
     fn set_autostart(&self, enabled: bool) {
         *self.autostart.lock().unwrap() = Some(enabled);
+    }
+
+    fn copy_key(&self, key: &Revealed) -> bool {
+        match self.clipboard.lock().unwrap().as_mut() {
+            Ok(copies) => {
+                copies.push(key.expose().into());
+                true
+            }
+            Err(()) => false,
+        }
     }
 }
 
@@ -264,6 +288,9 @@ pub struct World {
     pub version: &'static str,
     /// Langue de Windows.
     pub language: &'static str,
+    pub humble: Arc<FakeHumble>,
+    /// Pages d'activation de Steam, GOG et Battle.net.
+    pub activations: [Arc<FakeHumble>; 3],
 }
 
 impl World {
@@ -283,6 +310,9 @@ impl World {
             policy: ClickPolicy::Tous,
             version: "1",
             language: "fr-FR",
+            humble: Arc::new(FakeHumble::new(SiteId::Humble)),
+            activations: [SiteId::Steam, SiteId::Gog, SiteId::BattleNet]
+                .map(|site| Arc::new(FakeHumble::new(site))),
         }
     }
 
@@ -321,6 +351,12 @@ impl World {
             policy: self.policy,
             version: self.version.into(),
             language: self.language.into(),
+            humble: Some(Humble {
+                library: self.humble.clone(),
+                activations: (self.activations.iter())
+                    .map(|a| a.clone() as Arc<dyn Activation>)
+                    .collect(),
+            }),
         };
         let engine = Engine::new(
             db,

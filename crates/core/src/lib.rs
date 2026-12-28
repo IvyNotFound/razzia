@@ -18,11 +18,13 @@ mod db;
 mod details;
 mod engine;
 mod guard;
+mod humble;
 mod schedule;
 
 pub use clock::{Clock, SystemClock};
 pub use db::{Db, DbError};
 pub use engine::{Config, Engine};
+pub use humble::Humble;
 
 #[cfg(test)]
 mod tests;

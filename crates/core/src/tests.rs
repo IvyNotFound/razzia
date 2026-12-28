@@ -5,5 +5,6 @@ mod bench;
 mod crash;
 mod cycle;
 mod details;
+mod humble;
 mod retry;
 mod system;

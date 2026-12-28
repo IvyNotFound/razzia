@@ -1,6 +1,8 @@
 //! Base SQLite. Chaque écriture est une transaction, chaque transition passe par
 //! [`OfferState::can_become`].
 
+mod humble;
+
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use razzia_contracts::{
     SCHEMA_V1,
@@ -8,6 +10,7 @@ use razzia_contracts::{
     money::Money,
     offer::*,
     proof::FreeProof,
+    site::SiteId,
     store::RecoveryData,
 };
 use rusqlite::{
@@ -24,6 +27,7 @@ use std::{
 const MIGRATIONS: &[&str] = &[
     SCHEMA_V1,
     include_str!("../../contracts/schema/002_game_details.sql"),
+    include_str!("../../contracts/schema/003_humble.sql"),
 ];
 const JOURNAL_DAYS: i64 = 90;
 
@@ -253,13 +257,13 @@ impl Db {
     /// `None` tant que la boutique n'a jamais été interrogée.
     pub(crate) fn account(
         &self,
-        store: StoreId,
+        site: impl Into<SiteId>,
     ) -> Result<Option<(AccountState, Option<DateTime<Utc>>)>> {
         let row: Option<(String, Option<String>)> = self
             .conn()
             .query_row(
-                "SELECT state, checked_at FROM account WHERE account_id = ?1 AND store = ?2",
-                [&self.account.0, store.as_str()],
+                "SELECT state, checked_at FROM account WHERE account_id = ?1 AND site = ?2",
+                [&self.account.0, site.into().as_str()],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
@@ -269,15 +273,20 @@ impl Db {
 
     pub(crate) fn set_account(
         &self,
-        store: StoreId,
+        site: impl Into<SiteId>,
         state: AccountState,
         now: DateTime<Utc>,
     ) -> Result<()> {
         self.conn().execute(
-            "INSERT INTO account (account_id, store, state, checked_at) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (account_id, store)
+            "INSERT INTO account (account_id, site, state, checked_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (account_id, site)
              DO UPDATE SET state = excluded.state, checked_at = excluded.checked_at",
-            params![self.account.0, store.as_str(), text(state)?, date(now)],
+            params![
+                self.account.0,
+                site.into().as_str(),
+                text(state)?,
+                date(now)
+            ],
         )?;
         Ok(())
     }

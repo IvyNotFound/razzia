@@ -90,7 +90,7 @@ fn a_new_base_is_migrated_and_reopened() {
             })
             .unwrap()
         };
-        assert_eq!(pragma("user_version"), "Integer(2)");
+        assert_eq!(pragma("user_version"), "Integer(3)");
         assert_eq!(pragma("foreign_keys"), "Integer(1)");
         assert_eq!(pragma("synchronous"), "Integer(2)");
         assert_eq!(pragma("journal_mode"), "Text(\"wal\")");
@@ -113,7 +113,7 @@ fn an_unreadable_base_is_refused_and_left_untouched() {
 #[test]
 fn a_newer_or_foreign_base_is_refused_and_left_untouched() {
     for (name, sql, version) in [
-        ("newer", "CREATE TABLE futur (x)", 3),
+        ("newer", "CREATE TABLE futur (x)", 4),
         ("foreign", "CREATE TABLE autre (x)", 0),
         ("negative", "CREATE TABLE autre (x)", -1),
     ] {
@@ -139,14 +139,8 @@ fn a_second_process_cannot_open_the_base() {
 
 /// Contenu d'une vraie base v1, écrit par razzia 0.1.4.
 const V1: &str = include_str!("v1.sql");
-const V1_TABLES: [&str; 6] = [
-    "account",
-    "offer",
-    "offer_source",
-    "attempt",
-    "setting",
-    "journal",
-];
+/// `account`, refaite en v3, est comparée à part.
+const V1_TABLES: [&str; 5] = ["offer", "offer_source", "attempt", "setting", "journal"];
 
 fn filled_v1(file: &TempFile) {
     let c = Connection::open(&file.0).unwrap();
@@ -185,53 +179,109 @@ fn content(c: &Connection) -> (i64, Vec<String>) {
     (version, lines)
 }
 
-fn has_details(c: &Connection) -> bool {
-    let sql = "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'game_details')";
-    c.query_row(sql, [], |r| r.get(0)).unwrap()
+/// Lignes de `account`, dont une colonne a changé de nom.
+fn accounts(c: &Connection) -> Vec<Vec<Option<String>>> {
+    let mut rows = c.prepare("SELECT * FROM account").unwrap();
+    let rows = rows.query_map([], |r| (0..4).map(|i| r.get(i)).collect());
+    rows.unwrap().map(|r| r.unwrap()).collect()
+}
+
+/// La même base passée en v2 par razzia 0.1.5, avec des fiches en cache.
+fn filled_v2(file: &TempFile) -> Vec<Option<GameDetails>> {
+    filled_v1(file);
+    let db = Db::prepare(Connection::open(&file.0).unwrap(), &MIGRATIONS[..2]).unwrap();
+    let id = OfferId("epic:acquis".into());
+    let full = razzia_fakes::details::full(&id, "Jeu acquis", "fr");
+    db.save_details(&id, "fr", Some(&full), now()).unwrap();
+    db.save_details(&id, "de", None, now()).unwrap();
+    vec![Some(full), None]
+}
+
+fn details(db: &Db) -> Vec<Option<GameDetails>> {
+    let id = OfferId("epic:acquis".into());
+    let read = |language| db.details(&id, language).unwrap().unwrap().details;
+    ["fr", "de"].map(read).into()
+}
+
+fn has_table(c: &Connection, name: &str) -> bool {
+    let sql = "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = ?1)";
+    c.query_row(sql, [name], |r| r.get(0)).unwrap()
 }
 
 #[test]
-fn a_filled_v1_base_keeps_every_row() {
-    let file = TempFile::new("v1");
-    filled_v1(&file);
-    let (_, before) = content(&Connection::open(&file.0).unwrap());
-    assert!(before.len() > 70, "la base d'essai doit être remplie");
-    // Deux ouvertures : la migration ne passe qu'une fois.
-    for _ in 0..2 {
-        let db = Db::open(&file.0).unwrap();
-        assert_eq!(content(&db.conn()), (2, before.clone()));
-        assert!(has_details(&db.conn()));
+fn filled_v1_and_v2_bases_keep_every_row() {
+    for version in [1, 2] {
+        let file = TempFile::new(&format!("v{version}"));
+        let cached = match version {
+            1 => {
+                filled_v1(&file);
+                None
+            }
+            _ => Some(filled_v2(&file)),
+        };
+        let c = Connection::open(&file.0).unwrap();
+        let (before, owners) = (content(&c), accounts(&c));
+        drop(c);
+        assert_eq!(before.0, version);
+        assert!(before.1.len() > 65, "la base d'essai doit être remplie");
+        assert_eq!(owners.len(), 3);
+        // Deux ouvertures : la migration ne passe qu'une fois.
+        for _ in 0..2 {
+            let db = Db::open(&file.0).unwrap();
+            assert_eq!(content(&db.conn()), (3, before.1.clone()));
+            assert_eq!(accounts(&db.conn()), owners);
+            assert!(!has_table(&db.conn(), "account_v3"));
+            if let Some(cached) = &cached {
+                assert_eq!(&details(&db), cached);
+            }
 
-        let settings = db.settings().unwrap();
-        assert_eq!(settings.language.as_deref(), Some("fr"));
-        assert!(db.paused().unwrap());
-        assert_eq!(db.offers().unwrap().len(), 8);
-        assert_eq!(db.history().unwrap().len(), 1);
-        let open = db.open_attempt().unwrap().unwrap();
-        assert!(open.clicked, "un clic d'avant la migration reste protégé");
-        assert!(db.begin_attempt(&open.offer_id, now()).is_err());
+            let gog = db.account(StoreId::Gog).unwrap().unwrap();
+            assert_eq!(gog.0, AccountState::Expired);
+            let settings = db.settings().unwrap();
+            assert_eq!(settings.language.as_deref(), Some("fr"));
+            assert!(!settings.humble_enabled && settings.humble_consent_at.is_none());
+            assert!(db.paused().unwrap());
+            assert_eq!(db.offers().unwrap().len(), 8);
+            assert_eq!(db.history().unwrap().len(), 1);
+            let open = db.open_attempt().unwrap().unwrap();
+            assert!(open.clicked, "un clic d'avant la migration reste protégé");
+            assert!(db.begin_attempt(&open.offer_id, now()).is_err());
+
+            db.set_account(SiteId::Humble, AccountState::Connected, now())
+                .unwrap();
+            db.conn()
+                .execute("DELETE FROM account WHERE site = 'humble'", [])
+                .unwrap();
+        }
     }
 }
 
 #[test]
-fn a_failed_migration_leaves_v1_intact() {
-    let file = TempFile::new("v1-failed");
-    filled_v1(&file);
-    let before = content(&Connection::open(&file.0).unwrap());
-    // La dernière étape casse après que les autres ont réussi.
-    let broken = [
-        MIGRATIONS,
-        &["CREATE TABLE plus (x); DELETE FROM journal; UPDATE absente SET x = 1;"],
-    ]
-    .concat();
-    let failed = Db::prepare(Connection::open(&file.0).unwrap(), &broken);
-    assert!(matches!(failed, Err(DbError::Sqlite(_))));
-    let c = Connection::open(&file.0).unwrap();
-    assert_eq!(content(&c), before);
-    assert!(!has_details(&c));
-    drop(c);
-    // La version corrigée la reprend.
-    assert_eq!(content(&Db::open(&file.0).unwrap().conn()).0, 2);
+fn a_failed_migration_leaves_the_old_base_intact() {
+    for version in [1, 2] {
+        let file = TempFile::new(&format!("v{version}-failed"));
+        if version == 1 {
+            filled_v1(&file);
+        } else {
+            filled_v2(&file);
+        }
+        let read = |c: &Connection| (content(c), accounts(c), has_table(c, "game_details"));
+        let before = read(&Connection::open(&file.0).unwrap());
+        // La dernière étape casse après que les autres ont réussi.
+        let broken = [
+            MIGRATIONS,
+            &["CREATE TABLE plus (x); DELETE FROM journal; UPDATE absente SET x = 1;"],
+        ]
+        .concat();
+        let failed = Db::prepare(Connection::open(&file.0).unwrap(), &broken);
+        assert!(matches!(failed, Err(DbError::Sqlite(_))));
+        let c = Connection::open(&file.0).unwrap();
+        assert_eq!(read(&c), before);
+        assert!(!has_table(&c, "humble_item"));
+        drop(c);
+        // La version corrigée la reprend.
+        assert_eq!(content(&Db::open(&file.0).unwrap().conn()).0, 3);
+    }
 }
 
 #[test]

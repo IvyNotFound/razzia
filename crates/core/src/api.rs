@@ -7,7 +7,7 @@ use crate::{
     schedule::WAKE_DELAY,
 };
 use async_trait::async_trait;
-use razzia_contracts::{api::*, money::Money, offer::*, site::SiteId, store::*};
+use razzia_contracts::{api::*, humble::*, money::Money, offer::*, site::SiteId, store::*};
 use std::collections::BTreeMap;
 use tokio::sync::MutexGuard;
 
@@ -21,7 +21,7 @@ impl From<DbError> for ApiError {
     }
 }
 
-fn api_error(e: StoreError) -> ApiError {
+pub(crate) fn api_error(e: StoreError) -> ApiError {
     match e {
         StoreError::Network => ApiError::Offline,
         StoreError::ClosedByUser => ApiError::ClosedByUser,
@@ -32,7 +32,7 @@ fn api_error(e: StoreError) -> ApiError {
 }
 
 /// Boutique réservée à une fenêtre de l'utilisateur. Libérée à la destruction.
-struct Window<'a> {
+pub(crate) struct Window<'a> {
     engine: &'a Engine,
     store: StoreId,
     slot: &'a Slot,
@@ -54,7 +54,7 @@ impl Drop for Window<'_> {
 
 impl Engine {
     /// `Busy` si une fenêtre est déjà ouverte ; attend la fin d'un contrôle en cours.
-    async fn window(&self, store: StoreId, login: bool) -> Result<Window<'_>, ApiError> {
+    pub(crate) async fn window(&self, store: StoreId, login: bool) -> Result<Window<'_>, ApiError> {
         let slot = self.stores.get(&store).ok_or(ApiError::Internal)?;
         {
             let mut s = self.state();
@@ -76,7 +76,7 @@ impl Engine {
         Ok(window)
     }
 
-    fn require_network(&self) -> Result<(), ApiError> {
+    pub(crate) fn require_network(&self) -> Result<(), ApiError> {
         if self.state().online {
             Ok(())
         } else {
@@ -218,7 +218,9 @@ impl AppApi for Engine {
     }
 
     async fn login(&self, site: SiteId) -> Result<(), ApiError> {
-        let store = site.store().ok_or(ApiError::Internal)?;
+        let Some(store) = site.store() else {
+            return self.login_extra(site).await;
+        };
         self.require_network()?;
         let window = self.window(store, true).await?;
         let result = match window.slot.store.login(&self.account).await {
@@ -232,7 +234,9 @@ impl AppApi for Engine {
     }
 
     async fn logout(&self, site: SiteId) -> Result<(), ApiError> {
-        let store = site.store().ok_or(ApiError::Internal)?;
+        let Some(store) = site.store() else {
+            return self.logout_extra(site).await;
+        };
         let window = self.window(store, false).await?;
         let result = match window.slot.store.logout(&self.account).await {
             Ok(()) => self
@@ -298,13 +302,22 @@ impl AppApi for Engine {
         self.details(offer).await
     }
 
-    async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {
+    async fn save_settings(&self, mut settings: Settings) -> Result<(), ApiError> {
         if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
             .contains(&settings.check_interval_minutes)
         {
             return Err(ApiError::InvalidSettings);
         }
+        // L'accord est daté ici, une fois. Le rappel mensuel attend le sien.
+        let known = self.state().settings.humble_consent_at;
+        settings.humble_consent_at = settings
+            .humble_enabled
+            .then(|| known.unwrap_or_else(|| self.clock.now()));
+        settings.humble_reminder = false;
         self.db.save_settings(&settings)?;
+        if !settings.humble_enabled {
+            self.humble.forget();
+        }
         let autostart = settings.autostart;
         {
             let mut s = self.state();
@@ -321,7 +334,36 @@ impl AppApi for Engine {
         Ok(())
     }
 
+    async fn humble_list(&self, refresh: bool) -> Result<HumbleList, ApiError> {
+        self.read_humble(refresh).await
+    }
+
+    async fn humble_open(&self, item: HumbleItemId) -> Result<Redeemed, ApiError> {
+        self.redeem(item).await
+    }
+
+    async fn humble_copy_key(&self) -> Result<(), ApiError> {
+        self.copy_key()
+    }
+
+    async fn humble_forget_key(&self) -> Result<(), ApiError> {
+        self.humble.forget();
+        self.publish();
+        Ok(())
+    }
+
+    async fn humble_confirm(&self, item: HumbleItemId, arrived: bool) -> Result<(), ApiError> {
+        self.confirm_humble(&item, arrived)
+    }
+
     async fn signal(&self, signal: SystemSignal) {
+        // La minuterie d'une clé ne compte pas le temps de veille.
+        if matches!(
+            signal,
+            SystemSignal::Locked | SystemSignal::Resumed | SystemSignal::Shutdown
+        ) {
+            self.humble.forget();
+        }
         let now = self.clock.now();
         {
             let mut s = self.state();
