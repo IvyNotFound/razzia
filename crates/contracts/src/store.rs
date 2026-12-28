@@ -1,4 +1,5 @@
 use crate::{
+    api::GameDetails,
     money::Money,
     offer::{AccountId, ActionReason, FailureReason, Offer, SourceId, StoreId},
     proof::FreeProof,
@@ -174,6 +175,12 @@ pub trait Discovery: Send + Sync {
     /// `stores` : boutiques actives. Une boutique absente de la liste n'est pas contactée, et
     /// GamerPower n'est pas interrogé si la liste est vide.
     async fn discover(&self, now: DateTime<Utc>, stores: &[StoreId]) -> DiscoveryReport;
+
+    /// Fiche publique du jeu, sans compte ni cookie. `language` : étiquette BCP 47 souhaitée,
+    /// l'anglais à défaut.
+    async fn details(&self, _offer: &Offer, _language: &str) -> Result<GameDetails, StoreError> {
+        Err(StoreError::Internal("fiche non disponible"))
+    }
 
     /// GamerPower ne confirme jamais : seule la réponse de la boutique compte.
     async fn confirm(&self, offer: &Offer, now: DateTime<Utc>) -> Result<Confirmation, StoreError>;

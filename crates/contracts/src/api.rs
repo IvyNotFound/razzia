@@ -144,6 +144,25 @@ pub struct AppSnapshot {
     pub dry_run: bool,
 }
 
+/// Fiche d'un jeu. Tout peut manquer sauf le titre : l'interface s'adapte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct GameDetails {
+    pub id: OfferId,
+    pub title: String,
+    /// Texte brut, paragraphes séparés par une ligne vide. Jamais de HTML.
+    pub description: Option<String>,
+    /// Langue réelle de `description`, étiquette BCP 47.
+    pub language: Option<String>,
+    pub developer: Option<String>,
+    pub publisher: Option<String>,
+    pub genres: Vec<String>,
+    /// `AAAA-MM-JJ`.
+    pub released: Option<String>,
+    /// Six au plus, sur les domaines d'images des boutiques.
+    pub screenshots: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "contract.ts")]
 pub struct HistoryItem {
@@ -207,6 +226,10 @@ pub trait AppApi: Send + Sync {
     /// économies. Seulement en mode `Notify` ou sans compte connecté, sinon `Internal` ; `Busy`
     /// pendant une tentative ou un contrôle de cette boutique.
     async fn mark_owned(&self, offer: OfferId) -> Result<(), ApiError>;
+    /// Fiche d'un jeu connu, offre en cours ou historique. Lue en base, sinon demandée une fois.
+    async fn get_details(&self, _offer: OfferId) -> Result<GameDetails, ApiError> {
+        Err(ApiError::Internal)
+    }
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError>;
     async fn signal(&self, signal: SystemSignal);
 }
