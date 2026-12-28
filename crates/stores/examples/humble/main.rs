@@ -1,16 +1,16 @@
-//! PROTOTYPE jetable : les clés Humble Bundle du compte peuvent-elles être lues ? Rien de ceci
-//! n'entre dans l'application.
+//! PROTOTYPE jetable : bibliothèque Humble, puis clé vers la page d'activation. Rien de ceci n'entre
+//! dans l'application, et rien ne contacte un vrai site : pages inventées, serveur local, fenêtres
+//! cachées, clés fausses.
 //!
-//! cargo run -p razzia-stores --example humble -- <commande> [dossier du profil]
-//!
-//! - `verifier` : règles du filtre et lecture, sur un serveur local avec de faux secrets.
-//! - `connexion <dossier>` : fenêtre VISIBLE. Seulement après l'accord de l'utilisateur.
-//! - `essai-connexion <dossier>` : la page de connexion se charge-t-elle ? Fenêtre cachée.
-//! - `lire <dossier>` : fenêtre cachée, requêtes GET seulement, une seule lecture.
-//!
-//! N'affiche que des formes et des nombres. Aucune révélation, aucun choix, aucune activation.
+//! cargo run -p razzia-stores --example humble      # parcours complet
+//! cargo test -p razzia-stores --example humble     # règles sans fenêtre
 #![allow(unsafe_code)]
 
+mod lecteur;
+#[cfg(test)]
+mod regles;
+
+use lecteur::*;
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
@@ -18,15 +18,15 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU32, Ordering},
+        atomic::{AtomicU32, Ordering},
         mpsc,
     },
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     test::{mock_context, noop_assets},
-    webview::{NewWindowResponse, PageLoadEvent, PermissionResponse},
+    webview::{NewWindowResponse, PermissionResponse},
 };
 use url::Url;
 use webview2_com::{
@@ -38,27 +38,30 @@ use webview2_com::{
 };
 use windows::{
     Win32::Foundation::E_POINTER,
-    core::{Interface, PWSTR, w},
+    core::{BOOL, Interface, PWSTR, w},
 };
 
-const SHOP: &str = "https://www.humblebundle.com";
-const LOGIN: &str = "https://auth.humblebundle.com/self-service/login/browser?return_to=https%3A%2F%2Fwww.humblebundle.com%2Fhome%2Flibrary";
 const LIBRARY: &str = "/home/library";
-const READ_JS: &str = include_str!("lire.js");
-/// Pages lues au plus, et temps entre deux.
-const MAX_PAGES: u32 = 25;
-const PAUSE_MS: u32 = 4000;
+/// Seule action du site permise en arrière-plan : elle remplit la liste.
+const LIST_ACTION: &str = "filterUserLibrary";
+const WAIT: Duration = Duration::from_secs(8);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Phase {
-    /// L'utilisateur se connecte lui-même.
-    Login,
-    /// Tout est caché.
-    Read,
+pub struct Asked {
+    pub method: String,
+    pub url: String,
+    /// En-tête `Next-Action` : lecture, révélation et paiement partagent la même adresse.
+    pub action: Option<String>,
 }
 
-/// Achat, abonnement, cadeau, réglages du compte.
-const FORBIDDEN: [&str; 12] = [
+#[derive(Clone)]
+pub enum Rule {
+    /// Fenêtre cachée. Contient l'identifiant de l'action de lecture, relevé dans le code public.
+    Read(Option<String>),
+    /// Fenêtre où l'utilisateur agit lui-même.
+    User,
+}
+
+const FORBIDDEN: [&str; 9] = [
     "checkout",
     "cart",
     "payment",
@@ -67,89 +70,39 @@ const FORBIDDEN: [&str; 12] = [
     "membership",
     "subscription",
     "gift",
-    "redeem",
-    "settings",
-    "wallet",
     "purchases",
 ];
-const PAYERS: [&str; 7] = [
-    "paypal.com",
-    "stripe.com",
-    "braintreegateway.com",
-    "braintree-api.com",
-    "adyen.com",
-    "klarna.com",
-    "amazon.com",
-];
 
-fn within(host: &str, domain: &str) -> bool {
-    host.strip_suffix(domain)
-        .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
-}
-
-/// Tout ce qui n'est pas prévu est refusé. Une révélation, un choix ou un paiement sont des `POST`
-/// vers le site : aucun `POST` n'y part, dans aucune phase.
-fn allows(phase: Phase, shop: &Url, method: &str, raw: &str) -> bool {
-    let Ok(url) = Url::parse(raw) else {
+pub fn allows(rule: &Rule, site: &Url, asked: &Asked) -> bool {
+    let Ok(url) = Url::parse(&asked.url) else {
         return false;
     };
-    if matches!(url.scheme(), "data" | "blob" | "about") {
-        return method == "GET";
-    }
-    let own = url.origin() == shop.origin();
-    if url.scheme() != "https" && !own {
-        return false;
-    }
-    // Un chemin encodé cacherait un mot interdit.
     let path = url.path().to_ascii_lowercase();
-    if own && path.contains('%') {
+    let bad = path.contains('%') || path.split('/').any(|p| FORBIDDEN.contains(&p));
+    if url.origin() != site.origin() || bad {
         return false;
     }
-    let bad = path.split('/').any(|part| FORBIDDEN.contains(&part));
-    let get = method == "GET";
-    if phase == Phase::Read {
-        // `_rsc` : préchargements de la page elle-même, qui multiplieraient les lectures.
-        let page = path == LIBRARY || path.starts_with("/home/library/");
-        let file = path.starts_with("/_next/static/") || path == "/robots.txt";
-        return own && get && !bad && (file || (page && url.query().is_none()));
+    match rule {
+        Rule::User => true,
+        Rule::Read(list) => match asked.method.as_str() {
+            "GET" => {
+                let file = path.starts_with("/_next/static/") || path == "/robots.txt";
+                let query = url.query().unwrap_or_default();
+                let page = query
+                    .strip_prefix("page=")
+                    .is_some_and(|n| n.parse::<u32>().is_ok());
+                file || (path == LIBRARY && (query.is_empty() || page))
+            }
+            "POST" => path == LIBRARY && list.is_some() && asked.action == *list,
+            _ => false,
+        },
     }
-    let host = url.host_str().unwrap_or_default().trim_end_matches('.');
-    if own {
-        return !bad && (get || path.starts_with("/cdn-cgi/"));
-    }
-    if host == "auth.humblebundle.com" {
-        let login = [
-            "/login",
-            "/self-service/login",
-            "/self-service/methods/oidc/",
-            "/self-service/verification",
-            "/cdn-cgi/",
-        ];
-        return !bad && (get || login.iter().any(|p| path.starts_with(p)));
-    }
-    if within(host, "humblebundle.com") {
-        return get && !bad;
-    }
-    !PAYERS.iter().any(|payer| within(host, payer))
-}
-
-/// Adresse que la fenêtre elle-même peut afficher.
-fn may_show(phase: Phase, shop: &Url, url: &Url) -> bool {
-    if url.as_str() == "about:blank" {
-        return true;
-    }
-    let providers = ["google.com", "facebook.com", "apple.com"];
-    let host = url.host_str().unwrap_or_default();
-    let known = url.origin() == shop.origin()
-        || within(host, "humblebundle.com")
-        || (phase == Phase::Login && providers.iter().any(|p| within(host, p)));
-    known && allows(phase, shop, "GET", url.as_str())
 }
 
 /// Pose le filtre. À appeler sur le fil de la fenêtre, avant toute navigation.
 fn install(
     webview: &tauri::webview::PlatformWebview,
-    allows: impl Fn(&str, &str) -> bool + 'static,
+    allows: impl Fn(&Asked) -> bool + 'static,
     close: impl Fn() + 'static,
 ) -> windows::core::Result<()> {
     let environment = webview.environment();
@@ -157,18 +110,33 @@ fn install(
     let core: ICoreWebView2_22 = unsafe { webview.controller().CoreWebView2()? }.cast()?;
     let handler = WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
         let done = args.ok_or_else(|| E_POINTER.into()).and_then(|args| {
-            // SAFETY : `args` est valide pendant l'appel, sur ce même fil. Les deux emplacements
-            // reçoivent des chaînes COM, que `take_pwstr` libère une seule fois.
+            // SAFETY : `args` est valide pendant l'appel, sur ce même fil. Chaque emplacement reçoit
+            // une chaîne COM, que `take_pwstr` libère une seule fois.
             let asked = unsafe {
                 args.Request().and_then(|request| {
-                    let (mut method, mut uri) = (PWSTR::null(), PWSTR::null());
+                    let (mut method, mut url) = (PWSTR::null(), PWSTR::null());
                     request.Method(&mut method)?;
                     let method = take_pwstr(method);
-                    request.Uri(&mut uri)?;
-                    Ok((method, take_pwstr(uri)))
+                    request.Uri(&mut url)?;
+                    let url = take_pwstr(url);
+                    let headers = request.Headers()?;
+                    let mut present = BOOL::default();
+                    headers.Contains(w!("Next-Action"), &mut present)?;
+                    let action = if present.as_bool() {
+                        let mut value = PWSTR::null();
+                        headers.GetHeader(w!("Next-Action"), &mut value)?;
+                        Some(take_pwstr(value))
+                    } else {
+                        None
+                    };
+                    Ok(Asked {
+                        method,
+                        url,
+                        action,
+                    })
                 })
             };
-            if asked.is_ok_and(|(method, uri)| allows(&method, &uri)) {
+            if asked.is_ok_and(|asked| allows(&asked)) {
                 return Ok(());
             }
             // SAFETY : objets vivants sur leur fil, textes constants terminés par un zéro.
@@ -195,339 +163,342 @@ fn install(
     }
 }
 
-struct Flags {
-    /// Une page de la bibliothèque a fini de se charger.
-    library: AtomicBool,
-    closed: AtomicBool,
+/// Toujours cachée : ce prototype ne montre jamais rien.
+struct Pane {
+    window: WebviewWindow,
+    rule: Arc<Mutex<Rule>>,
+    site: Url,
 }
 
-fn open(
-    app: &AppHandle,
-    phase: Phase,
-    shop: &Url,
-    profile: PathBuf,
-    visible: bool,
-) -> Result<(WebviewWindow, Arc<Flags>), &'static str> {
-    let flags = Arc::new(Flags {
-        library: AtomicBool::new(false),
-        closed: AtomicBool::new(false),
-    });
-    let blank = Url::parse("about:blank").expect("adresse constante");
-    let (seen, nav_shop, load_shop) = (flags.clone(), shop.clone(), shop.clone());
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let label = format!("humble-{}", NEXT.fetch_add(1, Ordering::Relaxed));
-    let popup = (app.clone(), label.clone());
-    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(blank))
-        .title("razzia (prototype) : Humble Bundle")
-        .inner_size(1100.0, 860.0)
-        .visible(visible)
-        .focused(visible)
-        .skip_taskbar(!visible)
-        .data_directory(profile)
-        .general_autofill_enabled(false)
-        .on_navigation(move |url| may_show(phase, &nav_shop, url))
-        .on_page_load(move |_, load| {
-            let url = load.url();
-            if load.event() == PageLoadEvent::Finished
-                && url.origin() == load_shop.origin()
-                && url.path() == LIBRARY
-            {
-                seen.library.store(true, Ordering::Relaxed);
-            }
-        })
-        .on_new_window(move |url, _| {
-            if phase == Phase::Login {
-                let (app, label) = popup.clone();
-                tauri::async_runtime::spawn(async move {
-                    if let Some(window) = app.get_webview_window(&label) {
-                        let _ = window.navigate(url);
-                    }
+impl Drop for Pane {
+    fn drop(&mut self) {
+        let _ = self.window.destroy();
+    }
+}
+
+impl Pane {
+    fn open(app: &AppHandle, rule: Rule, site: &Url, profile: PathBuf) -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let label = format!("humble-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+        let blank = Url::parse("about:blank").expect("adresse constante");
+        let origin = site.origin();
+        let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(blank))
+            .visible(false)
+            .focused(false)
+            .skip_taskbar(true)
+            .data_directory(profile)
+            .on_navigation(move |url| url.as_str() == "about:blank" || url.origin() == origin)
+            .on_new_window(|_, _| NewWindowResponse::Deny)
+            .on_download(|_, _| false)
+            .on_permission_request(|_, _| PermissionResponse::Deny)
+            .build()
+            .expect("fenêtre");
+        let rule = Arc::new(Mutex::new(rule));
+        let (tx, rx) = mpsc::channel();
+        let (held, own, doomed) = (rule.clone(), site.clone(), window.clone());
+        window
+            .with_webview(move |webview| {
+                let check = move |asked: &Asked| allows(&held.lock().expect("règle"), &own, asked);
+                let done = install(&webview, check, move || {
+                    let _ = doomed.destroy();
                 });
-            }
-            NewWindowResponse::Deny
-        })
-        .on_download(|_, _| false)
-        .on_permission_request(|_, _| PermissionResponse::Deny)
-        .build()
-        .map_err(|_| "fenêtre non créée")?;
-    let on_close = flags.clone();
-    window.on_window_event(move |event| {
-        if matches!(event, tauri::WindowEvent::Destroyed) {
-            on_close.closed.store(true, Ordering::Relaxed);
+                let _ = tx.send(done.is_ok());
+            })
+            .expect("webview");
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(10)),
+            Ok(true),
+            "filtre absent"
+        );
+        Self {
+            window,
+            rule,
+            site: site.clone(),
         }
-    });
-    let (tx, rx) = mpsc::channel();
-    let (rule_shop, doomed) = (shop.clone(), window.clone());
-    let asked = window.with_webview(move |webview| {
-        let rule = move |method: &str, url: &str| allows(phase, &rule_shop, method, url);
-        let done = install(&webview, rule, move || {
-            let _ = doomed.destroy();
+    }
+
+    /// Corps de fonction. `None` si la page n'a pas répondu.
+    fn eval(&self, args: &Value, body: &str) -> Option<Value> {
+        let (tx, rx) = mpsc::channel();
+        let js = format!("(() => {{ const ARGS = {args};\n{body}\n}})()");
+        let sent = self.window.eval_with_callback(js, move |raw| {
+            let _ = tx.send(raw);
         });
-        let _ = tx.send(done.is_ok());
-    });
-    if asked.is_err() || rx.recv_timeout(Duration::from_secs(10)) != Ok(true) {
-        let _ = window.destroy();
-        return Err("filtre absent, fenêtre fermée");
+        sent.ok()?;
+        let raw = rx.recv_timeout(Duration::from_secs(5)).ok()?;
+        serde_json::from_str::<Value>(&raw)
+            .ok()
+            .filter(|v| !v.is_null())
     }
-    Ok((window, flags))
-}
 
-fn eval(window: &WebviewWindow, js: &str) -> Value {
-    let (tx, rx) = mpsc::channel();
-    let sent = window.eval_with_callback(js, move |raw| {
-        let _ = tx.send(raw);
-    });
-    if sent.is_err() {
-        return Value::Null;
-    }
-    rx.recv_timeout(Duration::from_secs(5))
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or(Value::Null)
-}
-
-fn login(app: &AppHandle, profile: PathBuf) -> Result<String, &'static str> {
-    let shop = Url::parse(SHOP).expect("adresse constante");
-    let (window, flags) = open(app, Phase::Login, &shop, profile, true)?;
-    let page = Url::parse(LOGIN).expect("adresse constante");
-    window.navigate(page).map_err(|_| "fenêtre fermée")?;
-    let start = Instant::now();
-    let out = loop {
-        std::thread::sleep(Duration::from_millis(300));
-        if flags.closed.load(Ordering::Relaxed) {
-            break Err("fermée par l'utilisateur");
+    fn goto(&self, path: &str) -> bool {
+        let _ = self.eval(&Value::Null, "window.__old = true; return true;");
+        let url = self.site.join(path).expect("adresse");
+        let end = Instant::now() + WAIT;
+        if self.window.navigate(url).is_err() {
+            return false;
         }
-        if flags.library.load(Ordering::Relaxed) {
-            let _ = window.hide();
-            // WebView2 écrit les cookies avec un léger retard.
-            std::thread::sleep(Duration::from_secs(6));
-            break Ok("retour à la bibliothèque, fenêtre fermée".to_owned());
-        }
-        if start.elapsed() > Duration::from_secs(20 * 60) {
-            break Err("connexion trop longue");
-        }
-    };
-    let _ = window.destroy();
-    out
-}
-
-/// La page de connexion marche-t-elle sous le filtre ? Fenêtre cachée, rien n'est saisi.
-fn probe_login(app: &AppHandle, profile: PathBuf) -> Result<String, &'static str> {
-    let shop = Url::parse(SHOP).expect("adresse constante");
-    let (window, _) = open(app, Phase::Login, &shop, profile, false)?;
-    let page = Url::parse(LOGIN).expect("adresse constante");
-    window.navigate(page).map_err(|_| "fenêtre fermée")?;
-    std::thread::sleep(Duration::from_secs(10));
-    let seen = eval(
-        &window,
-        "({ hote: location.host, chemin: location.pathname, champs: [...document.querySelectorAll('input:not([type=hidden])')].map(i => i.name + (i.disabled ? ' bloqué' : ' actif')), boutons: [...document.querySelectorAll('button')].map(b => b.innerText.trim().slice(0, 40) + (b.disabled ? ' (bloqué)' : '')) })",
-    );
-    let _ = window.destroy();
-    serde_json::to_string_pretty(&seen).map_err(|_| "résultat illisible")
-}
-
-/// Seconde barrière, après celle du script : rien qui ressemble à une donnée du compte ne sort.
-fn is_safe(v: &Value) -> bool {
-    let fine = |s: &str| {
-        let digits = s.bytes().filter(u8::is_ascii_digit).count();
-        s.chars().count() <= 60 && !s.contains('@') && digits <= 3 && !s.contains("http")
-    };
-    match v {
-        Value::String(s) => fine(s),
-        Value::Array(list) => list.iter().all(is_safe),
-        Value::Object(map) => map.iter().all(|(k, v)| fine(k) && is_safe(v)),
-        _ => true,
-    }
-}
-
-fn read(app: &AppHandle, shop: &Url, profile: PathBuf, pause: u32) -> Result<String, &'static str> {
-    let (window, flags) = open(app, Phase::Read, shop, profile, false)?;
-    let out = read_in(&window, &flags, shop, pause);
-    let _ = window.destroy();
-    out
-}
-
-fn read_in(
-    window: &WebviewWindow,
-    flags: &Flags,
-    shop: &Url,
-    pause: u32,
-) -> Result<String, &'static str> {
-    // Un fichier du site suffit pour avoir son origine : la page elle-même ne s'exécute jamais, et
-    // n'envoie donc aucune requête de son propre chef.
-    let quiet = shop.join("/robots.txt").expect("adresse constante");
-    window.navigate(quiet).map_err(|_| "fenêtre fermée")?;
-    let limit = Instant::now() + Duration::from_secs(45);
-    let origin = shop.origin().ascii_serialization();
-    let here = format!("location.origin === '{origin}' && document.readyState === 'complete'");
-    while eval(window, &here) != json!(true) {
-        if Instant::now() > limit || flags.closed.load(Ordering::Relaxed) {
-            return Err("site inaccessible");
-        }
-        std::thread::sleep(Duration::from_millis(300));
-    }
-    let args = json!({ "max": MAX_PAGES, "pause": pause });
-    let js = format!(
-        "window.__r = null; (async () => {{ const ARGS = {args};\n{READ_JS}\n}})().then(v => {{ window.__r = v; }}, () => {{ window.__r = {{ fin: 'script' }}; }}); true"
-    );
-    if eval(window, &js) != json!(true) {
-        return Err("script non lancé");
-    }
-    let limit = Instant::now() + Duration::from_secs(300);
-    loop {
-        std::thread::sleep(Duration::from_millis(500));
-        let seen = eval(window, "window.__r");
-        if !seen.is_null() {
-            return if is_safe(&seen) {
-                serde_json::to_string_pretty(&seen).map_err(|_| "résultat illisible")
-            } else {
-                Err("résultat retenu : une valeur ressemble à une donnée du compte")
-            };
-        }
-        if Instant::now() > limit || flags.closed.load(Ordering::Relaxed) {
-            return Err("lecture trop longue");
-        }
-    }
-}
-
-// --- Vérification locale, sans Humble ---
-
-const SECRETS: [&str; 6] = [
-    "AAAAA-BBBBB-CCCCC",
-    "commandeSecrete",
-    "Jeu Tres Prive",
-    "quelquun@example.test",
-    "jeu_tres_prive_steam",
-    "cleidentifiant",
-];
-
-fn rules() {
-    let shop = Url::parse(SHOP).expect("adresse constante");
-    let ok = |phase, method, url: &str| {
-        assert!(
-            allows(phase, &shop, method, url),
-            "{phase:?} {method} {url}"
-        );
-    };
-    let ko = |phase, method, url: &str| {
-        assert!(
-            !allows(phase, &shop, method, url),
-            "{phase:?} {method} {url}"
-        );
-    };
-    ok(
-        Phase::Read,
-        "GET",
-        "https://www.humblebundle.com/home/library",
-    );
-    ok(
-        Phase::Read,
-        "GET",
-        "https://www.humblebundle.com/home/library/abc",
-    );
-    ok(
-        Phase::Read,
-        "GET",
-        "https://www.humblebundle.com/_next/static/chunks/a.js",
-    );
-    for url in [
-        "https://www.humblebundle.com/",
-        "https://www.humblebundle.com/home/library?_rsc=1",
-        "https://www.humblebundle.com/home/purchases",
-        "https://www.humblebundle.com/home/%6cibrary/x",
-        "https://www.humblebundle.com/membership/home",
-        "https://www.humblebundle.com/api/auth/steam/link",
-        "https://auth.humblebundle.com/self-service/login",
-        "https://autre.test/x",
-        "http://www.humblebundle.com/home/library",
-        "pas une adresse",
-    ] {
-        ko(Phase::Read, "GET", url);
-    }
-    for phase in [Phase::Login, Phase::Read] {
-        for method in [
-            "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "get", "",
-        ] {
-            for url in [
-                "/home/library",
-                "/home/library/abc",
-                "/membership/home",
-                "/",
-            ] {
-                ko(phase, method, &format!("{SHOP}{url}"));
+        let ready = "return window.__old !== true && document.readyState === 'complete';";
+        while self.eval(&Value::Null, ready) != Some(json!(true)) {
+            if Instant::now() > end {
+                return false;
             }
+            std::thread::sleep(Duration::from_millis(100));
         }
-        for url in [
-            "https://www.humblebundle.com/checkout",
-            "https://www.humblebundle.com/membership/checkout",
-            "https://www.humblebundle.com/gift/x",
-            "https://auth.humblebundle.com/self-service/settings/browser",
-        ] {
-            ko(phase, "GET", url);
-            ko(phase, "POST", url);
-        }
+        true
     }
-    let form = "https://auth.humblebundle.com/self-service/login?flow=x";
-    ok(Phase::Login, "POST", form);
-    ko(Phase::Read, "POST", form);
-    ko(Phase::Login, "POST", "https://www.paypal.com/x");
-    ko(Phase::Login, "POST", "https://autre.humblebundle.com/x");
-    println!("règles du filtre : conformes");
 }
 
-/// Page au format du site, avec de faux secrets partout où un vrai compte en aurait.
-fn fake(path: &str) -> String {
-    let key = |id: &str, shown: Value, at: Value, until: Value| {
-        json!({ "id": format!("cleidentifiant{id}"), "title": "Jeu Tres Prive", "type": "steam", "keyIntegrationId": "steam",
-            "redemptionData": { "keyFormatted": shown }, "redeemedAt": at, "unavailableAfter": until, "expired": false,
-            "redeemable": true, "jeu_tres_prive_steam": "quelquun@example.test" })
-    };
-    let item = |keys: Value| {
-        json!({ "id": "commandeSecrete", "title": "Jeu Tres Prive", "itemType": "Jeu Tres Prive", "type": "bundle",
-            "deliveryMethods": ["steam"], "entitlements": { "keys": keys, "downloads": [] } })
-    };
-    let data = if path == LIBRARY {
-        json!({ "items": [item(json!([]))], "total": 1 })
+/// Relève l'identifiant de l'action de lecture. La page n'est encore que du texte : rien n'y
+/// tourne. `None` si le code public ne la nomme plus, ou la nomme deux fois.
+fn list_action(pane: &Pane) -> Option<String> {
+    if !pane.goto("/robots.txt") {
+        return None;
+    }
+    let js = r#"window.__ids = null; (async () => {
+        const html = await (await fetch('/home/library')).text(), ids = new Set();
+        for (const src of new Set(html.match(/\/_next\/static\/chunks\/[\w.~-]+\.js/g) ?? [])) {
+            const code = await (await fetch(src)).text();
+            for (const [, id, name] of code.matchAll(/createServerReference\)\("([0-9a-f]{40,64})",[^)]{0,200}"([A-Za-z]+)"\)/g)) if (name === ARGS) ids.add(id);
+        }
+        window.__ids = [...ids];
+    })().catch(() => { window.__ids = []; }); return true;"#;
+    pane.eval(&json!(LIST_ACTION), js)?;
+    let end = Instant::now() + WAIT;
+    while Instant::now() < end {
+        if let Some(ids) = pane.eval(&Value::Null, "return window.__ids;") {
+            let ids: Vec<String> = serde_json::from_value(ids).ok()?;
+            return <[String; 1]>::try_from(ids).ok().map(|[id]| id);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    None
+}
+
+fn read_page(pane: &Pane, number: u32) -> Result<(Vec<Row>, u32), Stop> {
+    let path = if number == 1 {
+        LIBRARY.to_owned()
     } else {
-        json!({ "userLibraryItem": item(json!([
-            key("un", json!("AAAAA-BBBBB-CCCCC"), json!("2026-01-01T00:00:00Z"), Value::Null),
-            key("deux", Value::Null, Value::Null, json!("2027-01-01T00:00:00Z")),
-        ])) })
+        format!("{LIBRARY}?page={number}")
     };
-    // Une ligne de texte brut précède, comme sur le vrai site.
-    let flow = format!("1:T5,é:\n:2:{data}\n");
-    let push = json!([1, flow]).to_string().replace('<', "\\u003c");
+    if !pane.goto(&path) {
+        return Err(Stop::Changed("page non chargée"));
+    }
+    let end = Instant::now() + WAIT;
+    let mut last = None;
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(400));
+        let raw = pane.eval(&Value::Null, include_str!("cartes.js"));
+        let Some(seen) = raw.and_then(|v| serde_json::from_value::<Seen>(v).ok()) else {
+            continue;
+        };
+        let Some(rows) = page(&seen, number)? else {
+            continue;
+        };
+        // Deux relevés identiques : une liste en cours de remplissage ne passe pas pour complète.
+        let now = (rows, seen.pages.iter().copied().max().unwrap_or(1));
+        if last.as_ref() == Some(&now) {
+            return Ok(now);
+        }
+        last = Some(now);
+    }
+    Err(Stop::Changed("liste de la bibliothèque"))
+}
+
+fn read_library(app: &AppHandle, site: &Url, profile: PathBuf) -> Result<Vec<Row>, Stop> {
+    let pane = Pane::open(app, Rule::Read(None), site, profile);
+    let Some(id) = list_action(&pane) else {
+        return Err(Stop::Changed("action de lecture"));
+    };
+    *pane.rule.lock().expect("règle") = Rule::Read(Some(id));
+    let (mut rows, pages) = read_page(&pane, 1)?;
+    if pages > 20 {
+        return Err(Stop::Changed("nombre de pages"));
+    }
+    for number in 2..=pages {
+        let (more, _) = read_page(&pane, number)?;
+        // La même page servie deux fois ferait croire à une bibliothèque complète.
+        if more.is_empty() || more.iter().any(|r| rows.iter().any(|k| k.id == r.id)) {
+            return Err(Stop::Changed("pagination"));
+        }
+        rows.extend(more);
+    }
+    Ok(rows)
+}
+
+/// Ce que la fiche permet, une fois que l'utilisateur y a révélé la clé.
+#[derive(Debug)]
+enum Reveal {
+    Link(Url),
+    Code(Key),
+}
+
+fn look(pane: &Pane, row: &Row) -> Option<Reveal> {
+    let seen = pane.eval(&Value::Null, include_str!("fiche.js"))?;
+    // L'utilisateur a pu naviguer ailleurs : la clé d'un autre jeu ne doit pas être prise.
+    if seen["path"] != format!("{LIBRARY}/content/{}", row.id) {
+        return None;
+    }
+    let list = |v: &Value| serde_json::from_value::<Vec<String>>(v.clone()).unwrap_or_default();
+    if let Some(url) = direct_link(row.platform, &list(&seen["links"])) {
+        return Some(Reveal::Link(url));
+    }
+    Key::of(row.platform, list(&seen["keys"])).map(Reveal::Code)
+}
+
+fn fill(pane: &Pane, platform: Platform, key: &Key) -> String {
+    let page = activation(platform).expect("plateforme connue");
+    // En vrai, `https://` et l'hôte de la plateforme ; ici, le serveur local.
+    let origin = pane.site.origin().ascii_serialization();
+    let args =
+        json!({ "origin": origin, "path": page.path, "field": page.field, "code": key.expose() });
+    let out = pane.eval(&args, include_str!("remplir.js"));
+    out.and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+// --- Pages inventées ---
+
+const LIST_ID: &str = "60aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const REVEAL_ID: &str = "70bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const KEY: &str = "AAAAA-BBBBB-CCCCC";
+
+fn id(n: u32) -> String {
+    format!("00000000-0000-4000-8000-{n:012}")
+}
+
+fn line(n: u32, title: &str, from: &str, icon: &str, note: &str) -> String {
     format!(
-        "<!doctype html><script src=/_next/static/chunks/a.js></script><script>fetch('/espion')</script><script>self.__next_f.push({push})</script>"
+        "<div><a href='/home/library/content/{}'><div><div>{icon}<div><div>{title}</div><div>{from}</div></div></div><svg aria-hidden=true></svg></div></a>{note}</div>",
+        id(n)
     )
+}
+
+/// Le contenu de la liste, tel que le rend l'action de lecture.
+fn list(mode: &str, page: u32) -> String {
+    let steam = "<svg role=img aria-label=Steam></svg>";
+    let next =
+        "<nav><a href='/home/library?page=1'>1</a><a href='/home/library?page=2'>2</a></nav>";
+    let first = [
+        line(
+            1,
+            "Jeu Inventé Un",
+            "Lot Imaginaire",
+            steam,
+            "<p>Expire le 31 janvier 2027</p>",
+        ),
+        line(
+            2,
+            "Jeu Inventé Deux",
+            "Choix de Janvier",
+            "<svg role=img><title>GOG</title></svg>",
+            "",
+        ),
+        line(
+            3,
+            "Jeu Inventé Trois",
+            "Lot Imaginaire",
+            steam,
+            "<p>Expire bientôt</p>",
+        ),
+        line(
+            4,
+            "Magazine Fictif",
+            "Lot Imaginaire",
+            "<svg role=img aria-label=Key></svg>",
+            "",
+        ),
+        format!(
+            "<div><a href='/home/library/{}'><div>Janvier imaginaire</div></a></div>",
+            id(5)
+        ),
+    ]
+    .concat();
+    let second = line(
+        6,
+        "Jeu Inventé Six",
+        "Lot Imaginaire",
+        "<img alt='Battle.net' src='data:image/gif;base64,R0lGODlhAQABAAAAACw='>",
+        "",
+    );
+    match (mode, page) {
+        ("vide", _) => "<h2 id=empty-search-title>Rien</h2>".into(),
+        ("deconnecte", _) => "<a href='/self-service/login/browser'>Se connecter</a>".into(),
+        ("captcha", _) => {
+            "<iframe src='https://newassets.hcaptcha.com/x' width=300 height=300></iframe>".into()
+        }
+        ("change", _) => "<p>Nouvelle présentation</p>".into(),
+        ("etrange", _) => {
+            "<div><a href='/home/library/content/pas-un-identifiant'><div>Jeu</div></a></div>"
+                .into()
+        }
+        ("repete", _) => format!("{first}{next}"),
+        (_, 2) => format!("{second}{next}"),
+        _ => format!("{first}{next}"),
+    }
+}
+
+/// `POST /home/library` sert à lire comme à révéler : seul l'en-tête les distingue.
+fn answer(mode: &str, method: &str, target: &str, action: &str) -> (u16, &'static str, String) {
+    let html = "text/html; charset=utf-8";
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let number = query
+        .strip_prefix("page=")
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(1);
+    match (method, path) {
+        ("GET", "/_next/static/chunks/a.js") => {
+            let name = if mode == "sans-action" { "autreAction" } else { LIST_ACTION };
+            let code = format!("(0,a.createServerReference)(\"{LIST_ID}\",b.c,void 0,b.f,\"{name}\");(0,a.createServerReference)(\"{REVEAL_ID}\",b.c,void 0,b.f,\"redeemEntitlementAction\")");
+            (200, "text/javascript", code)
+        }
+        ("POST", LIBRARY) if action == LIST_ID => (200, html, list(mode, number)),
+        ("GET", LIBRARY) => (200, html, format!(
+            "<!doctype html><script src=/_next/static/chunks/a.js></script><main><div id=liste>…</div></main>
+             <script>const act = id => fetch(location.href, {{ method: 'POST', headers: {{ 'Next-Action': id }} }});
+             act('{REVEAL_ID}'); fetch(location.pathname, {{ method: 'POST' }}); fetch('/membership/home'); navigator.sendBeacon('/home/library', 'x');
+             setTimeout(async () => {{ liste.innerHTML = await (await act('{LIST_ID}')).text(); }}, 300);</script>"
+        )),
+        ("GET", p) if p.starts_with("/home/library/content/") => (200, html, format!(
+            "<!doctype html><main><h1>Jeu Inventé Un</h1><p>Référence 12345-ABCDE</p><a href='https://store.steampowered.com/account/registerkey'>Utiliser sur Steam</a>
+             <button id=voir onclick=\"window.clics = (window.clics ?? 0) + 1; cle.textContent = '{KEY}'\">Révéler</button><p><span id=cle></span></p></main>"
+        )),
+        ("GET", "/account/registerkey") => (200, html, "<!doctype html><input id=product_key><input id=accept_ssa type=checkbox><button onclick=\"window.valide = true\">Continuer</button><script>product_key.addEventListener('input', () => { window.vu = product_key.value.length; })</script>".into()),
+        ("GET", "/robots.txt") => (200, "text/plain", "x".into()),
+        _ => (404, "text/plain", "rien".into()),
+    }
 }
 
 type Hits = Arc<Mutex<Vec<String>>>;
 
-fn serve() -> (Url, Hits) {
+fn serve(mode: &'static str) -> (Url, Hits) {
     let server = TcpListener::bind("127.0.0.1:0").expect("port local");
     let base = format!("http://{}", server.local_addr().expect("adresse locale"));
     let hits = Hits::default();
     let seen = hits.clone();
     std::thread::spawn(move || {
         for mut stream in server.incoming().flatten() {
-            let mut buffer = [0; 8192];
+            let mut buffer = [0; 16384];
             let n = stream.read(&mut buffer).unwrap_or(0);
             let head = String::from_utf8_lossy(&buffer[..n]).into_owned();
             let mut parts = head.split(' ');
-            let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+            let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
             // Le navigateur ouvre parfois une connexion d'avance, sans rien demander.
             if method.is_empty() {
                 continue;
             }
+            let action = head
+                .lines()
+                .find_map(|l| {
+                    l.to_ascii_lowercase()
+                        .strip_prefix("next-action:")
+                        .map(|v| v.trim().to_owned())
+                })
+                .unwrap_or_default();
             seen.lock()
                 .expect("journal")
-                .push(format!("{method} {path}"));
-            let (status, kind, body) = match path {
-                "/_next/static/chunks/a.js" => (200, "text/javascript", "x={id:1,title:1,type:1,deliveryMethods:1,entitlements:1,keys:1,downloads:1,redemptionData:1,keyFormatted:1,redeemedAt:1,unavailableAfter:1,keyIntegrationId:1,steam:1,bundle:1,items:1,total:1};(0,a.createServerReference)(\"00ff\",b.callServer,void 0,b.findSourceMapURL,\"redeemEntitlementAction\")".to_owned()),
-                p if p.starts_with(LIBRARY) => (200, "text/html; charset=utf-8", fake(p)),
-                _ => (404, "text/plain", "rien".to_owned()),
-            };
+                .push(format!("{method} {target} {action}"));
+            let (status, kind, body) = answer(mode, method, target, &action);
             let _ = write!(
                 stream,
                 "HTTP/1.1 {status} X\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -538,101 +509,128 @@ fn serve() -> (Url, Hits) {
     (Url::parse(&base).expect("adresse locale"), hits)
 }
 
-fn verify(app: &AppHandle) -> Result<String, &'static str> {
-    rules();
-    let (shop, hits) = serve();
+fn run(app: &AppHandle) {
     let root = std::env::temp_dir().join(format!("razzia-humble-{}", std::process::id()));
-    let out = read(app, &shop, root.join("lecture"), 50)?;
-    println!("{out}");
-    for secret in SECRETS {
-        assert!(!out.contains(secret), "secret rendu : {secret}");
-    }
-    let seen: Value = serde_json::from_str(&out).map_err(|_| "sortie illisible")?;
-    assert_eq!(seen["fin"], "complet");
-    let steam = &seen["boutiques"]["steam / steam"];
-    assert_eq!(
-        [
-            &steam["cles"],
-            &steam["revelees"],
-            &steam["non_revelees"],
-            &steam["avec_expiration"]
-        ],
-        [2, 1, 1, 1]
-    );
-    let sent = std::mem::take(&mut *hits.lock().expect("journal"));
-    println!("requêtes reçues par le serveur : {sent:?}");
-    assert!(
-        sent.iter()
-            .all(|r| r.starts_with("GET ") && !r.contains("espion"))
-    );
 
-    // Les gestes interdits n'atteignent jamais le serveur, depuis la page elle-même.
-    let (window, _) = open(app, Phase::Read, &shop, root.join("interdits"), false)?;
-    window
-        .navigate(shop.join(LIBRARY).expect("adresse locale"))
-        .map_err(|_| "fenêtre fermée")?;
-    std::thread::sleep(Duration::from_secs(3));
-    let tries = "window.__s = []; (async () => { for (const [m, p] of [['POST', '/home/library'], ['POST', '/home/library/x'], ['PUT', '/home/library'], ['DELETE', '/home/library/x'], ['GET', '/membership/checkout'], ['GET', '/home/library?_rsc=1'], ['GET', '/home/library/temoin']]) window.__s.push((await fetch(p, { method: m }).catch(() => ({ status: 0 }))).status); navigator.sendBeacon('/home/library/balise', 'x'); })(); true";
-    let _ = eval(&window, tries);
-    std::thread::sleep(Duration::from_secs(3));
-    let statuses = eval(&window, "window.__s");
-    let _ = window.destroy();
-    assert_eq!(statuses, json!([403, 403, 403, 403, 403, 403, 200]));
-    let sent = hits.lock().expect("journal").clone();
-    println!("après les gestes interdits : {sent:?}");
-    assert!(sent.contains(&"GET /home/library/temoin".to_owned()));
-    assert!(
-        sent.iter()
-            .all(|r| r.starts_with("GET /home/library") && !r.contains('?')
-                || r.contains("chunks/a.js")
-                || r.contains("robots.txt"))
+    // 1. Lecture cachée : deux pages, et rien d'autre que la lecture n'atteint le serveur.
+    let (site, hits) = serve("normal");
+    let rows = read_library(app, &site, root.join("normal")).expect("bibliothèque lisible");
+    let day = |d| Expiry::On(chrono::NaiveDate::from_ymd_opt(2027, 1, d).expect("date"));
+    let got: Vec<_> = rows
+        .iter()
+        .map(|r| (r.platform, r.kind, r.expiry, r.bundle))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (Platform::Steam, Kind::Game, day(31), false),
+            (Platform::Gog, Kind::Game, Expiry::None, false),
+            (Platform::Steam, Kind::Game, Expiry::Unreadable, false),
+            (Platform::Unknown, Kind::NotGame, Expiry::None, false),
+            (Platform::Unknown, Kind::Unsure, Expiry::None, true),
+            (Platform::BattleNet, Kind::Game, Expiry::None, false),
+        ]
     );
+    assert_eq!(
+        (rows[0].title.as_str(), rows[0].from.as_deref()),
+        ("Jeu Inventé Un", Some("Lot Imaginaire"))
+    );
+    let sent = hits.lock().expect("journal").clone();
+    let posts: Vec<_> = sent.iter().filter(|r| !r.starts_with("GET ")).collect();
+    assert_eq!(posts.len(), 2, "{posts:?}");
+    assert!(posts.iter().all(|r| r.ends_with(LIST_ID)), "{posts:?}");
     assert!(
         !sent
             .iter()
-            .any(|r| r.contains("balise") || r.contains("espion"))
+            .any(|r| r.contains("membership") || r.contains(REVEAL_ID)),
+        "{sent:?}"
     );
-    std::thread::sleep(Duration::from_secs(2));
+    println!("lecture : 6 lignes, 2 pages, aucune requête interdite reçue");
+
+    // 2. Chaque refus.
+    for (mode, stop) in [
+        ("deconnecte", Stop::Disconnected),
+        ("captcha", Stop::Captcha),
+        ("change", Stop::Changed("liste de la bibliothèque")),
+        ("etrange", Stop::Changed("ligne de la bibliothèque")),
+        ("repete", Stop::Changed("pagination")),
+        ("sans-action", Stop::Changed("action de lecture")),
+    ] {
+        let (site, _) = serve(mode);
+        assert_eq!(
+            read_library(app, &site, root.join(mode)),
+            Err(stop),
+            "{mode}"
+        );
+        println!("refus : {mode}");
+    }
+    let (site, _) = serve("vide");
+    assert_eq!(read_library(app, &site, root.join("vide")), Ok(vec![]));
+
+    // 3. Fiche, geste de l'utilisateur, puis activation remplie et jamais validée.
+    let (site, hits) = serve("normal");
+    let sheet = Pane::open(app, Rule::User, &site, root.join("fiche"));
+    assert!(sheet.goto(&format!("{LIBRARY}/content/{}", rows[0].id)));
+    assert!(look(&sheet, &rows[0]).is_none(), "rien avant la révélation");
+    assert_eq!(
+        sheet.eval(&Value::Null, "return window.clics ?? 0;"),
+        Some(json!(0))
+    );
+    // Le test joue l'utilisateur. Le prototype n'a aucun moyen de cliquer.
+    let _ = sheet.eval(&Value::Null, "voir.click(); return true;");
+    assert!(look(&sheet, &rows[2]).is_none(), "clé d'un autre jeu");
+    let Some(Reveal::Code(key)) = look(&sheet, &rows[0]) else {
+        panic!("clé non lue");
+    };
+    assert_eq!(format!("{key:?}"), "Key(masquée)");
+    let steam = Pane::open(app, Rule::User, &site, root.join("steam"));
+    assert!(steam.goto("/robots.txt"));
+    assert_eq!(fill(&steam, Platform::Steam, &key), "ailleurs");
+    assert!(steam.goto("/account/registerkey"));
+    assert_eq!(fill(&steam, Platform::Steam, &key), "rempli");
+    let state = "return [product_key.value === ARGS, window.vu, accept_ssa.checked, window.valide === true];";
+    assert_eq!(
+        steam.eval(&json!(KEY), state),
+        Some(json!([true, 17, false, false]))
+    );
+    let _ = steam.eval(&Value::Null, "product_key.value = 'saisie'; return true;");
+    assert_eq!(fill(&steam, Platform::Steam, &key), "champ occupé");
+    let sent = hits.lock().expect("journal").clone();
+    assert!(
+        !sent.iter().any(|r| r.contains(KEY)),
+        "clé dans une adresse"
+    );
+    println!(
+        "activation : champ rempli, condition non cochée, rien de validé, clé absente des adresses"
+    );
+
+    // Lien direct sur la fiche : préféré à la clé.
+    let _ = sheet.eval(
+        &Value::Null,
+        "document.querySelector('main a').href += '?key=x'; return true;",
+    );
+    match look(&sheet, &rows[0]) {
+        Some(Reveal::Link(url)) => assert_eq!(url.host_str(), Some("store.steampowered.com")),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        owned(&rows[0].title, &[(7, "Jeu inventé un")], &[7]),
+        Some(true)
+    );
+
+    drop((sheet, steam));
+    std::thread::sleep(Duration::from_secs(3));
     let _ = std::fs::remove_dir_all(root);
-    Ok("vérification locale réussie".into())
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let (command, profile) = match args.as_slice() {
-        [c] if c == "verifier" => (c.clone(), PathBuf::new()),
-        [c, dir] if ["connexion", "essai-connexion", "lire"].contains(&c.as_str()) => {
-            (c.clone(), PathBuf::from(dir))
-        }
-        _ => {
-            eprintln!("usage : humble verifier | connexion <dossier> | lire <dossier>");
-            std::process::exit(2);
-        }
-    };
     tauri::Builder::default()
-        .setup(move |app| {
+        .setup(|app| {
             let app = app.handle().clone();
             std::thread::spawn(move || {
-                let work = std::panic::AssertUnwindSafe(|| match command.as_str() {
-                    "connexion" => login(&app, profile),
-                    "essai-connexion" => probe_login(&app, profile),
-                    "lire" => {
-                        let shop = Url::parse(SHOP).expect("adresse constante");
-                        read(&app, &shop, profile, PAUSE_MS)
-                    }
-                    _ => verify(&app),
-                });
-                let code = match std::panic::catch_unwind(work) {
-                    Ok(Ok(text)) => {
-                        println!("{text}");
-                        0
-                    }
-                    Ok(Err(why)) => {
-                        println!("arrêt : {why}");
-                        1
-                    }
-                    Err(_) => 1,
-                };
+                let work = std::panic::AssertUnwindSafe(|| run(&app));
+                let code = i32::from(std::panic::catch_unwind(work).is_err());
+                println!("{}", if code == 0 { "réussi" } else { "ÉCHEC" });
                 app.exit(code);
             });
             Ok(())
