@@ -82,10 +82,10 @@ test("un clic sur une notification change d'écran", async () => {
 
 test("chargement, puis erreur au démarrage avec nouvel essai", async () => {
   await open("active", { load: "wait" });
-  expect(text()).toContain("Ouverture de razzia");
+  expect(text()).toContain("Ouverture de Razzia");
   stop();
   const api = await open("active", { load: "storage" });
-  expect(text()).toContain("Les données de razzia sont illisibles");
+  expect(text()).toContain("Les données de Razzia sont illisibles");
   api.getSnapshot = async () => api.snapshot();
   await press("Réessayer");
   expect(text()).toContain("Tout est à jour");
@@ -109,7 +109,7 @@ test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () 
   expect(text()).not.toContain("Se reconnecter");
   api.openOffer = async () => {};
   await press("Ouvrir Steam");
-  expect(text()).toContain("razzia ne voit pas votre bibliothèque Steam");
+  expect(text()).toContain("Razzia ne voit pas votre bibliothèque Steam");
 });
 
 test("compte absent : le jeu menacé passe en action, pas en « à jour »", async () => {
@@ -143,7 +143,7 @@ test("offre terminée ou abonnement : pas de fausse échéance", async () => {
   expect(text()).not.toMatch(/[Ee]ncore terminé/);
 });
 
-test("« Je l'ai ajouté » : seulement là où razzia ne voit pas le jeu", async () => {
+test("« Je l'ai ajouté » : seulement là où Razzia ne voit pas le jeu", async () => {
   const shown = () => all("button").filter((b) => b.textContent!.includes("Je l’ai ajouté")).length;
   await open("action_required");
   expect(shown()).toBe(1); // Steam ; ni Epic ni GOG, connectés en automatique
@@ -229,7 +229,7 @@ test("À propos : lien actif vers GamerPower", async () => {
 test("tutoriel : sept étapes, rien ne s'ouvre sans clic", async () => {
   const api = await open("onboarding");
   const steps: [string, string, string][] = [
-    ["1 sur 7", "moi c’est razzia", "Commencer"],
+    ["1 sur 7", "moi c’est Razzia", "Commencer"],
     ["2 sur 7", "aucun moyen de paiement", "Continuer"],
     ["3 sur 7", "vous désabonne aussitôt", "Plus tard"],
     ["4 sur 7", "droit de rétractation", "Plus tard"],
@@ -300,7 +300,7 @@ test("tutoriel : les choix de démarrage sont enregistrés aussitôt", async () 
   expect(api.snapshot().settings).toMatchObject({ autostart: false, onboarding_done: false });
 });
 
-test("Epic : ce que razzia déclare est dit à côté du choix du mode", async () => {
+test("Epic : ce que Razzia déclare est dit à côté du choix du mode", async () => {
   const said = "plus de 18 ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation";
   const notify = () => all('input[name="mode-epic"][value="notify"]')[0]!;
   localStorage.setItem("razzia.tutoriel", "3");
@@ -451,7 +451,7 @@ test("Steam automatique : l'avertissement d'abord, rien d'enregistré sans accor
   await settle();
   await press("Activer malgré tout");
   expect(api.snapshot().settings.modes.steam).toBe("auto");
-  expect(text()).toContain("razzia les ajoute aussi");
+  expect(text()).toContain("Razzia les ajoute aussi");
   // Accepté : le rappel reste écrit, et Steam se connecte comme les autres.
   expect(text()).toContain("Votre compte pourrait être restreint");
   await go("comptes");
@@ -598,7 +598,7 @@ test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async 
   expect(all(".bar")[0]!.className).toContain("asleep");
 });
 
-test("décor : un lieu par écran, et l'état de razzia passe avant la pose du lieu", async () => {
+test("décor : un lieu par écran, et l'état de Razzia passe avant la pose du lieu", async () => {
   const seen = async (state: string, options: Options = {}) => {
     const found: string[] = [];
     await open(state, options);
@@ -641,7 +641,7 @@ test("fiche : la carte l'ouvre, Échap et le bouton ramènent à la liste", asyn
   expect(api.calls).toEqual([]);
 });
 
-test("fiche : ce que razzia sait s'affiche avant la réponse, puis chaque manque se dit", async () => {
+test("fiche : ce que Razzia sait s'affiche avant la réponse, puis chaque manque se dit", async () => {
   const cases: [Options, string][] = [
     [{ sheet: "wait" }, "Chargement de la fiche"],
     [{ sheet: "empty" }, "La boutique n’en dit pas plus"],
@@ -798,7 +798,7 @@ test("fiche : le bouton dit où le jeu s'ouvrira vraiment", async () => {
   expect(await label("active", "epic:les-jardins-de-brume")).toBe("Ouvrir dans Epic");
   expect(await label("active", "epic:les-jardins-de-brume", { web: true })).toBe("Ouvrir sur Epic");
   expect(await label("active", "epic:les-jardins-de-brume", { clients: [] })).toBe("Ouvrir sur Epic");
-  // Un jeu que razzia doit encore ajouter ou finir reste dans sa fenêtre.
+  // Un jeu que Razzia doit encore ajouter ou finir reste dans sa fenêtre.
   expect(await label("active", "gog:memento-quest", { clients: ["gog"] })).toBe("Ouvrir sur GOG");
   expect(await label("action_required", "epic:les-jardins-de-brume")).toBe("Ouvrir Epic");
 });
@@ -879,7 +879,7 @@ test("fiche : « Réessayer » garde le clavier dans la fiche, historique en err
   stop();
   await open("active", { history: "storage" });
   await go("jeu/epic%3Arien");
-  expect(text()).toContain("Les données de razzia sont illisibles");
+  expect(text()).toContain("Les données de Razzia sont illisibles");
   expect(all(".sheet button").map((b) => b.textContent!.trim())).toContain("Réessayer");
   await go("accueil");
 });
@@ -905,7 +905,7 @@ test("mentions : une par boutique, hors d'« À propos »", async () => {
   const rights = all("footer p").map((p) => p.textContent!);
   expect(rights).toHaveLength(4);
   for (const [i, owner] of ["Epic Games, Inc.", "GOG sp. z o.o.", "Valve Corporation"].entries()) expect(rights[i]).toContain(owner);
-  expect(rights[3]).toContain("razzia n’est affilié à aucune d’elles");
+  expect(rights[3]).toContain("Razzia n’est affilié à aucune d’elles");
   expect(all(".end section")[0]!.textContent).not.toMatch(/Valve|affilié/);
   expect(text()).not.toMatch(/humble/i);
 });
@@ -936,7 +936,7 @@ test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue"
 
 test("À propos : la version du programme, ou rien si elle est inconnue", async () => {
   const api = await open("active", {}, "reglages");
-  expect(all(".version")[0]!.textContent).toBe("razzia 1.0.0");
+  expect(all(".version")[0]!.textContent).toBe("Razzia 1.0.0");
   stop();
   api.getVersion = async () => { throw "internal"; };
   stop = connect(api);
@@ -951,7 +951,7 @@ test("mise à jour : visible depuis chaque écran, refus expliqué", async () =>
   const api = await open("update");
   for (const name of [...ROUTES.map((r) => r.name), "jeu/gog:memento-quest"]) {
     await go(name);
-    expect(notice().textContent).toContain("razzia 1.1.0 est disponible");
+    expect(notice().textContent).toContain("Razzia 1.1.0 est disponible");
   }
   notice().querySelector("button")!.click();
   await settle();
@@ -981,7 +981,7 @@ test("mise à jour : elle attend la fin d'un ajout, et n'est pas lancée deux fo
   notice().querySelector("button")!.focus();
   notice().querySelector("button")!.click();
   await settle();
-  expect(notice().textContent).toContain("Téléchargement de razzia 1.1.0");
+  expect(notice().textContent).toContain("Téléchargement de Razzia 1.1.0");
   expect(button("Contrôler").getAttribute("aria-disabled")).toBe("true");
   expect(document.activeElement?.textContent).toContain("Mettre à jour");
   notice().querySelector("button")!.click();
@@ -989,21 +989,21 @@ test("mise à jour : elle attend la fin d'un ajout, et n'est pas lancée deux fo
   await new Promise((done) => setTimeout(done, 40));
   stop();
   await open("update", { update: { stage: "installing" } });
-  expect(notice().textContent).toContain("Installation, razzia va redémarrer");
+  expect(notice().textContent).toContain("Installation, Razzia va redémarrer");
 });
 
 test("À propos : rechercher une mise à jour, ou couper la recherche", async () => {
   const api = await open("active", { latest: true }, "reglages");
   expect(notice().textContent!.trim()).toBe("");
   await press("Rechercher une mise à jour");
-  expect(text()).toContain("razzia est à jour");
+  expect(text()).toContain("Razzia est à jour");
   all("#updates")[0]!.click();
   await settle();
   expect(api.snapshot().settings.search_updates).toBe(false);
   stop();
   await open("active", {}, "reglages");
   await press("Rechercher une mise à jour");
-  expect(notice().textContent).toContain("razzia 1.1.0 est disponible");
+  expect(notice().textContent).toContain("Razzia 1.1.0 est disponible");
   expect(all("main .update button")).toHaveLength(1);
 });
 
@@ -1011,7 +1011,7 @@ test("mise à jour impossible : tout est masqué, sauf la version", async () => 
   await open("active", { update: null }, "reglages");
   expect(all(".update, .updates")).toHaveLength(0);
   expect(text()).not.toContain("mise à jour");
-  expect(text()).toContain("razzia 1.0.0");
+  expect(text()).toContain("Razzia 1.0.0");
 });
 
 test("un DLC n'est jamais appelé « jeu »", async () => {
@@ -1027,11 +1027,11 @@ test("base illisible : une mise à jour reste possible, sur toutes les adresses"
   for (const route of ["accueil", "reglages"]) {
     const api = await open("update", { load: "storage", delay: 20 }, route);
     await new Promise((done) => setTimeout(done, 40));
-    expect(text()).toContain("Les données de razzia sont illisibles");
-    expect(text()).toContain("razzia 1.1.0 est disponible");
+    expect(text()).toContain("Les données de Razzia sont illisibles");
+    expect(text()).toContain("Razzia 1.1.0 est disponible");
     expect(text()).not.toMatch(/supprimer|effacer/i);
     await press("Mettre à jour");
-    expect(text()).toContain("Téléchargement de razzia 1.1.0");
+    expect(text()).toContain("Téléchargement de Razzia 1.1.0");
     await new Promise((done) => setTimeout(done, 40));
     expect(text()).toContain("La mise à jour a été refusée");
     expect(api.calls).toEqual(["search_update", "install_update"]);
@@ -1050,7 +1050,7 @@ test("base illisible : à jour, sans mise à jour possible, ou hors ligne", asyn
   expect(text()).toContain("Pas de connexion à internet.");
   api.searchUpdate = async () => "1.1.0";
   await press("Rechercher une mise à jour");
-  expect(text()).toContain("razzia 1.1.0 est disponible");
+  expect(text()).toContain("Razzia 1.1.0 est disponible");
 });
 
 test("base illisible : une recherche déjà en cours est attendue", async () => {

@@ -21,8 +21,8 @@ const text = computed(() => {
   const version = update.value?.available;
   if (!version) return "";
   if (update.value?.stage === "installing") return t("update.installing");
-  // « razzia 1.1.0 » se lit d'un bloc, même dans une phrase arabe ou hébraïque.
-  return t(running.value ? "update.downloading" : "update.available", { version }).replace(/razzia (\u2068[^\u2069]*\u2069)/, "\u2066razzia $1\u2069");
+  // « Razzia 1.1.0 » se lit d'un bloc, même dans une phrase arabe ou hébraïque.
+  return t(running.value ? "update.downloading" : "update.available", { version }).replace(/Razzia (\u2068[^\u2069]*\u2069)/, "\u2066Razzia $1\u2069");
 });
 </script>
 
