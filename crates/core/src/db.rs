@@ -984,6 +984,7 @@ impl Db {
                 original_price: money(r.get(4)?, r.get(5)?),
                 acquired_at: parse_date(r.get(6)?)?,
                 genre_codes: vec![],
+                declared: false,
                 kind: parse(r.get(7)?)?,
                 base_game: base_game(r)?,
             });

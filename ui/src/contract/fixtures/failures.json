@@ -138,6 +138,7 @@
         "acquired_at": "2026-12-27T18:00:00Z",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -155,6 +156,7 @@
         "acquired_at": "2026-12-20T18:00:00Z",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "genre_codes": [],
         "id": "gog:le-phare",
         "kind": "game",
@@ -169,6 +171,7 @@
         "acquired_at": "2026-12-13T18:00:00Z",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "genre_codes": [],
         "id": "epic:cap-sur-orion",
         "kind": "game",
@@ -218,6 +221,7 @@
         "action": null,
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "total_not_zero",
         "genre_codes": [
@@ -239,6 +243,7 @@
         "action": null,
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "total_unreadable",
         "genre_codes": [],
@@ -257,6 +262,7 @@
         "action": null,
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "proof_mismatch",
         "genre_codes": [
@@ -277,6 +283,7 @@
         "action": null,
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "store_changed",
         "genre_codes": [],
@@ -295,6 +302,7 @@
         "action": null,
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-29T00:00:00Z",
         "failure": "network",
         "genre_codes": [

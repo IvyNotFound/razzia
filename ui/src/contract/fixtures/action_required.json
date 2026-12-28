@@ -168,6 +168,7 @@
         "acquired_at": "2026-12-27T18:00:00Z",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -185,6 +186,7 @@
         "acquired_at": "2026-12-20T18:00:00Z",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "genre_codes": [],
         "id": "gog:le-phare",
         "kind": "game",
@@ -199,6 +201,7 @@
         "acquired_at": "2026-12-13T18:00:00Z",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "genre_codes": [],
         "id": "epic:cap-sur-orion",
         "kind": "game",
@@ -248,6 +251,7 @@
         "action": "captcha",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-27T21:00:00Z",
         "failure": null,
         "genre_codes": [
@@ -269,6 +273,7 @@
         "action": "marketing_opt_out",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-29T11:00:00Z",
         "failure": null,
         "genre_codes": [
@@ -289,6 +294,7 @@
         "action": "session_expired",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-30T11:00:00Z",
         "failure": null,
         "genre_codes": [],
@@ -307,6 +313,7 @@
         "action": "check_possession",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-30T16:00:00Z",
         "failure": null,
         "genre_codes": [],
@@ -325,6 +332,7 @@
         "action": "two_factor",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-31T12:00:00Z",
         "failure": null,
         "genre_codes": [
@@ -346,6 +354,7 @@
         "action": "accept_terms",
         "base_game": null,
         "cover_url": null,
+        "declared": false,
         "ends_at": "2026-12-31T16:00:00Z",
         "failure": null,
         "genre_codes": [
