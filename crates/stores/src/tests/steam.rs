@@ -71,6 +71,25 @@ async fn a_free_licence_is_clicked_once_after_the_guard() {
     assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
 }
 
+/// Un DLC suit le même chemin, et c'est sa possession qui compte, pas celle du jeu de base.
+#[tokio::test(start_paused = true)]
+async fn a_dlc_is_added_for_itself() {
+    let mut dlc = game();
+    dlc.kind = OfferKind::Dlc;
+    dlc.base_game = Some(BaseGame {
+        product_ref: "111".into(),
+        title: "Jeu de base inventé".into(),
+        is_free: Some(false),
+    });
+    let b = bench();
+    *b.guard.offer.lock().unwrap() = Some(dlc.clone());
+    assert_eq!(b.claim(&dlc).await, Ok(ClaimOutcome::Clicked));
+    let asked = format!(r#"{{"app":"{APP}","sub":"{SUB}"}}"#);
+    assert_eq!(b.count(&asked), 1);
+    let world = b.world.lock().unwrap();
+    assert!(world.evals.iter().all(|js| !js.contains("111")));
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_dry_run_goes_to_the_button_and_never_clicks() {
     let mut b = bench();
