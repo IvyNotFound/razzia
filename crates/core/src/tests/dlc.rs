@@ -78,7 +78,9 @@ async fn a_steam_dlc_from_discovery_to_the_end() {
     let end = b.snapshot().await;
     assert!(end.current.is_empty() && end.upcoming.is_empty());
     assert_eq!(b.state(&offer), state(OfferState::AlreadyOwned));
-    assert!(b.engine.get_history().await.unwrap().items.is_empty());
+    let history = b.engine.get_history().await.unwrap().items;
+    assert_eq!((history.len(), history[0].declared), (1, true));
+    assert_eq!(history[0].base_game, offer.base_game);
     assert_eq!(b.shell.notices().len(), 1);
     assert_eq!(b.steam.count(Call::Claim), 0);
 }

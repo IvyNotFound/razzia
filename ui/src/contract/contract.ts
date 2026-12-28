@@ -98,7 +98,15 @@ items: Array<HistoryItem>,
  */
 saved: Array<Money>, };
 
-export type HistoryItem = { id: OfferId, store: StoreId, kind: OfferKind, title: string, base_game: BaseGame | null, cover_url: string | null, original_price: Money | null, acquired_at: string, 
+export type HistoryItem = { id: OfferId, store: StoreId, kind: OfferKind, title: string, base_game: BaseGame | null, cover_url: string | null, original_price: Money | null, 
+/**
+ * Date de la preuve, ou de la déclaration.
+ */
+acquired_at: string, 
+/**
+ * Déclaré par l'utilisateur, et non vérifié par razzia.
+ */
+declared: boolean, 
 /**
  * Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
  */
@@ -148,6 +156,10 @@ base_game: BaseGame | null, cover_url: string | null, original_price: Money | nu
  * Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
  */
 genre_codes: Array<Genre>, state: OfferState, 
+/**
+ * Ajouté d'après l'utilisateur, sans preuve : seul cas que `unmark_owned` annule.
+ */
+declared: boolean, 
 /**
  * Renseigné si et seulement si `state` vaut `action_required`.
  */

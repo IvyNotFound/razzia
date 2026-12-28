@@ -1,5 +1,5 @@
 //! Base SQLite. Chaque écriture est une transaction, chaque transition passe par
-//! [`OfferState::can_become`].
+//! [`OfferState::can_become`], sauf l'annulation d'une déclaration.
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use razzia_contracts::{
@@ -26,6 +26,7 @@ const MIGRATIONS: &[&str] = &[
     SCHEMA_V1,
     include_str!("../../contracts/schema/002_game_details.sql"),
     include_str!("../../contracts/schema/003_dlc.sql"),
+    include_str!("../../contracts/schema/004_declared.sql"),
 ];
 const JOURNAL_DAYS: i64 = 90;
 
@@ -91,6 +92,8 @@ pub(crate) struct StoredOffer {
     pub action: Option<ActionReason>,
     pub failure: Option<FailureReason>,
     pub detected_at: DateTime<Utc>,
+    /// L'utilisateur dit l'avoir ajouté.
+    pub declared: bool,
     /// Un clic final est enregistré pour le cycle en cours : ne plus jamais cliquer.
     pub clicked: bool,
     /// Tentative cliquée et close dont `settle` n'a pas abouti.
@@ -137,7 +140,7 @@ pub(crate) mod code {
 
 const OFFER_COLUMNS: &str = "o.offer_id, o.store, o.kind, o.title, o.product_ref, o.claim_ref,
     o.page_url, o.cover_url, o.price_minor, o.price_currency, o.starts_at, o.ends_at, o.state,
-    o.reason, o.detected_at, o.base_ref, o.base_title, o.base_free,
+    o.reason, o.detected_at, o.declared_at IS NOT NULL AS declared, o.base_ref, o.base_title, o.base_free,
     EXISTS (SELECT 1 FROM attempt a WHERE a.account_id = o.account_id AND a.offer_id = o.offer_id
             AND a.cycle = o.cycle AND a.click_committed_at IS NOT NULL) AS clicked,
     (SELECT a.attempt_id FROM attempt a WHERE a.account_id = o.account_id
@@ -406,9 +409,9 @@ impl Db {
                title = :title, page_url = :page_url,
                claim_ref = coalesce(:claim_ref, claim_ref),
                cover_url = coalesce(:cover_url, cover_url),
-               price_currency = CASE WHEN :minor IS NULL OR (state = 'acquired' AND price_minor IS NOT NULL)
+               price_currency = CASE WHEN :minor IS NULL OR ((state = 'acquired' OR declared_at IS NOT NULL) AND price_minor IS NOT NULL)
                                      THEN price_currency ELSE :currency END,
-               price_minor = CASE WHEN :minor IS NULL OR (state = 'acquired' AND price_minor IS NOT NULL)
+               price_minor = CASE WHEN :minor IS NULL OR ((state = 'acquired' OR declared_at IS NOT NULL) AND price_minor IS NOT NULL)
                                   THEN price_minor ELSE :minor END,
                starts_at = coalesce(:starts_at, starts_at),
                ends_at = coalesce(:ends_at, ends_at),
@@ -452,6 +455,43 @@ impl Db {
         now: DateTime<Utc>,
     ) -> Result<bool> {
         self.write(|tx| self.change(tx, id, next, detail, now))
+    }
+
+    /// « Je l'ai ajouté ». Garde l'état d'avant pour pouvoir le rendre.
+    pub(crate) fn declare(&self, id: &OfferId, now: DateTime<Utc>) -> Result<()> {
+        self.write(|tx| {
+            let (from, reason) = self.state(tx, id)?;
+            self.change(tx, id, Next::AlreadyOwned, Some("declared"), now)?;
+            tx.execute(
+                "UPDATE offer SET declared_at = ?3, declared_from = ?4, declared_reason = ?5
+                 WHERE account_id = ?1 AND offer_id = ?2",
+                params![self.account.0, id.0, date(now), text(from)?, reason],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Annule une déclaration, seul retour possible depuis `already_owned` : rien n'avait été
+    /// vérifié. Faux si l'offre n'est pas déclarée ou si elle est finie. Un clic déjà enregistré
+    /// l'est toujours, donc l'offre n'est jamais recliquée.
+    pub(crate) fn undeclare(&self, id: &OfferId, now: DateTime<Utc>) -> Result<bool> {
+        self.write(|tx| {
+            let undone = tx.execute(
+                "UPDATE offer SET state = coalesce(declared_from, 'confirmed'),
+                   reason = declared_reason, updated_at = ?3,
+                   declared_at = NULL, declared_from = NULL, declared_reason = NULL
+                 WHERE account_id = ?1 AND offer_id = ?2 AND state = 'already_owned'
+                   AND declared_at IS NOT NULL AND (ends_at IS NULL OR ends_at > ?3)",
+                params![self.account.0, id.0, date(now)],
+            )?;
+            if undone == 0 {
+                return Ok(false);
+            }
+            self.log(tx, now, "info", "offer_undeclared", Some(id), None)?;
+            // L'utilisateur la connaît : ne pas la lui annoncer, même si ce n'était pas encore fait.
+            self.log(tx, now, "info", code::TOLD_AVAILABLE, Some(id), None)?;
+            Ok(true)
+        })
     }
 
     /// L'utilisateur a terminé lui-même sur la page : le passage par `action_required` est la
@@ -968,10 +1008,12 @@ impl Db {
     pub(crate) fn history(&self) -> Result<Vec<HistoryItem>> {
         let conn = self.conn();
         let mut stmt = conn.prepare_cached(
-            "SELECT offer_id, store, title, cover_url, price_minor, price_currency, acquired_at,
-               kind, base_ref, base_title, base_free
-             FROM offer WHERE account_id = ?1 AND state = 'acquired'
-             ORDER BY acquired_at DESC, offer_id",
+            "SELECT offer_id, store, title, cover_url, price_minor, price_currency,
+               coalesce(acquired_at, declared_at) AS at,
+               kind, base_ref, base_title, base_free, declared_at IS NOT NULL
+             FROM offer
+             WHERE account_id = ?1 AND (state = 'acquired' OR declared_at IS NOT NULL)
+             ORDER BY at DESC, offer_id",
         )?;
         let mut rows = stmt.query([&self.account.0])?;
         let mut out = vec![];
@@ -984,6 +1026,7 @@ impl Db {
                 original_price: money(r.get(4)?, r.get(5)?),
                 acquired_at: parse_date(r.get(6)?)?,
                 genre_codes: vec![],
+                declared: r.get(11)?,
                 kind: parse(r.get(7)?)?,
                 base_game: base_game(r)?,
             });
@@ -1010,6 +1053,7 @@ fn read_offer(r: &Row) -> Result<StoredOffer> {
         },
         state,
         detected_at: parse_date(r.get("detected_at")?)?,
+        declared: r.get("declared")?,
         clicked: r.get("clicked")?,
         unsettled: r.get("unsettled")?,
         offer: Offer {
