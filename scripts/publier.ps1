@@ -1,11 +1,15 @@
 # Prépare une release : construit, signe, vérifie, puis dépose un BROUILLON sur GitHub. Ne publie rien :
 # l'auteur relit le brouillon et le publie lui-même. Le mot de passe de la clé est demandé ici.
+#
+# -Publier : tout en une fois, à lancer par l'auteur. Le mot de passe est pris dans le presse-papiers,
+# vidé aussitôt, et essayé avant de construire. Attend la CI de main, publie, puis relit la release.
 param(
   [string]$Cle = "$HOME\.razzia\razzia.key",
   # Notes de la version, en Markdown.
   [string]$Notes,
   # S'arrête avant GitHub : tout reste dans target/publication/.
-  [switch]$SansBrouillon
+  [switch]$SansBrouillon,
+  [switch]$Publier
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -25,6 +29,12 @@ $secrets = 'TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI
 $definis = @($secrets | Where-Object { Test-Path "Env:$_" })
 if ($definis -and -not $env:GITHUB_ACTIONS) { throw "à retirer de l'environnement avant de publier : $($definis -join ', ')" }
 $motDePasse = $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+if ($Publier) {
+  if ($SansBrouillon) { throw '-Publier et -SansBrouillon se contredisent.' }
+  $motDePasse = "$(Get-Clipboard -Raw)".Trim("`r", "`n")
+  Set-Clipboard -Value ' '
+  if (-not $motDePasse.Trim() -or $motDePasse.Contains("`n")) { throw 'Le presse-papiers ne contient pas de mot de passe : le copier, puis relancer.' }
+}
 $definis | ForEach-Object { Remove-Item "Env:$_" }
 & "$PSScriptRoot/garde-essai.ps1" -Sources
 if (-not $publique) { throw 'Pas de clé publique dans tauri.conf.json : les versions publiées ne pourraient jamais se mettre à jour.' }
@@ -41,12 +51,30 @@ if (-not $SansBrouillon) {
   $main = (git ls-remote $adresse refs/heads/main) -split '\s' | Select-Object -First 1
   if ($LASTEXITCODE -or -not $main) { throw 'branche main illisible sur GitHub' }
   if ($commit -ne $main) { throw "HEAD ($commit) n'est pas la branche main de GitHub ($main)" }
-  $ci = gh run list --repo $depot --workflow ci.yml --branch main --commit $commit --limit 1 --json status,conclusion --jq '.[0] | .status + " " + .conclusion'
+  $fin = (Get-Date).AddMinutes(60)
+  do {
+    $ci = gh run list --repo $depot --workflow ci.yml --branch main --commit $commit --limit 1 --json status,conclusion --jq '.[0] | .status + " " + .conclusion'
+    $attendre = $Publier -and -not $LASTEXITCODE -and $ci -match '^(queued|in_progress|waiting|pending|requested) ' -and (Get-Date) -lt $fin
+    if ($attendre) { Write-Host "$(Get-Date -Format HH:mm) : la CI de la $version tourne encore, j'attends."; Start-Sleep -Seconds 60 }
+  } while ($attendre)
   if ($LASTEXITCODE -or $ci -ne 'completed success') { throw "la CI de ce commit n'est pas verte : $(if ($ci) { $ci } else { 'aucune exécution' })" }
   if (git ls-remote --tags $adresse "refs/tags/$tag") { throw "la version $version est déjà publiée" }
   $releases = gh release list --repo $depot --limit 100 --json tagName --jq '.[].tagName'
   if ($LASTEXITCODE) { throw 'releases illisibles sur GitHub' }
   if ($releases -contains $tag) { throw "un brouillon $tag existe déjà : le supprimer d'abord sur GitHub" }
+}
+
+$tauri = "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js"
+if ($Publier) {
+  # Un mot de passe faux se découvre maintenant, pas après la construction.
+  $essai = New-TemporaryFile
+  try {
+    $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $motDePasse
+    node $tauri signer sign -f $Cle $essai *> $null
+    if ($LASTEXITCODE) { throw 'Le mot de passe copié n''ouvre pas la clé. Rien n''a été construit ni publié.' }
+  }
+  finally { Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD; Remove-Item $essai, "$essai.sig" -ErrorAction SilentlyContinue }
+  Write-Host 'Mot de passe correct. Le presse-papiers est vidé.' -ForegroundColor Green
 }
 
 & "$PSScriptRoot/installateur.ps1"
@@ -63,7 +91,6 @@ node "$PSScriptRoot/licences.mjs" "$sortie/LICENCES.txt"
 if ($LASTEXITCODE) { throw 'liste des licences incomplète' }
 
 # --- Signature. Le mot de passe ne vit que dans l'environnement de cette seule commande.
-$tauri = "$PSScriptRoot/node_modules/@tauri-apps/cli/tauri.js"
 if (-not $motDePasse) { $motDePasse = Read-Host 'Mot de passe de la clé' -MaskInput }
 try {
   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $motDePasse
@@ -105,4 +132,15 @@ try {
   if ($LASTEXITCODE) { throw 'brouillon non créé' }
 }
 finally { Remove-Item $fichierNotes }
+if ($Publier) {
+  gh release edit $tag --repo $depot --draft=false --latest
+  if ($LASTEXITCODE) { throw 'brouillon créé, mais non publié' }
+  # GitHub met parfois quelques secondes à servir la nouvelle version.
+  for ($i = 1; ; $i++) {
+    try { & "$PSScriptRoot/verifier-release.ps1" $version; break }
+    catch { if ($i -ge 6) { throw }; Start-Sleep -Seconds 10 }
+  }
+  Write-Host "`nRazzia $version est publiée et vérifiée : https://github.com/$depot/releases/tag/$tag" -ForegroundColor Green
+  return
+}
 Write-Host "`nBrouillon prêt, rien n'est publié. À relire puis publier à la main : https://github.com/$depot/releases`nEnsuite, vérifier : ./scripts/verifier-release.ps1 $version" -ForegroundColor Green
