@@ -51,7 +51,16 @@ description: string | null,
 /**
  * Langue réelle de `description`, étiquette BCP 47.
  */
-language: string | null, developer: string | null, publisher: string | null, genres: Array<string>, 
+language: string | null, developer: string | null, publisher: string | null, 
+/**
+ * Noms de la boutique, pour l'affichage.
+ */
+genres: Array<string>, 
+/**
+ * Pour filtrer, dans l'ordre de [`Genre`]. Vide : genre inconnu, ou fiche retenue avant ce
+ * champ.
+ */
+genre_codes: Array<Genre>, 
 /**
  * `AAAA-MM-JJ`.
  */
@@ -60,6 +69,11 @@ released: string | null,
  * Six au plus, sur les domaines d'images des boutiques.
  */
 screenshots: Array<string>, };
+
+/**
+ * Genre commun à toutes les boutiques, pour filtrer. Les noms affichés viennent de l'interface.
+ */
+export type Genre = "action" | "adventure" | "rpg" | "strategy" | "simulation" | "puzzle" | "platformer" | "shooter" | "racing" | "sports" | "horror" | "casual" | "narrative" | "fighting" | "other";
 
 export type History = { 
 /**
@@ -71,7 +85,11 @@ items: Array<HistoryItem>,
  */
 saved: Array<Money>, };
 
-export type HistoryItem = { id: OfferId, store: StoreId, title: string, cover_url: string | null, original_price: Money | null, acquired_at: string, };
+export type HistoryItem = { id: OfferId, store: StoreId, title: string, cover_url: string | null, original_price: Money | null, acquired_at: string, 
+/**
+ * Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+ */
+genre_codes: Array<Genre>, };
 
 /**
  * Montant en centimes. Jamais de flottant.
@@ -104,7 +122,11 @@ export type OfferKind = "game" | "mystery";
  */
 export type OfferState = "detected" | "confirmed" | "claiming" | "acquired" | "already_owned" | "action_required" | "failed" | "expired";
 
-export type OfferView = { id: OfferId, store: StoreId, kind: OfferKind, title: string, cover_url: string | null, original_price: Money | null, starts_at: string | null, ends_at: string | null, state: OfferState, 
+export type OfferView = { id: OfferId, store: StoreId, kind: OfferKind, title: string, cover_url: string | null, original_price: Money | null, starts_at: string | null, ends_at: string | null, 
+/**
+ * Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
+ */
+genre_codes: Array<Genre>, state: OfferState, 
 /**
  * Renseigné si et seulement si `state` vaut `action_required`.
  */

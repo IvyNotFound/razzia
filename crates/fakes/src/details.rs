@@ -2,7 +2,7 @@
 
 use razzia_contracts::{
     api::{ApiError, GameDetails},
-    offer::OfferId,
+    offer::{Genre, OfferId},
 };
 use std::time::Duration;
 
@@ -59,6 +59,18 @@ pub fn of(id: &OfferId, title: &str) -> FakeDetails {
 
 /// Les captures sont des adresses locales sans fichier : rien ne part sur le réseau, et la CSP les
 /// accepte. L'interface dessine les siennes, comme pour les jaquettes.
+/// Genres qu'annoncent l'accueil et l'historique : ceux de la fiche, si elle est connue.
+pub fn genre_codes(id: &OfferId, title: &str) -> Vec<Genre> {
+    // Une fiche en erreur ou lente n'est pas encore là.
+    match of(id, title) {
+        FakeDetails {
+            answer: Ok(d),
+            delay,
+        } if delay.is_zero() => d.genre_codes,
+        _ => vec![],
+    }
+}
+
 pub fn full(id: &OfferId, title: &str, language: &str) -> GameDetails {
     GameDetails {
         description: Some(
@@ -72,6 +84,7 @@ pub fn full(id: &OfferId, title: &str, language: &str) -> GameDetails {
         language: Some(language.into()),
         developer: Some("Atelier du Héron".into()),
         publisher: Some("Éditions Fictives".into()),
+        genre_codes: vec![Genre::Adventure, Genre::Puzzle],
         genres: ["Aventure", "Réflexion", "Coopération"]
             .map(String::from)
             .into(),
@@ -88,6 +101,7 @@ pub fn partial(id: &OfferId, title: &str) -> GameDetails {
         description: Some("A short adventure about remembering where you left your sword.".into()),
         language: Some("en".into()),
         genres: vec!["Adventure".into()],
+        genre_codes: vec![Genre::Adventure],
         ..empty(id, title)
     }
 }
@@ -101,6 +115,7 @@ pub fn empty(id: &OfferId, title: &str) -> GameDetails {
         developer: None,
         publisher: None,
         genres: vec![],
+        genre_codes: vec![],
         released: None,
         screenshots: vec![],
     }

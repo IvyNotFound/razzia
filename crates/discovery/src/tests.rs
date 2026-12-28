@@ -2,7 +2,7 @@
 //! prévue répond comme une page introuvable.
 
 use crate::{
-    HttpDiscovery, details, epic, gamerpower, gog,
+    HttpDiscovery, details, epic, epic_catalog, gamerpower, gog,
     http::{Fetch, FetchError, Reply},
     steam,
 };
@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use razzia_contracts::{
     api::GameDetails,
-    offer::{FailureReason, Offer, OfferId, OfferKind, SourceId, StoreId},
+    offer::{FailureReason, Genre, Offer, OfferId, OfferKind, SourceId, StoreId},
     store::{Confirmation, Discovery, DiscoveryReport, SourceFailure, StoreError},
 };
 use serde_json::{Value, json};
@@ -24,6 +24,7 @@ const GOG_PAGE: &str = include_str!("../tests/fixtures/gog_page.json");
 const GOG_GIVEAWAY: &str = include_str!("../tests/fixtures/gog_giveaway.json");
 const STEAM_SEARCH: &str = include_str!("../tests/fixtures/steam_search.json");
 const STEAM_ITEMS: &str = include_str!("../tests/fixtures/steam_items.json");
+const EPIC_PRODUCTS: &str = include_str!("../tests/fixtures/epic_products.json");
 const GAMERPOWER: &str = include_str!("../tests/fixtures/gamerpower.json");
 
 const GOG_SECTION: &str = "5fc1d634-cb15-4288-a390-3d4da7d981b6";
@@ -274,6 +275,8 @@ async fn only_known_hosts_are_contacted() {
                 GOG_HOST,
                 STEAM_HOST,
                 "https://www.gamerpower.com/",
+                // Le catalogue seulement, jamais les pages.
+                "https://store.epicgames.com/graphql?",
             ]
             .iter()
             .any(|host| url.starts_with(host)),
@@ -1000,8 +1003,8 @@ async fn confirm_reports_store_errors_and_never_uses_a_cache() {
 
 // --- Fiches ---------------------------------------------------------------------------------
 
-const EPIC_PAGE: &str = include_str!("../tests/fixtures/details_epic_page.json");
 const EPIC_OFFER: &str = include_str!("../tests/fixtures/details_epic_offer.json");
+const STEAM_TAGS: &str = include_str!("../tests/fixtures/details_steam_tags.json");
 const GOG_FR: &str = include_str!("../tests/fixtures/details_gog_fr.json");
 const GOG_EN: &str = include_str!("../tests/fixtures/details_gog_en.json");
 const STEAM_FR: &str = include_str!("../tests/fixtures/details_steam_fr.json");
@@ -1028,14 +1031,21 @@ fn game(store: StoreId, reference: &str) -> Offer {
     }
 }
 
+/// Réponse pour un seul slug.
+fn epic_product(index: usize) -> Value {
+    let page = parse(EPIC_PRODUCTS)["data"]["StorePageMapping"][format!("p{index}")].take();
+    json!({ "data": { "StorePageMapping": { "p0": page } } })
+}
+
 fn sheets() -> Arc<FakeWeb> {
     let web = Arc::new(FakeWeb::default());
-    web.text(&details::epic_page_url(MONUMENT), EPIC_PAGE)
+    web.json(&epic_catalog::products_url(&[MONUMENT]), &epic_product(0))
         .text(&details::epic_offer_url(SANDBOX, EPIC_ID, "fr"), EPIC_OFFER)
         .text(&details::gog_url(MEMORIA, "fr-FR"), GOG_FR)
         .text(&details::gog_url(MEMORIA, "en-US"), GOG_EN)
         .text(&details::steam_url(TRAIN, "french"), STEAM_FR)
-        .text(&details::steam_url(TRAIN, "english"), STEAM_EN);
+        .text(&details::steam_url(TRAIN, "english"), STEAM_EN)
+        .text(&details::steam_tags_url(TRAIN), STEAM_TAGS);
     web
 }
 
@@ -1052,6 +1062,7 @@ fn title_only(offer: &Offer) -> GameDetails {
         developer: None,
         publisher: None,
         genres: vec![],
+        genre_codes: vec![],
         released: None,
         screenshots: vec![],
     }
@@ -1069,6 +1080,10 @@ async fn epic_sheet_comes_from_the_page_slug() {
     assert_eq!(sheet.developer.as_deref(), Some("ustwo games"));
     assert_eq!(sheet.publisher.as_deref(), Some("ustwo games"));
     assert_eq!(sheet.genres, ["Occasionnel", "Casse-tête", "Aventure"]);
+    assert_eq!(
+        sheet.genre_codes,
+        [Genre::Adventure, Genre::Puzzle, Genre::Casual]
+    );
     assert_eq!(sheet.released.as_deref(), Some("2025-07-22"));
     assert_eq!(sheet.screenshots.len(), 6);
     assert!(sheet.screenshots.iter().all(|s| {
@@ -1107,6 +1122,10 @@ async fn gog_sheet_admits_a_missing_translation() {
     assert_eq!(sheet.title, "Memoria");
     assert_eq!(sheet.language.as_deref(), Some("en"));
     assert_eq!(sheet.genres, ["Fantasy", "Aventure", "Point-and-click"]);
+    assert_eq!(
+        sheet.genre_codes,
+        [Genre::Adventure, Genre::Puzzle, Genre::Narrative]
+    );
     assert_eq!(sheet.released.as_deref(), Some("2013-08-30"));
     assert_eq!(sheet.developer.as_deref(), Some("Daedalic Entertainment"));
     assert_eq!(sheet.screenshots.len(), 2);
@@ -1125,6 +1144,7 @@ async fn steam_sheet_is_translated_with_an_exact_date() {
     assert_eq!(sheet.language.as_deref(), Some("fr"));
     assert_eq!(sheet.released.as_deref(), Some("2015-09-17"));
     assert_eq!(sheet.genres, ["Simulation"]);
+    assert_eq!(sheet.genre_codes, [Genre::Simulation]);
     assert_eq!(
         sheet.publisher.as_deref(),
         Some("Dovetail Games - Trains, Dovetail Games")
@@ -1142,7 +1162,8 @@ async fn english_needs_a_single_request() {
         let sheet = discovery(&web).details(&offer, "en").await.unwrap();
         assert_eq!(sheet.language.as_deref(), Some("en"));
     }
-    assert_eq!(web.calls().len(), 2);
+    // GOG, puis Steam et ses étiquettes.
+    assert_eq!(web.calls().len(), 3);
 }
 
 /// `core` retient l'absence de fiche un jour, et ne retient jamais une panne.
@@ -1150,8 +1171,8 @@ async fn english_needs_a_single_request() {
 async fn a_missing_sheet_is_not_a_failure() {
     let web = Arc::new(FakeWeb::default());
     web.json(
-        &details::epic_page_url("inconnu"),
-        &json!({ "data": { "StorePageMapping": { "mapping": null } } }),
+        &epic_catalog::products_url(&["inconnu"]),
+        &json!({ "data": { "StorePageMapping": { "p0": null } } }),
     )
     .json(
         &details::steam_url("42", "french"),
@@ -1160,6 +1181,10 @@ async fn a_missing_sheet_is_not_a_failure() {
     .json(
         &details::steam_url("42", "english"),
         &json!({ "42": { "success": false } }),
+    )
+    .json(
+        &details::steam_tags_url("42"),
+        &json!({ "response": { "store_items": [{ "id": 42, "success": 15 }] } }),
     );
     for offer in [
         game(StoreId::Epic, "inconnu"),
@@ -1202,9 +1227,9 @@ async fn failures_and_foreign_sheets_are_errors() {
     other["data"]["Catalog"]["local"]["id"] = json!("autre");
     web.json(&epic_url, &other);
     changed(details_of(&web, &epic).await);
-    let mut other = parse(EPIC_PAGE);
-    other["data"]["StorePageMapping"]["mapping"]["pageSlug"] = json!("autre");
-    web.json(&details::epic_page_url(MONUMENT), &other);
+    let mut other = epic_product(0);
+    other["data"]["StorePageMapping"]["p0"]["pageSlug"] = json!("autre");
+    web.json(&epic_catalog::products_url(&[MONUMENT]), &other);
     changed(details_of(&web, &epic).await);
 
     let gog = game(StoreId::Gog, MEMORIA);
@@ -1261,5 +1286,64 @@ async fn images_from_elsewhere_are_dropped() {
     assert_eq!(
         sheet.screenshots,
         ["https://shared.akamai.steamstatic.com/a.jpg"]
+    );
+}
+
+/// Une fiche mise en cache avant les codes reste lisible.
+#[test]
+fn sheets_without_codes_still_load() {
+    let mut old = serde_json::to_value(title_only(&game(StoreId::Gog, "1"))).unwrap();
+    old.as_object_mut().unwrap().remove("genre_codes");
+    let sheet: GameDetails = serde_json::from_value(old).unwrap();
+    assert!(sheet.genre_codes.is_empty());
+    assert_eq!(serde_json::to_value(Genre::Rpg).unwrap(), json!("rpg"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn epic_offers_seen_elsewhere_get_their_cover_and_identifiers() {
+    const DARK: &str = "together-after-dark-fa0ce0";
+    let web = with_signal(&format!("https://store.epicgames.com/p/{DARK}"), |_| ());
+    let url = epic_catalog::products_url(&[DARK]);
+    web.json(&url, &epic_product(1));
+    let report = discover(&web).await;
+    assert_eq!(report.failures, []);
+    let [offer] = report.offers.as_slice() else {
+        panic!("{report:?}");
+    };
+    assert_eq!(
+        offer.claim_ref.as_deref(),
+        Some("335a2061a040402896e62a5a2c8951b2-c2e1cfa7321d4ca4b619e3e1be8de86f")
+    );
+    let cover = offer.cover_url.as_deref().unwrap();
+    assert!(cover.starts_with("https://cdn1.epicgames.com/"));
+    // Des identifiants ne prouvent pas la gratuité.
+    assert_eq!(confirm(&web, offer).await, Ok(Confirmation::NeedsStorePage));
+
+    // Catalogue muet, refusé ou sans ce produit : l'offre reste, sans panne déclarée.
+    let unknown = json!({ "data": { "StorePageMapping": { "p0": null } } });
+    for reply in [
+        Err(FetchError::Refused),
+        Err(FetchError::Network),
+        Ok(Reply::Body(unknown.to_string().into())),
+    ] {
+        web.reply(&url, reply);
+        let report = discover(&web).await;
+        assert_eq!(report.failures, []);
+        assert_eq!(report.offers.len(), 1);
+        assert_eq!(report.offers[0].claim_ref, None);
+        assert_eq!(report.offers[0].cover_url, None);
+    }
+}
+
+/// Une offre du flux officiel garde ses données : le catalogue ne sert qu'aux autres.
+#[tokio::test(start_paused = true)]
+async fn the_catalog_is_asked_once_and_only_for_unseen_offers() {
+    let web = FakeWeb::recorded();
+    discover(&web).await;
+    let mut calls = web.calls();
+    calls.retain(|u| u.contains("/graphql"));
+    assert_eq!(
+        calls,
+        [epic_catalog::products_url(&["together-after-dark-fa0ce0"])]
     );
 }

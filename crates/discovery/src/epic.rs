@@ -8,7 +8,7 @@
 //!   ils ne servent jamais de `claim_ref`, et la page produit doit confirmer.
 
 use crate::{
-    Found,
+    Found, epic_catalog,
     http::{Fetch, FetchError, get_json},
     normalize,
 };
@@ -67,9 +67,9 @@ struct Element {
 }
 
 #[derive(Deserialize)]
-struct Image {
-    r#type: String,
-    url: String,
+pub(crate) struct Image {
+    pub r#type: String,
+    pub url: String,
 }
 
 #[derive(Deserialize)]
@@ -145,6 +145,14 @@ fn product_home(mappings: Option<&Vec<Mapping>>) -> Option<&str> {
         .map(|m| m.page_slug.as_str())
 }
 
+/// L'interface affiche les jaquettes en 4:5.
+pub(crate) fn cover(images: &[Image]) -> Option<String> {
+    ["OfferImageTall", "OfferImageWide", "DieselStoreFrontWide"]
+        .iter()
+        .filter_map(|kind| images.iter().find(|i| i.r#type == *kind))
+        .find_map(|i| normalize::image_url(StoreId::Epic, &i.url))
+}
+
 impl Element {
     /// Slug de la page produit. Un « Mystery Game » a `productSlug: "[]"`.
     fn slug(&self) -> Option<&str> {
@@ -187,14 +195,6 @@ impl Element {
             }
         }
         best.ok_or(FailureReason::Unavailable)
-    }
-
-    /// L'interface affiche les jaquettes en 4:5.
-    fn cover(&self) -> Option<String> {
-        ["OfferImageTall", "OfferImageWide", "DieselStoreFrontWide"]
-            .iter()
-            .filter_map(|kind| self.key_images.iter().find(|i| i.r#type == *kind))
-            .find_map(|i| normalize::image_url(StoreId::Epic, &i.url))
     }
 
     fn evaluate(&self, now: DateTime<Utc>) -> Result<Offer, FailureReason> {
@@ -247,7 +247,7 @@ impl Element {
             product_ref: product_ref.to_owned(),
             claim_ref: claimable.then(|| format!("{}-{}", self.namespace, self.id)),
             page_url,
-            cover_url: self.cover(),
+            cover_url: cover(&self.key_images),
             original_price: (price.currency_info.decimals == 2)
                 .then(|| normalize::price(price.original_price, &price.currency_code))
                 .flatten(),
@@ -280,6 +280,28 @@ pub(crate) async fn discover(http: &dyn Fetch, now: DateTime<Utc>) -> Found {
         });
     }
     found
+}
+
+/// Jaquette et vrais identifiants des offres que seul GamerPower a vues. Le catalogue ne dit pas
+/// qu'elles sont gratuites : la page produit doit toujours confirmer.
+pub(crate) async fn complete(http: &dyn Fetch, offers: &mut [Offer]) {
+    let mut unseen: Vec<&mut Offer> = offers
+        .iter_mut()
+        .filter(|o| o.store == StoreId::Epic && o.sources == [SourceId::GamerPower])
+        .collect();
+    let slugs: Vec<String> = unseen.iter().map(|o| o.product_ref.clone()).collect();
+    match epic_catalog::products(http, &slugs).await {
+        Ok(mut products) => {
+            for offer in &mut unseen {
+                if let Some(product) = products.remove(&offer.product_ref) {
+                    offer.claim_ref = Some(format!("{}-{}", product.sandbox, product.offer));
+                    offer.cover_url = product.cover;
+                }
+            }
+        }
+        // Les offres restent bonnes sans image : ce n'est pas une source en échec.
+        Err(e) => tracing::warn!(?e, "catalogue Epic illisible"),
+    }
 }
 
 pub(crate) async fn confirm(

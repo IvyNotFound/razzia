@@ -63,6 +63,32 @@ pub enum OfferKind {
     Mystery,
 }
 
+/// Genre commun à toutes les boutiques, pour filtrer. Les noms affichés viennent de l'interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum Genre {
+    Action,
+    Adventure,
+    Rpg,
+    Strategy,
+    Simulation,
+    /// Réflexion.
+    Puzzle,
+    Platformer,
+    Shooter,
+    Racing,
+    Sports,
+    Horror,
+    Casual,
+    /// Récit.
+    Narrative,
+    /// Jeu de combat, à un contre un le plus souvent.
+    Fighting,
+    /// Vrai genre sans valeur à lui (musique, cartes, quiz…). Un genre inconnu n'est pas rendu.
+    Other,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "contract.ts")]

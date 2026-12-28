@@ -10,6 +10,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -36,6 +40,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "epic:mystery-game-22",
         "language": null,
@@ -51,6 +56,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "epic:mystery-game-46",
         "language": null,
@@ -66,6 +72,10 @@
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
         "developer": "Atelier du Héron",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "genres": [
           "Aventure",
           "Réflexion",
@@ -92,6 +102,9 @@
       "details": {
         "description": "A short adventure about remembering where you left your sword.",
         "developer": null,
+        "genre_codes": [
+          "adventure"
+        ],
         "genres": [
           "Adventure"
         ],
@@ -109,6 +122,7 @@
       "details": {
         "description": null,
         "developer": null,
+        "genre_codes": [],
         "genres": [],
         "id": "steam:turbo-taupe",
         "language": null,
@@ -125,6 +139,10 @@
       {
         "acquired_at": "2026-12-27T18:00:00Z",
         "cover_url": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:les-jardins-de-brume",
         "original_price": {
           "currency": "EUR",
@@ -136,6 +154,7 @@
       {
         "acquired_at": "2026-12-20T18:00:00Z",
         "cover_url": null,
+        "genre_codes": [],
         "id": "gog:le-phare",
         "original_price": {
           "currency": "EUR",
@@ -147,6 +166,7 @@
       {
         "acquired_at": "2026-12-13T18:00:00Z",
         "cover_url": null,
+        "genre_codes": [],
         "id": "epic:cap-sur-orion",
         "original_price": {
           "currency": "EUR",
@@ -195,6 +215,10 @@
         "cover_url": null,
         "ends_at": "2026-12-28T16:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
         "id": "epic:les-jardins-de-brume",
         "kind": "game",
         "original_price": {
@@ -211,6 +235,9 @@
         "cover_url": null,
         "ends_at": "2026-12-29T11:00:00Z",
         "failure": null,
+        "genre_codes": [
+          "adventure"
+        ],
         "id": "gog:memento-quest",
         "kind": "game",
         "original_price": {
@@ -227,6 +254,7 @@
         "cover_url": null,
         "ends_at": "2026-12-30T11:00:00Z",
         "failure": null,
+        "genre_codes": [],
         "id": "steam:turbo-taupe",
         "kind": "game",
         "original_price": {
@@ -264,6 +292,7 @@
         "cover_url": null,
         "ends_at": "2026-12-29T16:00:00Z",
         "failure": null,
+        "genre_codes": [],
         "id": "epic:mystery-game-22",
         "kind": "mystery",
         "original_price": null,
@@ -277,6 +306,7 @@
         "cover_url": null,
         "ends_at": "2026-12-30T16:00:00Z",
         "failure": null,
+        "genre_codes": [],
         "id": "epic:mystery-game-46",
         "kind": "mystery",
         "original_price": null,
