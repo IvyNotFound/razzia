@@ -240,6 +240,7 @@ export default language({
   "settings.about": "Giới thiệu",
   "settings.about.text": "razzia thêm vào tài khoản của bạn những game trả phí đang được tặng để giữ mãi mãi. razzia không bao giờ mua gì cả.",
   "settings.about.source": "Một phần ưu đãi do {link} cung cấp.",
+  "settings.about.brands": "Tên và logo của các cửa hàng thuộc về chủ sở hữu tương ứng. razzia không liên kết với cửa hàng nào trong số đó.",
   "settings.tour": "Xem lại hướng dẫn",
 
   "tour.step": "{n} trên {total}",

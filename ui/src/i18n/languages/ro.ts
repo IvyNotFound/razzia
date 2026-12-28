@@ -244,6 +244,7 @@ export default language({
   "settings.about": "Despre",
   "settings.about.text": "razzia adaugă în conturile dumneavoastră jocurile cu plată devenite gratuite pentru totdeauna. Nu cumpără niciodată nimic.",
   "settings.about.source": "O parte dintre oferte sunt semnalate de {link}.",
+  "settings.about.brands": "Numele și logourile magazinelor aparțin proprietarilor lor. razzia nu este afiliat niciunuia dintre ele.",
   "settings.tour": "Revedeți tutorialul",
 
   "tour.step": "{n} din {total}",

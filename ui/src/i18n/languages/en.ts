@@ -242,6 +242,7 @@ export default language({
   "settings.about": "About",
   "settings.about.text": "razzia adds paid games that have become free to keep to your accounts. It never buys anything.",
   "settings.about.source": "Some offers are reported by {link}.",
+  "settings.about.brands": "Store names and logos belong to their respective owners. razzia is not affiliated with any of them.",
   "settings.tour": "Replay the tutorial",
 
   "tour.step": "{n} of {total}",

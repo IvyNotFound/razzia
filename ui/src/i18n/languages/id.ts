@@ -241,6 +241,7 @@ export default language({
   "settings.about": "Tentang",
   "settings.about.text": "razzia menambahkan ke akunmu game berbayar yang menjadi gratis untuk selamanya. razzia tidak pernah membeli apa pun.",
   "settings.about.source": "Sebagian penawaran berasal dari info {link}.",
+  "settings.about.brands": "Nama dan logo toko adalah milik pemiliknya masing-masing. razzia tidak berafiliasi dengan satu pun dari mereka.",
   "settings.tour": "Lihat lagi tutorial",
 
   "tour.step": "{n} dari {total}",

@@ -242,6 +242,7 @@ export default language({
   "settings.about": "Névjegy",
   "settings.about.text": "razzia hozzáadja a fiókjaihoz azokat a fizetős játékokat, amelyek ingyen és végleg megszerezhetők. Soha nem vásárol semmit.",
   "settings.about.source": "Az ajánlatok egy részének forrása: {link}.",
+  "settings.about.brands": "Az áruházak neve és logója a tulajdonosaiké. razzia egyikükkel sem áll kapcsolatban.",
   "settings.tour": "Bemutató újranézése",
 
   "tour.step": "{n} / {total}",

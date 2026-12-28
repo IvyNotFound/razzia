@@ -242,6 +242,7 @@ export default language({
   "settings.about": "关于",
   "settings.about.text": "razzia 会把变为免费领取、永久保留的付费游戏添加到您的账号。它绝不会购买任何东西。",
   "settings.about.source": "部分赠送信息来自 {link}。",
+  "settings.about.brands": "商店名称和标志归其各自所有者所有。razzia 与其中任何一家均无关联。",
   "settings.tour": "重看教程",
 
   "tour.step": "{n} / {total}",

@@ -242,6 +242,7 @@ export default language({
   "settings.about": "정보",
   "settings.about.text": "razzia는 무료로 평생 소장할 수 있게 된 유료 게임을 회원님의 계정에 추가해요. 절대 아무것도 구매하지 않아요.",
   "settings.about.source": "무료 게임 정보 일부는 {link}에서 제공해요.",
+  "settings.about.brands": "스토어 이름과 로고는 각 소유자의 자산이에요. razzia는 어느 스토어와도 제휴 관계가 없어요.",
   "settings.tour": "튜토리얼 다시 보기",
 
   "tour.step": "{n} / {total}",

@@ -241,6 +241,7 @@ export default language({
   "settings.about": "परिचय",
   "settings.about.text": "razzia उन पेड गेम को आपके खातों में जोड़ता है जो हमेशा के लिए मुफ़्त मिल रहे हों। यह कभी कुछ नहीं खरीदता।",
   "settings.about.source": "कुछ ऑफ़र की जानकारी {link} से मिलती है।",
+  "settings.about.brands": "स्टोर के नाम और लोगो उनके अपने मालिकों के हैं। razzia इनमें से किसी से भी जुड़ा नहीं है।",
   "settings.tour": "ट्यूटोरियल फिर देखें",
 
   "tour.step": "{total} में से {n}",

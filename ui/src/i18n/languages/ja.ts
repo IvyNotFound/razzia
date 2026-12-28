@@ -242,6 +242,7 @@ export default language({
   "settings.about": "razziaについて",
   "settings.about.text": "razziaは、無料でずっと自分のものにできるようになった有料ゲームを、あなたのアカウントに追加します。何かを購入することは決してありません。",
   "settings.about.source": "無料配布の情報の一部は{link}から届きます。",
+  "settings.about.brands": "ストアの名称とロゴは、それぞれの所有者に帰属します。razziaはいずれのストアとも提携していません。",
   "settings.tour": "チュートリアルをもう一度見る",
 
   "tour.step": "{n} / {total}",

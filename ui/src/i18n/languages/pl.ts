@@ -264,6 +264,7 @@ export default language({
   "settings.about": "O aplikacji",
   "settings.about.text": "razzia dodaje do twoich kont płatne gry, które można odebrać za darmo na zawsze. Nigdy niczego nie kupuje.",
   "settings.about.source": "Część ofert pochodzi z serwisu {link}.",
+  "settings.about.brands": "Nazwy i logo sklepów należą do ich właścicieli. razzia nie jest powiązana z żadnym z nich.",
   "settings.tour": "Pokaż samouczek ponownie",
 
   "tour.step": "{n} z {total}",

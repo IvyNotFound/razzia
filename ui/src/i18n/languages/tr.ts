@@ -242,6 +242,7 @@ export default language({
   "settings.about": "Hakkında",
   "settings.about.text": "razzia, kalıcı olarak sizin olmak üzere ücretsiz verilen ücretli oyunları hesaplarınıza ekler. Asla bir şey satın almaz.",
   "settings.about.source": "Fırsatların bir kısmının kaynağı: {link}.",
+  "settings.about.brands": "Mağaza adları ve logoları ilgili sahiplerine aittir. razzia bunların hiçbiriyle bağlantılı değildir.",
   "settings.tour": "Tanıtımı yeniden izle",
 
   "tour.step": "{n} / {total}",

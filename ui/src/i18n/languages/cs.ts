@@ -251,6 +251,7 @@ export default language({
   "settings.about": "O aplikaci",
   "settings.about.text": "razzia přidává na vaše účty placené hry, které jsou nově zdarma natrvalo. Nikdy nic nekupuje.",
   "settings.about.source": "Na část nabídek upozorňuje {link}.",
+  "settings.about.brands": "Názvy a loga obchodů patří jejich vlastníkům. razzia není s žádným z nich nijak spojena.",
   "settings.tour": "Znovu přehrát průvodce",
 
   "tour.step": "{n} z {total}",

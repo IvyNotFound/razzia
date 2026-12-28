@@ -84,7 +84,7 @@ const notices = computed(() => {
     </ul>
 
     <section v-if="first" :key="first.id" class="focus card" :data-game="first.id" aria-labelledby="todo">
-      <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" whole />
+      <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" :store="first.store" whole />
       <div>
         <p class="dim name"><GameLink :id="first.id" :title="titleOf(first)" :kind="first.kind" /></p>
         <h2 id="todo" class="screen-title">{{ taskText(first, snapshot).what }}</h2>
@@ -156,10 +156,10 @@ const notices = computed(() => {
       <h2 class="section-title">{{ t("home.current") }}</h2>
       <ul :style="{ '--n': shelf.length }">
         <li v-for="offer in shelf" :key="offer.id" class="card" :data-game="offer.id">
-          <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" whole />
-          <h3 class="item-title" :title="titleOf(offer)"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
-          <p class="dim small">
-            {{ STORES[offer.store] }} · {{ ended(offer) ? t("offer.ended") : offer.ends_at ? t("offer.left", { left: remaining(offer.ends_at, app.now) ?? "" }) : t("offer.end_unknown") }}
+          <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" :store="offer.store" whole />
+          <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" :store="STORES[offer.store]" /></h3>
+          <p class="dim small starts">
+            {{ ended(offer) ? t("offer.ended") : offer.ends_at ? t("offer.left", { left: remaining(offer.ends_at, app.now) ?? "" }) : t("offer.end_unknown") }}
           </p>
           <p class="mark small" :class="statusText(offer, snapshot).icon">
             <Icon :name="statusText(offer, snapshot).icon" />{{ statusText(offer, snapshot).text }}

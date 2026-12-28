@@ -243,6 +243,7 @@ export default language({
   "settings.about": "Über razzia",
   "settings.about.text": "razzia fügt deinen Konten Bezahlspiele hinzu, die gerade kostenlos sind und dir dann für immer gehören. Gekauft wird nie etwas.",
   "settings.about.source": "Ein Teil der Angebote wird von {link} gemeldet.",
+  "settings.about.brands": "Namen und Logos der Shops gehören ihren jeweiligen Inhabern. razzia ist mit keinem von ihnen verbunden.",
   "settings.tour": "Tutorial noch einmal ansehen",
 
   "tour.step": "{n} von {total}",

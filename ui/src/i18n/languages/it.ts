@@ -243,6 +243,7 @@ export default language({
   "settings.about": "Informazioni",
   "settings.about.text": "razzia aggiunge ai tuoi account i giochi a pagamento diventati gratis per sempre. Non compra mai nulla.",
   "settings.about.source": "Alcune offerte sono segnalate da {link}.",
+  "settings.about.brands": "I nomi e i loghi degli store appartengono ai rispettivi proprietari. razzia non è affiliato a nessuno di essi.",
   "settings.tour": "Rivedi il tutorial",
 
   "tour.step": "{n} di {total}",

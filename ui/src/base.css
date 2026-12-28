@@ -130,6 +130,8 @@ main:focus-visible { outline: none; }
 }
 .section-title { margin-bottom: 0.8rem; color: var(--dim); }
 .item-title { font: 600 1rem/1.25 var(--display); overflow-wrap: anywhere; }
+/* Un texte prévu en milieu de phrase, affiché seul. */
+.starts::first-letter { text-transform: uppercase; }
 .dim { color: var(--dim); }
 .small { font-size: 0.93rem; }
 .prose { max-width: 60ch; text-wrap: pretty; }

@@ -242,6 +242,7 @@ export default language({
   "settings.about": "За програмата",
   "settings.about.text": "razzia добавя в профилите ви платени игри, които могат да се вземат безплатно и завинаги. Никога не купува нищо.",
   "settings.about.source": "За част от офертите съобщава {link}.",
+  "settings.about.brands": "Имената и логата на магазините принадлежат на техните собственици. razzia не е свързан с никого от тях.",
   "settings.tour": "Покажи отново обучението",
 
   "tour.step": "{n} от {total}",

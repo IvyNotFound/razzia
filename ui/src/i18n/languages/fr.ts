@@ -269,6 +269,7 @@ export default {
   "settings.about.text": "razzia ajoute à vos comptes les jeux payants devenus gratuits à conserver. Il n’achète jamais rien.",
   // `{link}` : lien vers GamerPower.com
   "settings.about.source": "Une partie des offres est signalée par {link}.",
+  "settings.about.brands": "Les noms et logos des boutiques appartiennent à leurs propriétaires. razzia n’est affilié à aucune d’elles.",
   "settings.tour": "Revoir le tutoriel",
 
   // Tutoriel. « say » : bulles du raton laveur, familières et très courtes

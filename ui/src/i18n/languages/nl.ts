@@ -243,6 +243,7 @@ export default language({
   "settings.about": "Over razzia",
   "settings.about.text": "razzia voegt betaalde spellen die tijdelijk gratis zijn toe aan je accounts, en je mag ze houden. Er wordt nooit iets gekocht.",
   "settings.about.source": "Een deel van de aanbiedingen wordt gemeld door {link}.",
+  "settings.about.brands": "De namen en logo’s van de winkels zijn eigendom van hun rechthebbenden. razzia is aan geen van hen verbonden.",
   "settings.tour": "Uitleg opnieuw bekijken",
 
   "tour.step": "{n} van {total}",

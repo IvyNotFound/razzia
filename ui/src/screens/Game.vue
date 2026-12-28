@@ -156,10 +156,10 @@ onUnmounted(() => removeEventListener("keydown", leave));
 
   <template v-else>
     <header>
-      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" />
+      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" :store="known.store" />
       <div>
         <h1 class="lead-title">{{ title }}</h1>
-        <p class="line">{{ STORES[known.store] }}<template v-if="when"> · {{ when }}</template></p>
+        <p class="line starts" :class="{ sr: !when }">{{ when }}<span class="sr">{{ ` ${STORES[known.store]}` }}</span></p>
         <p v-if="status" class="mark" :class="status.icon"><Icon :name="status.icon" />{{ status.text }}</p>
         <p v-if="price" class="price">{{ price }}</p>
         <p v-if="task" class="need"><strong>{{ t("sentence", { text: task.what }) }}</strong> {{ task.todo }}</p>

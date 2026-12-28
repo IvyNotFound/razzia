@@ -242,6 +242,7 @@ export default language({
   "settings.about": "Tietoja",
   "settings.about.text": "razzia lisää tileillesi maksullisia pelejä, jotka saa nyt ilmaiseksi omaksi. Se ei koskaan osta mitään.",
   "settings.about.source": "Osan tarjouksista ilmoittaa {link}.",
+  "settings.about.brands": "Kauppojen nimet ja logot kuuluvat omistajilleen. razzia ei ole sidoksissa mihinkään niistä.",
   "settings.tour": "Katso opastus uudelleen",
 
   "tour.step": "{n} / {total}",

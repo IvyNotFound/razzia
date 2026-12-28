@@ -304,6 +304,7 @@ export default language({
   "settings.about": "حول",
   "settings.about.text": "يضيف razzia إلى حساباتك الألعاب المدفوعة التي أصبحت مجانية وتبقى لك دائمًا. ولا يشتري أي شيء أبدًا.",
   "settings.about.source": "بعض العروض مصدرها {link}.",
+  "settings.about.brands": "أسماء المتاجر وشعاراتها ملك لأصحابها. لا يرتبط razzia بأي منها.",
   "settings.tour": "إعادة عرض الجولة",
 
   "tour.step": "{n} من {total}",

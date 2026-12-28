@@ -415,7 +415,7 @@ test("jaquette en erreur : le dessin la remplace", async () => {
   for (const image of all(".shelf img")) image.dispatchEvent(new Event("error"));
   await settle();
   expect(all(".shelf img")).toHaveLength(0);
-  expect(all(".shelf .cover svg")).toHaveLength(before);
+  expect(all(".shelf .cover > svg")).toHaveLength(before);
 });
 
 test("le raton : un par écran, et il rit si on le chatouille", async () => {
@@ -547,7 +547,7 @@ test("fiche : ce que razzia sait s'affiche avant la réponse, puis chaque manque
     await open("active", options);
     await go("jeu/gog%3Amemento-quest");
     await settle();
-    expect(text()).toContain("GOG · encore 1 j 17 h");
+    expect(text()).toContain("encore 1 j 17 h GOG");
     expect(text()).toContain(words);
     expect(button("Ouvrir sur GOG")).toBeTruthy();
     await go("accueil");

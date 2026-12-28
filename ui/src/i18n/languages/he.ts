@@ -242,6 +242,7 @@ export default language({
   "settings.about": "אודות",
   "settings.about.text": "razzia מוסיף לחשבונות שלכם משחקים בתשלום שמחולקים בחינם לתמיד. הוא אף פעם לא קונה כלום.",
   "settings.about.source": "חלק מהמבצעים מגיעים מ-{link}.",
+  "settings.about.brands": "השמות והלוגואים של החנויות שייכים לבעליהם. razzia אינו קשור לאף אחת מהן.",
   "settings.tour": "צפייה חוזרת במדריך",
 
   "tour.step": "{n} מתוך {total}",

@@ -242,6 +242,7 @@ export default language({
   "settings.about": "เกี่ยวกับ",
   "settings.about.text": "razzia เพิ่มเกมที่ปกติต้องซื้อแต่แจกฟรีให้เก็บไว้ตลอดไปลงในบัญชีของคุณ และไม่ซื้ออะไรเลยเด็ดขาด",
   "settings.about.source": "ข้อมูลเกมแจกฟรีบางส่วนมาจาก {link}",
+  "settings.about.brands": "ชื่อและโลโก้ของร้านค้าเป็นของเจ้าของแต่ละราย razzia ไม่มีส่วนเกี่ยวข้องกับร้านค้าใดๆ เหล่านี้",
   "settings.tour": "ดูบทแนะนำอีกครั้ง",
 
   "tour.step": "{n} จาก {total}",

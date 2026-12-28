@@ -243,6 +243,7 @@ export default language({
   "settings.about": "Om razzia",
   "settings.about.text": "razzia lägger till betalspel som har blivit gratis att behålla på dina konton. Inget köps någonsin.",
   "settings.about.source": "En del av erbjudandena kommer från {link}.",
+  "settings.about.brands": "Butikernas namn och logotyper tillhör sina respektive ägare. razzia är inte anslutet till någon av dem.",
   "settings.tour": "Visa guiden igen",
 
   "tour.step": "{n} av {total}",
