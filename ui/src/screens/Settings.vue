@@ -106,6 +106,7 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
   <div class="end">
     <section>
       <h2 class="section-title">{{ t("settings.about") }}</h2>
+      <p v-if="app.version" class="version">razzia <bdi>{{ app.version }}</bdi></p>
       <p class="prose">
         {{ t("settings.about.text") }} {{ source[0] }}<a href="https://www.gamerpower.com/">GamerPower.com</a>{{ source[1] }}
       </p>
@@ -139,6 +140,7 @@ footer { flex: 0 1 28rem; margin-inline-start: auto; font-size: 0.8rem; line-hei
 footer p + p { margin-top: 0.3rem; }
 /* Les lignes anglaises gardent leur sens de lecture, mais suivent le même bord que les autres. */
 :root:dir(rtl) footer { text-align: left; }
+.version { width: fit-content; margin-bottom: 0.5rem; font-weight: 600; user-select: text; }
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
 .bug { margin-top: 0.6rem; }
 li > label { flex: 1; }

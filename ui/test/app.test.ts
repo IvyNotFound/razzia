@@ -5,7 +5,7 @@ import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
 import { clearFilter, filters } from "../src/lib/filter";
 import { ROUTES } from "../src/router";
 import { setLanguage } from "../src/i18n";
-import { connect } from "../src/store";
+import { app, connect } from "../src/store";
 
 let stop = (): void => {};
 const warnings: unknown[] = [];
@@ -932,4 +932,15 @@ test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue"
   localStorage.clear();
   await open("active", { language: "ru" }, "reglages");
   expect(text()).toMatch(/3 МБ/);
+});
+
+test("À propos : la version du programme, ou rien si elle est inconnue", async () => {
+  const api = await open("active", {}, "reglages");
+  expect(all(".version")[0]!.textContent).toBe("razzia 1.0.0");
+  stop();
+  api.getVersion = async () => { throw "internal"; };
+  stop = connect(api);
+  await settle();
+  expect(app.version).toBe("");
+  expect(app.problem).toBeNull();
 });

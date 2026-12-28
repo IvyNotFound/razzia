@@ -10,6 +10,8 @@ export const history = shallowRef<History | null>(null);
 export const details = shallowReactive(new Map<string, GameDetails | ApiError>());
 export const app = reactive({
   now: 0,
+  /** Version de razzia, masquée tant qu'on ne la connaît pas. */
+  version: "",
   loadError: null as ApiError | null,
   historyError: null as ApiError | null,
   /** Dernière commande refusée, affichée en haut de l'écran. */
@@ -28,7 +30,7 @@ export function connect(source: Api): () => void {
   api = source;
   snapshot.value = null;
   history.value = null;
-  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false });
+  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false, version: "" });
   app.pending.clear();
   app.visited.clear();
   details.clear();
@@ -42,6 +44,7 @@ export function connect(source: Api): () => void {
   };
   void source.onSnapshot(live).catch(() => (app.loadError ??= "internal"));
   void load();
+  void source.getVersion().then((version) => api === source && (app.version = version)).catch(() => {});
   const timer = setInterval(() => (app.now = api.now()), 30_000);
   return () => clearInterval(timer);
 }
