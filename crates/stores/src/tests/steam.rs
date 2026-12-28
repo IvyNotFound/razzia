@@ -23,6 +23,11 @@ fn order(changes: Value) -> Value {
     )
 }
 
+fn answer(refused: bool) -> Value {
+    let hint = if refused { "autre" } else { "aucune" };
+    json!({ "added": true, "refused": refused, "hint": hint, "length": 0, "print": "0" })
+}
+
 fn game() -> Offer {
     let mut game = offer(StoreId::Steam, APP);
     game.claim_ref = Some(SUB.into());
@@ -40,6 +45,7 @@ fn bench() -> Bench<Steam> {
         "return !location.pathname.startsWith('/app/');",
         json!(true),
     );
+    b.value(ANSWER_JS, answer(false));
     *b.guard.offer.lock().unwrap() = Some(game());
     b
 }
@@ -416,4 +422,26 @@ fn a_blocked_address_is_logged_without_anything_private() {
     ] {
         assert_eq!(place(url), want);
     }
+}
+
+/// Quoi que Steam réponde, un clic reste un clic : seule la possession conclut, et rien n'est rejoué.
+#[tokio::test(start_paused = true)]
+async fn the_answer_never_turns_into_a_proof_or_a_second_click() {
+    let silent = [Reply::Silence];
+    let unreadable = [Reply::Value(json!(null))];
+    let refused = [Reply::Value(answer(true))];
+    let late = [Reply::Value(json!(null)), Reply::Value(answer(true))];
+    for replies in [&silent[..], &unreadable, &refused, &late] {
+        let b = bench();
+        b.set(ANSWER_JS, replies.to_vec());
+        assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+        assert_eq!((b.count(CLICK_JS), asked(&b)), (1, 1));
+        assert!(b.count(ANSWER_JS) <= 10);
+    }
+    let b = bench();
+    let captcha = page("store.steampowered.com", json!({ "captcha": true }));
+    b.set(ANSWER_JS, [captcha]);
+    let blocked = Err(StoreError::Action(ActionReason::Captcha));
+    assert_eq!(b.claim(&game()).await, blocked);
+    assert_eq!(b.count(CLICK_JS), 1);
 }

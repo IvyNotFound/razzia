@@ -1911,3 +1911,62 @@ async fn a_profile_exists_only_once_it_was_used() {
     assert_eq!(lab.browser.knows(&SITE, &lab.account), Ok(false));
     lab.done().await;
 }
+
+/// Le bloc d'erreur vient de la page publique de Steam, ouverte sans compte ni produit.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_steam_refusal_is_recognised_without_quoting_it() {
+    use crate::steam::ANSWER_JS;
+    let lab = Lab::new("reponse-steam");
+    let error = |said: &str| {
+        format!(
+            "<h2 class=pageheader>Oups !</h2><div id=error_box>Une erreur est survenue lors du traitement de votre requête<br><br><span class=error>{said}</span></div>"
+        )
+    };
+    for (n, (body, refused, hint)) in [
+        (
+            error("Le lien suivant ne semble pas être un URL valide."),
+            true,
+            "adresse invalide",
+        ),
+        (
+            error("This content requires the base game."),
+            true,
+            "jeu de base",
+        ),
+        (error("Texte jamais vu."), true, "autre"),
+        (
+            "<h2>Merci</h2><p>Une erreur de jeu de base, écrite ailleurs.</p>".into(),
+            false,
+            "aucune",
+        ),
+        (
+            error("Texte caché.").replace("<div", "<div style='display:none'"),
+            false,
+            "aucune",
+        ),
+        ("<div id=error_box></div>".into(), false, "aucune"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let tab = lab
+            .tab(publish(&format!("/freelicense/essai-{n}"), &body))
+            .await;
+        let seen = value(&tab, ANSWER_JS).await;
+        assert_eq!(
+            (&seen["refused"], &seen["hint"], &seen["added"]),
+            (&json!(refused), &json!(hint), &json!(true)),
+            "{body}"
+        );
+        let text = seen.to_string();
+        for quoted in ["Texte", "Merci", "erreur", "lien"] {
+            assert!(!text.contains(quoted), "{text}");
+        }
+        tab.close().await;
+    }
+    // La page du produit elle-même n'est pas une réponse.
+    let tab = lab.tab(publish("/app/9020/", &error("x"))).await;
+    assert_eq!(value(&tab, ANSWER_JS).await, json!(null));
+    tab.close().await;
+    lab.done().await;
+}
