@@ -4,7 +4,7 @@
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use razzia_contracts::{
     SCHEMA_V1,
-    api::{AccountState, HistoryItem, Settings},
+    api::{AccountState, GameDetails, HistoryItem, Settings},
     money::Money,
     offer::*,
     proof::FreeProof,
@@ -20,7 +20,11 @@ use std::{
     time::Duration,
 };
 
-const SCHEMA_VERSION: i64 = 1;
+/// La version de la base est le nombre de migrations appliquées. Une migration livrée ne change plus.
+const MIGRATIONS: &[&str] = &[
+    SCHEMA_V1,
+    include_str!("../../contracts/schema/002_game_details.sql"),
+];
 const JOURNAL_DAYS: i64 = 90;
 
 #[derive(Debug, thiserror::Error)]
@@ -99,6 +103,13 @@ pub(crate) struct Attempt {
     pub recovery: RecoveryData,
 }
 
+#[derive(Debug)]
+pub(crate) struct CachedDetails {
+    /// `None` : la boutique n'a rien sur ce jeu.
+    pub details: Option<GameDetails>,
+    pub fetched_at: DateTime<Utc>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum ClickCommit {
     Committed,
@@ -127,17 +138,17 @@ const OFFER_COLUMNS: &str = "o.offer_id, o.store, o.kind, o.title, o.product_ref
             AND s.offer_id = o.offer_id) AS sources";
 
 impl Db {
-    /// Crée la base si le fichier est absent ou vide. Un fichier illisible, étranger ou plus
-    /// récent est refusé sans être modifié.
+    /// Crée la base si le fichier est absent ou vide, et met à jour une base plus ancienne. Un
+    /// fichier illisible, étranger ou plus récent est refusé sans être modifié.
     pub fn open(path: &Path) -> Result<Self> {
-        Self::prepare(Connection::open(path)?)
+        Self::prepare(Connection::open(path)?, MIGRATIONS)
     }
 
     pub fn open_in_memory() -> Result<Self> {
-        Self::prepare(Connection::open_in_memory()?)
+        Self::prepare(Connection::open_in_memory()?, MIGRATIONS)
     }
 
-    fn prepare(mut conn: Connection) -> Result<Self> {
+    fn prepare(mut conn: Connection, migrations: &[&str]) -> Result<Self> {
         conn.busy_timeout(Duration::from_secs(2))?;
         // Un second processus ne peut pas ouvrir la base : pas d'ajout en double.
         conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
@@ -145,6 +156,7 @@ impl Db {
         // En WAL, seul FULL garantit que l'écriture d'un clic survit à une coupure de courant.
         conn.pragma_update(None, "synchronous", "FULL")?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let latest = migrations.len() as i64;
         match version {
             0 => {
                 let tables: i64 =
@@ -153,7 +165,7 @@ impl Db {
                     return Err(DbError::Unreadable);
                 }
             }
-            SCHEMA_VERSION => {
+            _ if (1..=latest).contains(&version) => {
                 let check: String =
                     conn.pragma_query_value(None, "integrity_check", |r| r.get(0))?;
                 if check != "ok" {
@@ -163,10 +175,13 @@ impl Db {
             newer => return Err(DbError::Newer(newer)),
         }
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        if version == 0 {
+        if version < latest {
+            // Tout ou rien, numéro de version compris : un échec ou une coupure rend la base d'avant.
             let tx = conn.transaction_with_behavior(TransactionBehavior::Exclusive)?;
-            tx.execute_batch(SCHEMA_V1)?;
-            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            for migration in &migrations[version as usize..] {
+                tx.execute_batch(migration)?;
+            }
+            tx.pragma_update(None, "user_version", latest)?;
             tx.commit()?;
         }
         Ok(Self {
@@ -858,6 +873,46 @@ impl Db {
             Some(id),
             None,
         )
+    }
+
+    // --- Fiches ---
+
+    /// `None` aussi pour une fiche devenue illisible : elle sera redemandée.
+    pub(crate) fn details(&self, id: &OfferId, language: &str) -> Result<Option<CachedDetails>> {
+        let row: Option<(Option<String>, String)> = self
+            .conn()
+            .query_row(
+                "SELECT details_json, fetched_at FROM game_details
+                 WHERE offer_id = ?1 AND language = ?2",
+                [&id.0, language],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let read = |(json, at): (Option<String>, String)| -> Result<CachedDetails> {
+            Ok(CachedDetails {
+                details: json.map(|j| serde_json::from_str(&j)).transpose()?,
+                fetched_at: parse_date(at)?,
+            })
+        };
+        Ok(row.and_then(|row| read(row).ok()))
+    }
+
+    pub(crate) fn save_details(
+        &self,
+        id: &OfferId,
+        language: &str,
+        details: Option<&GameDetails>,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        let json = details.map(serde_json::to_string).transpose()?;
+        self.conn().execute(
+            "INSERT INTO game_details (offer_id, language, details_json, fetched_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (offer_id, language) DO UPDATE
+             SET details_json = excluded.details_json, fetched_at = excluded.fetched_at",
+            params![id.0, language, json, date(now)],
+        )?;
+        Ok(())
     }
 
     // --- Historique ---

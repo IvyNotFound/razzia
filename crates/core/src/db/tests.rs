@@ -90,7 +90,7 @@ fn a_new_base_is_migrated_and_reopened() {
             })
             .unwrap()
         };
-        assert_eq!(pragma("user_version"), "Integer(1)");
+        assert_eq!(pragma("user_version"), "Integer(2)");
         assert_eq!(pragma("foreign_keys"), "Integer(1)");
         assert_eq!(pragma("synchronous"), "Integer(2)");
         assert_eq!(pragma("journal_mode"), "Text(\"wal\")");
@@ -113,7 +113,7 @@ fn an_unreadable_base_is_refused_and_left_untouched() {
 #[test]
 fn a_newer_or_foreign_base_is_refused_and_left_untouched() {
     for (name, sql, version) in [
-        ("newer", "CREATE TABLE futur (x)", 2),
+        ("newer", "CREATE TABLE futur (x)", 3),
         ("foreign", "CREATE TABLE autre (x)", 0),
         ("negative", "CREATE TABLE autre (x)", -1),
     ] {
@@ -133,6 +133,116 @@ fn a_second_process_cannot_open_the_base() {
     let file = TempFile::new("exclusive");
     let _first = Db::open(&file.0).unwrap();
     assert!(Db::open(&file.0).is_err());
+}
+
+// --- Migrations ---
+
+/// Contenu d'une vraie base v1, écrit par razzia 0.1.4.
+const V1: &str = include_str!("v1.sql");
+const V1_TABLES: [&str; 6] = [
+    "account",
+    "offer",
+    "offer_source",
+    "attempt",
+    "setting",
+    "journal",
+];
+
+fn filled_v1(file: &TempFile) {
+    let c = Connection::open(&file.0).unwrap();
+    c.pragma_update(None, "journal_mode", "WAL").unwrap();
+    c.pragma_update(None, "foreign_keys", true).unwrap();
+    c.execute_batch(SCHEMA_V1).unwrap();
+    c.execute_batch(V1).unwrap();
+    c.pragma_update(None, "user_version", 1).unwrap();
+}
+
+/// Version, schéma des tables v1 et toutes leurs lignes.
+fn content(c: &Connection) -> (i64, Vec<String>) {
+    let version = c
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    let mut lines = vec![];
+    for table in V1_TABLES {
+        let mut schema = c
+            .prepare(
+                "SELECT coalesce(sql, name) FROM sqlite_schema WHERE tbl_name = ?1 ORDER BY name",
+            )
+            .unwrap();
+        let schema = schema
+            .query_map([table], |r| r.get::<_, String>(0))
+            .unwrap();
+        lines.extend(schema.map(|l| l.unwrap()));
+        let mut rows = c.prepare(&format!("SELECT * FROM {table}")).unwrap();
+        let columns = rows.column_count();
+        let rows = rows.query_map([], |r| {
+            let row: rusqlite::Result<Vec<rusqlite::types::Value>> =
+                (0..columns).map(|i| r.get(i)).collect();
+            Ok(format!("{table} {:?}", row?))
+        });
+        lines.extend(rows.unwrap().map(|l| l.unwrap()));
+    }
+    (version, lines)
+}
+
+fn has_details(c: &Connection) -> bool {
+    let sql = "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'game_details')";
+    c.query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn a_filled_v1_base_keeps_every_row() {
+    let file = TempFile::new("v1");
+    filled_v1(&file);
+    let (_, before) = content(&Connection::open(&file.0).unwrap());
+    assert!(before.len() > 70, "la base d'essai doit être remplie");
+    // Deux ouvertures : la migration ne passe qu'une fois.
+    for _ in 0..2 {
+        let db = Db::open(&file.0).unwrap();
+        assert_eq!(content(&db.conn()), (2, before.clone()));
+        assert!(has_details(&db.conn()));
+
+        let settings = db.settings().unwrap();
+        assert_eq!(settings.language.as_deref(), Some("fr"));
+        assert!(db.paused().unwrap());
+        assert_eq!(db.offers().unwrap().len(), 8);
+        assert_eq!(db.history().unwrap().len(), 1);
+        let open = db.open_attempt().unwrap().unwrap();
+        assert!(open.clicked, "un clic d'avant la migration reste protégé");
+        assert!(db.begin_attempt(&open.offer_id, now()).is_err());
+    }
+}
+
+#[test]
+fn a_failed_migration_leaves_v1_intact() {
+    let file = TempFile::new("v1-failed");
+    filled_v1(&file);
+    let before = content(&Connection::open(&file.0).unwrap());
+    // La dernière étape casse après que les autres ont réussi.
+    let broken = [
+        MIGRATIONS,
+        &["CREATE TABLE plus (x); DELETE FROM journal; UPDATE absente SET x = 1;"],
+    ]
+    .concat();
+    let failed = Db::prepare(Connection::open(&file.0).unwrap(), &broken);
+    assert!(matches!(failed, Err(DbError::Sqlite(_))));
+    let c = Connection::open(&file.0).unwrap();
+    assert_eq!(content(&c), before);
+    assert!(!has_details(&c));
+    drop(c);
+    // La version corrigée la reprend.
+    assert_eq!(content(&Db::open(&file.0).unwrap().conn()).0, 2);
+}
+
+#[test]
+fn unreadable_details_are_asked_again() {
+    let db = db_with(&epic());
+    let id = epic().id;
+    db.save_details(&id, "fr", None, now()).unwrap();
+    assert!(db.details(&id, "fr").unwrap().is_some());
+    let sql = "UPDATE game_details SET details_json = '{\"titre\": 1}'";
+    db.conn().execute(sql, []).unwrap();
+    assert!(db.details(&id, "fr").unwrap().is_none());
 }
 
 // --- Cycle ---

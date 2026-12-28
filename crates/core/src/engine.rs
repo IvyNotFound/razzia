@@ -3,6 +3,7 @@
 use crate::{
     clock::{Clock, SystemClock},
     db::{Db, DbError, Next, StoredOffer},
+    details::Requests,
     schedule::{Plan, STARTUP_DELAY},
 };
 use chrono::{DateTime, TimeDelta, Utc};
@@ -24,6 +25,9 @@ pub struct Config {
     pub clock: Arc<dyn Clock>,
     /// Version de l'application : un changement rend leurs tentatives aux offres en échec.
     pub version: String,
+    /// Langue de Windows, étiquette BCP 47, pour les fiches des jeux. Le réglage de l'utilisateur
+    /// passe avant ; vide, c'est l'anglais.
+    pub language: String,
     /// Invisible hors du crate : la production garde toujours [`CLICK_POLICY`].
     pub(crate) policy: ClickPolicy,
 }
@@ -33,6 +37,7 @@ impl Config {
         Self {
             clock: Arc::new(SystemClock),
             version: version.into(),
+            language: String::new(),
             policy: CLICK_POLICY,
         }
     }
@@ -47,6 +52,8 @@ pub struct Engine {
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) policy: ClickPolicy,
     pub(crate) account: AccountId,
+    pub(crate) language: String,
+    pub(crate) requests: Requests,
     state: Mutex<State>,
     pub(crate) wake: Notify,
     pub(crate) stop: watch::Sender<bool>,
@@ -160,6 +167,8 @@ impl Engine {
             clock: config.clock,
             policy: config.policy,
             account: AccountId::default(),
+            language: config.language,
+            requests: Requests::default(),
             state: Mutex::new(state),
             wake: Notify::new(),
             stop: watch::Sender::new(false),

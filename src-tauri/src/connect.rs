@@ -1,6 +1,6 @@
 //! Relie l'enveloppe au moteur, à la recherche et aux boutiques.
 
-use crate::paths;
+use crate::{paths, win32};
 use razzia_contracts::api::{ApiError, AppApi, Shell};
 use razzia_core::{Config, Db, Engine};
 use std::sync::Arc;
@@ -27,7 +27,9 @@ fn engine(app: &AppHandle, shell: Arc<dyn Shell>) -> Result<Arc<Engine>, ApiErro
     let db = Db::open(&data.join("razzia.db"))?;
     let discovery = razzia_discovery::HttpDiscovery::new().map_err(|_| ApiError::Internal)?;
     let stores = razzia_stores::all(app, data.join("sessions"));
-    let config = Config::new(env!("CARGO_PKG_VERSION"));
+    let mut config = Config::new(env!("CARGO_PKG_VERSION"));
+    // Le réglage de l'utilisateur passe avant ; sans langue connue, le moteur prend l'anglais.
+    config.language = win32::ui_languages().into_iter().next().unwrap_or_default();
     let engine = Engine::new(db, Arc::new(discovery), stores, shell, config)?;
     Ok(Arc::new(engine))
 }
@@ -66,6 +68,9 @@ mod broken {
             Err(self.0)
         }
         async fn mark_owned(&self, _: OfferId) -> Result<(), ApiError> {
+            Err(self.0)
+        }
+        async fn get_details(&self, _: OfferId) -> Result<GameDetails, ApiError> {
             Err(self.0)
         }
         async fn save_settings(&self, _: Settings) -> Result<(), ApiError> {

@@ -15,6 +15,7 @@ mod api;
 mod check;
 mod clock;
 mod db;
+mod details;
 mod engine;
 mod guard;
 mod schedule;

@@ -292,6 +292,10 @@ impl AppApi for Engine {
         Ok(())
     }
 
+    async fn get_details(&self, offer: OfferId) -> Result<GameDetails, ApiError> {
+        self.details(offer).await
+    }
+
     async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {
         if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
             .contains(&settings.check_interval_minutes)

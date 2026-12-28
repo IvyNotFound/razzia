@@ -1,13 +1,11 @@
+use crate::lock;
 use async_trait::async_trait;
 use razzia_contracts::{
     offer::{AccountId, ActionReason, Offer, StoreId},
     proof::FreeProof,
     store::*,
 };
-use std::{
-    collections::HashSet,
-    sync::{Mutex, MutexGuard},
-};
+use std::{collections::HashSet, sync::Mutex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
@@ -68,10 +66,6 @@ pub struct FakeStore {
     id: StoreId,
     script: Mutex<Script>,
     calls: Mutex<Vec<Call>>,
-}
-
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl FakeStore {

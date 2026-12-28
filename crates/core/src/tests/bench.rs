@@ -85,6 +85,10 @@ impl Discovery for CountingDiscovery {
     async fn confirm(&self, offer: &Offer, now: DateTime<Utc>) -> Result<Confirmation, StoreError> {
         self.inner.confirm(offer, now).await
     }
+
+    async fn details(&self, offer: &Offer, language: &str) -> Result<GameDetails, StoreError> {
+        self.inner.details(offer, language).await
+    }
 }
 
 /// Étapes d'une tentative où le processus peut mourir.
@@ -258,6 +262,8 @@ pub struct World {
     pub clock: Arc<TestClock>,
     pub policy: ClickPolicy,
     pub version: &'static str,
+    /// Langue de Windows.
+    pub language: &'static str,
 }
 
 impl World {
@@ -276,6 +282,7 @@ impl World {
             }),
             policy: ClickPolicy::Tous,
             version: "1",
+            language: "fr-FR",
         }
     }
 
@@ -313,6 +320,7 @@ impl World {
             clock: self.clock.clone(),
             policy: self.policy,
             version: self.version.into(),
+            language: self.language.into(),
         };
         let engine = Engine::new(
             db,
