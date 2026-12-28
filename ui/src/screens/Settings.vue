@@ -6,6 +6,7 @@ import { useSettings } from "../lib/settings";
 import { STORE_IDS, STORES } from "../lib/text";
 import EpicConsent from "../parts/EpicConsent.vue";
 import LanguagePicker from "../parts/LanguagePicker.vue";
+import SteamOptions from "../parts/SteamOptions.vue";
 import StoreLogo from "../parts/StoreLogo.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import { app } from "../store";
@@ -47,6 +48,13 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
           <EpicConsent v-if="store === 'epic'" class="small consent" />
         </div>
         <ModePicker v-model="draft.modes[store]" :store="store" :aria-describedby="store === 'epic' ? 'epic-consent' : undefined" @update:model-value="save" />
+        <SteamOptions v-if="store === 'steam' && draft.modes.steam !== 'off'" class="wide" :draft="draft" @save="save" />
+      </li>
+      <li>
+        <label for="open-in">{{ t("settings.open_in") }}</label>
+        <select id="open-in" v-model="draft.open_in" @change="save">
+          <option v-for="where in ['client', 'web'] as const" :key="where" :value="where">{{ t(`settings.open_in.${where}`) }}</option>
+        </select>
       </li>
     </ul>
   </section>
@@ -95,6 +103,7 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 header p { margin-top: 0.4rem; }
 section, header { max-width: 50rem; }
 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.4rem; min-height: 3.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.wide { flex: 1 0 100%; padding-inline-start: 1.9rem; }
 .store { display: flex; align-items: center; gap: 0.6rem; }
 .brands { margin-top: 0.7rem; }
 .tour { margin-top: 1.1rem; }

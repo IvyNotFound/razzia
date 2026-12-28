@@ -97,15 +97,15 @@ test("l'action la plus urgente vient d'abord, puis la suivante", async () => {
   await press("Ouvrir Epic");
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
   expect(text()).toContain("5 jeux attendent");
-  expect(all("#todo")[0]!.textContent).toBe("Gratuit sur Steam, à vous de l’ajouter");
-  expect(document.activeElement?.textContent).toContain("Ouvrir Steam");
+  expect(all("#todo")[0]!.textContent).toBe("À récupérer dans Steam");
+  expect(document.activeElement?.textContent).toContain("Ouvrir dans Steam");
 });
 
 test("session expirée : le bouton mène à Comptes, sauf pour Steam", async () => {
   await open("active", { account: { epic: "expired" } });
   expect(text()).toContain("Epic a fermé votre session");
   stop();
-  const api = await open("action_required");
+  const api = await open("action_required", { web: true });
   expect(text()).not.toContain("Se reconnecter");
   api.openOffer = async () => {};
   await press("Ouvrir Steam");
@@ -669,4 +669,68 @@ test("filtre de l'accueil : jamais un jeu à traiter ni un échec n'est caché",
 test("filtres : sans genre connu, seules les boutiques se choisissent", async () => {
   await open("crowded", { genres: false });
   expect(all(".filters .chip")).toHaveLength(3);
+});
+
+test("Steam dans son logiciel : pas de fausse alerte, un rappel de « Je l'ai ajouté »", async () => {
+  const api = await open("action_required");
+  await press("Ouvrir dans Steam");
+  expect(api.calls).toEqual(["open_offer steam:turbo-taupe"]);
+  expect(all('[role="alert"]')).toHaveLength(0);
+  expect(text()).toContain("C’est fait dans Steam ? Cliquez sur « Je l’ai ajouté ».");
+  await press("Je l’ai ajouté");
+  expect(text()).not.toContain("C’est fait dans Steam");
+  expect(text()).not.toContain("À récupérer dans Steam");
+});
+
+test("fiche : le bouton dit où le jeu s'ouvrira vraiment", async () => {
+  const label = async (scenario: string, id: string, options: Options = {}) => {
+    await open(scenario, options);
+    await go(`jeu/${encodeURIComponent(id)}`);
+    await settle();
+    const found = all(".sheet .buttons button")[0]!.textContent!.trim();
+    await go("accueil");
+    stop();
+    return found;
+  };
+  expect(await label("active", "epic:les-jardins-de-brume")).toBe("Ouvrir dans Epic");
+  expect(await label("active", "epic:les-jardins-de-brume", { web: true })).toBe("Ouvrir sur Epic");
+  expect(await label("active", "epic:les-jardins-de-brume", { clients: [] })).toBe("Ouvrir sur Epic");
+  // Un jeu que razzia doit encore ajouter ou finir reste dans sa fenêtre.
+  expect(await label("active", "gog:memento-quest", { clients: ["gog"] })).toBe("Ouvrir sur GOG");
+  expect(await label("action_required", "epic:les-jardins-de-brume")).toBe("Ouvrir Epic");
+});
+
+test("DLC : option, mention, jeu de base et filtre", async () => {
+  const api = await open("active", { dlc: true });
+  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC Pour Turbo Taupe"))).toHaveLength(1);
+  await go("reglages");
+  all("#dlc")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings.include_dlc).toBe(true);
+  const where = all("#open-in")[0] as HTMLSelectElement;
+  where.value = "web";
+  where.dispatchEvent(new Event("change"));
+  await settle();
+  expect(api.snapshot().settings.open_in).toBe("web");
+  stop();
+  await open("crowded", { dlc: true });
+  await press("DLC");
+  expect(new Set(all(".shelf li").map((li) => li.dataset.game!.split(":")[0]))).toEqual(new Set(["steam"]));
+});
+
+test("tutoriel : l'option DLC est à l'étape Steam, décochée", async () => {
+  localStorage.setItem("razzia.tutoriel", "4");
+  const api = await open("onboarding");
+  const box = all("#dlc")[0] as HTMLInputElement;
+  expect(box.checked).toBe(false);
+  box.click();
+  await settle();
+  expect(api.snapshot().settings).toMatchObject({ include_dlc: true, onboarding_done: false });
+});
+
+test("historique : relu quand un état identique annonce des genres", async () => {
+  const api = await open("active", {}, "historique");
+  const read = vi.spyOn(api, "getHistory");
+  await api.saveSettings(structuredClone(api.snapshot().settings));
+  expect(read).toHaveBeenCalledTimes(1);
 });

@@ -7,6 +7,7 @@ import { followFocus } from "../lib/focus";
 import { filters, isActive, keep } from "../lib/filter";
 import { apiErrorText, money, STORES, total } from "../lib/text";
 import { date, month } from "../lib/time";
+import DlcNote from "../parts/DlcNote.vue";
 import FilterBar from "../parts/FilterBar.vue";
 import GameLink from "../parts/GameLink.vue";
 import NoMatch from "../parts/NoMatch.vue";
@@ -70,6 +71,7 @@ const count = computed(() => all.value.length);
         <li v-for="item in group.items" :key="item.id + item.acquired_at" class="card" :data-game="item.id">
           <Cover :id="item.id" :url="item.cover_url" :store="item.store" whole />
           <h3 class="item-title"><GameLink :id="item.id" :title="item.title" :store="STORES[item.store]" /></h3>
+          <DlcNote :item="item" />
           <p class="dim small">{{ date(item.acquired_at) }}</p>
           <p v-if="item.original_price" class="small">{{ money(item.original_price) }}</p>
         </li>

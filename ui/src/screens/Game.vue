@@ -6,12 +6,14 @@ import { matchLanguage } from "../i18n/list";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
 import { act, waiting } from "../lib/task";
-import { apiErrorText, canDeclare, canRetry, failureText, money, needsUser, statusText, STORES, taskText, titleOf } from "../lib/text";
+import { apiErrorText, canRetry, failureText, money, needsUser, opensInClient, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { dayOnly, fullDate, moment, remaining } from "../lib/time";
+import DlcNote from "../parts/DlcNote.vue";
+import OwnedButton from "../parts/OwnedButton.vue";
 import Problem from "../parts/Problem.vue";
 import Story from "../parts/Story.vue";
 import { closeGame } from "../router";
-import { app, details, history, loadDetails, markOwned, openOffer } from "../store";
+import { app, details, history, loadDetails, openOffer } from "../store";
 
 const props = defineProps<{ id: string; snapshot: AppSnapshot }>();
 
@@ -35,6 +37,10 @@ function open(): void {
   if (task.value && offer.value) act(offer.value, props.snapshot);
   else void openOffer(props.id);
 }
+
+const inClient = computed(
+  () => known.value !== undefined && opensInClient({ store: known.value.store, kind: known.value.kind, offer: offer.value, upcoming: upcoming.value !== undefined }, props.snapshot),
+);
 
 /** L'état du jeu en une ligne. */
 const status = computed(() => {
@@ -94,14 +100,6 @@ const broken = ref(new Set<string>());
 const shots = computed(() => (sheet.value?.screenshots ?? []).filter((url) => !broken.value.has(url)));
 const backdrop = computed(() => shots.value[0] ?? null);
 const ready = ref<string | null>(null);
-/** Trop petite pour la place, elle est floutée plutôt que de montrer ses pixels. */
-const soft = ref(false);
-function reveal(event: Event): void {
-  const image = event.target as HTMLImageElement;
-  soft.value = image.naturalWidth < image.clientWidth * devicePixelRatio * 0.75;
-  ready.value = backdrop.value;
-}
-
 // La colonne de droite suit la lecture, sauf si elle dépasse la fenêtre : on n'en verrait jamais le bas.
 const side = ref<HTMLElement>();
 const fits = ref(false);
@@ -148,7 +146,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
 <template>
   <div class="sky" aria-hidden="true">
     <img v-if="known?.cover_url" class="blur" :src="known.cover_url" alt="" referrerpolicy="no-referrer" />
-    <img v-if="backdrop" :key="backdrop" class="view" :class="{ ready: ready === backdrop, soft }" :src="backdrop" alt="" referrerpolicy="no-referrer" @load="reveal" />
+    <img v-if="backdrop" :key="backdrop" class="view" :class="{ ready: ready === backdrop }" :src="backdrop" alt="" referrerpolicy="no-referrer" @load="ready = backdrop" />
   </div>
 
   <button class="quiet back" type="button" @click="closeGame"><Icon name="back" />{{ t("tour.back") }}</button>
@@ -166,6 +164,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
       <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" :store="known.store" />
       <div>
         <h1 class="lead-title">{{ title }}</h1>
+        <DlcNote class="dlc" :item="known" />
         <p class="line starts" :class="{ sr: !when }">{{ when }}<span class="sr">{{ ` ${STORES[known.store]}` }}</span></p>
         <p v-if="status" class="mark" :class="status.icon"><Icon :name="status.icon" />{{ status.text }}</p>
         <p v-if="price" class="price">{{ price }}</p>
@@ -174,9 +173,9 @@ onUnmounted(() => removeEventListener("keydown", leave));
         <div class="buttons">
           <button :class="task || (offer && canRetry(offer)) ? 'go' : 'quiet'" type="button" :aria-disabled="busy" @click="open">
             <template v-if="busy">{{ t("button.window_open") }}</template>
-            <template v-else>{{ task?.button ?? t("game.open", { store: STORES[known.store] }) }}<Icon name="open" /></template>
+            <template v-else>{{ task?.button ?? t(inClient ? "button.open_client" : "game.open", { store: STORES[known.store] }) }}<Icon name="open" /></template>
           </button>
-          <button v-if="offer && !upcoming && canDeclare(offer, snapshot)" class="plain" type="button" @click="markOwned(offer.id)">{{ t("button.owned") }}</button>
+          <OwnedButton v-if="offer && !upcoming" :offer="offer" :snapshot="snapshot" />
         </div>
       </div>
     </header>
@@ -243,9 +242,9 @@ onUnmounted(() => removeEventListener("keydown", leave));
 .sky { position: absolute; inset: 0 0 auto; z-index: -1; height: clamp(22rem, 62vh, 46rem); overflow: hidden; mask-image: linear-gradient(#000 25%, transparent); }
 .sky img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .blur { opacity: 0.3; scale: 1.2; filter: blur(36px); }
-.view { opacity: 0; transition: opacity 0.35s; }
+/* Doux : ni pixels d'une petite image, ni texte d'une capture derrière le titre. */
+.view { scale: 1.05; filter: blur(9px); opacity: 0; transition: opacity 0.35s; }
 .view.ready { opacity: 0.34; }
-.soft { scale: 1.06; filter: blur(14px); }
 
 .back { align-self: flex-start; background: rgb(43 45 48 / 0.82); }
 .back .icon:dir(rtl), .next .icon { scale: -1 1; }
@@ -254,7 +253,9 @@ onUnmounted(() => removeEventListener("keydown", leave));
 header { display: grid; grid-template-columns: clamp(9.5rem, min(17vw, 34vh), 21rem) minmax(0, 1fr); gap: clamp(1.5rem, 2.6vw, 3.4rem); align-items: end; }
 .jacket { view-transition-name: jaquette; box-shadow: 0 1rem 2.6rem rgb(0 0 0 / 0.5); }
 header h1 { overflow-wrap: anywhere; }
-.line { margin-top: 0.6rem; }
+.line, .dlc { margin-top: 0.6rem; }
+.dlc { color: var(--text); } /* sur une image */
+.dlc + .line { margin-top: 0.3rem; }
 .mark { display: flex; align-items: baseline; gap: 0.45rem; margin-top: 0.3rem; }
 .mark .icon { position: relative; top: 0.17em; }
 .mark.check .icon, .mark.spin .icon { color: var(--accent); }

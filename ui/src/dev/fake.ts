@@ -1,7 +1,6 @@
 import { type Api, toApiError } from "../api";
-import type { AccountState, ApiError, AppSnapshot, GameDetails, History, StoreId, StoreMode } from "../contract/contract";
-import { GENRES } from "../lib/filter";
-import { STORE_IDS } from "../lib/text";
+import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, StoreId, StoreMode } from "../contract/contract";
+import { opensInClient, STORE_IDS } from "../lib/text";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
 export type Fixture = { now: string; snapshot: AppSnapshot; history: History };
@@ -28,6 +27,11 @@ export type Options = {
   history?: ApiError | "wait" | undefined;
   /** `false` : jeux sans genre connu. */
   genres?: boolean;
+  /** Le jeu Steam est un DLC. */
+  dlc?: boolean;
+  /** Logiciels de boutique installés, et choix de la page web. */
+  clients?: StoreId[];
+  web?: boolean;
   /** Jeux ajoutés à l'historique. */
   games?: number;
   /** Fiche d'un jeu : erreur, attente, incomplète, vide, sans capture, longue, ou dans une autre langue. */
@@ -86,7 +90,7 @@ const ARABIC = [
   "لكل نبتة طباعها. بعضها لا يحب إلا المطر، وبعضها يتذكر من زرعه. أصغِ إليها لتفتح دروبًا جديدة وتوقظ آلات قديمة وتلتقي بسكان غريبي الأطوار.",
 ];
 function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetails {
-  const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], released: null, screenshots: [] };
+  const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [] };
   if (kind === "empty") return empty;
   if (kind === "partial") return { ...empty, developer: "Atelier Sureau", genres: ["Aventure"] };
   return {
@@ -118,17 +122,22 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
     else if (state) account.state = state;
   }
   for (const offer of snapshot.current) if (offer.store === options.waiting) offer.state = "confirmed";
-  // En attendant les vrais codes : deux genres par jeu, toujours les mêmes.
-  for (const item of [...snapshot.current, ...history.items])
-    Object.assign(item, { genre_codes: options.genres === false ? [] : [GENRES[hash(item.id) % 6], GENRES[5 + (hash(item.title) % 4)]] });
+  const CODES: Genre[] = ["action", "adventure", "rpg", "strategy", "puzzle", "racing", "narrative"];
+  if (options.genres === false) for (const item of [...snapshot.current, ...history.items]) item.genre_codes = [];
   for (let i = 0; i < (options.games ?? 0); i++) {
-    const [store, title] = [STORE_IDS[i % 3]!, `Partie ${i + 1}`];
+    const [store, title, minor] = [STORE_IDS[i % 3]!, `Partie ${i + 1}`, 999 + i * 100];
     history.items.push({
-      id: `${store}:partie-${i}`, store, title, cover_url: null, original_price: { minor: 999 + i * 100, currency: "EUR" },
-      acquired_at: new Date(now - (i + 10) * 5 * 86_400_000).toISOString(), genre_codes: [GENRES[i % 9]],
-    } as History["items"][number]);
-    if (history.saved[0]) history.saved[0].minor += 999 + i * 100;
+      id: `${store}:partie-${i}`, store, kind: "game", title, base_game: null, cover_url: null, original_price: { minor, currency: "EUR" },
+      acquired_at: new Date(now - (i + 10) * 5 * 86_400_000).toISOString(), genre_codes: i % 9 > 6 ? [] : [CODES[i % 9]!],
+    });
+    if (history.saved[0]) history.saved[0].minor += minor;
   }
+  if (options.dlc)
+    for (const item of [...snapshot.current, ...history.items])
+      if (item.store === "steam")
+        Object.assign(item, { kind: "dlc", title: "Les Terres du Nord", base_game: { product_ref: "1", title: "Turbo Taupe", is_free: false } });
+  if (options.clients) snapshot.clients = options.clients;
+  if (options.web) snapshot.settings.open_in = "web";
   if (options.covers)
     for (const item of [...snapshot.current, ...snapshot.upcoming, ...history.items])
       if (!("kind" in item) || item.kind === "game")
@@ -189,6 +198,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
     openOffer: command("open_offer", async (id: string) => {
       const offer = snapshot.current.find((o) => o.id === id);
       if (!offer) throw "unknown_offer" satisfies ApiError;
+      if (opensInClient({ ...offer, offer }, snapshot)) return;
       await wait();
       change(() => Object.assign(offer, { state: "acquired", action: null, failure: null }));
     }),

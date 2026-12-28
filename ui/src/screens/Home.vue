@@ -8,13 +8,15 @@ import Icon from "../lib/Icon.vue";
 import { statePose } from "../lib/mascot";
 import { filters, isActive, keep } from "../lib/filter";
 import { act, waiting } from "../lib/task";
-import { canDeclare, canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
+import { canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
 import { moment, remaining } from "../lib/time";
+import DlcNote from "../parts/DlcNote.vue";
 import NoMatch from "../parts/NoMatch.vue";
+import OwnedButton from "../parts/OwnedButton.vue";
 import Scene from "../parts/Scene.vue";
 import FilterBar from "../parts/FilterBar.vue";
 import GameLink from "../parts/GameLink.vue";
-import { app, markOwned } from "../store";
+import { app } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
@@ -92,13 +94,14 @@ const notices = computed(() => {
       <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" :store="first.store" whole />
       <div>
         <p class="dim name"><GameLink :id="first.id" :title="titleOf(first)" :kind="first.kind" /></p>
+        <DlcNote :item="first" />
         <h2 id="todo" class="screen-title">{{ taskText(first, snapshot).what }}</h2>
         <p class="todo">{{ taskText(first, snapshot).todo }}</p>
         <button class="go" type="button" :aria-disabled="waiting(first, snapshot)" @click="act(first, snapshot)">
           <template v-if="waiting(first, snapshot)">{{ t("button.window_open") }}</template>
           <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first, snapshot)" name="open" /></template>
         </button>
-        <button v-if="canDeclare(first, snapshot)" class="plain" type="button" @click="markOwned(first.id)">{{ t("button.owned") }}</button>
+        <OwnedButton :offer="first" :snapshot="snapshot" />
         <p v-if="!hasDeadline(first)" class="dim">{{ t("home.kept") }}</p>
         <p v-else-if="first.ends_at && ended(first)" class="dim">{{ t("home.ended_at", { when: moment(first.ends_at, app.now) }) }}</p>
         <p v-else-if="first.ends_at" class="dim">
@@ -115,10 +118,9 @@ const notices = computed(() => {
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div class="text">
             <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
+            <DlcNote :item="offer" />
             <p class="dim small">{{ taskText(offer, snapshot).what }}</p>
-            <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
-              {{ t("button.owned") }}<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
-            </button>
+            <OwnedButton :offer="offer" :snapshot="snapshot" row />
           </div>
           <span v-if="hasDeadline(offer)" class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button class="quiet" type="button" :aria-disabled="waiting(offer, snapshot)" @click="act(offer, snapshot)">
@@ -136,11 +138,10 @@ const notices = computed(() => {
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div v-if="offer.failure" class="text">
             <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
+            <DlcNote :item="offer" />
             <p class="small prose">{{ t("sentence", { text: failureText(offer.failure, offer.store).what }) }}</p>
             <p class="dim small prose">{{ failureText(offer.failure, offer.store).todo }}</p>
-            <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
-              {{ t("button.owned") }}<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
-            </button>
+            <OwnedButton :offer="offer" :snapshot="snapshot" row />
           </div>
           <span class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button
@@ -168,6 +169,7 @@ const notices = computed(() => {
         <li v-for="offer in shown" :key="offer.id" class="card" :data-game="offer.id">
           <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" :store="offer.store" whole />
           <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" :store="STORES[offer.store]" /></h3>
+          <DlcNote :item="offer" />
           <p class="dim small starts">
             {{ ended(offer) ? t("offer.ended") : offer.ends_at ? t("offer.left", { left: remaining(offer.ends_at, app.now) ?? "" }) : t("offer.end_unknown") }}
           </p>
@@ -185,6 +187,7 @@ const notices = computed(() => {
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div class="text">
             <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
+            <DlcNote :item="offer" />
             <p class="dim small">
               {{ STORES[offer.store] }} · {{ offer.starts_at ? t("offer.starts", { when: moment(offer.starts_at, app.now) }) : t("offer.start_unknown") }}
             </p>
@@ -220,7 +223,6 @@ const notices = computed(() => {
 .focus h2 { margin: 0.35rem 0 0.7rem; }
 .todo { max-width: 44ch; font-size: 1.07rem; text-wrap: pretty; }
 .go { margin-block: 1.4rem 1rem; margin-inline-end: 0.5rem; }
-.own { margin-block-start: 0.1rem; margin-inline-start: -0.4rem; padding: 0.15rem 0.4rem; text-decoration: underline; text-underline-offset: 0.2em; }
 
 .rows li { display: flex; align-items: center; gap: 1rem; padding: 0.42rem 0; }
 .thumb { width: 2.9rem; border-radius: 6px; }

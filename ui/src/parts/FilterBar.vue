@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import type { StoreId } from "../contract/contract";
+import type { Genre, OfferKind, StoreId } from "../contract/contract";
 import { t } from "../i18n";
 import { choices, clearFilter, type Filter, isActive, toggle } from "../lib/filter";
 import Icon from "../lib/Icon.vue";
 import { STORES } from "../lib/text";
 import StoreLogo from "./StoreLogo.vue";
 
-const props = defineProps<{ games: { store: StoreId; genre_codes?: readonly string[] }[]; filter: Filter }>();
+const props = defineProps<{ games: { store: StoreId; kind: OfferKind; genre_codes: Genre[] }[]; filter: Filter }>();
 const offered = computed(() => choices(props.games, props.filter));
 
 const menu = ref<HTMLElement>();
@@ -51,6 +51,7 @@ function clear(): void {
     >
       <StoreLogo :store="store" quiet />{{ STORES[store] }}
     </button>
+    <button v-if="offered.dlc" class="chip" type="button" :aria-pressed="filter.dlc" @click="filter.dlc = !filter.dlc">DLC</button>
     <div v-if="offered.genres.length" ref="menu" class="menu">
       <button ref="opener" class="chip" type="button" aria-controls="genres" :aria-expanded="open" :class="{ on: filter.genres.length }" @click="open = !open">
         {{ t("game.genres") }}<template v-if="filter.genres.length"> · {{ filter.genres.length }}</template><Icon name="down" />
