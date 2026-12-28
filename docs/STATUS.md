@@ -71,6 +71,7 @@ Ajout réel d'un jeu Steam (seul un DLC a été essayé), session après redéma
 | 2026-12-28 | Licence MIT |
 | 2026-12-28 | Le nom affiché s'écrit « Razzia ». Identifiant, dossiers, exécutable et dépôt gardent `razzia` |
 | 2026-12-28 | Mise à jour intégrée prouvée en CI, de la 0.1.9 à une version suivante. À refaire avec la vraie chaîne : 1.0.0 publiée, puis 1.0.1 identique |
+| 2026-12-28 | **1.0.0 publiée** sur GitHub, vérifiée de l'extérieur. La 1.0.1 ne change que le numéro, pour essayer la vraie mise à jour |
 | 2026-12-28 | Contrôle à chaque démarrage et au réveil, en plus de la fréquence choisie. CI seulement sur `main` et `release` |
 | 2026-12-28 | Steam : ajout automatique voulu par l'utilisateur, informé de la section 4.C. « Me prévenir » reste le défaut, avertissement à l'activation. Premier ajout réel avec lui, sur un DLC offert jusqu'au 4 janvier 19 h |
 | 2026-12-28 | Option « Inclure les DLC », Steam seulement, désactivée par défaut, proposée dans le tuto et indépendante du mode : signalés avec « Me prévenir », ajoutés avec « Ajouter automatiquement » |
