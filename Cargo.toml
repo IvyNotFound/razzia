@@ -8,6 +8,7 @@ version = "0.1.5"
 edition = "2024"
 rust-version = "1.98"
 publish = false
+license = "MIT"
 
 # Versions communes : une lane qui a besoin d'une nouvelle dépendance le signale au leader.
 [workspace.dependencies]

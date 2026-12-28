@@ -72,3 +72,7 @@ L'état du projet et les décisions sont dans [`docs/STATUS.md`](docs/STATUS.md)
 ## Crédits
 
 Recoupement des offres par [GamerPower.com](https://www.gamerpower.com/). Mascotte générée avec FLUX 3 Image Klein. razzia n'est affilié ni à Epic Games, ni à GOG, ni à Valve.
+
+## Licence
+
+[MIT](LICENSE). Un outil de fan, gratuit. Les noms et logos des boutiques appartiennent à leurs propriétaires et ne sont pas couverts par cette licence.
