@@ -322,6 +322,20 @@ pub trait AppApi: Send + Sync {
     async fn unmark_owned(&self, _offer: OfferId) -> Result<(), ApiError> {
         Err(ApiError::Internal)
     }
+    /// « Ne plus afficher » : l'offre quitte l'instantané, n'est plus annoncée, tentée ni relue
+    /// jusqu'à sa fin. Le même jeu offert plus tard réapparaît. Permis si l'offre est en action
+    /// requise, en échec, ou à récupérer soi-même (comme `mark_owned`), sinon `Internal` ; `Busy`
+    /// pendant une tentative ou un contrôle de cette boutique.
+    ///
+    /// Seule exception : si la possession est constatée, le jeu entre dans l'historique.
+    async fn dismiss_offer(&self, _offer: OfferId) -> Result<(), ApiError> {
+        Err(ApiError::Internal)
+    }
+    /// Annule `dismiss_offer` : l'offre revient exactement comme elle était, sans nouvelle
+    /// notification. `Internal` si elle n'est pas écartée, ou si elle est finie.
+    async fn restore_offer(&self, _offer: OfferId) -> Result<(), ApiError> {
+        Err(ApiError::Internal)
+    }
     /// Fiche d'un jeu connu, offre en cours ou historique. Lue en base, sinon demandée une fois.
     async fn get_details(&self, _offer: OfferId) -> Result<GameDetails, ApiError> {
         Err(ApiError::Internal)
