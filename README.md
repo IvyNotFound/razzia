@@ -42,7 +42,7 @@ The display uses WebView2, already part of Windows 11, and only while the window
 - **It never sees your password.** You sign in on the store's real page. Your session stays on your PC.
 - **It never bypasses a captcha.** It stops and hands over to you.
 - **One final click per offer**, even after a crash.
-- **No account, no tracking.** Razzia talks only to the stores, GamerPower and GitHub. A GOG trailer is a YouTube video, loaded only if you press play.
+- **No account, no tracking.** Razzia talks only to the stores, GamerPower and GitHub. A GOG trailer is a YouTube video, loaded only if you press play. [Privacy](PRIVACY.md).
 
 ## Install
 
@@ -65,6 +65,13 @@ The app is not signed with a Windows certificate, so Windows may show a warning.
 - **Unsure? Choose "Notify only"** for any store in Settings.
 
 Found a bug? Use **Report a bug** in Settings, or [open an issue](https://github.com/IvyNotFound/razzia/issues/new/choose). Never post a password, a key or an order page.
+
+## Code signing policy
+
+Releases do not carry a Windows certificate yet. Razzia has applied to the SignPath Foundation; if accepted, the following will apply: Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- Committer, reviewer and approver: [IvyNotFound](https://github.com/IvyNotFound). Every release is approved by hand.
+- Privacy: see [PRIVACY.md](PRIVACY.md).
 
 ## Build
 
