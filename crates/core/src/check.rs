@@ -342,6 +342,9 @@ impl Engine {
             }
             return Ok(Step::Next);
         }
+        if known.dismissed {
+            return self.last_look(visit, &known).await;
+        }
         match known.state {
             // `already_owned` aussi : un clic non prouvé, puis déclaré par l'utilisateur, a pu
             // activer le marketing.
@@ -604,6 +607,36 @@ impl Engine {
     }
 
     /// Action en attente : l'utilisateur a pu terminer lui-même. Jamais de nouvel ajout ici.
+    /// Offre écartée par l'utilisateur : rien jusqu'à sa fin. Si un ajout a pu aboutir, sa
+    /// possession est alors lue une dernière fois, sans rien annoncer.
+    async fn last_look(&self, visit: &mut Visit<'_>, known: &StoredOffer) -> Result<Step> {
+        let id = &known.offer.id;
+        let over = ended(&known.offer, self.clock.now()) || self.gone(known)?;
+        if !over || !known.state.can_become(OfferState::Expired) {
+            return Ok(Step::Next);
+        }
+        let maybe = known.clicked
+            || (known.state == OfferState::ActionRequired
+                && known.action != Some(ActionReason::SessionExpired));
+        if maybe {
+            let session = self.session(visit).await?;
+            if session == Session::Down {
+                return Ok(Step::StoreDown);
+            }
+            let store = &visit.slot.store;
+            if session == Session::On
+                && bounded(store.owns(&self.account, &known.offer)).await == Ok(Ownership::Owned)
+            {
+                self.acquired(visit.slot, known).await?;
+                self.db.mark_acquired_told(id, self.clock.now())?;
+                return Ok(Step::Next);
+            }
+        }
+        self.db
+            .transition(id, Next::Expired, None, self.clock.now())?;
+        Ok(Step::Next)
+    }
+
     async fn recheck(&self, visit: &mut Visit<'_>, known: &StoredOffer) -> Result<Step> {
         let owned = match self.session(visit).await? {
             Session::On => bounded(visit.slot.store.owns(&self.account, &known.offer))
@@ -638,7 +671,7 @@ impl Engine {
         };
         self.db
             .acquired_by_user(&known.offer.id, self.clock.now())?;
-        if !settled {
+        if !settled && !known.dismissed {
             let offer = &known.offer;
             self.notify_action(offer.store, Some(offer), ActionReason::MarketingOptOut);
         }

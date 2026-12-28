@@ -27,6 +27,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../contracts/schema/002_game_details.sql"),
     include_str!("../../contracts/schema/003_dlc.sql"),
     include_str!("../../contracts/schema/004_declared.sql"),
+    include_str!("../../contracts/schema/005_dismissed.sql"),
 ];
 const JOURNAL_DAYS: i64 = 90;
 
@@ -94,6 +95,8 @@ pub(crate) struct StoredOffer {
     pub detected_at: DateTime<Utc>,
     /// L'utilisateur dit l'avoir ajouté.
     pub declared: bool,
+    /// Écartée par l'utilisateur : ni montrée, ni annoncée, ni tentée.
+    pub dismissed: bool,
     /// Un clic final est enregistré pour le cycle en cours : ne plus jamais cliquer.
     pub clicked: bool,
     /// Tentative cliquée et close dont `settle` n'a pas abouti.
@@ -144,7 +147,8 @@ pub(crate) mod code {
 
 const OFFER_COLUMNS: &str = "o.offer_id, o.store, o.kind, o.title, o.product_ref, o.claim_ref,
     o.page_url, o.cover_url, o.price_minor, o.price_currency, o.starts_at, o.ends_at, o.state,
-    o.reason, o.detected_at, o.declared_at IS NOT NULL AS declared, o.base_ref, o.base_title, o.base_free,
+    o.reason, o.detected_at, o.declared_at IS NOT NULL AS declared,
+    o.dismissed_at IS NOT NULL AS dismissed, o.base_ref, o.base_title, o.base_free,
     EXISTS (SELECT 1 FROM attempt a WHERE a.account_id = o.account_id AND a.offer_id = o.offer_id
             AND a.cycle = o.cycle AND a.click_committed_at IS NOT NULL) AS clicked,
     (SELECT a.attempt_id FROM attempt a WHERE a.account_id = o.account_id
@@ -352,7 +356,17 @@ impl Db {
             return Ok(());
         }
         self.write(|tx| {
-            match &self.find_offer(tx, &offer.id)? {
+            let mut old = self.find_offer(tx, &offer.id)?;
+            // Écartée, finie sans que razzia l'ait vu, puis offerte de nouveau : autre période.
+            if let Some(known) = &mut old
+                && known.dismissed
+                && known.offer.ends_at.is_some_and(|end| end <= now)
+                && known.state.can_become(OfferState::Expired)
+            {
+                self.change(tx, &offer.id, Next::Expired, None, now)?;
+                known.state = OfferState::Expired;
+            }
+            match &old {
                 None => {
                     let mut stmt = tx.prepare_cached(
                         "INSERT INTO offer (account_id, offer_id, store, kind, title, product_ref,
@@ -381,10 +395,14 @@ impl Db {
                     if old.clicked && same_period {
                         return Ok(());
                     }
+                    // Sans date, avoir disparu suffit : c'est une nouvelle offre.
+                    if old.dismissed && same_period && offer.ends_at.is_some() {
+                        return Ok(());
+                    }
                     tx.execute(
                         "UPDATE offer SET cycle = cycle + 1, state = 'detected', detected_at = ?3,
                            claim_ref = NULL, price_minor = NULL, price_currency = NULL,
-                           starts_at = NULL, ends_at = NULL
+                           starts_at = NULL, ends_at = NULL, dismissed_at = NULL
                          WHERE account_id = ?1 AND offer_id = ?2 AND state = 'expired'",
                         params![self.account.0, offer.id.0, date(now)],
                     )?;
@@ -514,6 +532,36 @@ impl Db {
         })
     }
 
+    /// « Ne plus afficher ». Rien d'autre ne change.
+    pub(crate) fn dismiss(&self, id: &OfferId, now: DateTime<Utc>) -> Result<()> {
+        self.write(|tx| {
+            tx.execute(
+                "UPDATE offer SET dismissed_at = coalesce(dismissed_at, ?3)
+                 WHERE account_id = ?1 AND offer_id = ?2",
+                params![self.account.0, id.0, date(now)],
+            )?;
+            self.log(tx, now, "info", "offer_dismissed", Some(id), None)?;
+            // Rétablie, elle ne doit pas être annoncée, même si elle ne l'avait pas encore été.
+            self.log(tx, now, "info", code::TOLD_AVAILABLE, Some(id), None)
+        })
+    }
+
+    /// Faux si l'offre n'est pas écartée ou si elle est finie.
+    pub(crate) fn restore(&self, id: &OfferId, now: DateTime<Utc>) -> Result<bool> {
+        self.write(|tx| {
+            let restored = tx.execute(
+                "UPDATE offer SET dismissed_at = NULL
+                 WHERE account_id = ?1 AND offer_id = ?2 AND dismissed_at IS NOT NULL
+                   AND state <> 'expired'",
+                [&self.account.0, &id.0],
+            )?;
+            if restored == 1 {
+                self.log(tx, now, "info", "offer_restored", Some(id), None)?;
+            }
+            Ok(restored == 1)
+        })
+    }
+
     /// L'utilisateur a terminé lui-même sur la page : le passage par `action_required` est la
     /// seule voie vers `acquired` sans tentative.
     pub(crate) fn acquired_by_user(&self, id: &OfferId, now: DateTime<Utc>) -> Result<()> {
@@ -560,7 +608,9 @@ impl Db {
         }
         tx.execute(
             "UPDATE offer SET state = ?3, reason = ?4, updated_at = ?5,
-               acquired_at = CASE WHEN ?3 = 'acquired' THEN ?5 END
+               acquired_at = CASE WHEN ?3 = 'acquired' THEN ?5 END,
+               dismissed_at = CASE WHEN ?3 NOT IN ('acquired', 'already_owned')
+                                   THEN dismissed_at END
              WHERE account_id = ?1 AND offer_id = ?2",
             params![self.account.0, id.0, text(to)?, reason, date(now)],
         )?;
@@ -593,6 +643,7 @@ impl Db {
                 "INSERT INTO attempt (account_id, offer_id, cycle, started_at)
                  SELECT o.account_id, o.offer_id, o.cycle, ?3 FROM offer o
                  WHERE o.account_id = ?1 AND o.offer_id = ?2 AND o.kind <> 'mystery'
+                   AND o.dismissed_at IS NULL
                    AND NOT EXISTS (SELECT 1 FROM attempt a WHERE a.account_id = o.account_id
                      AND a.offer_id = o.offer_id AND a.cycle = o.cycle
                      AND a.click_committed_at IS NOT NULL)",
@@ -1082,6 +1133,7 @@ fn read_offer(r: &Row) -> Result<StoredOffer> {
         state,
         detected_at: parse_date(r.get("detected_at")?)?,
         declared: r.get("declared")?,
+        dismissed: r.get("dismissed")?,
         clicked: r.get("clicked")?,
         unsettled: r.get("unsettled")?,
         offer: Offer {
