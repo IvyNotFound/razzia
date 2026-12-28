@@ -163,8 +163,8 @@ async fn wait_for_login(c: &dyn Session, tab: &Tab) -> Result<SessionStatus, Sto
 }
 
 pub(crate) struct Shop<C> {
-    desk: Desk,
-    connector: C,
+    pub desk: Desk,
+    pub connector: C,
 }
 
 impl<C: Connector> Shop<C> {

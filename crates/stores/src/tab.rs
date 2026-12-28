@@ -69,6 +69,8 @@ pub(crate) struct Site {
     /// Règle de plus pour une fenêtre cachée, quand l'adresse seule ne dit pas ce que fait une
     /// requête. Reçoit l'action permise par [`Page::permit_action`].
     pub background: Option<Background>,
+    /// Adresse permise malgré `blocked`. À n'ouvrir que pour un hôte et un chemin exacts.
+    pub exception: Option<fn(&Url) -> bool>,
 }
 
 /// Décode `%63` en `c`, jusqu'à ce que plus rien ne change : un serveur peut décoder deux fois.
@@ -123,6 +125,9 @@ impl Site {
 
     /// Panier ou paiement, d'après l'hôte et le chemin.
     fn is_blocked(&self, url: &Url) -> bool {
+        if self.exception.is_some_and(|open| open(url)) {
+            return false;
+        }
         let path = decoded(url.path());
         host(url)
             .split('.')
@@ -239,7 +244,8 @@ const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 "#;
 
 /// `ARGS` vient toujours de `serde_json` : aucune valeur ne peut sortir de sa chaîne.
-fn wrap(site: &Site, args: &Value, body: &str) -> String {
+fn wrap(hosts: &[&str], args: &Value, body: &str) -> String {
+    let hosts = Value::from(hosts);
     format!(
         r#"(() => {{
 const ARGS = {args};
@@ -251,12 +257,11 @@ const ARGS = {args};
     captcha: [...document.querySelectorAll('iframe[src*="hcaptcha.com"], iframe[src*="recaptcha"], iframe[src*="challenges.cloudflare.com"], iframe[src*="arkoselabs.com"]')].some(f => shown(f, 60)),
     code: [...document.querySelectorAll('input[autocomplete="one-time-code"]')].some(f => shown(f, 4)),
 }};
-if (location.origin !== 'https://{host}' || out.interstitial || out.captcha || out.code) return out;
+if (location.protocol !== 'https:' || !{hosts}.includes(location.host) || out.interstitial || out.captcha || out.code) return out;
 if (document.readyState === 'loading') return out;
 try {{ out.v = (() => {{ {body} }})() ?? null; }} catch {{}}
 return out;
 }})()"#,
-        host = site.host,
     )
 }
 
@@ -283,7 +288,7 @@ pub(crate) const MARK_JS: &str = "window.__rzOld = true";
 pub(crate) const MARKED_JS: &str = "window.__rzOld === true";
 pub(crate) const POLL_JS: &str = "return window.__rz ?? null;";
 
-fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
+fn interpret(hosts: &[&str], raw: Value) -> Result<Seen, StoreError> {
     let Ok(page) = serde_json::from_value::<Envelope>(raw) else {
         return Ok(Seen::Pending(StoreError::Network));
     };
@@ -303,7 +308,7 @@ fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
     if page.protocol != "https:" {
         return Ok(Seen::Pending(StoreError::Network));
     }
-    if page.host != site.host {
+    if !hosts.contains(&page.host.as_str()) {
         // Un détour par la page de connexion renouvelle parfois la session sans rien demander.
         return Ok(Seen::Pending(StoreError::Action(
             ActionReason::SessionExpired,
@@ -378,7 +383,17 @@ impl Tab {
 
     /// Lit une page où l'utilisateur agit. Captcha, erreurs et autres sites sont à lui : `None`.
     pub async fn peek<T: DeserializeOwned>(&self, args: &Value, body: &str) -> Option<T> {
-        match self.look(args, body).await {
+        self.peek_on(&[self.site.host], args, body).await
+    }
+
+    /// De même sur d'autres hôtes du site.
+    pub async fn peek_on<T: DeserializeOwned>(
+        &self,
+        hosts: &[&str],
+        args: &Value,
+        body: &str,
+    ) -> Option<T> {
+        match self.look_on(hosts, args, body).await {
             Ok(Seen::Value(v)) => serde_json::from_value(v).ok(),
             _ => None,
         }
@@ -388,8 +403,12 @@ impl Tab {
         self.page.close().await;
     }
 
+    async fn look_on(&self, hosts: &[&str], args: &Value, body: &str) -> Result<Seen, StoreError> {
+        interpret(hosts, self.page.eval(wrap(hosts, args, body)).await)
+    }
+
     async fn look(&self, args: &Value, body: &str) -> Result<Seen, StoreError> {
-        interpret(self.site, self.page.eval(wrap(self.site, args, body)).await)
+        self.look_on(&[self.site.host], args, body).await
     }
 
     /// Relit la page jusqu'à ce que `ready` soit satisfait. `what` nomme le repère attendu.
@@ -516,11 +535,11 @@ impl Tab {
         permit: FinalClickPermit,
     ) -> Result<Clicked, StoreError> {
         let _consumed = permit;
-        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        let raw = self.page.eval(wrap(&[self.site.host], &args, body)).await;
         if raw.is_null() {
             return Ok(Clicked(()));
         }
-        match interpret(self.site, raw)? {
+        match interpret(&[self.site.host], raw)? {
             Seen::Value(Value::Bool(true)) => Ok(Clicked(())),
             Seen::Pending(e @ StoreError::Action(_)) => Err(e),
             Seen::Value(_) | Seen::Pending(_) => Err(StoreError::StoreChanged {

@@ -1,7 +1,7 @@
 //! Humble : pages inventées. Aucun titre, identifiant ni clé réels.
 
 use super::{
-    real::{Lab, PAGES, app, windows},
+    real::{Lab, PAGES, app, wait, windows},
     *,
 };
 use crate::{filter::Asked, humble::*, keys, webview::Webviews};
@@ -592,7 +592,21 @@ impl Browser for Unseen {
     }
 }
 
-fn serve(key: &str, body: String) {
+/// Joue l'utilisateur : attend que la page soit affichée, puis ferme la fenêtre après un délai.
+pub(super) async fn close_after(path: &str, seconds: u64) {
+    while windows(path).is_empty() {
+        wait(100).await;
+    }
+    wait(seconds * 1000).await;
+    assert_eq!(windows(path), [false], "fenêtre cachée");
+    for window in app().webview_windows().values() {
+        if window.url().is_ok_and(|u| u.path().starts_with(path)) {
+            window.destroy().unwrap();
+        }
+    }
+}
+
+pub(super) fn serve(key: &str, body: String) {
     PAGES
         .lock()
         .unwrap()
@@ -752,15 +766,7 @@ async fn the_real_sheet_gives_its_key_only_once_revealed() {
     let id = format!("content/{}", uuid(72));
     let path = format!("/home/library/{id}");
     serve(&path, sheet(""));
-    let close = async {
-        tokio::time::sleep(Duration::from_secs(4)).await;
-        assert_eq!(windows(&path), [false], "fenêtre cachée");
-        for window in app().webview_windows().values() {
-            if window.url().is_ok_and(|u| u.path() == path) {
-                window.destroy().unwrap();
-            }
-        }
-    };
+    let close = close_after(&path, 4);
     let item = game(&id);
     let (out, ()) = tokio::join!(humble.open_item(&lab.account, &item), close);
     assert!(out.unwrap().is_none());

@@ -42,6 +42,7 @@ pub(crate) static SITE: Site = Site {
     ],
     blocked: &["cart"],
     background: None,
+    exception: None,
 };
 
 /// Sans langue, comme toute page montrée à l'utilisateur : Epic suit celle du navigateur.

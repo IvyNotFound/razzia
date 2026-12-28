@@ -5,13 +5,15 @@
 //! `settle` retire ensuite.
 
 use crate::{
-    shop::{Connector, Session as Account, require_session},
+    activation::{self, Manner, known, only_match},
+    shop::{Connector, Session as Account, Shop, require_session},
     tab::{Language, Site, Tab, check_status},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use razzia_contracts::{
-    offer::{ActionReason, FailureReason, Offer, StoreId},
+    humble::{Activation, Filled, HeldKey, KeyPlatform, Known},
+    offer::{AccountId, ActionReason, FailureReason, Offer, StoreId},
     proof::FreeProof,
     site::SiteId,
     store::*,
@@ -35,6 +37,7 @@ pub(crate) static SITE: Site = Site {
     ],
     blocked: &["checkout", "cart", "payment", "payments"],
     background: None,
+    exception: None,
 };
 
 /// En anglais : les libellés lus ci-dessous en dépendent.
@@ -269,10 +272,12 @@ pub(crate) struct Gog;
 
 impl Gog {
     async fn owned(&self, tab: &Tab, offer: &Offer) -> Result<bool, StoreError> {
+        self.has(tab, &offer.product_ref).await
+    }
+
+    async fn has(&self, tab: &Tab, id: &str) -> Result<bool, StoreError> {
         let what = "bibliothèque GOG";
-        let r: Owned = tab
-            .fetch(what, json!({ "id": offer.product_ref }), OWNED_JS)
-            .await?;
+        let r: Owned = tab.fetch(what, json!({ "id": id }), OWNED_JS).await?;
         check_status(r.status)?;
         r.owned.ok_or(StoreError::StoreChanged { what })
     }
@@ -438,6 +443,56 @@ impl Connector for Gog {
             Some(left) if left.is_empty() => Ok(()),
             _ => Err(failed),
         }
+    }
+}
+
+/// Conditions de GOG non vérifiées : la page s'ouvre, l'utilisateur colle sa clé. Le remplissage est
+/// prêt et testé ; il ne s'active qu'ici.
+const ACTIVATION: Manner = Manner {
+    platform: KeyPlatform::Gog,
+    fill: false,
+    checked: &[],
+};
+
+pub(crate) const SEARCH_JS: &str = r#"
+const query = new URLSearchParams({ limit: '48', query: 'like:' + ARGS.title, productType: 'in:game,pack', countryCode: 'FR', locale: 'en-US', currencyCode: 'EUR' });
+const r = await get('https://catalog.gog.com/v1/catalog?' + query, 'omit');
+const all = r.json?.products;
+return { status: r.status, games: Array.isArray(all) ? all.map(p => [String(p.id), String(p.title)]) : null };"#;
+
+#[derive(Deserialize)]
+struct Found {
+    status: u16,
+    games: Option<Vec<(String, String)>>,
+}
+
+impl Gog {
+    async fn title_owned(&self, tab: &Tab, title: &str) -> Result<Known, StoreError> {
+        require_session(self, tab).await?;
+        let what = "recherche GOG";
+        let r: Found = tab
+            .fetch(what, json!({ "title": title }), SEARCH_JS)
+            .await?;
+        check_status(r.status)?;
+        let games = r.games.ok_or(StoreError::StoreChanged { what })?;
+        match only_match(title, &games) {
+            Some(id) => self.has(tab, id).await.map(known),
+            None => Ok(Known::Unknown),
+        }
+    }
+}
+
+#[async_trait]
+impl Activation for Shop<Gog> {
+    async fn activate(&self, account: &AccountId, key: &HeldKey) -> Result<Filled, StoreError> {
+        activation::activate(&self.desk, &SITE, account, &ACTIVATION, key).await
+    }
+
+    async fn owns_title(&self, account: &AccountId, title: &str) -> Result<Known, StoreError> {
+        let tab = self.desk.hidden(&SITE, account, url(HOME)).await?;
+        let out = self.connector.title_owned(&tab, title).await;
+        tab.close().await;
+        out
     }
 }
 

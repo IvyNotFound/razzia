@@ -40,6 +40,7 @@ static SITE: Site = Site {
     allowed: &["fixture.localhost"],
     blocked: &["cart", "checkout"],
     background: None,
+    exception: None,
 };
 
 pub(super) static PAGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);

@@ -45,6 +45,7 @@ pub(crate) static SITE: Site = Site {
         "purchases",
     ],
     background: Some(quiet),
+    exception: None,
 };
 
 const LOGIN: &str = "https://auth.humblebundle.com/self-service/login/browser?return_to=https%3A%2F%2Fwww.humblebundle.com%2Fhome%2Flibrary";

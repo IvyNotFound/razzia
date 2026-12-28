@@ -1,6 +1,7 @@
 //! Une fausse page à la place de WebView2. Chaque script du connecteur reçoit une réponse
 //! préparée, réduite et sans donnée personnelle ; les clics et les fenêtres sont comptés.
 
+mod activation;
 mod common;
 mod epic;
 mod gog;
