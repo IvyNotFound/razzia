@@ -4,7 +4,9 @@ import { canRetry, expiredStores, isManual, needsUser, noAccount } from "./text"
 
 export type Pose =
   | "a_toi" | "ajout" | "collection" | "debranche" | "desole" | "dort" | "mystere" | "patiente" | "pause"
-  | "perdu" | "pointe" | "presse" | "recherche" | "reflechit" | "rigole" | "verification";
+  | "perdu" | "pointe" | "presse" | "recherche" | "reflechit" | "rigole" | "verification"
+  // Images plus grandes, faites pour le tutoriel
+  | "bienvenue" | "cache_yeux" | "connecte" | "horloge" | "pret" | "previent" | "refuse_pub";
 
 const DAY = 86_400_000;
 
@@ -40,8 +42,10 @@ function isSoon(end: string | null, now: number): boolean {
 
 /** La pose du volet gauche. `null` : l'écran montre déjà le raton en grand, un seul suffit. */
 export function panelPose(route: RouteName, snapshot: AppSnapshot, now: number, items: number | null): Pose | null {
-  if (route === "historique") return items ? "collection" : null;
-  if (route === "reglages") return "reflechit";
+  if (route === "historique" && !items) return null;
   if (route === "accueil" && snapshot.current.length + snapshot.upcoming.length === 0) return null;
-  return statePose(snapshot, now);
+  const pose = statePose(snapshot, now);
+  // Ce qui se passe compte plus que le lieu.
+  if (pose !== "dort") return pose;
+  return { accueil: "dort", historique: "collection", comptes: "connecte", reglages: "reflechit" }[route] as Pose;
 }

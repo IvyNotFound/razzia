@@ -5,14 +5,15 @@ import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
 import { panelPose } from "../lib/mascot";
 import { canLogin, expiredStores, headline, STORES, total } from "../lib/text";
-import { route, ROUTES } from "../router";
+import { route, type RouteName, ROUTES } from "../router";
 import { app, checkNow, history, setPaused } from "../store";
-import Mascot from "./Mascot.vue";
+import Scene, { type Place } from "./Scene.vue";
 import Simulation from "./Simulation.vue";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 const state = computed(() => headline(props.snapshot, app.now));
 const pose = computed(() => panelPose(route.value, props.snapshot, app.now, history.value?.items.length ?? null));
+const PLACES: Record<RouteName, Place> = { accueil: "ile", historique: "terrier", comptes: "cabane", reglages: "atelier" };
 const paused = computed(() => props.snapshot.phase === "paused");
 const working = computed(() => ["checking", "claiming"].includes(props.snapshot.phase) || app.pending.has("check"));
 const blocked = computed(() => working.value || props.snapshot.phase === "offline");
@@ -40,7 +41,7 @@ const notes = computed(() => {
 <template>
   <header class="side">
     <Simulation v-if="snapshot.dry_run" />
-    <Mascot v-if="pose" class="pose" :pose="pose" />
+    <Scene v-if="pose" class="pose" :place="PLACES[route]" :pose="pose" />
     <div class="status">
       <div role="status">
         <p class="lead-title">{{ state.title }}</p>
@@ -71,8 +72,8 @@ const notes = computed(() => {
 
 <style scoped>
 /* Le raton prend la place qui reste, et s'efface plutôt que de pousser le texte. */
-.pose { flex: 0 1 auto; width: auto; max-width: 100%; height: clamp(9rem, 24vh, 15rem); min-height: 0; margin-top: auto; }
-.pose + .status { margin-top: -0.4rem; }
+.pose { flex: 0 1 calc(var(--panel) * 0.87); margin-block-start: auto; margin-inline: calc(var(--panel-pad) * -1); }
+.pose + .status { margin-top: -0.7rem; }
 .status { flex: none; margin-block: auto; }
 .detail { margin-top: 0.9rem; text-wrap: balance; }
 .more { margin-top: 0.25rem; text-wrap: balance; }

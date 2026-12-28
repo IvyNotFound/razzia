@@ -491,3 +491,20 @@ test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async 
   await settle();
   expect(all(".bar")[0]!.className).toContain("asleep");
 });
+
+test("décor : un lieu par écran, et l'état de razzia passe avant la pose du lieu", async () => {
+  const seen = async (state: string, options: Options = {}) => {
+    const found: string[] = [];
+    await open(state, options);
+    for (const { name } of ROUTES) {
+      await go(name);
+      await new Promise((done) => setTimeout(done, 5));
+      const place = all(".side .place").at(-1);
+      found.push(`${place?.classList[1]} ${place?.querySelector(".mascot")?.classList[1]}`);
+    }
+    stop();
+    return found;
+  };
+  expect(await seen("active")).toEqual(["ile dort", "terrier collection", "cabane connecte", "atelier reflechit"]);
+  expect(await seen("paused")).toEqual(["ile pause", "terrier pause", "cabane pause", "atelier pause"]);
+});

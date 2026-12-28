@@ -9,6 +9,8 @@
   --dim: #a9acb0;
   --accent: #62d2a8;
   --bar: 34px; /* barre de titre */
+  --panel: clamp(16.5rem, 21vw, 28rem); /* volet gauche */
+  --panel-pad: clamp(1.4rem, 1.6vw, 2.4rem);
   --page: calc(100vh - var(--bar));
   --on-accent: #06231a;
   --cover-0: #2a2c2f;
@@ -71,7 +73,7 @@ main:focus-visible { outline: none; }
 /* Deux volets ; sur un très grand écran, l'ensemble reste au centre. */
 .split {
   display: grid;
-  grid-template-columns: clamp(16.5rem, 21vw, 28rem) minmax(0, 1fr);
+  grid-template-columns: var(--panel) minmax(0, 1fr);
   max-width: 132rem;
   min-height: var(--page);
   margin: 0 auto;
@@ -83,7 +85,7 @@ main:focus-visible { outline: none; }
   flex-direction: column;
   gap: 1.5rem;
   height: var(--page);
-  padding: 1.7rem clamp(1.4rem, 1.6vw, 2.4rem) 1.2rem;
+  padding: 1.2rem var(--panel-pad);
   background: var(--side);
 }
 .side::before {
@@ -103,7 +105,7 @@ main:focus-visible { outline: none; }
   padding: 1.8rem clamp(1.8rem, 3.6vw, 6rem);
 }
 
-.big { width: clamp(11rem, 17vw, 17rem); height: auto; margin-bottom: 1.4rem; }
+.big { width: clamp(15rem, 24vw, 25rem); aspect-ratio: 460 / 400; margin-bottom: 1rem; }
 
 .lead-title {
   font: 600 clamp(1.9rem, 1.45rem + 0.95vw, 3rem)/var(--tight) var(--display);
@@ -177,6 +179,9 @@ input[role="switch"]:checked::before { translate: calc(1.2rem * var(--forward));
   nav [aria-current], .modes .on { border: 1px solid Highlight; }
   .side { border-inline-end: 1px solid CanvasText; }
 }
+
+/* Fenêtre masquée ou réduite : plus aucun mouvement. */
+.hidden *, .hidden *::before { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

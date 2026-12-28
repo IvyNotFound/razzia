@@ -31,6 +31,6 @@ defineProps<{ name: keyof typeof PATHS }>();
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.spin { animation: turn 0.9s linear infinite; }
+.spin { animation: turn 0.9s steps(24) infinite; }
 @keyframes turn { to { rotate: 360deg; } }
 </style>
