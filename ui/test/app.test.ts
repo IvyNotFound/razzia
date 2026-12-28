@@ -1247,3 +1247,8 @@ test("mise à jour injoignable : GitHub est nommé, pas le réseau ; ailleurs, r
   expect(all(".problem")).toHaveLength(1);
   expect(all(".problem")[0]!.textContent).toContain("joindre GitHub");
 });
+
+test("fréquence des contrôles : chaque démarrage compte aussi", async () => {
+  await open("active", {}, "reglages");
+  expect(document.getElementById(all("#interval")[0]!.getAttribute("aria-describedby")!)!.textContent).toBe("Et à chaque démarrage de Razzia.");
+});

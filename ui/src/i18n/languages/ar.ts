@@ -342,6 +342,7 @@ export default language({
   "settings.dlc.note": "يفيد عادةً إذا كنت تملك اللعبة.",
   "settings.checks": "الفحص",
   "settings.interval": "وتيرة الفحص",
+  "settings.interval.note": "وعند كل بدء تشغيل لـ Razzia.",
   "settings.interval.minutes": {
     one: "كل دقيقة",
     two: "كل دقيقتين",
@@ -393,7 +394,7 @@ export default language({
   "tour.welcome.text": "كثيرًا ما تُقدَّم ألعاب مدفوعة مجانًا لبضعة أيام. يلتقطها Razzia من أجلك ويضيفها إلى حساباتك.",
   "tour.how.title": "كيف يعمل",
   "tour.how.search": "يبحث",
-  "tour.how.search.text": "يتجول بين المتاجر بانتظام من أجلك.",
+  "tour.how.search.text": "يتجول بين المتاجر عند كل بدء تشغيل، ثم بانتظام.",
   "tour.how.verify": "يتحقق",
   "tour.how.verify.text": "يجب أن يكون السعر 0. وعند أدنى شك، يتوقف.",
   "tour.how.add": "يضيف",

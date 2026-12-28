@@ -77,8 +77,11 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
     <h2 class="section-title">{{ t("settings.checks") }}</h2>
     <ul>
       <li>
-        <label for="interval">{{ t("settings.interval") }}</label>
-        <select id="interval" v-model="draft.check_interval_minutes" @change="save">
+        <div>
+          <label for="interval">{{ t("settings.interval") }}</label>
+          <p id="interval-note" class="dim small">{{ t("settings.interval.note") }}</p>
+        </div>
+        <select id="interval" aria-describedby="interval-note" v-model="draft.check_interval_minutes" @change="save">
           <option v-for="minutes in intervals" :key="minutes" :value="minutes">{{ every(minutes) }}</option>
         </select>
       </li>

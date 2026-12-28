@@ -319,6 +319,7 @@ export default language({
   "settings.dlc.note": "Обычно полезно, если у вас есть эта игра.",
   "settings.checks": "Проверки",
   "settings.interval": "Частота проверок",
+  "settings.interval.note": "И при каждом запуске Razzia.",
   "settings.interval.minutes": {
     one: "Раз в {n} минуту",
     few: "Раз в {n} минуты",
@@ -363,7 +364,7 @@ export default language({
   "tour.welcome.text": "Платные игры часто раздают бесплатно всего несколько дней. Razzia ловит их для вас и добавляет в ваши аккаунты.",
   "tour.how.title": "Как это работает",
   "tour.how.search": "Ищет",
-  "tour.how.search.text": "Регулярно обходит магазины за вас.",
+  "tour.how.search.text": "Обходит магазины при каждом запуске, а затем регулярно.",
   "tour.how.verify": "Проверяет",
   "tour.how.verify.text": "Цена должна быть 0. При малейшем сомнении останавливается.",
   "tour.how.add": "Добавляет",
