@@ -1,4 +1,4 @@
-import type { Api } from "../api";
+import { type Api, toApiError } from "../api";
 import type { AccountState, ApiError, AppSnapshot, GameDetails, History, StoreId, StoreMode } from "../contract/contract";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
@@ -24,8 +24,8 @@ export type Options = {
   /** Erreur ou attente sans fin au chargement. */
   load?: ApiError | "wait" | undefined;
   history?: ApiError | "wait" | undefined;
-  /** Fiche d'un jeu : erreur, attente, à moitié vide, vide, ou dans une autre langue. */
-  sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | undefined;
+  /** Fiche d'un jeu : erreur, attente, incomplète, vide, sans capture, longue, ou dans une autre langue. */
+  sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | "long" | "arabic" | "no_shots" | undefined;
   /** Durée des opérations, en ms. */
   delay?: number;
 };
@@ -58,19 +58,40 @@ const FOREIGN = [
   "The mist has settled over the valley, and silence with it. You are the last gardener of the estate: light the greenhouses again one by one, bring back what had vanished, and find out why everyone left.",
   "<b>Every plant has a mind of its own.</b> Some only like the rain, others remember the people who planted them.",
 ];
+/** La forme des vraies fiches : intertitres en majuscules, listes à puces, beaucoup de texte. */
+const LONG = [
+  "EMBARQUEZ POUR UNE VALLÉE QUI CHANGE À CHAQUE MARÉE",
+  STORY[0],
+  "Le domaine s’étend sur sept jardins suspendus, reliés par des canaux que la brume a figés. À vous de détourner l’eau, de tourner les ponts et de faire pivoter les tours pour ouvrir un passage là où il n’y en avait pas.",
+  "CARACTÉRISTIQUES",
+  "• Des énigmes d’architecture qui se résolvent en regardant autrement, jamais contre la montre.\n• Plus de soixante plantes à faire renaître, chacune avec son caractère et sa mélodie.\n• Un herbier dessiné à la main qui se remplit au fil de votre partie, avec les souvenirs des anciens jardiniers.\n• Une bande originale jouée en direct, qui suit vos gestes.",
+  "UN MONDE QUI SE SOUVIENT",
+  STORY[1],
+  "Les habitants aussi changent. Certains vous attendent depuis des années, d’autres ne savent plus pourquoi ils sont là. Leurs histoires se croisent, et la fin de la vôtre dépend de celles que vous aurez pris le temps d’écouter.",
+  "JOUEZ À DEUX",
+  "Une deuxième personne peut vous rejoindre à tout moment sur le même écran. Chacune tient une lanterne, et certaines portes ne s’ouvrent que si les deux lumières se rencontrent.",
+  STORY[2],
+  "ACCESSIBILITÉ",
+  "• Textes agrandis et contrastes renforcés\n• Aucune action à répéter rapidement\n• Indices progressifs, à demander quand vous voulez",
+];
+const ARABIC = [
+  "انحسر الضباب عن الوادي وحلّ معه الصمت. أنت آخر بستاني في المزرعة: أعد إضاءة البيوت الزجاجية واحدًا تلو الآخر، وأعد الحياة إلى ما اختفى، واكتشف لماذا رحل الجميع.",
+  "• أكثر من ستين نبتة، ولكل منها طباعها ولحنها.\n• ألغاز معمارية تُحل بتغيير زاوية النظر، بلا سباق مع الوقت.\n• دفتر مرسوم باليد يمتلئ كلما تقدمت في اللعبة.",
+  "لكل نبتة طباعها. بعضها لا يحب إلا المطر، وبعضها يتذكر من زرعه. أصغِ إليها لتفتح دروبًا جديدة وتوقظ آلات قديمة وتلتقي بسكان غريبي الأطوار.",
+];
 function fakeSheet(id: string, title: string, kind: Options["sheet"]): GameDetails {
   const empty = { id, title, description: null, language: null, developer: null, publisher: null, genres: [], released: null, screenshots: [] };
   if (kind === "empty") return empty;
   if (kind === "partial") return { ...empty, developer: "Atelier Sureau", genres: ["Aventure"] };
   return {
     ...empty,
-    description: (kind === "foreign" ? FOREIGN : STORY).join("\n\n"),
-    language: kind === "foreign" ? "en" : "fr",
+    description: ({ foreign: FOREIGN, long: LONG, arabic: ARABIC }[kind as string] ?? STORY).join("\n\n"),
+    language: { foreign: "en", arabic: "ar" }[kind as string] ?? "fr",
     developer: "Atelier Sureau",
     publisher: "Lanterne Éditions",
     genres: ["Aventure", "Exploration", "Indépendant"],
     released: "2024-03-14",
-    screenshots: Array.from({ length: 6 }, (_, i) => fakeCover(`${id}-${i}`, "wide")),
+    screenshots: Array.from({ length: kind === "no_shots" ? 0 : 6 }, (_, i) => fakeCover(`${id}-${i}`, "wide")),
   };
 }
 
@@ -167,7 +188,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       const about = [...snapshot.current, ...snapshot.upcoming, ...history.items].find((o) => o.id === id);
       if (!about) throw "unknown_offer" satisfies ApiError;
       const kind = options.sheet;
-      if (kind && kind !== "partial" && kind !== "empty" && kind !== "foreign") throw kind;
+      if (kind && toApiError(kind) === kind) throw kind;
       return fakeSheet(id, about.title, kind);
     },
     saveSettings: command("save_settings", (settings: AppSnapshot["settings"]) => change(() => (snapshot.settings = settings))),

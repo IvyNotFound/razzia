@@ -188,6 +188,8 @@ export default language({
   "game.open": "Åpne på {store}",
   "game.price": "Vanlig pris: {amount}",
   "game.about": "Om spillet",
+  "game.more": "Les mer",
+  "game.less": "Vis mindre",
   "game.developer": "Utvikler",
   "game.publisher": "Utgiver",
   "game.genres": "Sjangre",

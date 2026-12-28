@@ -196,6 +196,8 @@ export default language({
   "game.open": "Otvoriť na {store}",
   "game.price": "Bežná cena: {amount}",
   "game.about": "O hre",
+  "game.more": "Čítať ďalej",
+  "game.less": "Zobraziť menej",
   "game.developer": "Vývojár",
   "game.publisher": "Vydavateľ",
   "game.genres": "Žánre",

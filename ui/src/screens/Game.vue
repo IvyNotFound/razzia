@@ -9,6 +9,7 @@ import { act, waiting } from "../lib/task";
 import { apiErrorText, canDeclare, canRetry, failureText, money, needsUser, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { dayOnly, fullDate, moment, remaining } from "../lib/time";
 import Problem from "../parts/Problem.vue";
+import Story from "../parts/Story.vue";
 import { closeGame } from "../router";
 import { app, details, history, loadDetails, markOwned, openOffer } from "../store";
 
@@ -71,10 +72,10 @@ const error = computed(() => {
   if (typeof found !== "string") return null;
   return found === "offline" ? apiErrorText(found) : { what: t("game.error"), todo: "" };
 });
-const paragraphs = computed(() => (sheet.value?.description ?? "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean));
+const story = computed(() => sheet.value?.description?.trim() ?? "");
 const foreign = computed(() => {
   const tag = sheet.value?.language;
-  return tag && paragraphs.value.length > 0 && matchLanguage(tag) !== language() ? languageName(tag) : null;
+  return tag && story.value && matchLanguage(tag) !== language() ? languageName(tag) : null;
 });
 const facts = computed(() => {
   const s = sheet.value;
@@ -93,6 +94,24 @@ const broken = ref(new Set<string>());
 const shots = computed(() => (sheet.value?.screenshots ?? []).filter((url) => !broken.value.has(url)));
 const backdrop = computed(() => shots.value[0] ?? null);
 const ready = ref<string | null>(null);
+
+// La colonne de droite suit la lecture, sauf si elle dépasse la fenêtre : on n'en verrait jamais le bas.
+const side = ref<HTMLElement>();
+const fits = ref(false);
+const measure = (): void => void (fits.value = (side.value?.offsetHeight ?? Infinity) < innerHeight - 90);
+let watcher: ResizeObserver | undefined;
+watch(side, (element) => {
+  watcher?.disconnect();
+  if (!element) return;
+  watcher = new ResizeObserver(measure);
+  watcher.observe(element);
+  measure();
+});
+onMounted(() => addEventListener("resize", measure));
+onUnmounted(() => {
+  removeEventListener("resize", measure);
+  watcher?.disconnect();
+});
 
 // Capture agrandie
 const viewer = ref<HTMLDialogElement>();
@@ -155,10 +174,14 @@ onUnmounted(() => removeEventListener("keydown", leave));
       </div>
     </header>
 
-    <div v-if="!sheet && !error" class="body" aria-busy="true">
+    <!-- Mêmes places que le contenu attendu : son arrivée ne déplace rien de visible. -->
+    <div v-if="!sheet && !error" class="body split-view" aria-busy="true">
       <p class="sr" role="status">{{ t("game.loading") }}</p>
-      <div class="ghosts" aria-hidden="true"><i v-for="n in 6" :key="n" /></div>
-      <div class="ghosts facts" aria-hidden="true"><i v-for="n in 4" :key="n" /></div>
+      <div class="side-view ghosts" aria-hidden="true">
+        <dl><div v-for="n in 4" :key="n"><i /><i /></div></dl>
+        <ul class="shots" :style="{ '--rest': 5 }"><li v-for="n in 6" :key="n"><i /></li></ul>
+      </div>
+      <div class="ghosts lines" aria-hidden="true"><i v-for="n in 9" :key="n" /></div>
     </div>
 
     <div v-else-if="error" class="note" role="alert">
@@ -167,36 +190,30 @@ onUnmounted(() => removeEventListener("keydown", leave));
       <button class="quiet" type="button" @click="loadDetails(id)">{{ t("button.retry") }}</button>
     </div>
 
-    <p v-else-if="sheet && paragraphs.length + facts.length + shots.length === 0" class="dim">{{ t("game.nothing") }}</p>
+    <p v-else-if="sheet && !story && facts.length + shots.length === 0" class="dim">{{ t("game.nothing") }}</p>
 
-    <template v-else-if="sheet">
-      <div class="body">
-        <section v-if="paragraphs.length" aria-labelledby="about">
-          <h2 id="about" class="section-title">{{ t("game.about") }}</h2>
-          <!-- Texte venu de la boutique : toujours affiché tel quel, jamais lu comme du HTML. -->
-          <div class="story" :lang="sheet.language ?? undefined">
-            <p v-for="(text, i) in paragraphs" :key="i" dir="auto">{{ text }}</p>
-          </div>
-          <p v-if="foreign" class="dim small">{{ t("game.language", { language: foreign }) }}</p>
-        </section>
+    <div v-else-if="sheet" class="body" :class="{ 'split-view': shots.length && story }">
+      <div v-if="facts.length || shots.length" ref="side" class="side-view" :class="{ follows: fits }">
         <dl v-if="facts.length">
           <div v-for="[name, value] in facts" :key="name">
             <dt class="dim small">{{ name }}</dt>
             <dd>{{ value }}</dd>
           </div>
         </dl>
-      </div>
-      <section v-if="shots.length" aria-labelledby="shots">
-        <h2 id="shots" class="section-title">{{ t("game.screenshots") }}</h2>
-        <ul class="shots">
+        <ul v-if="shots.length" class="shots" :style="{ '--rest': Math.max(3, shots.length - 1) }" :aria-label="t('game.screenshots')">
           <li v-for="(url, i) in shots" :key="url">
             <button type="button" :aria-label="t('game.screenshot', { n: i + 1, total: shots.length })" @click="enlarge(i)">
-              <img :src="url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="broken.add(url)" />
+              <img :src="url" alt="" decoding="async" referrerpolicy="no-referrer" @error="broken.add(url)" />
             </button>
           </li>
         </ul>
+      </div>
+      <section v-if="story" class="text" aria-labelledby="about">
+        <h2 id="about" class="section-title">{{ t("game.about") }}</h2>
+        <Story :key="story" :text="story" :language="sheet.language" />
+        <p v-if="foreign" class="dim small foreign">{{ t("game.language", { language: foreign }) }}</p>
       </section>
-    </template>
+    </div>
   </template>
 
   <dialog ref="viewer" :aria-label="t('game.screenshots')" @close="at = null" @keydown="turnByKey" @click.self="viewer?.close()">
@@ -239,34 +256,52 @@ strong { font-weight: 600; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.2rem; }
 .buttons .quiet { background: var(--lift-2); }
 
-.body { display: grid; gap: 1.6rem clamp(2rem, 4vw, 5rem); }
-.story { max-width: 70ch; font-size: 1.05rem; line-height: 1.6; }
-.story p { white-space: pre-line; text-wrap: pretty; overflow-wrap: break-word; }
-.story p + p, .story + p { margin-top: 0.9em; }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem 1.6rem; align-content: start; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+/* Petite fenêtre : informations, captures, puis le texte. Grande : le texte à gauche, le reste à droite. */
+.body { display: grid; gap: 1.8rem; }
+.text, .lines { max-width: 61ch; } /* 65 à 75 signes par ligne */
+.foreign { margin-top: 0.9rem; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.9rem 1.6rem; }
 dd { overflow-wrap: anywhere; }
+.side-view { display: grid; gap: 1.4rem; align-content: start; }
 
-.ghosts i { display: block; height: 0.9rem; margin-bottom: 0.8rem; border-radius: 6px; background: var(--cover-0); }
-.ghosts { max-width: 46rem; animation: appear 0.2s 0.25s ease-out backwards; }
-.ghosts i:last-child { width: 58%; }
+/* La place de chaque image est réservée avant son arrivée. */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
+.shots button, .shots i { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); }
+.shots button { cursor: zoom-in; }
+.shots img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 0.2s; }
+.shots button:hover img { scale: 1.03; }
+
+.ghosts { animation: appear 0.2s 0.25s ease-out backwards; }
+.lines i, .ghosts dl i { display: block; height: 0.9rem; margin-bottom: 0.8rem; border-radius: 6px; background: var(--cover-0); }
+.lines i:last-child, .ghosts dl i:first-child { width: 58%; }
+.ghosts dl i { height: 0.8rem; margin-bottom: 0.55rem; }
 @keyframes appear { from { opacity: 0; } }
+
+@media (min-width: 1280px) {
+  .split-view { grid-template-columns: minmax(0, 61ch) minmax(0, 1fr); gap: clamp(2rem, 3.2vw, 4.5rem); }
+  .split-view > .side-view { grid-column: 2; grid-row: 1; align-self: start; }
+  .split-view > .text, .split-view > .lines { grid-column: 1; grid-row: 1; }
+  .split-view dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .follows { position: sticky; top: 1.4rem; }
+  /* Une grande capture, les autres en vignettes sur une seule ligne. */
+  .split-view .shots { grid-template-columns: repeat(var(--rest), 1fr); }
+  .split-view .shots li:first-child { grid-column: 1 / -1; }
+}
 
 .note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
 .note p { flex: 0 1 auto; max-width: 56ch; }
-
-.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(11rem, 15vw, 19rem), 1fr)); gap: 0.9rem; }
-.shots button { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); cursor: zoom-in; }
-.shots img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; transition: scale 0.2s; }
-.shots button:hover img { scale: 1.03; }
 
 dialog { width: min(96vw, 150vh); max-width: none; max-height: none; padding: 0; border: 0; background: none; color: var(--text); }
 dialog::backdrop { background: rgb(10 11 12 / 0.9); }
 dialog img { display: block; width: 100%; max-height: calc(92vh - 5rem); object-fit: contain; border-radius: 10px; cursor: zoom-out; }
 .turn { display: flex; align-items: center; justify-content: center; gap: 0.8rem; margin-top: 0.9rem; }
 .turn p { min-width: 5rem; text-align: center; font-variant-numeric: tabular-nums; }
-
-@media (min-width: 1200px) {
-  .body { grid-template-columns: minmax(0, 70ch) minmax(14rem, 22rem); }
-  dl { grid-template-columns: 1fr; padding: 0.2rem 0 0; border: 0; }
+@media (min-width: 2200px) {
+  .split-view dl { grid-template-columns: repeat(4, auto); justify-content: space-between; }
+}
+/* Écran très large : la page s'arrête avant le bord, l'image s'efface au lieu d'être coupée net. */
+@media (min-width: 2660px) {
+  .sky { mask-image: linear-gradient(#000 25%, transparent), linear-gradient(to right, #000 60%, transparent); mask-composite: intersect; }
+  .sky:dir(rtl) { mask-image: linear-gradient(#000 25%, transparent), linear-gradient(to left, #000 60%, transparent); }
 }
 </style>

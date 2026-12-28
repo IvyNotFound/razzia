@@ -187,6 +187,8 @@ export default language({
   "game.open": "{store} üzerinde aç",
   "game.price": "Normal fiyat: {amount}",
   "game.about": "Oyun hakkında",
+  "game.more": "Devamını oku",
+  "game.less": "Daha az göster",
   "game.developer": "Geliştirici",
   "game.publisher": "Yayıncı",
   "game.genres": "Türler",

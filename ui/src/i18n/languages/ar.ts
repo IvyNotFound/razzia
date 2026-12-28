@@ -237,6 +237,8 @@ export default language({
   "game.open": "فتح على {store}",
   "game.price": "السعر المعتاد: {amount}",
   "game.about": "حول اللعبة",
+  "game.more": "قراءة المزيد",
+  "game.less": "عرض أقل",
   "game.developer": "المطوّر",
   "game.publisher": "الناشر",
   "game.genres": "الأنواع",

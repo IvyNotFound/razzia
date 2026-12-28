@@ -187,6 +187,8 @@ export default language({
   "game.open": "{store}で開く",
   "game.price": "通常価格：{amount}",
   "game.about": "ゲームについて",
+  "game.more": "続きを読む",
+  "game.less": "閉じる",
   "game.developer": "開発元",
   "game.publisher": "発売元",
   "game.genres": "ジャンル",

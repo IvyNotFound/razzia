@@ -186,6 +186,8 @@ export default language({
   "game.open": "{store} पर खोलें",
   "game.price": "सामान्य कीमत: {amount}",
   "game.about": "गेम के बारे में",
+  "game.more": "और पढ़ें",
+  "game.less": "कम दिखाएँ",
   "game.developer": "डेवलपर",
   "game.publisher": "पब्लिशर",
   "game.genres": "शैलियाँ",

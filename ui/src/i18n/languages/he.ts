@@ -187,6 +187,8 @@ export default language({
   "game.open": "פתיחה ב-{store}",
   "game.price": "מחיר רגיל: {amount}",
   "game.about": "על המשחק",
+  "game.more": "להמשך קריאה",
+  "game.less": "הצגת פחות",
   "game.developer": "מפתח",
   "game.publisher": "מוציא לאור",
   "game.genres": "ז׳אנרים",

@@ -209,6 +209,8 @@ export default {
   "game.open": "Ouvrir sur {store}",
   "game.price": "Prix habituel\u00a0: {amount}",
   "game.about": "À propos du jeu",
+  "game.more": "Lire la suite",
+  "game.less": "Réduire",
   "game.developer": "Développeur",
   "game.publisher": "Éditeur",
   "game.genres": "Genres",

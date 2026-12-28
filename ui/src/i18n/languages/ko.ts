@@ -187,6 +187,8 @@ export default language({
   "game.open": "{store}에서 열기",
   "game.price": "정상가: {amount}",
   "game.about": "게임 소개",
+  "game.more": "더 보기",
+  "game.less": "접기",
   "game.developer": "개발사",
   "game.publisher": "배급사",
   "game.genres": "장르",

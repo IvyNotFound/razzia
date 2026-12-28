@@ -188,6 +188,8 @@ export default language({
   "game.open": "Άνοιγμα στο {store}",
   "game.price": "Συνήθης τιμή: {amount}",
   "game.about": "Σχετικά με το παιχνίδι",
+  "game.more": "Περισσότερα",
+  "game.less": "Λιγότερα",
   "game.developer": "Δημιουργός",
   "game.publisher": "Εκδότης",
   "game.genres": "Είδη",

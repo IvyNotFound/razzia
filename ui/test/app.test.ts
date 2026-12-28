@@ -587,3 +587,21 @@ test("fiche : une seule action, celle de l'état, et une capture qui s'agrandit"
   expect(api.calls).toEqual(["open_offer epic:les-jardins-de-brume"]);
   await go("accueil");
 });
+
+test("fiche : captures avant le texte, et rien de réservé quand il n'y en a pas", async () => {
+  await open("active", { sheet: "long" });
+  await go("jeu/gog%3Amemento-quest");
+  await settle();
+  expect(all(".split-view")).toHaveLength(1);
+  expect(all(".shots")[0]!.compareDocumentPosition(all(".story")[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(all(".story h3").map((h) => h.textContent)).toContain("CARACTÉRISTIQUES");
+  expect(all(".story li")[0]!.textContent).toMatch(/^Des énigmes/);
+  await go("accueil");
+  stop();
+  await open("active", { sheet: "no_shots" });
+  await go("jeu/gog%3Amemento-quest");
+  await settle();
+  expect(all(".split-view, .shots")).toHaveLength(0);
+  expect(text()).toContain("Atelier Sureau");
+  await go("accueil");
+});

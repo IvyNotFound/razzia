@@ -187,6 +187,8 @@ export default language({
   "game.open": "在 {store} 打开",
   "game.price": "原价：{amount}",
   "game.about": "关于这款游戏",
+  "game.more": "阅读更多",
+  "game.less": "收起",
   "game.developer": "开发商",
   "game.publisher": "发行商",
   "game.genres": "类型",

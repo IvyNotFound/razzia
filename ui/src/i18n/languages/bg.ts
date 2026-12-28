@@ -187,6 +187,8 @@ export default language({
   "game.open": "Отваряне в {store}",
   "game.price": "Обичайна цена: {amount}",
   "game.about": "За играта",
+  "game.more": "Още",
+  "game.less": "По-малко",
   "game.developer": "Разработчик",
   "game.publisher": "Издател",
   "game.genres": "Жанрове",

@@ -189,6 +189,8 @@ export default language({
   "game.open": "Deschideți pe {store}",
   "game.price": "Preț obișnuit: {amount}",
   "game.about": "Despre joc",
+  "game.more": "Citiți mai mult",
+  "game.less": "Afișați mai puțin",
   "game.developer": "Dezvoltator",
   "game.publisher": "Editor",
   "game.genres": "Genuri",

@@ -187,6 +187,8 @@ export default language({
   "game.open": "Avaa {store}-kaupassa",
   "game.price": "Normaalihinta: {amount}",
   "game.about": "Tietoja pelistä",
+  "game.more": "Lue lisää",
+  "game.less": "Näytä vähemmän",
   "game.developer": "Kehittäjä",
   "game.publisher": "Julkaisija",
   "game.genres": "Lajityypit",

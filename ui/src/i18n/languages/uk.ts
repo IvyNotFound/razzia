@@ -214,6 +214,8 @@ export default language({
   "game.open": "Відкрити в {store}",
   "game.price": "Звичайна ціна: {amount}",
   "game.about": "Про гру",
+  "game.more": "Читати далі",
+  "game.less": "Згорнути",
   "game.developer": "Розробник",
   "game.publisher": "Видавець",
   "game.genres": "Жанри",

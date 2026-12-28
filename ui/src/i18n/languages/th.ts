@@ -187,6 +187,8 @@ export default language({
   "game.open": "เปิดบน {store}",
   "game.price": "ราคาปกติ: {amount}",
   "game.about": "เกี่ยวกับเกมนี้",
+  "game.more": "อ่านต่อ",
+  "game.less": "ย่อ",
   "game.developer": "ผู้พัฒนา",
   "game.publisher": "ผู้จัดจำหน่าย",
   "game.genres": "ประเภท",

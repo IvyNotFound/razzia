@@ -185,6 +185,8 @@ export default language({
   "game.open": "Mở trên {store}",
   "game.price": "Giá thông thường: {amount}",
   "game.about": "Giới thiệu game",
+  "game.more": "Đọc tiếp",
+  "game.less": "Thu gọn",
   "game.developer": "Nhà phát triển",
   "game.publisher": "Nhà phát hành",
   "game.genres": "Thể loại",

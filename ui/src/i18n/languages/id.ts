@@ -186,6 +186,8 @@ export default language({
   "game.open": "Buka di {store}",
   "game.price": "Harga normal: {amount}",
   "game.about": "Tentang game ini",
+  "game.more": "Baca selengkapnya",
+  "game.less": "Tampilkan lebih sedikit",
   "game.developer": "Pengembang",
   "game.publisher": "Penerbit",
   "game.genres": "Genre",

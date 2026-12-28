@@ -188,6 +188,8 @@ export default language({
   "game.open": "Openen op {store}",
   "game.price": "Normale prijs: {amount}",
   "game.about": "Over het spel",
+  "game.more": "Meer lezen",
+  "game.less": "Minder tonen",
   "game.developer": "Ontwikkelaar",
   "game.publisher": "Uitgever",
   "game.genres": "Genres",

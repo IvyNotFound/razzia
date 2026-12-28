@@ -188,6 +188,8 @@ export default language({
   "game.open": "Abrir en {store}",
   "game.price": "Precio habitual: {amount}",
   "game.about": "Sobre el juego",
+  "game.more": "Leer más",
+  "game.less": "Mostrar menos",
   "game.developer": "Desarrollador",
   "game.publisher": "Editor",
   "game.genres": "Géneros",

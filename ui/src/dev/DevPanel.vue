@@ -57,7 +57,7 @@ const bare = url.has("bare");
     <label>Commandes <select v-model="pick.fail"><option value="">réussies</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
     <label>Chargement <select v-model="pick.load"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
     <label>Historique <select v-model="pick.history"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
-    <label>Fiche <select v-model="pick.sheet"><option value="">complète</option><option>wait</option><option>partial</option><option>empty</option><option>foreign</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
+    <label>Fiche <select v-model="pick.sheet"><option value="">complète</option><option>wait</option><option>partial</option><option>empty</option><option>foreign</option><option>long</option><option>arabic</option><option>no_shots</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
   </details>
 </template>
 

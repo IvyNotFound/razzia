@@ -187,6 +187,8 @@ export default language({
   "game.open": "Megnyitás itt: {store}",
   "game.price": "Szokásos ár: {amount}",
   "game.about": "A játékról",
+  "game.more": "Tovább olvasom",
+  "game.less": "Kevesebb",
   "game.developer": "Fejlesztő",
   "game.publisher": "Kiadó",
   "game.genres": "Műfajok",
