@@ -2,14 +2,14 @@
 //! aucun état du moteur ne sont pris : une fiche ne retarde ni un contrôle ni un ajout.
 
 use crate::{
-    db::{CachedDetails, DbError},
+    db::{CachedDetails, DbError, Sheet},
     engine::Engine,
 };
 use chrono::TimeDelta;
 use razzia_contracts::{api::*, offer::*, store::StoreError};
 use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex, MutexGuard},
     time::Duration,
 };
 use tokio::sync::OnceCell;
@@ -23,6 +23,10 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_SCREENSHOTS: usize = 6;
 const FALLBACK_LANGUAGE: &str = "en";
+
+/// Chargement en arrière-plan : quelques fiches après chaque contrôle réussi, sans se presser.
+pub(crate) const SHEETS_PER_CHECK: u32 = 20;
+const SHEET_PAUSE: Duration = Duration::from_secs(5);
 
 type Key = (OfferId, String);
 type Answer = Result<GameDetails, ApiError>;
@@ -46,7 +50,105 @@ impl Requests {
     }
 }
 
+/// Genres connus, gardés en mémoire : chaque instantané les relit.
+#[derive(Default)]
+pub(crate) struct Shelf {
+    sheets: Mutex<HashMap<OfferId, Sheet>>,
+    /// Déjà demandées en arrière-plan depuis le lancement : un échec n'est jamais répété.
+    tried: Mutex<HashSet<OfferId>>,
+}
+
+impl Shelf {
+    pub fn new(sheets: HashMap<OfferId, Sheet>) -> Self {
+        Self {
+            sheets: Mutex::new(sheets),
+            ..Self::default()
+        }
+    }
+
+    fn sheets(&self) -> MutexGuard<'_, HashMap<OfferId, Sheet>> {
+        self.sheets.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn tried(&self) -> MutexGuard<'_, HashSet<OfferId>> {
+        self.tried.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn genres(&self, id: &OfferId) -> Vec<Genre> {
+        match self.sheets().get(id) {
+            Some(Sheet::Genres(codes)) => codes.clone(),
+            _ => vec![],
+        }
+    }
+
+    /// Vrai si les genres du jeu changent.
+    fn put(&self, id: &OfferId, sheet: Sheet) -> bool {
+        let before = self.genres(id);
+        // Une absence dans une langue n'efface pas les genres lus dans une autre.
+        if matches!(sheet, Sheet::Genres(_)) || before.is_empty() {
+            self.sheets().insert(id.clone(), sheet);
+        }
+        before != self.genres(id)
+    }
+}
+
 impl Engine {
+    /// Charge la fiche suivante, après une pause. Tout peut s'arrêter ici à n'importe quel moment.
+    pub(crate) async fn load_next_sheet(&self) {
+        let offer = match self.next_missing() {
+            Ok(Some(offer)) => offer,
+            Ok(None) => return self.state().sheets_left = 0,
+            Err(e) => {
+                tracing::error!("fiches manquantes illisibles : {e}");
+                return self.state().sheets_left = 0;
+            }
+        };
+        tokio::time::sleep(SHEET_PAUSE).await;
+        let language = self.details_language();
+        let key = (offer.id.clone(), language.clone());
+        let answer = self
+            .requests
+            .once(key, self.request(&offer, &language))
+            .await;
+        self.shelf.tried().insert(offer.id);
+        let mut s = self.state();
+        s.sheets_left = match answer {
+            // Réseau coupé ou boutique muette : inutile d'insister avant le prochain contrôle.
+            Err(ApiError::Offline) => 0,
+            _ => s.sheets_left.saturating_sub(1),
+        };
+    }
+
+    /// Boutiques actives seulement. Offres en cours et à venir d'abord, puis l'historique, du plus récent au plus ancien.
+    fn next_missing(&self) -> Result<Option<Offer>, DbError> {
+        let now = self.clock.now();
+        let (current, past): (Vec<_>, Vec<_>) = (self.db.offers()?.into_iter())
+            .filter(|o| {
+                o.offer.kind == OfferKind::Game && self.mode(o.offer.store) != StoreMode::Off
+            })
+            .partition(|o| {
+                o.state != OfferState::Expired && o.offer.ends_at.is_none_or(|end| now < end)
+            });
+        let current = current.into_iter().map(|o| o.offer);
+        let mut past: HashMap<OfferId, Offer> = past
+            .into_iter()
+            .map(|o| (o.offer.id.clone(), o.offer))
+            .collect();
+        let history = self.db.history()?;
+        let history = history.iter().filter_map(|item| past.remove(&item.id));
+        let sheets = self.shelf.sheets();
+        let tried = self.shelf.tried();
+        let missing = |offer: &Offer| {
+            let known = match sheets.get(&offer.id) {
+                Some(Sheet::Genres(_)) => true,
+                Some(Sheet::Absent(at)) => now - *at < FRESH,
+                None => false,
+            };
+            !known && !tried.contains(&offer.id)
+        };
+        Ok(current.chain(history).find(missing))
+    }
+
     pub(crate) async fn details(&self, id: OfferId) -> Answer {
         let offer = self.db.offer(&id)?.ok_or(ApiError::UnknownOffer)?.offer;
         // Pas encore un jeu : la boutique n'a rien à en dire.
@@ -66,6 +168,10 @@ impl Engine {
         if let Some(fresh) = self.fresh(offer, language)? {
             return Ok(fresh);
         }
+        self.request(offer, language).await
+    }
+
+    async fn request(&self, offer: &Offer, language: &str) -> Answer {
         let old = self.db.details(&offer.id, language)?;
         let error = if self.state().online {
             let limit = if old.is_some() {
@@ -117,6 +223,13 @@ impl Engine {
         if let Err(e) = self.db.save_details(&offer.id, language, kept, now) {
             tracing::error!("fiche non gardée : {e}");
         }
+        let sheet = match kept {
+            Some(kept) => Sheet::Genres(kept.genre_codes.clone()),
+            None => Sheet::Absent(now),
+        };
+        if self.shelf.put(&offer.id, sheet) {
+            self.publish_anyway();
+        }
         found
     }
 
@@ -148,6 +261,7 @@ fn empty(offer: &Offer) -> GameDetails {
         developer: None,
         publisher: None,
         genres: vec![],
+        genre_codes: vec![],
         released: None,
         screenshots: vec![],
     }
@@ -159,6 +273,7 @@ fn is_empty(d: &GameDetails) -> bool {
         && d.developer.is_none()
         && d.publisher.is_none()
         && d.genres.is_empty()
+        && d.genre_codes.is_empty()
         && d.released.is_none()
         && d.screenshots.is_empty()
 }

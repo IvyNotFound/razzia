@@ -2,6 +2,7 @@
 
 use crate::{
     db::{Attempt, DbError, Next, StoredOffer, code},
+    details::SHEETS_PER_CHECK,
     engine::{Engine, Running, Slot},
     guard::Guard,
     schedule::{Job, backoff},
@@ -141,6 +142,9 @@ impl Engine {
             s.retry_at = Some(now + backoff(s.failures, interval));
         } else if s.failing.is_empty() {
             (s.failures, s.retry_at) = (0, None);
+        }
+        if !failed && job != Job::Known {
+            s.sheets_left = SHEETS_PER_CHECK;
         }
     }
 

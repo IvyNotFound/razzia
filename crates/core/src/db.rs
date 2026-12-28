@@ -15,6 +15,7 @@ use rusqlite::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
+    collections::HashMap,
     path::Path,
     sync::{Mutex, MutexGuard},
     time::Duration,
@@ -101,6 +102,13 @@ pub(crate) struct Attempt {
     pub offer_id: OfferId,
     pub clicked: bool,
     pub recovery: RecoveryData,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Sheet {
+    /// Vide si la boutique ne donne aucun genre connu.
+    Genres(Vec<Genre>),
+    Absent(DateTime<Utc>),
 }
 
 #[derive(Debug)]
@@ -897,6 +905,30 @@ impl Db {
         Ok(row.and_then(|row| read(row).ok()))
     }
 
+    /// Ce que le cache sait des genres, toutes langues confondues : ils n'en dépendent pas. Une
+    /// fiche gardée avant l'arrivée des codes, ou illisible, n'y figure pas.
+    pub(crate) fn sheets(&self) -> Result<HashMap<OfferId, Sheet>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT offer_id, fetched_at, details_json IS NULL,
+               CASE WHEN json_valid(details_json)
+                    THEN json_extract(details_json, '$.genre_codes') END
+             FROM game_details ORDER BY details_json IS NOT NULL, fetched_at",
+        )?;
+        let mut rows = stmt.query([])?;
+        let mut out = HashMap::new();
+        while let Some(r) = rows.next()? {
+            let codes: Option<String> = r.get(3)?;
+            let sheet = match codes.map(|c| serde_json::from_str(&c)) {
+                Some(Ok(codes)) => Sheet::Genres(codes),
+                None if r.get(2)? => Sheet::Absent(parse_date(r.get(1)?)?),
+                _ => continue,
+            };
+            out.insert(OfferId(r.get(0)?), sheet);
+        }
+        Ok(out)
+    }
+
     pub(crate) fn save_details(
         &self,
         id: &OfferId,
@@ -934,6 +966,7 @@ impl Db {
                 cover_url: r.get(3)?,
                 original_price: money(r.get(4)?, r.get(5)?),
                 acquired_at: parse_date(r.get(6)?)?,
+                genre_codes: vec![],
             });
         }
         Ok(out)

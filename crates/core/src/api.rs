@@ -193,7 +193,10 @@ impl AppApi for Engine {
     }
 
     async fn get_history(&self) -> Result<History, ApiError> {
-        let items = self.db.history()?;
+        let mut items = self.db.history()?;
+        for item in &mut items {
+            item.genre_codes = self.shelf.genres(&item.id);
+        }
         let mut saved: BTreeMap<String, u32> = BTreeMap::new();
         for price in items.iter().filter_map(|i| i.original_price.as_ref()) {
             let total = saved.entry(price.currency.clone()).or_default();
