@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/design/icone/razzia-1024.png" alt="Razzia: a raccoon asleep on its gamepad" width="180">
+  <img src="docs/design/icon/razzia-1024.png" alt="Razzia: a raccoon asleep on its gamepad" width="180">
 </p>
 
 <h1 align="center">Razzia</h1>
