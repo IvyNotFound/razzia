@@ -4,11 +4,14 @@
 //! - [`tab`] : lecture d'une page, états communs (réseau, captcha, session) et clic final.
 //! - [`webview`] : la vraie fenêtre WebView2.
 //! - [`filter`] : blocage des requêtes vers le panier et le paiement.
-//! - un module par boutique : ses adresses, ses sélecteurs et leur interprétation.
+//! - [`keys`] : forme des clés et pages d'activation.
+//! - un module par site : ses adresses, ses sélecteurs et leur interprétation.
 
 mod epic;
 mod filter;
 mod gog;
+mod humble;
+mod keys;
 mod shop;
 mod steam;
 mod tab;
@@ -17,7 +20,7 @@ mod webview;
 #[cfg(test)]
 mod tests;
 
-use razzia_contracts::store::Store;
+use razzia_contracts::{humble::KeyLibrary, store::Store};
 use std::{path::PathBuf, sync::Arc};
 
 /// Boutiques prêtes à l'emploi. `profiles` reçoit un dossier par boutique et par compte.
@@ -31,4 +34,10 @@ pub fn all(app: &tauri::AppHandle, profiles: PathBuf) -> Vec<Arc<dyn Store>> {
         Arc::new(shop::Shop::new(browser.clone(), gog::Gog)),
         Arc::new(steam::Steam(browser)),
     ]
+}
+
+/// Clés Humble, avec les mêmes règles de fenêtre. `profiles` est le dossier donné à [`all`].
+pub fn humble(app: &tauri::AppHandle, profiles: PathBuf) -> Arc<dyn KeyLibrary> {
+    let browser = Arc::new(webview::Webviews::new(app.clone(), profiles));
+    Arc::new(humble::Humble::new(browser))
 }

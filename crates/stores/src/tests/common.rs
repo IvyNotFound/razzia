@@ -158,7 +158,7 @@ async fn an_offer_from_another_store_is_refused() {
 /// Aucune fenêtre ne s'affiche sans un geste de l'utilisateur : seuls `login` et
 /// `open_for_user` ont ce droit, même quand la page demande un captcha ou une connexion.
 async fn background_calls_stay_hidden(connector: impl Connector, host: &str) {
-    let store = connector.site().store;
+    let store = connector.store();
     let b = Bench::new(connector);
     let (account, offer) = (AccountId::default(), offer(store, "42"));
     let data = RecoveryData {
@@ -290,7 +290,7 @@ fn pages_shown_to_the_user_impose_no_language() {
         Some(ActionReason::MarketingOptOut),
     ];
     for connector in [&Gog as &dyn Connector, &Epic::new()] {
-        let offer = offer(connector.site().store, "jeu-1");
+        let offer = offer(connector.store(), "jeu-1");
         assert!(!imposes(connector.login_url()));
         for reason in reasons {
             for offer in [None, Some(&offer)] {

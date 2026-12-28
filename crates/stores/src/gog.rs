@@ -5,7 +5,7 @@
 //! `settle` retire ensuite.
 
 use crate::{
-    shop::{Connector, require_session},
+    shop::{Connector, Session as Account, require_session},
     tab::{Language, Site, Tab, check_status},
 };
 use async_trait::async_trait;
@@ -13,6 +13,7 @@ use chrono::{DateTime, Utc};
 use razzia_contracts::{
     offer::{ActionReason, FailureReason, Offer, StoreId},
     proof::FreeProof,
+    site::SiteId,
     store::*,
 };
 use serde::Deserialize;
@@ -22,7 +23,7 @@ use tokio::time::sleep;
 use url::Url;
 
 pub(crate) static SITE: Site = Site {
-    store: StoreId::Gog,
+    id: SiteId::Gog,
     name: "GOG",
     host: "www.gog.com",
     allowed: &[
@@ -33,6 +34,7 @@ pub(crate) static SITE: Site = Site {
         "appleid.apple.com",
     ],
     blocked: &["checkout", "cart", "payment", "payments"],
+    background: None,
 };
 
 /// En anglais : les libellés lus ci-dessous en dépendent.
@@ -306,7 +308,7 @@ impl Gog {
 }
 
 #[async_trait]
-impl Connector for Gog {
+impl Account for Gog {
     fn site(&self) -> &'static Site {
         &SITE
     }
@@ -317,6 +319,24 @@ impl Connector for Gog {
 
     fn home_url(&self) -> Url {
         url(HOME)
+    }
+
+    async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
+        let what = "session GOG";
+        let r: Session = tab.fetch(what, Value::Null, SESSION_JS).await?;
+        check_status(r.status)?;
+        match r.logged {
+            Some(true) => Ok(SessionStatus::Connected),
+            Some(false) => Ok(SessionStatus::Disconnected),
+            None => Err(StoreError::StoreChanged { what }),
+        }
+    }
+}
+
+#[async_trait]
+impl Connector for Gog {
+    fn store(&self) -> StoreId {
+        StoreId::Gog
     }
 
     fn owns_url(&self, _: &Offer) -> Result<Url, StoreError> {
@@ -342,17 +362,6 @@ impl Connector for Gog {
             Some(ActionReason::MarketingOptOut) => USER_SUBSCRIPTIONS,
             _ => GIVEAWAY,
         }))
-    }
-
-    async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
-        let what = "session GOG";
-        let r: Session = tab.fetch(what, Value::Null, SESSION_JS).await?;
-        check_status(r.status)?;
-        match r.logged {
-            Some(true) => Ok(SessionStatus::Connected),
-            Some(false) => Ok(SessionStatus::Disconnected),
-            None => Err(StoreError::StoreChanged { what }),
-        }
     }
 
     async fn owns(&self, tab: &Tab, offer: &Offer) -> Result<Ownership, StoreError> {

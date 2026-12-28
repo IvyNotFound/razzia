@@ -4,7 +4,7 @@
 //! une origine distante. La navigation, redirections comprises, passe par [`Site::allows`].
 
 use crate::{
-    filter,
+    filter::{self, Asked},
     tab::{Browser, Page, Site, View, without_fragment},
 };
 use async_trait::async_trait;
@@ -67,7 +67,7 @@ pub(crate) fn profile_dir(
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
     if safe {
-        Ok(root.join(site.store.as_str()).join(name))
+        Ok(root.join(site.id.as_str()).join(name))
     } else {
         Err(StoreError::Internal("identifiant de compte invalide"))
     }
@@ -91,13 +91,21 @@ struct Shared {
     google_refused: AtomicBool,
     /// Navigations refusées, à arrêter aussi quand leur requête se présente.
     refused: Mutex<HashSet<String>>,
+    /// Action que la règle de fond laisse partir.
+    action: Mutex<Option<String>>,
 }
 
 impl Shared {
-    fn allows_request(&self, url: &str) -> bool {
+    fn allows_request(&self, asked: &Asked) -> bool {
+        let url = asked.url.as_str();
         let refused = self.refused.lock().unwrap_or_else(|e| e.into_inner());
         let known = Url::parse(url).is_ok_and(|url| refused.contains(&without_fragment(&url)));
-        self.site.allows_request(url) && !known
+        let action = self.action.lock().unwrap_or_else(|e| e.into_inner());
+        let quiet = match self.site.background {
+            Some(rule) if self.view == View::Hidden => rule(self.site, asked, action.as_deref()),
+            _ => true,
+        };
+        self.site.allows_request(url) && !known && quiet
     }
 }
 
@@ -149,7 +157,7 @@ fn builder<'a>(
                 let mut refused = nav.refused.lock().unwrap_or_else(|e| e.into_inner());
                 refused.insert(without_fragment(url));
                 tracing::debug!(
-                    store = site.store.as_str(),
+                    store = site.id.as_str(),
                     host = url.host_str(),
                     "navigation bloquée"
                 );
@@ -212,7 +220,7 @@ fn guard_requests(window: &WebviewWindow, shared: &Arc<Shared>) -> bool {
             Some(Fault::Refusal) => Err(windows::Win32::Foundation::E_FAIL.into()),
             _ => refusal(),
         };
-        let allows = move |url: &str| shared.allows_request(url);
+        let allows = move |asked: &Asked| shared.allows_request(asked);
         // Un refus impossible à répondre laisserait partir la requête : la fenêtre se ferme.
         let done = filter::install(&webview, allows, refusal, move || {
             let _ = doomed.destroy();
@@ -231,7 +239,7 @@ fn create(app: &AppHandle, shared: &Arc<Shared>) -> Result<Window, StoreError> {
     let popup_app = app.clone();
     let label = format!(
         "store-{}-{}",
-        shared.site.store.as_str(),
+        shared.site.id.as_str(),
         NEXT_LABEL.fetch_add(1, Ordering::Relaxed)
     );
     let popup_label = label.clone();
@@ -305,6 +313,7 @@ impl Browser for Webviews {
             closed: watch::Sender::new(false),
             google_refused: AtomicBool::new(false),
             refused: Mutex::default(),
+            action: Mutex::default(),
         });
         let mut loads = shared.loads.subscribe();
         let app = self.app.clone();
@@ -381,6 +390,11 @@ impl Page for Window {
 
     fn google_refused(&self) -> bool {
         self.shared.google_refused.load(Ordering::Relaxed)
+    }
+
+    fn permit_action(&self, id: String) {
+        let mut action = self.shared.action.lock().unwrap_or_else(|e| e.into_inner());
+        *action = Some(id);
     }
 
     async fn close(&mut self) {

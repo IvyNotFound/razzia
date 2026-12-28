@@ -3,9 +3,11 @@
 //! Les scripts ne font que relever des textes et des états ; c'est Rust qui les interprète.
 //! Aucun contenu de page n'entre dans un message d'erreur ou dans le journal.
 
+use crate::filter::Asked;
 use async_trait::async_trait;
 use razzia_contracts::{
-    offer::{AccountId, ActionReason, StoreId},
+    offer::{AccountId, ActionReason},
+    site::SiteId,
     store::{FinalClickPermit, StoreError},
 };
 use serde::{Deserialize, de::DeserializeOwned};
@@ -51,9 +53,12 @@ impl Language {
     }
 }
 
+/// Site, requête, puis action permise.
+pub(crate) type Background = fn(&Site, &Asked, Option<&str>) -> bool;
+
 /// Ce qu'une boutique a le droit d'ouvrir.
 pub(crate) struct Site {
-    pub store: StoreId,
+    pub id: SiteId,
     pub name: &'static str,
     /// Seul hôte sur lequel les scripts s'exécutent.
     pub host: &'static str,
@@ -61,6 +66,9 @@ pub(crate) struct Site {
     pub allowed: &'static [&'static str],
     /// Segments de chemin ou de sous-domaine interdits : panier et paiement.
     pub blocked: &'static [&'static str],
+    /// Règle de plus pour une fenêtre cachée, quand l'adresse seule ne dit pas ce que fait une
+    /// requête. Reçoit l'action permise par [`Page::permit_action`].
+    pub background: Option<Background>,
 }
 
 /// Décode `%63` en `c`, jusqu'à ce que plus rien ne change : un serveur peut décoder deux fois.
@@ -182,6 +190,8 @@ pub(crate) trait Page: Send + Sync {
     async fn closed(&self);
     /// Google a refusé la connexion dans cette fenêtre.
     fn google_refused(&self) -> bool;
+    /// Seule action que `Site::background` pourra laisser partir.
+    fn permit_action(&self, id: String);
     /// Ferme et attend la destruction réelle.
     async fn close(&mut self);
 }
@@ -360,6 +370,18 @@ impl Tab {
 
     pub fn google_refused(&self) -> bool {
         self.page.google_refused()
+    }
+
+    pub fn permit_action(&self, id: String) {
+        self.page.permit_action(id);
+    }
+
+    /// Lit une page où l'utilisateur agit. Captcha, erreurs et autres sites sont à lui : `None`.
+    pub async fn peek<T: DeserializeOwned>(&self, args: &Value, body: &str) -> Option<T> {
+        match self.look(args, body).await {
+            Ok(Seen::Value(v)) => serde_json::from_value(v).ok(),
+            _ => None,
+        }
     }
 
     pub async fn close(mut self) {

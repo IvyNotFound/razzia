@@ -4,6 +4,7 @@
 mod common;
 mod epic;
 mod gog;
+mod humble;
 mod real;
 mod steam;
 
@@ -50,11 +51,12 @@ pub(crate) struct World {
     marked: bool,
     pub user_closes: bool,
     pub google_refused: bool,
+    pub permitted: Vec<String>,
 }
 
 pub(crate) type Shared = Arc<Mutex<World>>;
 
-struct FakeBrowser(Shared);
+pub(crate) struct FakeBrowser(pub Shared);
 
 struct FakePage {
     world: Shared,
@@ -172,6 +174,10 @@ impl Page for FakePage {
 
     fn google_refused(&self) -> bool {
         self.world.lock().unwrap().google_refused
+    }
+
+    fn permit_action(&self, id: String) {
+        self.world.lock().unwrap().permitted.push(id);
     }
 
     async fn close(&mut self) {}

@@ -7,17 +7,19 @@ use crate::tab::{Browser, Site, View};
 use async_trait::async_trait;
 use razzia_contracts::{
     offer::{AccountId, ActionReason, Offer, StoreId},
+    site::SiteId,
     store::*,
 };
 use std::sync::Arc;
 use url::Url;
 
 pub(crate) static SITE: Site = Site {
-    store: StoreId::Steam,
+    id: SiteId::Steam,
     name: "Steam",
     host: "store.steampowered.com",
     allowed: &["steampowered.com", "steamcommunity.com"],
     blocked: &["checkout", "cart"],
+    background: None,
 };
 
 const HOME: &str = "https://store.steampowered.com/";

@@ -8,7 +8,7 @@
 //! vérifiées, et redemandées en français une fois au plus par le paramètre `lang` du site.
 
 use crate::{
-    shop::{Connector, require_session},
+    shop::{Connector, Session as Account, require_session},
     tab::{Clicked, Language, Site, Tab},
 };
 use async_trait::async_trait;
@@ -17,6 +17,7 @@ use razzia_contracts::{
     money::{Money, is_exactly_zero},
     offer::{ActionReason, FailureReason, Offer, StoreId},
     proof::{FreeProof, is_epic_order_notice, is_epic_withdrawal_waiver},
+    site::SiteId,
     store::*,
 };
 use serde::{Deserialize, Serialize};
@@ -26,7 +27,7 @@ use tokio::time::{Instant, sleep};
 use url::Url;
 
 pub(crate) static SITE: Site = Site {
-    store: StoreId::Epic,
+    id: SiteId::Epic,
     name: "Epic Games",
     host: "store.epicgames.com",
     allowed: &[
@@ -40,6 +41,7 @@ pub(crate) static SITE: Site = Site {
         "steamcommunity.com",
     ],
     blocked: &["cart"],
+    background: None,
 };
 
 /// Sans langue, comme toute page montrée à l'utilisateur : Epic suit celle du navigateur.
@@ -910,7 +912,7 @@ async fn finished(tab: &Tab, clicked: &Clicked, before: u32) -> Result<bool, Sto
 }
 
 #[async_trait]
-impl Connector for Epic {
+impl Account for Epic {
     fn site(&self) -> &'static Site {
         self.site
     }
@@ -921,6 +923,23 @@ impl Connector for Epic {
 
     fn home_url(&self) -> Url {
         self.page("/fr/")
+    }
+
+    async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
+        let what = "session Epic";
+        tab.read(what, Value::Null, SESSION_JS, |s: &Session| {
+            s.status().is_some()
+        })
+        .await?
+        .status()
+        .ok_or(StoreError::StoreChanged { what })
+    }
+}
+
+#[async_trait]
+impl Connector for Epic {
+    fn store(&self) -> StoreId {
+        StoreId::Epic
     }
 
     fn owns_url(&self, offer: &Offer) -> Result<Url, StoreError> {
@@ -945,16 +964,6 @@ impl Connector for Epic {
             (Some(offer), _) => self.product_url("", offer),
             (None, _) => Ok(self.page("/")),
         }
-    }
-
-    async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
-        let what = "session Epic";
-        tab.read(what, Value::Null, SESSION_JS, |s: &Session| {
-            s.status().is_some()
-        })
-        .await?
-        .status()
-        .ok_or(StoreError::StoreChanged { what })
     }
 
     async fn owns(&self, tab: &Tab, offer: &Offer) -> Result<Ownership, StoreError> {

@@ -14,6 +14,7 @@ use crate::{
 use razzia_contracts::{
     money::is_exactly_zero,
     offer::{AccountId, StoreId},
+    site::SiteId,
     store::{ClaimOutcome, FinalClickPermit, Refusal, Store, StoreError},
 };
 use serde_json::{Value, json};
@@ -33,17 +34,18 @@ use tauri::{
 use url::Url;
 
 static SITE: Site = Site {
-    store: StoreId::Epic,
+    id: SiteId::Epic,
     name: "Pages locales",
     host: "fixture.localhost",
     allowed: &["fixture.localhost"],
     blocked: &["cart", "checkout"],
+    background: None,
 };
 
-static PAGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+pub(super) static PAGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
 /// Une seule boucle d'événements par processus, partagée par tous les tests.
-fn app() -> AppHandle {
+pub(super) fn app() -> AppHandle {
     static APP: OnceLock<AppHandle> = OnceLock::new();
     APP.get_or_init(|| {
         let (tx, rx) = mpsc::channel();
@@ -53,9 +55,14 @@ fn app() -> AppHandle {
                 .register_uri_scheme_protocol("fixture", |_, request| {
                     let pages = PAGES.lock().unwrap();
                     let exact = request.uri().path_and_query().map_or("", |p| p.as_str());
-                    let page = pages
-                        .as_ref()
-                        .and_then(|p| p.get(exact).or_else(|| p.get(request.uri().path())));
+                    let header = request.headers().get("next-action");
+                    let action = header.and_then(|v| v.to_str().ok()).unwrap_or("");
+                    let method = request.method();
+                    let asked = format!("{method} {exact} {action}");
+                    let page = pages.as_ref().and_then(|p| match method.as_str() {
+                        "GET" => p.get(exact).or_else(|| p.get(request.uri().path())),
+                        _ => p.get(asked.trim_end()),
+                    });
                     Response::builder()
                         .status(if page.is_some() { 200 } else { 404 })
                         .header("Content-Type", "text/html; charset=utf-8")
@@ -93,14 +100,14 @@ fn publish(path: &str, body: &str) -> Url {
 }
 
 /// Profils jetables, un dossier par test.
-struct Lab {
-    root: PathBuf,
+pub(super) struct Lab {
+    pub root: PathBuf,
     browser: Webviews,
-    account: AccountId,
+    pub account: AccountId,
 }
 
 impl Lab {
-    fn new(name: &str) -> Self {
+    pub fn new(name: &str) -> Self {
         let root = std::env::temp_dir().join(format!("razzia-{}-{name}", std::process::id()));
         Self {
             browser: Webviews::new(app(), root.clone()),
@@ -129,14 +136,14 @@ impl Lab {
         mine.filter(|(_, w)| w.strong_count() > 0).count()
     }
 
-    async fn done(self) {
+    pub async fn done(self) {
         self.browser.erase(&SITE, &self.account).await.unwrap();
         let _ = std::fs::remove_dir_all(self.root);
     }
 }
 
 /// Visibilité des fenêtres qui affichent une page dont le chemin commence ainsi.
-fn windows(path: &str) -> Vec<bool> {
+pub(super) fn windows(path: &str) -> Vec<bool> {
     app()
         .webview_windows()
         .values()
@@ -145,7 +152,7 @@ fn windows(path: &str) -> Vec<bool> {
         .collect()
 }
 
-async fn wait(ms: u64) {
+pub(super) async fn wait(ms: u64) {
     tokio::time::sleep(Duration::from_millis(ms)).await;
 }
 
