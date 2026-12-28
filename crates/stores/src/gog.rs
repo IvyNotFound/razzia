@@ -6,7 +6,7 @@
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Language, Site, Tab, check_status},
+    tab::{Gesture, Language, Site, Tab, check_status},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -417,7 +417,8 @@ impl Connector for Gog {
             return Ok(());
         }
         for key in &keys {
-            if !tab.act(json!({ "key": key }), UNTICK_JS).await? {
+            // Sans réponse, la relecture ci-dessous tranche.
+            if tab.act(json!({ "key": key }), UNTICK_JS).await? == Gesture::Refused {
                 return Err(failed);
             }
             sleep(TOGGLE_SAVE).await;

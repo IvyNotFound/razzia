@@ -16,9 +16,15 @@ const props = defineProps<{ snapshot: AppSnapshot }>();
 
 const { draft, outcome, save } = useSettings(() => props.snapshot);
 
-/** Mention demandée telle quelle par Valve pour l'usage du logo Steam. */
-const VALVE =
-  "©2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.";
+/**
+ * Une mention par boutique, en anglais comme chez elles. Epic : contrat du magasin (legal.epicgames.com), réduit aux
+ * marques affichées ici. GOG : pied de page de gog.com. Steam : texte imposé par les règles de marque de Valve.
+ */
+const RIGHTS = [
+  "Epic, Epic Games and their respective logos are trademarks or registered trademarks of Epic Games, Inc. and its affiliates in the United States of America and elsewhere.",
+  "© GOG sp. z o.o. All rights reserved.",
+  "©2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.",
+];
 
 const INTERVALS = [60, 180, 360, 720, 1440];
 const intervals = computed(() => [...new Set([...INTERVALS, draft.value.check_interval_minutes])]);
@@ -94,14 +100,19 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
     </ul>
   </section>
 
-  <section>
-    <h2 class="section-title">{{ t("settings.about") }}</h2>
-    <p class="prose">
-      {{ t("settings.about.text") }} {{ source[0] }}<a href="https://www.gamerpower.com/">GamerPower.com</a>{{ source[1] }}
-    </p>
-    <p class="prose dim small brands">{{ t("settings.about.brands") }} <span lang="en" dir="ltr">{{ VALVE }}</span></p>
-    <button class="quiet tour" type="button" @click="app.tour = true">{{ t("settings.tour") }}</button>
-  </section>
+  <div class="end">
+    <section>
+      <h2 class="section-title">{{ t("settings.about") }}</h2>
+      <p class="prose">
+        {{ t("settings.about.text") }} {{ source[0] }}<a href="https://www.gamerpower.com/">GamerPower.com</a>{{ source[1] }}
+      </p>
+      <button class="quiet tour" type="button" @click="app.tour = true">{{ t("settings.tour") }}</button>
+    </section>
+    <footer class="dim">
+      <p v-for="right in RIGHTS" :key="right" lang="en" dir="ltr">{{ right }}</p>
+      <p>{{ t("settings.about.brands") }}</p>
+    </footer>
+  </div>
 </template>
 
 <style scoped>
@@ -114,7 +125,12 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
 .saved .icon { color: var(--accent); }
 .wide { flex: 1 0 100%; padding-inline-start: 1.9rem; }
 .store { display: flex; align-items: center; gap: 0.6rem; }
-.brands { margin-top: 0.7rem; }
+/* « À propos » à gauche, les mentions au bord droit. Elles passent dessous quand la place manque. */
+.end { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 2rem; }
+.end section { flex: 1 1 24rem; }
+footer { flex: 0 1 34rem; margin-inline-start: auto; font-size: 0.8rem; line-height: 1.4; text-align: end; text-wrap: pretty; }
+footer p + p { margin-top: 0.3rem; }
+footer p[lang]:dir(ltr) { text-align: inherit; }
 .tour { margin-top: 1.1rem; }
 li > label { flex: 1; }
 li > div { flex: 1; min-width: 9rem; text-wrap: balance; }
