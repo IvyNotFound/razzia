@@ -2,6 +2,7 @@
 
 use crate::{
     events::{self, Event},
+    i18n::{self, Lang},
     win32::{self, registry},
 };
 use razzia_contracts::{
@@ -19,14 +20,18 @@ use tauri::{
 
 struct Tray {
     icon: TrayIcon,
+    open: MenuItem<Wry>,
     check: MenuItem<Wry>,
     pause: MenuItem<Wry>,
-    view: Mutex<View>,
+    quit: MenuItem<Wry>,
+    /// Vide tant qu'aucun instantané n'est arrivé.
+    view: Mutex<Option<View>>,
     drawn: Mutex<Option<Look>>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct View {
+    lang: Lang,
     paused: bool,
     can_check: bool,
     alert: bool,
@@ -34,7 +39,8 @@ struct View {
 }
 
 impl View {
-    fn new(s: &AppSnapshot) -> Self {
+    fn new(lang: Lang, s: &AppSnapshot) -> Self {
+        let t = lang.texts();
         let actions = s
             .current
             .iter()
@@ -44,30 +50,36 @@ impl View {
             a.state == AccountState::Expired && s.settings.modes.get(a.store) != StoreMode::Off
         });
         let status = match s.phase {
-            _ if actions > 1 => format!("{actions} actions requises"),
-            _ if actions == 1 => "une action requise".into(),
-            _ if expired => "reconnexion nécessaire".into(),
-            Phase::Idle => "à jour".into(),
-            Phase::Checking => "vérification en cours".into(),
-            Phase::Claiming => "ajout en cours".into(),
-            Phase::Paused => "en pause".into(),
-            Phase::Offline => "hors ligne".into(),
+            _ if actions > 0 => &lang.count(actions, t.action_one, t.actions),
+            _ if expired => t.session_expired[0],
+            Phase::Idle => t.up_to_date,
+            Phase::Checking => t.checking,
+            Phase::Claiming => t.claiming,
+            Phase::Paused => t.paused,
+            Phase::Offline => t.offline,
         };
         Self {
+            lang,
             paused: s.phase == Phase::Paused,
             can_check: s.phase == Phase::Idle,
             alert: actions > 0 || expired,
-            tooltip: format!("razzia : {status}"),
+            tooltip: lang.label("razzia", status),
         }
+    }
+
+    fn pause_text(&self) -> &'static str {
+        let t = self.lang.texts();
+        if self.paused { t.resume } else { t.pause }
     }
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let item = |id, text, enabled| MenuItem::with_id(app, id, text, enabled, None::<&str>);
-    let open = item("open", "Ouvrir razzia", true)?;
-    let check = item("check", "Vérifier maintenant", false)?;
-    let pause = item("pause", "Mettre en pause", true)?;
-    let quit = item("quit", "Quitter", true)?;
+    let t = i18n::current().texts();
+    let open = item("open", t.open, true)?;
+    let check = item("check", t.check, false)?;
+    let pause = item("pause", t.pause, true)?;
+    let quit = item("quit", t.quit, true)?;
     let line = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &line, &check, &pause, &line, &quit])?;
 
@@ -96,8 +108,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .build(app)?;
     app.manage(Tray {
         icon,
+        open,
         check,
         pause,
+        quit,
         view: Mutex::default(),
         drawn: Mutex::new(Some(look)),
     });
@@ -105,7 +119,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn update(app: &AppHandle, snapshot: &AppSnapshot) {
-    let view = View::new(snapshot);
+    let lang = i18n::set(snapshot.settings.language.as_deref());
+    let view = Some(View::new(lang, snapshot));
     let tray = app.state::<Tray>();
     {
         let mut current = tray.view.lock().unwrap_or_else(|e| e.into_inner());
@@ -129,19 +144,20 @@ pub fn redraw(app: &AppHandle) {
 
 fn draw(tray: &Tray) -> tauri::Result<()> {
     let view = tray.view.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let look = Look::current(view.alert);
+    let look = Look::current(view.as_ref().is_some_and(|v| v.alert));
     let mut drawn = tray.drawn.lock().unwrap_or_else(|e| e.into_inner());
     if *drawn != Some(look) {
         tray.icon.set_icon(Some(look.image()))?;
         *drawn = Some(look);
     }
+    let Some(view) = view else { return Ok(()) };
+    let t = view.lang.texts();
     tray.icon.set_tooltip(Some(&view.tooltip))?;
+    tray.open.set_text(t.open)?;
+    tray.check.set_text(t.check)?;
     tray.check.set_enabled(view.can_check)?;
-    tray.pause.set_text(if view.paused {
-        "Reprendre"
-    } else {
-        "Mettre en pause"
-    })
+    tray.pause.set_text(view.pause_text())?;
+    tray.quit.set_text(t.quit)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -219,7 +235,7 @@ mod tests {
     use razzia_fakes::scenario::Scenario;
 
     fn view(scenario: Scenario) -> View {
-        View::new(&scenario.snapshot(Default::default()))
+        View::new(Lang::Fr, &scenario.snapshot(Default::default()))
     }
 
     #[test]
@@ -238,9 +254,41 @@ mod tests {
         let mut s = Scenario::Empty.snapshot(Default::default());
         s.accounts[0].state = AccountState::Expired;
         assert_eq!(s.accounts[0].store, StoreId::Epic);
-        assert!(View::new(&s).alert);
+        assert!(View::new(Lang::Fr, &s).alert);
         s.settings.modes.epic = StoreMode::Off;
-        assert!(!View::new(&s).alert);
+        assert!(!View::new(Lang::Fr, &s).alert);
+    }
+
+    /// Un réglage de langue change la vue, donc redessine le menu, même si rien d'autre ne bouge.
+    #[test]
+    fn a_new_language_redraws_the_menu() {
+        let mut s = Scenario::Paused.snapshot(Default::default());
+        let mut seen = |tag: &str| {
+            s.settings.language = Some(tag.into());
+            View::new(i18n::set(s.settings.language.as_deref()), &s)
+        };
+        let (french, german) = (seen("fr"), seen("de"));
+        assert_ne!(french, german);
+        assert_eq!(french.pause_text(), "Reprendre");
+        assert_eq!(german.pause_text(), "Fortsetzen");
+        assert_eq!(french.tooltip, "razzia : en pause");
+        assert_eq!(german.tooltip, "razzia: pausiert");
+        assert_eq!(i18n::current(), Lang::De);
+    }
+
+    /// Windows coupe une infobulle à 127 caractères.
+    #[test]
+    fn every_tooltip_fits() {
+        for lang in Lang::ALL {
+            for (_, scenario) in Scenario::ALL {
+                let view = View::new(*lang, &scenario.snapshot(Default::default()));
+                assert!(
+                    view.tooltip.encode_utf16().count() < 128,
+                    "{}",
+                    view.tooltip
+                );
+            }
+        }
     }
 
     #[test]

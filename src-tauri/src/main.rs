@@ -6,6 +6,7 @@ mod autostart;
 mod commands;
 mod connect;
 mod events;
+mod i18n;
 #[cfg(test)]
 mod isolation;
 mod logs;
