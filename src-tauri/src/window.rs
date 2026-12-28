@@ -92,6 +92,7 @@ fn create(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<
             }
         })
         .build()?;
+    win32::paint_frame(window.hwnd()?);
     window.set_focus()
 }
 
