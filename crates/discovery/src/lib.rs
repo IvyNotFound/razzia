@@ -4,6 +4,7 @@
 //! signaler : sans confirmation de la boutique, son entrée disparaît, sauf sur Epic où elle
 //! attend la lecture de la page produit ([`Confirmation::NeedsStorePage`]).
 
+mod details;
 mod epic;
 mod gamerpower;
 mod gog;
@@ -12,12 +13,14 @@ mod normalize;
 mod steam;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use gamerpower::Signal;
 use http::{Client, Fetch, FetchError};
 use razzia_contracts::{
+    api::GameDetails,
     offer::{FailureReason, Offer, SourceId, StoreId},
     store::{Confirmation, Discovery, DiscoveryReport, SourceFailure, StoreError},
 };
@@ -141,6 +144,10 @@ impl Discovery for HttpDiscovery {
             "recherche terminée"
         );
         DiscoveryReport { offers, failures }
+    }
+
+    async fn details(&self, offer: &Offer, language: &str) -> Result<GameDetails, StoreError> {
+        details::fetch(&*self.http, offer, language).await
     }
 
     async fn confirm(&self, offer: &Offer, now: DateTime<Utc>) -> Result<Confirmation, StoreError> {

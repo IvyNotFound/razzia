@@ -102,7 +102,7 @@ impl Giveaway {
             cover_url: [&product.cover_vertical, &product.cover_horizontal]
                 .into_iter()
                 .flatten()
-                .find_map(|u| normalize::cover_url(StoreId::Gog, u)),
+                .find_map(|u| normalize::image_url(StoreId::Gog, u)),
             original_price: normalize::price(base_price, &base.currency),
             starts_at: None,
             ends_at: Some(end),

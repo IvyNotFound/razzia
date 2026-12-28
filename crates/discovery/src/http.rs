@@ -20,7 +20,9 @@ pub(crate) enum FetchError {
     Refused,
     /// 5xx.
     Down,
-    /// Adresse disparue, réponse trop grosse ou illisible, champ attendu absent.
+    /// 404 ou 410.
+    Missing,
+    /// Réponse trop grosse ou illisible, champ attendu absent.
     Changed(&'static str),
 }
 
@@ -29,7 +31,7 @@ impl From<FetchError> for FailureReason {
         match e {
             FetchError::Network => FailureReason::Network,
             FetchError::Refused | FetchError::Down => FailureReason::Unavailable,
-            FetchError::Changed(_) => FailureReason::StoreChanged,
+            FetchError::Missing | FetchError::Changed(_) => FailureReason::StoreChanged,
         }
     }
 }
@@ -40,6 +42,9 @@ impl From<FetchError> for StoreError {
             FetchError::Network | FetchError::Down => StoreError::Network,
             FetchError::Refused => StoreError::StoreChanged {
                 what: "accès refusé par la boutique",
+            },
+            FetchError::Missing => StoreError::StoreChanged {
+                what: "adresse introuvable",
             },
             FetchError::Changed(what) => StoreError::StoreChanged { what },
         }
@@ -112,7 +117,7 @@ impl Fetch for Client {
                     .ok_or(FetchError::Changed("redirection sans cible"));
             }
             401 | 403 | 429 => return Err(FetchError::Refused),
-            404 | 410 => return Err(FetchError::Changed("adresse introuvable")),
+            404 | 410 => return Err(FetchError::Missing),
             500..=599 => return Err(FetchError::Down),
             _ => return Err(FetchError::Changed("statut HTTP")),
         }
@@ -175,10 +180,7 @@ mod tests {
         assert_eq!(status("403 Forbidden", "").await, Err(FetchError::Refused));
         assert_eq!(status("401 X", "").await, Err(FetchError::Refused));
         assert_eq!(status("429 X", "").await, Err(FetchError::Refused));
-        assert_eq!(
-            status("404 Not Found", "").await,
-            Err(FetchError::Changed("adresse introuvable"))
-        );
+        assert_eq!(status("404 Not Found", "").await, Err(FetchError::Missing));
         assert_eq!(status("503 X", "").await, Err(FetchError::Down));
     }
 

@@ -9,16 +9,19 @@ use url::Url;
 
 const MAX_TITLE: usize = 200;
 
+/// Ni caractère de contrôle, ni caractère invisible ou de sens d'écriture.
+pub(crate) fn is_visible(c: char) -> bool {
+    !c.is_control()
+        && !matches!(c, '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+}
+
 /// Texte affichable : ni caractère de contrôle, ni caractère invisible ou de sens d'écriture.
 pub(crate) fn title(raw: &str) -> Option<String> {
     let visible: String = raw
         .chars()
         .map(|c| if c.is_whitespace() { ' ' } else { c })
-        .filter(|c| {
-            !c.is_control()
-                && !matches!(*c, '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}'
-                    | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
-        })
+        .filter(|c| is_visible(*c))
         .collect();
     let mut words = visible.split(' ').filter(|w| !w.is_empty());
     let mut out = words.next()?.to_owned();
@@ -87,8 +90,8 @@ pub(crate) fn store_page(url: &Url) -> Option<(StoreId, String)> {
     valid.then(|| (store, (*reference).to_owned()))
 }
 
-/// Jaquette, seulement depuis les serveurs d'images de la boutique.
-pub(crate) fn cover_url(store: StoreId, raw: &str) -> Option<String> {
+/// Jaquette ou capture, seulement depuis les serveurs d'images de la boutique.
+pub(crate) fn image_url(store: StoreId, raw: &str) -> Option<String> {
     let url = Url::parse(raw).ok()?;
     let host = url.host_str()?;
     let allowed = match store {
@@ -181,7 +184,7 @@ mod tests {
 
     #[test]
     fn covers_stay_on_the_store_image_hosts() {
-        let epic = |s| cover_url(StoreId::Epic, s);
+        let epic = |s| image_url(StoreId::Epic, s);
         assert!(epic("https://cdn1.epicgames.com/offer/x/y.png").is_some());
         for ko in [
             "http://cdn1.epicgames.com/x.png",

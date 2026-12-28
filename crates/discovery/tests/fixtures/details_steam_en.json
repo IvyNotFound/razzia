@@ -1,0 +1,40 @@
+{
+  "24010": {
+    "success": true,
+    "data": {
+      "steam_appid": 24010,
+      "name": "Train Simulator Classic",
+      "short_description": "The ultimate railway hobby for more than 15 years! From historic steam locomotives to modern high-speed and heavy freight trains, and routes around the world, Train Simulator Classic is the simulation made by railfans for railfans.",
+      "developers": [
+        "Dovetail Games"
+      ],
+      "publishers": [
+        "Dovetail Games - Trains",
+        "Dovetail Games"
+      ],
+      "genres": [
+        {
+          "id": "28",
+          "description": "Simulation"
+        }
+      ],
+      "release_date": {
+        "coming_soon": false,
+        "date": "17 Sep, 2015"
+      },
+      "about_the_game": "<h2 class=\"bb_tag\" >THE ULTIMATE RAILWAY HOBBY</h2><span class=\"bb_img_ctn\"><video class=\"bb_img\" autoplay muted loop playsinline poster=\"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/extras/f8f99e5518534a7501cc24ac351ee6df.poster.avif?t=1797530043\" width=780 height=150 ><source src=\"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/extras/f8f99e5518534a7501cc24ac351ee6df.webm?t=1797530043\" type=\"video/webm; codecs=vp9\"><source src=\"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/extras/f8f99e5518534a7501cc24ac351ee6df.mp4?t=1797530043\" type=\"video/mp4\"></video></span><br><br>The ultimate railway hobby for more than 15 years! From historic steam locomotives to modern high-speed and heavy freight trains, and routes around the world, Train Simulator Classic is the simulation made by railfans for railfans.",
+      "screenshots": [
+        {
+          "id": 0,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/81e7112f593ed57ec66ad75aa5b63000779b4895/ss_81e7112f593ed57ec66ad75aa5b63000779b4895.600x338.jpg?t=1797530043",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/81e7112f593ed57ec66ad75aa5b63000779b4895/ss_81e7112f593ed57ec66ad75aa5b63000779b4895.1920x1080.jpg?t=1797530043"
+        },
+        {
+          "id": 1,
+          "path_thumbnail": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/4dcf17f75c238678d4bb9e6909b6dbc13869f758/ss_4dcf17f75c238678d4bb9e6909b6dbc13869f758.600x338.jpg?t=1797530043",
+          "path_full": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/24010/4dcf17f75c238678d4bb9e6909b6dbc13869f758/ss_4dcf17f75c238678d4bb9e6909b6dbc13869f758.1920x1080.jpg?t=1797530043"
+        }
+      ]
+    }
+  }
+}

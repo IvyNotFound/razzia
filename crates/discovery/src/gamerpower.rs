@@ -146,7 +146,9 @@ async fn resolve(http: &dyn Fetch, link: &str) -> Result<Option<(StoreId, String
                 Err(_) => return Ok(None),
             },
             // Lien mort ou page sans redirection : cette entrée seulement est perdue.
-            Ok(Reply::Body(_)) | Err(FetchError::Changed(_)) => return Ok(None),
+            Ok(Reply::Body(_)) | Err(FetchError::Missing | FetchError::Changed(_)) => {
+                return Ok(None);
+            }
             Err(e) => return Err(e),
         }
     }
