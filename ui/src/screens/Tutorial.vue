@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import type { Pose } from "../lib/mascot";
 import Icon from "../lib/Icon.vue";
 import { useSettings } from "../lib/settings";
-import { apiErrorText, modeOf, STORES } from "../lib/text";
+import { apiErrorText, idleMemory, modeOf, STORES } from "../lib/text";
 import Mascot from "../parts/Mascot.vue";
 import EpicConsent from "../parts/EpicConsent.vue";
 import LanguagePicker from "../parts/LanguagePicker.vue";
@@ -173,8 +173,11 @@ function recap(store: StoreId): string {
             <p class="pitch">{{ t("tour.tray.text") }}</p>
             <ul class="choices">
               <li>
-                <label for="t-autostart">{{ t("settings.autostart") }}</label>
-                <input id="t-autostart" v-model="draft.autostart" type="checkbox" role="switch" @change="save" />
+                <div>
+                  <label for="t-autostart">{{ t("settings.autostart") }}</label>
+                  <p id="t-autostart-note" class="dim small">{{ t("settings.autostart.note", { memory: idleMemory() }) }}</p>
+                </div>
+                <input id="t-autostart" v-model="draft.autostart" type="checkbox" role="switch" aria-describedby="t-autostart-note" @change="save" />
               </li>
               <li>
                 <label for="t-acquired">{{ t("tour.tray.notify_acquired") }}</label>
@@ -271,7 +274,7 @@ ol p { margin-top: 0.25rem; text-wrap: pretty; }
 .choices { max-width: 30rem; margin-top: 1.3rem; }
 .choices li { display: flex; align-items: center; gap: 1rem; min-height: 3rem; border-top: 1px solid var(--line); }
 .choices li:last-child { border-bottom: 1px solid var(--line); }
-.choices label { flex: 1; }
+.choices li > :first-child { flex: 1; padding-block: 0.5rem; }
 
 dl { max-width: 34rem; margin: 1.4rem 0; }
 dl div { display: grid; grid-template-columns: 5.5rem 1fr; padding: 0.75rem 0; border-top: 1px solid var(--line); }

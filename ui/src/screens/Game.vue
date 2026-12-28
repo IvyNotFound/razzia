@@ -8,7 +8,7 @@ import Icon from "../lib/Icon.vue";
 import { followFocus } from "../lib/focus";
 import { act, visit, waiting } from "../lib/task";
 import { apiErrorText, canRetry, failureText, money, needsUser, opensInClient, statusText, STORES, taskText, titleOf } from "../lib/text";
-import { dayOnly, fullDate, moment, remaining } from "../lib/time";
+import { dayAndTime, dayOnly, fullDate, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
 import Problem from "../parts/Problem.vue";
@@ -53,7 +53,7 @@ const status = computed(() => {
 const when = computed(() => {
   const o = offer.value;
   if (!o) return "";
-  if (upcoming.value) return o.starts_at ? t("offer.starts", { when: moment(o.starts_at, app.now) }) : t("offer.start_unknown");
+  if (upcoming.value) return o.starts_at ? t("offer.starts", { when: dayAndTime(o.starts_at, app.now) }) : t("offer.start_unknown");
   if (!o.ends_at) return item.value ? "" : t("offer.end_unknown");
   return Date.parse(o.ends_at) > app.now ? t("offer.left", { left: remaining(o.ends_at, app.now) ?? "" }) : t("offer.ended");
 });

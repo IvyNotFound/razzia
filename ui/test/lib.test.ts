@@ -5,7 +5,7 @@ import { FIXTURES } from "../src/dev/fake";
 import { accountText, actionText, apiErrorText, failureText, headline, money, statusText } from "../src/lib/text";
 import { setLanguage } from "../src/i18n";
 import { readStory } from "../src/lib/story";
-import { clock, moment, month, remaining } from "../src/lib/time";
+import { clock, dayAndTime, moment, month, remaining } from "../src/lib/time";
 import { parseRoute } from "../src/router";
 
 beforeAll(() => setLanguage("fr"));
@@ -142,4 +142,16 @@ test("description de boutique : intertitres, listes et paragraphes, texte inchan
   // Ni une écriture sans majuscules, ni un nombre, ni un long passage crié ne sont des intertitres.
   for (const text of ["これはゲームです", "لعبة جديدة", "2024", "OK", "A".repeat(91)]) expect(readStory(text)).toEqual([{ kind: "text", text }]);
   expect(readStory("- <b>gras</b>")).toEqual([{ kind: "list", items: ["<b>gras</b>"] }]);
+});
+
+test("une offre à venir nomme toujours son jour, minuit compris", () => {
+  expect(dayAndTime("2026-12-27T20:00:00Z", NOW)).toBe("aujourd’hui 21:00");
+  expect(dayAndTime("2026-12-27T22:59:00Z", NOW)).toBe("aujourd’hui 23:59");
+  expect(dayAndTime("2026-12-27T23:00:00Z", NOW)).toBe("demain 00:00");
+  // Après minuit, le même moment devient « aujourd'hui ».
+  const later = Date.parse("2026-12-27T23:05:00Z");
+  expect(dayAndTime("2026-12-28T16:00:00Z", NOW)).toBe("demain 17:00");
+  expect(dayAndTime("2026-12-28T16:00:00Z", later)).toBe("aujourd’hui 17:00");
+  // Ailleurs, l'heure seule suffit.
+  expect(moment("2026-12-27T20:00:00Z", NOW)).toBe("21:00");
 });

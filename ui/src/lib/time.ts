@@ -52,6 +52,10 @@ export function moment(iso: string, now: number): string {
   return (days > 0 && time - now < 6 * DAY ? dayFormat : farFormat)().format(time);
 }
 
+/** Comme `moment`, mais nomme aussi le jour même : « aujourd'hui 17:00 ». Pour une date que rien d'autre ne situe. */
+export const dayAndTime = (iso: string, now: number): string =>
+  midnightAfter(Date.parse(iso)) === midnightAfter(now) ? `${nearFormat().format(0, "day")} ${clock(iso)}` : moment(iso, now);
+
 /** « 45 min », « 22 h », « 1 j 17 h », puis « 12 j » au-delà d'une semaine. */
 function duration(ms: number): string {
   if (ms < HOUR) return minuteFormat().format(Math.max(1, Math.floor(ms / 60_000)));

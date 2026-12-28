@@ -806,3 +806,27 @@ test("mentions : une par boutique, hors d'« À propos »", async () => {
   expect(all(".end section")[0]!.textContent).not.toMatch(/Valve|affilié/);
   expect(text()).not.toMatch(/humble/i);
 });
+
+test("À propos : le projet et le signalement s'ouvrent par une adresse que l'interface ne connaît pas", async () => {
+  const api = await open("active", {}, "reglages");
+  await press("Projet sur GitHub");
+  await press("Signaler un bug");
+  expect(api.calls).toEqual(["open_link project", "open_link bug"]);
+  expect(text()).toContain("Le signalement est public et demande un compte GitHub.");
+  expect(all('[href*="github"]')).toHaveLength(0);
+});
+
+test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue", async () => {
+  const words = "environ 3 Mo de mémoire et presque pas de processeur";
+  await open("active", {}, "reglages");
+  expect(text()).toContain(words);
+  stop();
+  localStorage.setItem("razzia.tutoriel", "5");
+  await open("onboarding");
+  expect(text()).toContain(words);
+  stop();
+  await setLanguage("ru");
+  localStorage.clear();
+  await open("active", { language: "ru" }, "reglages");
+  expect(text()).toMatch(/3 МБ/);
+});
