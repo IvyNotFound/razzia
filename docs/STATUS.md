@@ -70,7 +70,7 @@ Ajout réel sur Steam (aucun jeu offert en ce moment), session après redémarra
 | 2026-12-28 | Humble Bundle : lecture de la page Bibliothèque du site (l'ancienne API interne répond 404), pour le compte de l'auteur, informé que Humble interdit les outils automatiques. Prototype en lecture seule d'abord ; désactivé par défaut, révélation seulement sur clic |
 | 2026-12-28 | Licence MIT |
 | 2026-12-28 | Steam : ajout automatique voulu par l'utilisateur, informé de la section 4.C. « Me prévenir » reste le défaut, avertissement à l'activation. Premier ajout réel avec lui, sur un DLC offert jusqu'au 4 janvier 19 h |
-| 2026-12-28 | Option « Inclure les DLC », Steam seulement, désactivée par défaut |
+| 2026-12-28 | Option « Inclure les DLC » : sous-option de l'ajout automatique Steam, désactivée par défaut, proposée aussi dans le tuto. Sans ajout automatique, aucun DLC |
 | 2026-12-28 | Première release publique sur GitHub sans Humble, qui reste sur la branche `humble` |
 | 2026-12-27 | Commits faits avec l'adresse noreply de GitHub |
 
