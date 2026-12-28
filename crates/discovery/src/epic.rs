@@ -254,6 +254,7 @@ impl Element {
             starts_at: Some(start),
             ends_at: Some(end),
             sources: vec![SourceId::EpicFeed],
+            base_game: None,
         })
     }
 }

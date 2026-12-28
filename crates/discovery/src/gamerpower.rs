@@ -80,6 +80,7 @@ impl Signal {
             starts_at: None,
             ends_at: None,
             sources: vec![SourceId::GamerPower],
+            base_game: None,
         }
     }
 }

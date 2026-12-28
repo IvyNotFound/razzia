@@ -13,10 +13,14 @@ Aucune donnée de session. Les valeurs conservées n'ont pas été modifiées. L
 | `details_epic_offer.json` | même catalogue : fiche en français et en anglais |
 | `details_gog_*.json` | `api.gog.com/v2/games` : *Memoria*, dont le texte n'est pas traduit |
 | `details_steam_*.json` | *Train Simulator Classic* : `appdetails`, et `GetItems` pour les étiquettes des joueurs |
+| `steam_parents.json` | `GetItems` : jeux de base des trois DLC |
+| `details_dlc_*.json` | `appdetails` d'un DLC, *The Holiday Express* |
 | `gamerpower.json` | jeux, DLC, bêta, clé, mobile et entrée périmée |
 
 Les fiches (`details_*`) datent du 28 décembre 2026. Leurs descriptions sont raccourcies, sans autre
 changement.
+
+Le lien des DLC vers leur jeu (`related_items`) et `steam_parents.json` datent du 28 décembre 2026.
 
 Aucun jeu Steam à conserver, aucun week-end gratuit et aucune semaine Epic ordinaire n'étaient
 en ligne ce jour-là. Ces cas sont construits dans `src/tests.rs` en modifiant une réponse réelle.
