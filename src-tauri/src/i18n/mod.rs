@@ -40,6 +40,7 @@ pub struct Texts {
     pub two_factor: [&'static str; 2],
     pub accept_terms: [&'static str; 2],
     pub check_possession: [&'static str; 2],
+    pub store_refused: [&'static str; 2],
     pub marketing: [&'static str; 2],
     /// `{version}` est la nouvelle version de razzia.
     pub update: [&'static str; 2],
@@ -422,6 +423,7 @@ mod tests {
             t.two_factor,
             t.accept_terms,
             t.check_possession,
+            t.store_refused,
             t.marketing,
             t.update,
         ] {
