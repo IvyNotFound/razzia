@@ -1,5 +1,5 @@
-//! Description de boutique → texte brut. Rien n'est interprété : une balise devient un saut de
-//! ligne ou disparaît, un lien ne garde que son libellé.
+//! Store description → plain text. Nothing is interpreted: a tag becomes a line break or
+//! disappears, a link keeps only its label.
 
 use crate::normalize::is_visible;
 
@@ -7,13 +7,13 @@ const MAX_TEXT: usize = 4000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Markup {
-    /// GOG et Steam : les retours à la ligne ne comptent pas.
+    /// GOG and Steam: line breaks do not count.
     Html,
-    /// Epic : Markdown, commentaires HTML compris. Les retours à la ligne comptent.
+    /// Epic: Markdown, HTML comments included. Line breaks count.
     Markdown,
 }
 
-/// Paragraphes séparés par une ligne vide, listes en « • ». `None` s'il ne reste rien à lire.
+/// Paragraphs separated by an empty line, lists with "•". `None` if nothing is left to read.
 pub(crate) fn plain(raw: &str, markup: Markup) -> Option<String> {
     let mut text = strip(raw, markup);
     if markup == Markup::Markdown {
@@ -40,7 +40,7 @@ pub(crate) fn plain(raw: &str, markup: Markup) -> Option<String> {
     (!out.is_empty()).then(|| shorten(out))
 }
 
-/// Texte en cours d'écriture. Les sauts attendent le mot suivant : jamais deux lignes vides.
+/// Text being written. Breaks wait for the next word: never two empty lines.
 #[derive(Default)]
 struct Writer {
     out: String,
@@ -72,7 +72,7 @@ impl Writer {
     }
 
     fn line(&mut self) {
-        // `<li><p>` : la puce reste devant son texte.
+        // `<li><p>`: the bullet stays in front of its text.
         if !self.bullet {
             self.breaks += 1;
         }
@@ -121,7 +121,7 @@ fn strip(raw: &str, markup: Markup) -> String {
     w.out
 }
 
-/// Contenu de la balise et suite du texte. `None` : un simple « < », comme dans « <3 ».
+/// Content of the tag and rest of the text. `None`: a plain "<", as in "<3".
 fn tag(text: &str) -> Option<(&str, &str)> {
     let inner = &text[1..];
     let first = inner.trim_start_matches('/').chars().next()?;
@@ -138,7 +138,7 @@ fn tag(text: &str) -> Option<(&str, &str)> {
         }
         None
     });
-    // Guillemet jamais fermé, ou balise tronquée : rien ne doit ressortir comme du texte.
+    // Quote never closed, or truncated tag: nothing must come out as text.
     let end = quoted_end.or_else(|| inner.find('>'));
     Some(match end {
         Some(end) => (&inner[..end], &inner[end + 1..]),
@@ -146,7 +146,7 @@ fn tag(text: &str) -> Option<(&str, &str)> {
     })
 }
 
-/// Applique une balise et rend la suite du texte.
+/// Applies a tag and returns the rest of the text.
 fn apply<'a>(w: &mut Writer, tag: &str, after: &'a str) -> &'a str {
     let closing = tag.starts_with('/');
     let name: String = tag
@@ -243,7 +243,7 @@ fn markdown_line(line: &str) -> String {
         body
     };
     let body = labels(body).replace("**", "").replace("__", "");
-    // Italique : les astérisques vont par deux. Seul, il annonce une note.
+    // Italics: asterisks come in pairs. A lone one announces a note.
     let body = if body.matches('*').count().is_multiple_of(2) {
         body.replace('*', "")
     } else {
@@ -252,7 +252,7 @@ fn markdown_line(line: &str) -> String {
     format!("{bullet}{}", body.trim())
 }
 
-/// `[libellé](adresse)` → `libellé`, `![image](adresse)` → rien.
+/// `[label](address)` → `label`, `![image](address)` → nothing.
 fn labels(line: &str) -> String {
     let mut out = String::new();
     let mut rest = line;
@@ -279,7 +279,7 @@ fn labels(line: &str) -> String {
     out + rest
 }
 
-/// Retire adresses web et e-mails, même collés à une ponctuation.
+/// Removes web and email addresses, even next to punctuation.
 fn without_links(line: &str) -> String {
     let words: Vec<&str> = line.split_whitespace().filter(|w| !is_link(w)).collect();
     words.join(" ")
@@ -308,7 +308,7 @@ fn is_link(word: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
 }
 
-/// Coupe après une phrase ou une ligne, sinon après un mot.
+/// Cuts after a sentence or a line, otherwise after a word.
 fn shorten(text: String) -> String {
     let Some((limit, _)) = text.char_indices().nth(MAX_TEXT) else {
         return text;
@@ -339,13 +339,13 @@ mod tests {
     fn html_keeps_paragraphs_and_lists() {
         assert_eq!(
             html(
-                "<h2 class=\"x\">Titre</h2><p>Un\n deux<br>trois</p>\n<br><br>\n<b>Fin</b>&nbsp;!"
+                "<h2 class=\"x\">Title</h2><p>One\n two<br>three</p>\n<br><br>\n<b>End</b>&nbsp;!"
             ),
-            "Titre\n\nUn deux\ntrois\n\nFin !"
+            "Title\n\nOne two\nthree\n\nEnd !"
         );
         assert_eq!(
-            html("Avant<ul><li>un</li>\n<li><p>deux</p></li><li></li></ul>Après"),
-            "Avant\n\n• un\n• deux\n\nAprès"
+            html("Before<ul><li>one</li>\n<li><p>two</p></li><li></li></ul>After"),
+            "Before\n\n• one\n• two\n\nAfter"
         );
     }
 
@@ -357,13 +357,13 @@ mod tests {
             "ab"
         );
         assert_eq!(html("a<img alt=\"1 > 0\" src=x>b"), "a b");
-        assert_eq!(html("a<!-- <p>caché</p> -->b"), "ab");
-        assert_eq!(html("a<SCRIPT>jamais fermé"), "a");
-        assert_eq!(html("a<a href=\"jamais fermé"), "a");
-        assert_eq!(html("a<a href=\"cassé>b</a>c"), "abc");
+        assert_eq!(html("a<!-- <p>hidden</p> -->b"), "ab");
+        assert_eq!(html("a<SCRIPT>never closed"), "a");
+        assert_eq!(html("a<a href=\"never closed"), "a");
+        assert_eq!(html("a<a href=\"broken>b</a>c"), "abc");
         assert_eq!(
-            html("j'<3 & 1 < 2 &inconnu; &#233;&#xe9;"),
-            "j'<3 & 1 < 2 &inconnu; éé"
+            html("j'<3 & 1 < 2 &unknown; &#233;&#xe9;"),
+            "j'<3 & 1 < 2 &unknown; éé"
         );
         assert_eq!(html("a\u{202e}b&#8238;c&#0;"), "abc");
         assert_eq!(plain("<p> </p><img src=x>", Markup::Html), None);
@@ -373,15 +373,15 @@ mod tests {
     fn markdown_loses_its_marks() {
         assert_eq!(
             markdown(
-                "<!--textBlock-->\n<!--title-->\n# Titre\n<!--text-->\nUn **gras** et *penché*.\nSuite\n\n- un\n* deux\n![i](https://x.test/i.png)\n---\n\\* note"
+                "<!--textBlock-->\n<!--title-->\n# Title\n<!--text-->\nSome **bold** and *slanted*.\nMore\n\n- one\n* two\n![i](https://x.test/i.png)\n---\n\\* note"
             ),
-            "Titre\n\nUn gras et penché.\nSuite\n\n• un\n• deux\n\n\\* note"
+            "Title\n\nSome bold and slanted.\nMore\n\n• one\n• two\n\n\\* note"
         );
         assert_eq!(
-            markdown("[le site](https://x.test) [1] ici"),
-            "le site [1] ici"
+            markdown("[the site](https://x.test) [1] here"),
+            "the site [1] here"
         );
-        assert_eq!(markdown("#1 des ventes"), "#1 des ventes");
+        assert_eq!(markdown("#1 best seller"), "#1 best seller");
     }
 
     #[test]
@@ -389,18 +389,18 @@ mod tests {
         for link in [
             "https://x.test/a",
             "(http://x.test)",
-            "www.exemple.com",
+            "www.example.com",
             "discord.gg/abc",
-            "exemple.com,",
-            "moi@exemple.test",
+            "example.com,",
+            "me@example.test",
             "javascript://x",
         ] {
-            assert_eq!(html(&format!("Voir {link} ici")), "Voir ici", "{link}");
+            assert_eq!(html(&format!("See {link} here")), "See here", "{link}");
         }
         for text in [
             "S.T.A.L.K.E.R.",
             "3.5",
-            "fin.Début",
+            "end.Start",
             "24/7",
             "e.g.",
             "@home",
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn long_texts_stop_after_a_sentence() {
-        let text = html(&"Une phrase é. ".repeat(1000));
+        let text = html(&"A sentence é. ".repeat(1000));
         assert!(text.chars().count() <= MAX_TEXT + 3);
         assert!(text.ends_with("é.\n\n…"));
         assert_eq!(html(&"x".repeat(5000)).chars().count(), MAX_TEXT + 3);

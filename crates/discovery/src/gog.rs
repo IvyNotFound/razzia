@@ -1,7 +1,7 @@
-//! Cadeau GOG, lu dans les sections de la page d'accueil.
+//! GOG giveaway, read from the sections of the home page.
 //!
-//! Le prix affiché reste payant pendant le cadeau : il ne sert qu'à connaître le prix d'origine
-//! et à écarter un jeu gratuit en permanence.
+//! The displayed price stays paid during the giveaway: it only serves to know the original price
+//! and to drop a permanently free game.
 
 use crate::{
     Found,
@@ -17,7 +17,7 @@ use serde::Deserialize;
 
 pub(crate) const PAGE_URL: &str =
     "https://sections.gog.com/v1/pages/2f?countryCode=FR&locale=en-US&currencyCode=EUR";
-/// Un seul cadeau à la fois en pratique.
+/// Only one giveaway at a time in practice.
 const MAX_SECTIONS: usize = 5;
 
 pub(crate) fn section_url(id: &str) -> String {
@@ -98,7 +98,7 @@ impl Giveaway {
             product_ref: product.id.clone(),
             claim_ref: None,
             page_url: normalize::page_url(StoreId::Gog, &product.slug),
-            // L'interface affiche les jaquettes en 4:5.
+            // The interface shows covers in 4:5.
             cover_url: [&product.cover_vertical, &product.cover_horizontal]
                 .into_iter()
                 .flatten()
@@ -124,7 +124,7 @@ async fn section_ids(http: &dyn Fetch) -> Result<Vec<String>, FetchError> {
     if ids.iter().all(|id| normalize::is_slug(id)) {
         Ok(ids)
     } else {
-        Err(FetchError::Changed("identifiant de section GOG"))
+        Err(FetchError::Changed("GOG section identifier"))
     }
 }
 
@@ -148,8 +148,8 @@ pub(crate) async fn discover(http: &dyn Fetch, now: DateTime<Utc>) -> Found {
     found
 }
 
-/// Toute section illisible fait échouer la confirmation : impossible alors d'affirmer que le
-/// cadeau annoncé est unique.
+/// Any unreadable section makes the confirmation fail: it is then impossible to claim that the
+/// announced giveaway is the only one.
 pub(crate) async fn confirm(
     http: &dyn Fetch,
     offer: &Offer,
@@ -170,7 +170,7 @@ pub(crate) async fn confirm(
         None => Confirmation::Rejected(FailureReason::Unavailable),
         Some(Err(FailureReason::StoreChanged)) => {
             return Err(StoreError::StoreChanged {
-                what: "section cadeau GOG",
+                what: "GOG giveaway section",
             });
         }
         Some(Err(reason)) => Confirmation::Rejected(reason),

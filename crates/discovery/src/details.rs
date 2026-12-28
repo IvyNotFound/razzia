@@ -1,9 +1,9 @@
-//! Fiche d'un jeu, lue chez sa boutique et par son identifiant exact : aucune recherche par titre.
+//! Details of a game, read from its store by exact identifier: no search by title.
 //!
-//! Chaque boutique est lue dans la langue demandée **et** en anglais : toutes rendent le texte
-//! anglais sans le dire quand la traduction manque, et seule la comparaison le montre.
+//! Each store is read in the requested language **and** in English: all of them return the English
+//! text without saying so when the translation is missing, and only the comparison shows it.
 //!
-//! Boutique sans fiche : `Ok` avec le titre seul. Panne : `Err`, pour que `core` ne retienne rien.
+//! Store without a sheet: `Ok` with only the title. Failure: `Err`, so that `core` caches nothing.
 
 use crate::{
     epic::Image,
@@ -28,7 +28,7 @@ use url::Url;
 const MAX_SCREENSHOTS: usize = 6;
 const MAX_GENRES: usize = 8;
 
-/// Une langue et son nom dans chaque boutique. `None` : la boutique ne la propose pas.
+/// A language and its name in each store. `None`: the store does not offer it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Language {
     tag: &'static str,
@@ -88,7 +88,7 @@ const LANGUAGES: [Language; 32] = [
 ];
 
 impl Language {
-    /// Mêmes règles que l'interface (`matchLanguage`) ; inconnue : l'anglais.
+    /// Same rules as the interface (`matchLanguage`); unknown: English.
     fn find(tag: &str) -> Language {
         let tag = tag.to_ascii_lowercase().replace('_', "-");
         let mut parts = tag.split('-');
@@ -110,11 +110,11 @@ impl Language {
     }
 }
 
-/// Ce qu'une boutique dit d'un jeu, dans une langue.
+/// What a store says about a game, in one language.
 #[derive(Debug, Clone, Default)]
 struct Sheet {
     title: String,
-    /// Du plus complet au plus court.
+    /// From the most complete to the shortest.
     texts: Vec<Option<String>>,
     developers: Vec<String>,
     publishers: Vec<String>,
@@ -179,8 +179,8 @@ fn names(raw: &[String], max: usize) -> Option<Vec<String>> {
     (!names.is_empty()).then_some(names)
 }
 
-/// Le texte le plus complet vraiment traduit, même court ; sinon l'anglais.
-/// Langue `None` quand rien ne permet de l'affirmer.
+/// The most complete text that is really translated, even a short one; otherwise English.
+/// Language `None` when nothing allows us to state it.
 fn choose(
     language: Language,
     local: &[Option<String>],
@@ -202,7 +202,7 @@ fn choose(
     }
 }
 
-/// Une boutique range parfois une autre langue sous « anglais », et l'inverse.
+/// A store sometimes files another language under "English", and vice versa.
 fn is_english(text: &str) -> bool {
     const COMMON: [&str; 10] = [
         "the", "and", "of", "to", "with", "your", "you", "from", "this", "is",
@@ -216,11 +216,11 @@ fn is_english(text: &str) -> bool {
         all += 1;
         common += usize::from(COMMON.contains(&word));
     }
-    // Les textes observés dépassent 15 % ; « is » et « of » existent aussi en néerlandais.
+    // The texts observed exceed 15%; "is" and "of" also exist in Dutch.
     common * 100 >= all * 8 && common > 0
 }
 
-/// Lit la langue demandée et l'anglais. `None` : la boutique ne connaît pas ce jeu.
+/// Reads the requested language and English. `None`: the store does not know this game.
 async fn both<T: DeserializeOwned + Clone>(
     http: &dyn Fetch,
     local: String,
@@ -294,7 +294,7 @@ impl EpicOffer {
             publishers: self.publisher_display_name.into_iter().collect(),
             genre_codes: genres::epic(tags.iter().map(|t| t.id.as_str())),
             genres: tags.into_iter().filter_map(|t| t.name).collect(),
-            // Epic écrit minuit, heure du studio : 22 h ou 23 h UTC la veille pour l'Europe.
+            // Epic writes midnight, studio time: 22:00 or 23:00 UTC the day before for Europe.
             released: self
                 .pc_release_date
                 .and_then(|raw| normalize::utc(&raw))
@@ -307,13 +307,13 @@ impl EpicOffer {
                 .filter(|i| i.r#type == "featuredMedia")
                 .filter_map(|i| epic_screenshot(&i.url))
                 .collect(),
-            // Aucune vidéo d'Epic ne se lit avec son son : voir `docs/sources.md`.
+            // No Epic video plays with its sound: see `docs/sources.md`.
             trailer: None,
         }
     }
 }
 
-/// L'original pèse près de 2 Mo : le serveur d'images le réduit, comme pour les pages d'Epic.
+/// The original weighs nearly 2 MB: the image server shrinks it, as for Epic's own pages.
 fn epic_screenshot(raw: &str) -> Option<String> {
     let mut url = Url::parse(raw).ok()?;
     url.set_query(Some("w=1280&h=720&quality=medium&resize=1"));
@@ -335,7 +335,7 @@ async fn epic(
         None => {
             let slug = &offer.product_ref;
             if !normalize::is_slug(slug) {
-                return Err(StoreError::Internal("slug invalide"));
+                return Err(StoreError::Internal("invalid slug"));
             }
             let mut found = epic_catalog::products(http, std::slice::from_ref(slug)).await?;
             match found.remove(slug) {
@@ -356,7 +356,7 @@ async fn epic(
         .iter()
         .any(|o| o.id != id || o.namespace != sandbox)
     {
-        return Err(FetchError::Changed("offre du catalogue Epic").into());
+        return Err(FetchError::Changed("Epic catalog offer").into());
     }
     Ok(Some((local.sheet(), english.sheet())))
 }
@@ -388,7 +388,7 @@ struct GogParts {
     properties: Vec<GogTag>,
     #[serde(default)]
     screenshots: Vec<GogScreenshot>,
-    /// Lues à part : une forme inattendue ne fait pas perdre la fiche.
+    /// Read separately: an unexpected shape does not lose the sheet.
     #[serde(default)]
     videos: Value,
 }
@@ -398,7 +398,7 @@ struct GogParts {
 struct GogProduct {
     id: u64,
     title: String,
-    /// Sortie du jeu ; celle sur GOG est à part.
+    /// Release of the game; the one on GOG is separate.
     global_release_date: Option<String>,
     gog_release_date: Option<String>,
 }
@@ -450,7 +450,7 @@ impl GogGame {
                 parts.properties.iter().map(|t| t.slug.as_str()),
             ),
             genres: parts.tags.into_iter().map(|t| t.name).collect(),
-            // Le jour tel qu'écrit, dans le fuseau de GOG.
+            // The day as written, in GOG's time zone.
             released: released
                 .and_then(|raw| DateTime::parse_from_rfc3339(&raw).ok())
                 .map(|date| date.date_naive()),
@@ -464,7 +464,7 @@ impl GogGame {
     }
 }
 
-/// Seul l'identifiant est repris, jamais l'adresse.
+/// Only the identifier is used, never the address.
 fn gog_trailer(videos: &Value) -> Option<Trailer> {
     videos.as_array()?.iter().find_map(|video| {
         let id = video["videoId"].as_str()?;
@@ -481,7 +481,7 @@ async fn gog(
 ) -> Result<Option<(Sheet, Sheet)>, StoreError> {
     let id = &offer.product_ref;
     if !normalize::is_number(id) {
-        return Err(StoreError::Internal("identifiant GOG invalide"));
+        return Err(StoreError::Internal("invalid GOG identifier"));
     }
     let english = gog_url(id, "en-US");
     let local = language.gog.map_or(english.clone(), |l| gog_url(id, l));
@@ -493,7 +493,7 @@ async fn gog(
         .iter()
         .any(|g| g.embedded.product.id.to_string() != *id)
     {
-        return Err(FetchError::Changed("identifiant GOG").into());
+        return Err(FetchError::Changed("GOG identifier").into());
     }
     Ok(Some((local.sheet(), english.sheet())))
 }
@@ -506,7 +506,7 @@ pub(crate) fn steam_url(app_id: &str, language: &str) -> String {
     )
 }
 
-/// Étiquettes des joueurs : `appdetails` ne connaît ni l'horreur, ni la réflexion, ni le tir.
+/// Player tags: `appdetails` knows neither horror, nor puzzle, nor shooter.
 pub(crate) fn steam_tags_url(app_id: &str) -> String {
     let id = app_id.parse::<u64>().unwrap_or_default();
     service_url(
@@ -559,7 +559,7 @@ struct SteamApp {
     genres: Vec<SteamGenre>,
     #[serde(default)]
     screenshots: Vec<SteamScreenshot>,
-    /// Lues à part : une forme inattendue ne fait pas perdre la fiche.
+    /// Read separately: an unexpected shape does not lose the sheet.
     #[serde(default)]
     movies: Value,
     release_date: Option<SteamDate>,
@@ -592,7 +592,7 @@ impl SteamApp {
             publishers: self.publishers,
             genre_codes: genres::steam(self.genres.iter().map(|g| g.id.as_str()), tags),
             genres: self.genres.into_iter().map(|g| g.description).collect(),
-            // Écrite dans la langue demandée : seule la fiche anglaise donne une date lisible.
+            // Written in the requested language: only the English sheet gives a readable date.
             released: self
                 .release_date
                 .filter(|d| !d.coming_soon)
@@ -620,7 +620,7 @@ async fn steam(
 ) -> Result<Option<(Sheet, Sheet)>, StoreError> {
     let id = &offer.product_ref;
     if !normalize::is_number(id) {
-        return Err(StoreError::Internal("appid invalide"));
+        return Err(StoreError::Internal("invalid appid"));
     }
     let english = steam_url(id, "english");
     let local = language.steam.map_or(english.clone(), |l| steam_url(id, l));
@@ -628,7 +628,7 @@ async fn steam(
     let tags_url = steam_tags_url(id);
     let ((mut local, mut english), tags): ((Apps, Apps), SteamTags) =
         tokio::try_join!(both(http, local, english), get_json(http, &tags_url))?;
-    let changed = FetchError::Changed("fiche Steam");
+    let changed = FetchError::Changed("Steam sheet");
     let (Some(local), Some(english)) = (local.remove(id), english.remove(id)) else {
         return Err(changed.into());
     };
@@ -694,7 +694,7 @@ mod tests {
 
         let translated = choose(fr, &[french.clone(), None], &[english.clone(), None]);
         assert_eq!(translated, (french.clone(), Some("fr")));
-        // Long texte non traduit, résumé traduit : le résumé.
+        // Long text not translated, summary translated: the summary.
         let summary = choose(
             fr,
             &[english.clone(), french.clone()],
@@ -703,10 +703,10 @@ mod tests {
         assert_eq!(summary, (french, Some("fr")));
         let fallback = choose(fr, &[english.clone(), None], &[english.clone(), None]);
         assert_eq!(fallback, (english.clone(), Some("en")));
-        // Une autre version anglaise n'est pas une traduction.
+        // Another English version is not a translation.
         let variant = choose(fr, &[short, None], &[english.clone(), None]);
         assert_eq!(variant, (english, Some("en")));
-        // Texte allemand rangé sous « anglais ».
+        // German text filed under "English".
         for asked in [fr, ENGLISH] {
             let unknown = choose(asked, &[german.clone(), None], &[german.clone(), None]);
             assert_eq!(unknown, (german.clone(), None));

@@ -1,11 +1,11 @@
-//! Flux officiel des jeux offerts par Epic.
+//! Official feed of the games Epic gives away.
 //!
-//! Trois formes d'entrée :
-//! - un vrai produit (`BASE_GAME`), avec son prix et ses identifiants ;
-//! - une édition ou un lot (`EDITION`, `BUNDLE`), que la page produit doit confirmer ;
-//! - pendant les fêtes, un **emplacement générique** (`OTHERS`, prix 0, compte de test d'Epic)
-//!   relié au jeu par `productSlug` seulement. Ses identifiants ne sont pas ceux du jeu :
-//!   ils ne servent jamais de `claim_ref`, et la page produit doit confirmer.
+//! Three kinds of entry:
+//! - a real product (`BASE_GAME`), with its price and identifiers;
+//! - an edition or a bundle (`EDITION`, `BUNDLE`), which the product page must confirm;
+//! - during the holidays, a **generic slot** (`OTHERS`, price 0, Epic test account) linked to the
+//!   game by `productSlug` only. Its identifiers are not those of the game: they are never used as
+//!   `claim_ref`, and the product page must confirm.
 
 use crate::{
     Found, epic_catalog,
@@ -42,7 +42,7 @@ struct Catalog {
 
 #[derive(Deserialize)]
 struct SearchStore {
-    /// Lus un par un : une entrée inattendue ne fait pas perdre les autres.
+    /// Read one by one: an unexpected entry does not lose the others.
     elements: Vec<Value>,
 }
 
@@ -134,7 +134,7 @@ struct Promotion {
 #[serde(rename_all = "camelCase")]
 struct DiscountSetting {
     discount_type: String,
-    /// Part du prix restant à payer : 0 signifie gratuit.
+    /// Share of the price left to pay: 0 means free.
     discount_percentage: u32,
 }
 
@@ -145,7 +145,7 @@ fn product_home(mappings: Option<&Vec<Mapping>>) -> Option<&str> {
         .map(|m| m.page_slug.as_str())
 }
 
-/// L'interface affiche les jaquettes en 4:5.
+/// The interface shows covers in 4:5.
 pub(crate) fn cover(images: &[Image]) -> Option<String> {
     ["OfferImageTall", "OfferImageWide", "DieselStoreFrontWide"]
         .iter()
@@ -154,7 +154,7 @@ pub(crate) fn cover(images: &[Image]) -> Option<String> {
 }
 
 impl Element {
-    /// Slug de la page produit. Un « Mystery Game » a `productSlug: "[]"`.
+    /// Slug of the product page. A "Mystery Game" has `productSlug: "[]"`.
     fn slug(&self) -> Option<&str> {
         let namespace = self.catalog_ns.as_ref().and_then(|n| n.mappings.as_ref());
         let product = self.product_slug.as_deref();
@@ -168,7 +168,7 @@ impl Element {
         .find(|s| normalize::is_slug(s))
     }
 
-    /// Période de gratuité en cours, sinon la prochaine.
+    /// Current free period, otherwise the next one.
     fn free_window(
         &self,
         now: DateTime<Utc>,
@@ -202,10 +202,11 @@ impl Element {
         let price = &self.price.total_price;
         let slot =
             self.offer_type == "OTHERS" && self.categories.iter().any(|c| c.path == "freegames");
-        // Un prix d'origine nul désigne un jeu gratuit en permanence.
+        // A zero original price means a permanently free game.
         let paid = price.original_price > 0;
         let game = paid && self.offer_type == "BASE_GAME";
-        // Le flux ne dit pas si l'édition ou le lot contient le jeu : la page produit tranchera.
+        // The feed does not say whether the edition or bundle contains the game: the product page
+        // will settle it.
         let pack = paid && matches!(self.offer_type.as_str(), "EDITION" | "BUNDLE");
         if !slot && !game && !pack {
             return Err(FailureReason::NotFreeToKeep);
@@ -267,7 +268,7 @@ async fn elements(http: &dyn Fetch) -> Result<impl Iterator<Item = Option<Elemen
         .map(|value| serde_json::from_value(value).ok()))
 }
 
-/// Offres en cours et à venir.
+/// Current and upcoming offers.
 pub(crate) async fn discover(http: &dyn Fetch, now: DateTime<Utc>) -> Found {
     let elements = match elements(http).await {
         Ok(elements) => elements,
@@ -283,8 +284,8 @@ pub(crate) async fn discover(http: &dyn Fetch, now: DateTime<Utc>) -> Found {
     found
 }
 
-/// Jaquette et vrais identifiants des offres que seul GamerPower a vues. Le catalogue ne dit pas
-/// qu'elles sont gratuites : la page produit doit toujours confirmer.
+/// Cover and real identifiers of the offers only GamerPower saw. The catalog does not say they are
+/// free: the product page must still confirm.
 pub(crate) async fn complete(http: &dyn Fetch, offers: &mut [Offer]) {
     let mut unseen: Vec<&mut Offer> = offers
         .iter_mut()
@@ -300,8 +301,8 @@ pub(crate) async fn complete(http: &dyn Fetch, offers: &mut [Offer]) {
                 }
             }
         }
-        // Les offres restent bonnes sans image : ce n'est pas une source en échec.
-        Err(e) => tracing::warn!(?e, "catalogue Epic illisible"),
+        // The offers are still good without an image: this is not a failed source.
+        Err(e) => tracing::warn!(?e, "Epic catalog unreadable"),
     }
 }
 
@@ -318,7 +319,7 @@ pub(crate) async fn confirm(
         .flatten()
         .find(|e| e.slug() == Some(offer.product_ref.as_str()));
     let Some(element) = listed else {
-        // Hors du flux officiel, seule la page produit peut répondre.
+        // Outside the official feed, only the product page can answer.
         return Ok(if offer.ends_at.is_some_and(|end| end <= now) {
             Confirmation::Rejected(FailureReason::Unavailable)
         } else {
@@ -333,7 +334,7 @@ pub(crate) async fn confirm(
         Ok(_) => Confirmation::NeedsStorePage,
         Err(FailureReason::StoreChanged) => {
             return Err(StoreError::StoreChanged {
-                what: "offre du flux Epic",
+                what: "Epic feed offer",
             });
         }
         Err(reason) => Confirmation::Rejected(reason),

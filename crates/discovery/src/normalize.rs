@@ -1,5 +1,5 @@
-//! Tout ce qui vient d'une source externe passe ici avant d'entrer dans une [`Offer`].
-//! Les adresses de page sont reconstruites, jamais recopiées.
+//! Everything from an external source goes through here before entering an [`Offer`].
+//! Page addresses are rebuilt, never copied.
 //!
 //! [`Offer`]: razzia_contracts::offer::Offer
 
@@ -9,14 +9,14 @@ use url::Url;
 
 const MAX_TITLE: usize = 200;
 
-/// Ni caractère de contrôle, ni caractère invisible ou de sens d'écriture.
+/// Neither a control character, nor an invisible or text-direction one.
 pub(crate) fn is_visible(c: char) -> bool {
     !c.is_control()
         && !matches!(c, '\u{ad}' | '\u{61c}' | '\u{200b}'..='\u{200f}'
             | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
 }
 
-/// Texte affichable : ni caractère de contrôle, ni caractère invisible ou de sens d'écriture.
+/// Displayable text: no control, invisible or text-direction character.
 pub(crate) fn title(raw: &str) -> Option<String> {
     let visible: String = raw
         .chars()
@@ -32,7 +32,7 @@ pub(crate) fn title(raw: &str) -> Option<String> {
     Some(out.chars().take(MAX_TITLE).collect())
 }
 
-/// Mot entier, sans tenir compte de la casse.
+/// Whole word, case-insensitive.
 pub(crate) fn has_word(text: &str, words: &[&str]) -> bool {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -45,12 +45,12 @@ pub(crate) fn is_slug(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Identifiant numérique GOG ou Steam. Refuse les zéros initiaux : une seule écriture par produit.
+/// GOG or Steam numeric identifier. Leading zeros are refused: one spelling per product.
 pub(crate) fn is_number(s: &str) -> bool {
     (1..=19).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()) && !s.starts_with('0')
 }
 
-/// Page produit, à partir d'une référence déjà validée (`slug` pour Epic et GOG, `appid`).
+/// Product page, from an already validated reference (`slug` for Epic and GOG, `appid`).
 pub(crate) fn page_url(store: StoreId, reference: &str) -> String {
     match store {
         StoreId::Epic => format!("https://store.epicgames.com/p/{reference}"),
@@ -66,13 +66,13 @@ fn is_plain_https(url: &Url) -> bool {
         && url.password().is_none()
 }
 
-/// Reconnaît une page produit de boutique et n'en garde que la référence.
+/// Recognizes a store product page and keeps only its reference.
 pub(crate) fn store_page(url: &Url) -> Option<(StoreId, String)> {
     if !is_plain_https(url) {
         return None;
     }
     let path: Vec<&str> = url.path_segments()?.filter(|s| !s.is_empty()).collect();
-    // Préfixe de langue facultatif : `/fr/p/…`, `/en-US/p/…`, `/en/game/…`.
+    // Optional language prefix: `/fr/p/…`, `/en-US/p/…`, `/en/game/…`.
     let localized = match path.as_slice() {
         [lang, rest @ ..] if lang.len() == 2 || (lang.len() == 5 && lang.contains('-')) => rest,
         all => all,
@@ -90,7 +90,7 @@ pub(crate) fn store_page(url: &Url) -> Option<(StoreId, String)> {
     valid.then(|| (store, (*reference).to_owned()))
 }
 
-/// Jaquette ou capture, seulement depuis les serveurs d'images de la boutique.
+/// Cover or screenshot, only from the store's image servers.
 pub(crate) fn image_url(store: StoreId, raw: &str) -> Option<String> {
     let url = Url::parse(raw).ok()?;
     let host = url.host_str()?;
@@ -102,7 +102,7 @@ pub(crate) fn image_url(store: StoreId, raw: &str) -> Option<String> {
     (allowed && is_plain_https(&url)).then(|| url.into())
 }
 
-/// Liste HLS d'une bande-annonce Steam.
+/// HLS playlist of a Steam trailer.
 pub(crate) fn steam_stream(raw: &str) -> Option<String> {
     image_url(StoreId::Steam, raw).filter(|url| {
         let path = url.split(['?', '#']).next().unwrap_or_default();
@@ -110,14 +110,14 @@ pub(crate) fn steam_stream(raw: &str) -> Option<String> {
     })
 }
 
-/// Date ISO 8601 avec décalage explicite, ramenée en UTC. Sans décalage : refusée.
+/// ISO 8601 date with an explicit offset, converted to UTC. Without an offset: refused.
 pub(crate) fn utc(raw: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(raw)
         .ok()
         .map(|d| d.with_timezone(&Utc))
 }
 
-/// Prix d'origine strictement positif, en centimes.
+/// Strictly positive original price, in cents.
 pub(crate) fn price(minor: u32, currency: &str) -> Option<Money> {
     let iso = currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_uppercase());
     (minor > 0 && iso).then(|| Money {
@@ -126,7 +126,7 @@ pub(crate) fn price(minor: u32, currency: &str) -> Option<Money> {
     })
 }
 
-/// `"19.99"` → `1999`, sans passer par un flottant.
+/// `"19.99"` → `1999`, without going through a float.
 pub(crate) fn cents(amount: &str) -> Option<u32> {
     let (whole, cents) = amount.split_once('.')?;
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
@@ -144,12 +144,12 @@ mod tests {
 
     #[test]
     fn titles_are_cleaned_and_bounded() {
-        assert_eq!(title("  Jeu \n\t rare ").as_deref(), Some("Jeu rare"));
+        assert_eq!(title("  Rare \n\t game ").as_deref(), Some("Rare game"));
         assert_eq!(
             title("a\u{202e}b\u{200b}c\u{0}\u{feff}").as_deref(),
             Some("abc")
         );
-        // Le balisage n'est pas interprété : l'interface l'affiche comme du texte.
+        // Markup is not interpreted: the interface shows it as text.
         assert_eq!(title("<b>x</b>").as_deref(), Some("<b>x</b>"));
         assert_eq!(title(" \u{200b} \n"), None);
         assert_eq!(title(&"é".repeat(500)).unwrap().chars().count(), MAX_TITLE);
@@ -158,11 +158,14 @@ mod tests {
     #[test]
     fn store_pages_are_recognised_on_exact_hosts_only() {
         let page = |s: &str| store_page(&Url::parse(s).unwrap());
-        let epic = Some((StoreId::Epic, "jeu-1a2b3c".to_owned()));
-        assert_eq!(page("https://store.epicgames.com/p/jeu-1a2b3c"), epic);
-        assert_eq!(page("https://store.epicgames.com/en-US/p/jeu-1a2b3c"), epic);
+        let epic = Some((StoreId::Epic, "game-1a2b3c".to_owned()));
+        assert_eq!(page("https://store.epicgames.com/p/game-1a2b3c"), epic);
         assert_eq!(
-            page("https://store.epicgames.com/fr/p/jeu-1a2b3c?x=1"),
+            page("https://store.epicgames.com/en-US/p/game-1a2b3c"),
+            epic
+        );
+        assert_eq!(
+            page("https://store.epicgames.com/fr/p/game-1a2b3c?x=1"),
             epic
         );
         assert_eq!(
@@ -174,14 +177,14 @@ mod tests {
             Some((StoreId::Steam, "24010".into()))
         );
         for ko in [
-            "http://store.epicgames.com/p/jeu",
-            "https://store.epicgames.com.evil.test/p/jeu",
-            "https://evil.test/p/jeu",
-            "https://user@store.epicgames.com/p/jeu",
-            "https://store.epicgames.com:8443/p/jeu",
+            "http://store.epicgames.com/p/game",
+            "https://store.epicgames.com.evil.test/p/game",
+            "https://evil.test/p/game",
+            "https://user@store.epicgames.com/p/game",
+            "https://store.epicgames.com:8443/p/game",
             "https://store.epicgames.com/mobile?lang=en-US",
             "https://store.epicgames.com/purchase?offers=1-a-b",
-            "https://store.epicgames.com/p/jeu%2F..%2Fx",
+            "https://store.epicgames.com/p/game%2F..%2Fx",
             "https://www.gog.com/en/checkout/manual/memoria",
             "https://store.steampowered.com/app/abc",
             "https://store.steampowered.com/sub/123",

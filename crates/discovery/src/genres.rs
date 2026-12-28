@@ -1,17 +1,17 @@
-//! Étiquettes des boutiques → [`Genre`], d'après leurs identifiants, jamais leurs noms traduits.
+//! Store tags → [`Genre`], from their identifiers, never their translated names.
 //!
-//! Une étiquette absente de ces tables est ignorée : public, ambiance, décor, mode de jeu ou point
-//! de vue ne sont pas des genres. [`Genre::Other`] désigne un vrai genre sans valeur à lui (musique,
-//! cartes, quiz…), et seulement quand le jeu n'en a pas d'autre.
+//! A tag missing from these tables is ignored: audience, mood, setting, game mode or point of view
+//! are not genres. [`Genre::Other`] is a real genre without a value of its own (music, cards,
+//! quiz…), and only when the game has no other.
 
 use Genre::*;
 use razzia_contracts::offer::Genre;
 
-/// Part du poids de l'étiquette la plus votée sous laquelle une étiquette Steam ne compte plus.
-/// *Train Simulator Classic* est « occasionnel » à 20 %, *Cyberpunk 2077* « FPS » à 68 %.
+/// Share of the top-voted tag's weight below which a Steam tag no longer counts.
+/// *Train Simulator Classic* is "casual" at 20%, *Cyberpunk 2077* "FPS" at 68%.
 const MIN_WEIGHT_PERCENT: u64 = 40;
 
-/// Triés, sans doublon.
+/// Sorted, without duplicates.
 fn collect(found: impl Iterator<Item = &'static [Genre]>) -> Vec<Genre> {
     let mut genres: Vec<Genre> = found.flatten().copied().collect();
     genres.sort_unstable();
@@ -22,16 +22,16 @@ fn collect(found: impl Iterator<Item = &'static [Genre]>) -> Vec<Genre> {
     genres
 }
 
-/// Identifiants du groupe `genre` du catalogue.
+/// Identifiers of the catalog's `genre` group.
 pub(crate) fn epic<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<Genre> {
     collect(ids.map(|id| -> &'static [Genre] {
         match id {
             "1216" => &[Action],
             "1117" => &[Adventure],
             "1336" => &[Action, Adventure],
-            // RPG, exploration de donjons.
+            // RPG, dungeon crawler.
             "1367" | "1265" => &[Rpg],
-            // Stratégie, au tour par tour, en temps réel, MOBA, tower defense.
+            // Strategy, turn-based, real-time, MOBA, tower defense.
             "1115" | "1088" | "1120" | "1275" | "1170" => &[Strategy],
             "1146" => &[Strategy, Simulation],
             "1393" => &[Simulation],
@@ -44,19 +44,19 @@ pub(crate) fn epic<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<Genre> {
             "1296" => &[Casual],
             "1395" => &[Narrative],
             "1344" => &[Fighting],
-            // Jeu de groupe, cartes, quiz, musique, rythme.
+            // Party, cards, trivia, music, rhythm.
             "1110" | "1181" | "1318" | "1129" | "1158" => &[Other],
             _ => &[],
         }
     }))
 }
 
-/// `tags` : trois étiquettes choisies par GOG. `properties` : votes, plus nombreux et moins sûrs.
+/// `tags`: three tags chosen by GOG. `properties`: votes, more numerous and less reliable.
 pub(crate) fn gog<'a>(
     tags: impl Iterator<Item = &'a str>,
     properties: impl Iterator<Item = &'a str>,
 ) -> Vec<Genre> {
-    // *Baldur's Gate 3* est voté « fighting » : seul le choix de GOG compte pour ce genre.
+    // *Baldur's Gate 3* is voted "fighting": only GOG's own choice counts for this genre.
     let voted = properties.filter(|slug| *slug != "fighting");
     collect(tags.chain(voted).map(gog_slug))
 }
@@ -94,8 +94,8 @@ fn gog_slug(slug: &str) -> &'static [Genre] {
     }
 }
 
-/// `genres` : choisis par l'éditeur, sans horreur, réflexion ni tir. `tags` : votes des joueurs,
-/// avec leur poids, qui les complètent.
+/// `genres`: chosen by the publisher, without horror, puzzle or shooter. `tags`: player votes, with
+/// their weight, which complete them.
 pub(crate) fn steam<'a>(genres: impl Iterator<Item = &'a str>, tags: &[(u64, u64)]) -> Vec<Genre> {
     let top = tags.iter().map(|(_, weight)| *weight).max().unwrap_or(0);
     let voted = tags
@@ -122,44 +122,45 @@ fn steam_tag(id: u64) -> &'static [Genre] {
     match id {
         // Action, hack and slash, action roguelike, musou.
         19 | 1646 | 42804 | 323_922 => &[Action],
-        // Aventure, point & click.
+        // Adventure, point & click.
         21 | 1698 => &[Adventure],
         4106 => &[Action, Adventure],
-        // RPG, donjons, J-RPG, C-RPG, tactique, stratégique, en équipe, MMORPG.
+        // RPG, dungeon crawler, JRPG, CRPG, tactical, strategy, party-based, MMORPG.
         122 | 1720 | 4434 | 4474 | 21725 | 17305 | 10695 | 1754 => &[Rpg],
         4231 => &[Action, Rpg],
-        // Stratégie, 4X, RTS, tour par tour, tactique, grande stratégie, wargame, MOBA, tower
-        // defense, auto battler.
+        // Strategy, 4X, RTS, turn-based, tactical, grand strategy, wargame, MOBA, tower defense,
+        // auto battler.
         9 | 1670 | 1676 | 1741 | 14139 | 3813 | 4364 | 4684 | 1718 | 1645 | 1_084_988 => {
             &[Strategy]
         }
-        // City builder, simulation de colonie.
+        // City builder, colony sim.
         4328 | 220_585 => &[Strategy, Simulation],
-        // Simulation, vie, ferme, métier, espace, automobile, gestion.
+        // Simulation, life, farming, job, space, automobile, management.
         599 | 10235 | 87918 | 35079 | 16598 | 1_100_687 | 12472 => &[Simulation],
-        // Réflexion, logique, objets cachés, match 3, sokoban, escape game.
+        // Puzzle, logic, hidden object, match 3, sokoban, escape room.
         1664 | 6129 | 1738 | 1665 | 1730 | 769_306 => &[Puzzle],
-        // Plateforme, de précision, 2D, 3D.
+        // Platformer, precision, 2D, 3D.
         1625 | 3877 | 5379 | 5395 => &[Platformer],
         5537 => &[Puzzle, Platformer],
         1628 => &[Action, Platformer],
-        // Tir : général, FPS, TPS, shoot 'em up, vu de dessus, twin stick, arène, héros, pillage,
-        // rail, « boomer », extraction, bullet hell.
+        // Shooter: general, FPS, TPS, shoot 'em up, top-down, twin stick, arena, hero, looter,
+        // on-rails, "boomer", extraction, bullet hell.
         1774 | 1663 | 3814 | 4255 | 4637 | 4758 | 5547 | 620_519 | 353_880 | 3954 | 56690
         | 1_023_537 | 1_199_779 | 4885 => &[Shooter],
-        // Course, course de combat.
+        // Racing, combat racing.
         699 | 4102 => &[Racing],
-        // Sport, football, football américain, basket, baseball, tennis, golf, hockey, skateboard.
+        // Sports, soccer, American football, basketball, baseball, tennis, golf, hockey,
+        // skateboarding.
         701 | 1_254_546 | 1_254_552 | 1746 | 5727 | 5914 | 7038 | 324_176 | 1753 => &[Sports],
-        // Horreur, survival horror, horreur psychologique.
+        // Horror, survival horror, psychological horror.
         1667 | 3978 | 1721 => &[Horror],
         597 => &[Casual],
-        // Histoire riche, récit, roman visuel, fiction interactive, livre-jeu, walking simulator.
+        // Story rich, narration, visual novel, interactive fiction, gamebook, walking simulator.
         1742 | 7702 | 3799 | 11014 | 4486 | 5900 => &[Narrative],
-        // Combat, en 2D, en 3D.
+        // Fighting, 2D, 3D.
         1743 | 4736 | 6506 => &[Fighting],
         4158 => &[Action, Fighting],
-        // Cartes, plateau, rythme, quiz, jeu de groupe, flipper, échecs, dactylographie.
+        // Cards, board, rhythm, trivia, party, pinball, chess, typing.
         1666 | 1770 | 1752 | 10437 | 7178 | 6621 | 4184 | 1674 => &[Other],
         _ => &[],
     }
@@ -169,14 +170,14 @@ fn steam_tag(id: u64) -> &'static [Genre] {
 mod tests {
     use super::*;
 
-    /// Étiquettes relevées le 28 décembre 2026.
+    /// Tags recorded on December 28, 2026.
     #[test]
     fn epic_tags_of_real_games() {
         let of = |ids: &[&str]| epic(ids.iter().copied());
-        // Monument Valley 3, avec ses étiquettes hors genre.
+        // Monument Valley 3, with its non-genre tags.
         let monument = ["1296", "1298", "19847", "1370", "24570", "9547", "1117"];
         assert_eq!(of(&monument), [Adventure, Puzzle, Casual]);
-        // « Indépendant », « Première personne », « Monde ouvert ».
+        // "Indie", "First Person", "Open World".
         assert_eq!(of(&["1263", "1294", "1307"]), []);
         assert_eq!(of(&["1129", "1263"]), [Other]);
         assert_eq!(of(&["1129", "1296"]), [Casual]);
@@ -239,7 +240,7 @@ mod tests {
         assert_eq!(of(&["1", "25"], &evil), [Action, Adventure, Horror]);
         let tekken = [(1743, 1259), (6506, 933), (3859, 850), (19, 810)];
         assert_eq!(of(&["1"], &tekken), [Action, Fighting]);
-        // « Indépendant », « Free-to-play », « Accès anticipé ».
+        // "Indie", "Free To Play", "Early Access".
         assert_eq!(of(&["23", "37", "70"], &[]), []);
     }
 }

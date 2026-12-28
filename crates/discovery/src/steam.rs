@@ -1,8 +1,8 @@
-//! Steam : services publics de la boutique, sans clé ni compte.
+//! Steam: public store services, without a key or an account.
 //!
-//! `IStoreQueryService/Query` liste ce qui est gratuit et remisé, options d'achat comprises.
-//! `IStoreBrowseService/GetItems` rend les mêmes fiches pour des `appid` donnés.
-//! Ces services ne sont pas documentés : une forme inattendue est une panne, jamais une offre.
+//! `IStoreQueryService/Query` lists what is free and discounted, purchase options included.
+//! `IStoreBrowseService/GetItems` returns the same items for given `appid`s.
+//! These services are undocumented: an unexpected shape is a failure, never an offer.
 
 use crate::{
     Found, PAUSE,
@@ -19,10 +19,10 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use url::Url;
 
-/// Au-delà, le filtre a sans doute été ignoré : Steam répond alors avec tout son catalogue.
+/// Beyond this, the filter was probably ignored: Steam then answers with its whole catalog.
 const MAX_RESULTS: u32 = 100;
 const MAX_APPS: usize = 30;
-/// `type` d'un jeu et d'un DLC. Démo, bande-son (11) et logiciel (6) ont le leur.
+/// `type` of a game and of a DLC. Demo, soundtrack (11) and software (6) have their own.
 const GAME: u32 = 0;
 const DLC: u32 = 4;
 const VISIBLE: u32 = 1;
@@ -40,7 +40,7 @@ fn offer_data() -> Value {
     json!({ "include_all_purchase_options": true, "include_assets": true })
 }
 
-/// Produits à 0 et en remise. Un free-to-play permanent n'a pas de remise.
+/// Products at 0 and discounted. A permanent free-to-play has no discount.
 pub(crate) fn search_url() -> String {
     let filters =
         json!({ "price_filters": { "only_free_items": true, "min_discount_percent": 1 } });
@@ -51,7 +51,7 @@ pub(crate) fn search_url() -> String {
     )
 }
 
-/// Une seule requête pour tous les `appid`, déjà validés par [`normalize::is_number`].
+/// A single request for all the `appid`s, already validated by [`normalize::is_number`].
 pub(crate) fn items_url<S: AsRef<str>>(app_ids: &[S]) -> String {
     let ids: Vec<Value> = app_ids
         .iter()
@@ -101,8 +101,8 @@ struct Item {
     name: String,
     assets: Option<Assets>,
     related_items: Option<Related>,
-    /// Absents quand ils sont faux. `is_free` seul ne dit rien : il est vrai aussi pour un jeu
-    /// payant marqué `is_free_temporarily`.
+    /// Absent when false. `is_free` alone says nothing: it is also true for a paid game marked
+    /// `is_free_temporarily`.
     is_free: Option<bool>,
     is_free_temporarily: Option<bool>,
     #[serde(default)]
@@ -122,19 +122,19 @@ struct Assets {
 
 #[derive(Deserialize)]
 struct PurchaseOption {
-    /// Absent pour un lot, qui porte un `bundleid`.
+    /// Absent for a bundle, which carries a `bundleid`.
     packageid: Option<u64>,
-    /// Absent quand il est faux.
+    /// Absent when false.
     is_free_to_keep: Option<bool>,
     free_to_keep_ends: Option<i64>,
     final_price_in_cents: String,
-    /// Absent sans remise.
+    /// Absent without a discount.
     original_price_in_cents: Option<String>,
     formatted_original_price: Option<String>,
 }
 
 impl PurchaseOption {
-    /// Gratuit et remisé, mais sans l'indicateur attendu : la forme a changé.
+    /// Free and discounted, but without the expected flag: the shape has changed.
     fn is_unexplained(&self) -> bool {
         self.is_free_to_keep.is_none()
             && self.final_price_in_cents == "0"
@@ -165,7 +165,7 @@ impl Item {
             .purchase_options
             .iter()
             .filter(|o| o.is_free_to_keep == Some(true));
-        // Plusieurs paquets gratuits : impossible de savoir lequel garde le jeu.
+        // Several free packages: impossible to know which one keeps the game.
         let (Some(option), None) = (free.next(), free.next()) else {
             return Err(kept);
         };
@@ -174,7 +174,7 @@ impl Item {
         if cents(&option.final_price_in_cents)? != 0 || original == 0 {
             return Err(kept);
         }
-        // Aucun code de devise dans la réponse : seul l'affichage la montre.
+        // No currency code in the response: only the displayed price shows it.
         let formatted = option.formatted_original_price.as_deref();
         if !formatted.is_some_and(|p| p.ends_with('€')) {
             return Err(changed);
@@ -207,7 +207,7 @@ impl Item {
         })
     }
 
-    /// Jeu de base, connu par son seul `appid` : [`with_base_games`] lit le reste.
+    /// Base game, known only by its `appid`: [`with_base_games`] reads the rest.
     fn parent(&self) -> Option<BaseGame> {
         let app_id = self.related_items.as_ref()?.parent_appid?;
         (app_id > 0 && app_id != self.appid).then(|| BaseGame {
@@ -217,7 +217,7 @@ impl Item {
         })
     }
 
-    /// Un free-to-play peut vendre un paquet de bienvenue : son indicateur passe avant ses prix.
+    /// A free-to-play can sell a starter pack: its flag comes before its prices.
     fn is_free_game(&self) -> Option<bool> {
         let temporary = self.is_free_temporarily == Some(true);
         if self.is_free == Some(true) && !temporary {
@@ -245,9 +245,9 @@ impl Item {
     }
 }
 
-/// `Ok(None)` : produit retiré ou indisponible dans le pays, sa fiche est alors presque vide.
+/// `Ok(None)`: product removed or unavailable in the country, its item is then almost empty.
 fn read(value: Value) -> Result<Option<Item>, FetchError> {
-    let changed = |_| FetchError::Changed("fiche Steam");
+    let changed = |_| FetchError::Changed("Steam item");
     let status = Status::deserialize(&value).map_err(changed)?;
     if status.success != VISIBLE || !status.visible {
         return Ok(None);
@@ -256,11 +256,11 @@ fn read(value: Value) -> Result<Option<Item>, FetchError> {
     if item.appid == status.id {
         Ok(Some(item))
     } else {
-        Err(FetchError::Changed("appid Steam"))
+        Err(FetchError::Changed("Steam appid"))
     }
 }
 
-/// Offres trouvées, et `appid` de toutes les fiches lues.
+/// Offers found, and `appid`s of all the items read.
 #[derive(Default)]
 pub(crate) struct Listed {
     pub found: Found,
@@ -282,8 +282,8 @@ fn evaluate_all(values: Vec<Value>, now: DateTime<Utc>) -> Listed {
     listed
 }
 
-/// Complète les DLC avec leur jeu de base, en une requête. Jeu retiré de la vente ou non nommé :
-/// `None`. Une panne est signalée, et les jeux restent.
+/// Completes DLC with their base game, in one request. Game no longer sold or unnamed: `None`.
+/// A failure is reported, and the games stay.
 async fn with_base_games(http: &dyn Fetch, mut found: Found) -> Found {
     let mut wanted: Vec<String> = found
         .offers
@@ -327,7 +327,7 @@ async fn with_base_games(http: &dyn Fetch, mut found: Found) -> Found {
             return true;
         };
         offer.base_game = bases.get(&base.product_ref).cloned();
-        // Panne : le DLC attend la prochaine recherche plutôt que de perdre son jeu de base.
+        // Failure: the DLC waits for the next search rather than losing its base game.
         offer.base_game.is_some() || !failed
     });
     found
@@ -348,7 +348,7 @@ pub(crate) async fn search(http: &dyn Fetch, now: DateTime<Utc>) -> Listed {
     } = answer.response;
     let total = metadata.total_matching_records;
     if total > MAX_RESULTS || (total > 0 && store_items.is_empty()) {
-        return failed(FetchError::Changed("recherche Steam"));
+        return failed(FetchError::Changed("Steam search"));
     }
     let Listed { found, app_ids } = evaluate_all(store_items, now);
     Listed {
@@ -362,7 +362,7 @@ async fn items(http: &dyn Fetch, app_ids: &[String]) -> Result<Vec<Value>, Fetch
     Ok(answer.response.store_items)
 }
 
-/// Produits signalés ailleurs et absents de la recherche.
+/// Products signaled elsewhere and absent from the search.
 pub(crate) async fn check(http: &dyn Fetch, app_ids: &[String], now: DateTime<Utc>) -> Found {
     if app_ids.is_empty() {
         return Found::default();
@@ -382,11 +382,9 @@ pub(crate) async fn confirm(
     now: DateTime<Utc>,
 ) -> Result<Confirmation, StoreError> {
     if !normalize::is_number(&offer.product_ref) {
-        return Err(StoreError::Internal("appid invalide"));
+        return Err(StoreError::Internal("invalid appid"));
     }
-    let changed = StoreError::StoreChanged {
-        what: "fiche Steam",
-    };
+    let changed = StoreError::StoreChanged { what: "Steam item" };
     let wanted = std::slice::from_ref(&offer.product_ref);
     let mut values = items(http, wanted).await?;
     let (Some(value), true) = (values.pop(), values.is_empty()) else {
