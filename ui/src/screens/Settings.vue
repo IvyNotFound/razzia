@@ -106,7 +106,7 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
   <div class="end">
     <section>
       <h2 class="section-title">{{ t("settings.about") }}</h2>
-      <p v-if="app.version" class="version">razzia <bdi>{{ app.version }}</bdi></p>
+      <p v-if="app.version" class="version" dir="ltr">razzia <bdi>{{ app.version }}</bdi></p>
       <p class="prose">
         {{ t("settings.about.text") }} {{ source[0] }}<a href="https://www.gamerpower.com/">GamerPower.com</a>{{ source[1] }}
       </p>
