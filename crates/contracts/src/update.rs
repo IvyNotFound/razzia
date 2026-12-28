@@ -51,8 +51,8 @@ pub enum UpdateError {
 /// n'a pas été installé : rien n'est alors cherché.
 #[async_trait]
 pub trait Updater: Send + Sync {
-    /// Version plus récente que celle qui tourne. Une release absente vaut `None`, comme une version
-    /// égale ou plus ancienne.
+    /// Version plus récente que celle qui tourne. `None` : la dernière release n'est pas plus récente.
+    /// Sans aucune release, `Network`, comme pour une panne de GitHub.
     async fn find(&self) -> Result<Option<String>, UpdateError>;
 
     /// Télécharge et vérifie la version rendue par `find`. Rien n'est lancé ni écrit.

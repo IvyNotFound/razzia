@@ -95,6 +95,8 @@ fn core_commands() -> Vec<(&'static str, Value)> {
             json!({ "options": { "label": "main" } }),
         ),
         ("plugin:app|version", json!({})),
+        ("plugin:updater|check", json!({})),
+        ("plugin:updater|download_and_install", json!({ "rid": 1 })),
         ("plugin:path|resolve_directory", json!({ "directory": 1 })),
     ]
 }

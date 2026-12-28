@@ -1,7 +1,7 @@
 //! Notifications Windows : textes, affichage, et page ouverte au clic.
 
 use crate::{
-    events,
+    autostart, events,
     i18n::{self, Lang},
     paths,
     window::Page,
@@ -21,9 +21,7 @@ use windows::{
 /// Windows n'affiche que les notifications d'une application qu'il connaît. L'installateur
 /// déclare la nôtre ; un build de développement emprunte celle de PowerShell.
 fn app_id() -> HSTRING {
-    let installed =
-        std::env::current_exe().is_ok_and(|exe| exe.with_file_name("uninstall.exe").exists());
-    if installed {
+    if autostart::is_installed() {
         paths::IDENTIFIER.into()
     } else {
         r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe".into()

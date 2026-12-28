@@ -57,6 +57,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Tout l'historique : une clé privée retirée depuis y serait encore.
+          fetch-depth: 0
           persist-credentials: false
       - name: Rust
         run: |
@@ -85,6 +87,7 @@ jobs:
       # livré est vérifié plus loin.
       - name: Politique de clic et comptes
         run: |
+          npm ci --prefix scripts --no-audit --no-fund
           ./scripts/garde-essai.ps1 -Sources
           ./scripts/garde-essai.ps1 -Preuves
       # Les tests viennent de régénérer les types et les états fictifs.
