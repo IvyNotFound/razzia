@@ -92,13 +92,7 @@ Assert "rien dans le démarrage avant le premier lancement" ($null -eq (Get-Run)
 # contrôle, et la CI n'a pas à solliciter les boutiques plus d'une fois.
 $null = New-Item $data -ItemType Directory -Force
 Copy-Item "$Donnees\*" $data -Recurse
-$reglages = @'
-const { DatabaseSync } = require("node:sqlite");
-const value = JSON.stringify({ autostart: true, check_interval_minutes: 360, notify_acquired: true, notify_action: true,
-  modes: { epic: "off", gog: "off", steam: "off" }, onboarding_done: true });
-new DatabaseSync(process.argv[1]).prepare("INSERT OR REPLACE INTO setting (key, value) VALUES ('settings', ?)").run(value);
-'@
-node -e $reglages "$data\razzia.db"
+node --no-warnings "$PSScriptRoot/couper-boutiques.cjs" "$data\razzia.db"
 if ($LASTEXITCODE) { throw 'réglages non écrits' }
 $sessions = @(Get-ChildItem "$data\sessions" -Recurse -File -ErrorAction SilentlyContinue)
 Write-Output "sessions créées par le moteur : $($sessions.Count) fichiers, $(@($sessions | Where-Object Name -EQ 'Cookies').Count) fichiers de cookies"
