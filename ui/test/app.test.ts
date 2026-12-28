@@ -479,4 +479,14 @@ test("langue : proposée dès le premier écran du tutoriel", async () => {
   select.dispatchEvent(new Event("change"));
   await vi.waitFor(() => expect(document.documentElement.lang).toBe("ja"));
   expect(api.snapshot().settings).toMatchObject({ language: "ja", onboarding_done: false });
+
+test("barre de titre : trois boutons nommés, sans erreur hors de Tauri", async () => {
+  await open("active");
+  const buttons = all(".bar button");
+  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réduire", "Agrandir", "Fermer"]);
+  for (const b of buttons) b.click();
+  expect(all("[data-tauri-drag-region]")).toHaveLength(1);
+  dispatchEvent(new Event("blur"));
+  await settle();
+  expect(all(".bar")[0]!.className).toContain("asleep");
 });

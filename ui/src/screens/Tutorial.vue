@@ -36,7 +36,7 @@ async function go(to: number): Promise<void> {
   if (!replay) localStorage.setItem(KEY, String(to));
   app.problem = null;
   await nextTick();
-  scrollTo(0, 0);
+  document.querySelector(".page")?.scrollTo(0, 0);
   main.value?.focus({ preventScroll: true });
 }
 
@@ -224,7 +224,7 @@ function recap(store: StoreId): string {
 </template>
 
 <style scoped>
-.tour { display: grid; grid-template-rows: auto 1fr; max-width: 84rem; min-height: 100vh; margin: 0 auto; padding: 1.2rem clamp(1.8rem, 4vw, 4rem) 1.6rem; }
+.tour { display: grid; grid-template-rows: auto 1fr; max-width: 84rem; min-height: var(--page); margin: 0 auto; padding: 1.2rem clamp(1.8rem, 4vw, 4rem) 1.6rem; }
 header { display: flex; align-items: center; gap: 1.2rem; min-height: 2.6rem; }
 header p { font-variant-numeric: tabular-nums; }
 .progress { display: flex; flex: 1; gap: 0.35rem; max-width: 22rem; margin-inline-end: auto; }

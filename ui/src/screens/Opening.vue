@@ -11,7 +11,7 @@ const error = computed(() => app.loadError && apiErrorText(app.loadError));
 
 <template>
   <div class="split">
-    <header class="side"><p class="brand">razzia</p></header>
+    <div class="side" />
     <main v-if="error" class="stage" tabindex="-1" role="alert">
       <div>
         <Mascot class="big" pose="desole" />

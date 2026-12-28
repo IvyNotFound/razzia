@@ -4,6 +4,12 @@
  * `{left}` : « 22 h » ou « 1 j 17 h ». `{n}` : un nombre, déjà mis en forme.
  */
 export default {
+  // Boutons de la barre de titre, comme dans Windows
+  "window.minimize": "Réduire",
+  "window.maximize": "Agrandir",
+  "window.restore": "Restaurer",
+  "window.close": "Fermer",
+
   // Écrans
   "nav.label": "Écrans",
   "nav.accueil": "Accueil",
