@@ -3,6 +3,7 @@
 
 use razzia_contracts::{
     api::{ApiError, AppApi, AppSnapshot, GameDetails, History, Settings},
+    humble::{HumbleItemId, HumbleList, Redeemed},
     offer::OfferId,
     site::SiteId,
 };
@@ -23,6 +24,11 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         mark_owned,
         get_details,
         save_settings,
+        humble_list,
+        humble_open,
+        humble_copy_key,
+        humble_forget_key,
+        humble_confirm,
     ])
 }
 
@@ -74,4 +80,29 @@ async fn get_details(api: Api<'_>, offer: OfferId) -> Result<GameDetails, ApiErr
 #[tauri::command]
 async fn save_settings(api: Api<'_>, settings: Settings) -> Result<(), ApiError> {
     api.save_settings(settings).await
+}
+
+#[tauri::command]
+async fn humble_list(api: Api<'_>, refresh: bool) -> Result<HumbleList, ApiError> {
+    api.humble_list(refresh).await
+}
+
+#[tauri::command]
+async fn humble_open(api: Api<'_>, item: HumbleItemId) -> Result<Redeemed, ApiError> {
+    api.humble_open(item).await
+}
+
+#[tauri::command]
+async fn humble_copy_key(api: Api<'_>) -> Result<(), ApiError> {
+    api.humble_copy_key().await
+}
+
+#[tauri::command]
+async fn humble_forget_key(api: Api<'_>) -> Result<(), ApiError> {
+    api.humble_forget_key().await
+}
+
+#[tauri::command]
+async fn humble_confirm(api: Api<'_>, item: HumbleItemId, arrived: bool) -> Result<(), ApiError> {
+    api.humble_confirm(item, arrived).await
 }

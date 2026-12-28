@@ -45,6 +45,14 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("mark_owned", json!({ "offer": "steam:1" })),
         ("get_details", json!({ "offer": "epic:inconnue" })),
         ("save_settings", json!({ "settings": settings })),
+        ("humble_list", json!({ "refresh": true })),
+        ("humble_open", json!({ "item": "inconnu" })),
+        ("humble_copy_key", json!({})),
+        ("humble_forget_key", json!({})),
+        (
+            "humble_confirm",
+            json!({ "item": "inconnu", "arrived": true }),
+        ),
     ]
 }
 

@@ -37,7 +37,12 @@ fn engine(app: &AppHandle, shell: Arc<dyn Shell>) -> Result<Arc<Engine>, ApiErro
 /// Base illisible : chaque commande rend la même erreur, et rien n'est tenté.
 mod broken {
     use async_trait::async_trait;
-    use razzia_contracts::{api::*, offer::OfferId, site::SiteId};
+    use razzia_contracts::{
+        api::*,
+        humble::{HumbleItemId, HumbleList, Redeemed},
+        offer::OfferId,
+        site::SiteId,
+    };
 
     pub struct Broken(pub ApiError);
 
@@ -71,6 +76,21 @@ mod broken {
             Err(self.0)
         }
         async fn save_settings(&self, _: Settings) -> Result<(), ApiError> {
+            Err(self.0)
+        }
+        async fn humble_list(&self, _: bool) -> Result<HumbleList, ApiError> {
+            Err(self.0)
+        }
+        async fn humble_open(&self, _: HumbleItemId) -> Result<Redeemed, ApiError> {
+            Err(self.0)
+        }
+        async fn humble_copy_key(&self) -> Result<(), ApiError> {
+            Err(self.0)
+        }
+        async fn humble_forget_key(&self) -> Result<(), ApiError> {
+            Err(self.0)
+        }
+        async fn humble_confirm(&self, _: HumbleItemId, _: bool) -> Result<(), ApiError> {
             Err(self.0)
         }
         async fn signal(&self, _: SystemSignal) {}
