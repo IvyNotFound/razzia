@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { ApiError, AppSnapshot, History, OfferId, Settings, StoreId } from "./contract/contract";
+import type { ApiError, AppSnapshot, GameDetails, History, OfferId, Settings, StoreId } from "./contract/contract";
 
 /** Les commandes d'`AppApi` (`crates/contracts/src/api.rs`). */
 export interface Api {
@@ -12,6 +12,7 @@ export interface Api {
   logout(store: StoreId): Promise<void>;
   openOffer(offer: OfferId): Promise<void>;
   markOwned(offer: OfferId): Promise<void>;
+  getDetails(offer: OfferId): Promise<GameDetails>;
   saveSettings(settings: Settings): Promise<void>;
   onSnapshot(listener: (snapshot: AppSnapshot) => void): Promise<unknown>;
   /** L'heure courante, figée sur les données fictives. */
@@ -27,6 +28,7 @@ export const tauriApi: Api = {
   logout: (store) => invoke("logout", { store }),
   openOffer: (offer) => invoke("open_offer", { offer }),
   markOwned: (offer) => invoke("mark_owned", { offer }),
+  getDetails: (offer) => invoke("get_details", { offer }),
   saveSettings: (settings) => invoke("save_settings", { settings }),
   onSnapshot: (listener) => listen<AppSnapshot>("snapshot", (event) => listener(event.payload)),
   now: () => Date.now(),

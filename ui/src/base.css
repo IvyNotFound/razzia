@@ -105,6 +105,17 @@ main:focus-visible { outline: none; }
   padding: 1.8rem clamp(1.8rem, 3.6vw, 6rem);
 }
 
+/* La fiche part du haut : ce qui arrive ensuite ne déplace jamais ce qu'on lit déjà. */
+.sheet { position: relative; isolation: isolate; justify-content: flex-start; }
+
+/* Une carte de jeu s'ouvre au clic n'importe où, sauf sur ses propres boutons. */
+.card { position: relative; }
+.card button { position: relative; z-index: 1; }
+.card .cover { transition: filter 0.15s; }
+.card:has(a:hover) .cover { filter: brightness(1.13); }
+
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.22s; }
+
 .big { width: clamp(15rem, 24vw, 25rem); aspect-ratio: 460 / 400; margin-bottom: 1rem; }
 
 .lead-title {

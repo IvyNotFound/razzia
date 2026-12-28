@@ -6,10 +6,12 @@ import { consentFirst } from "../lib/consent";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
 import { statePose } from "../lib/mascot";
+import { act, waiting } from "../lib/task";
 import { canDeclare, canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
 import { moment, remaining } from "../lib/time";
 import Scene from "../parts/Scene.vue";
-import { app, login, markOwned, openOffer } from "../store";
+import GameLink from "../parts/GameLink.vue";
+import { app, markOwned } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
@@ -68,18 +70,6 @@ const notices = computed(() => {
     found.push({ text: t("notice.no_account"), link: t("notice.connect") });
   return found;
 });
-
-const waiting = (offer: OfferView): boolean =>
-  app.pending.has(needsLogin(offer, props.snapshot) ? `login:${offer.store}` : `open:${offer.id}`);
-
-function act(offer: OfferView): void {
-  if (waiting(offer)) return;
-  if (consentFirst(offer, props.snapshot)) {
-    location.hash = "#/comptes";
-    return;
-  }
-  void (needsLogin(offer, props.snapshot) ? login(offer.store) : openOffer(offer.id));
-}
 </script>
 
 <template>
@@ -93,14 +83,14 @@ function act(offer: OfferView): void {
       </li>
     </ul>
 
-    <section v-if="first" :key="first.id" class="focus" aria-labelledby="todo">
+    <section v-if="first" :key="first.id" class="focus card" :data-game="first.id" aria-labelledby="todo">
       <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" whole />
       <div>
-        <p class="dim name">{{ titleOf(first) }}</p>
+        <p class="dim name"><GameLink :id="first.id" :title="titleOf(first)" :kind="first.kind" /></p>
         <h2 id="todo" class="screen-title">{{ taskText(first, snapshot).what }}</h2>
         <p class="todo">{{ taskText(first, snapshot).todo }}</p>
-        <button class="go" type="button" :aria-disabled="waiting(first)" @click="act(first)">
-          <template v-if="waiting(first)">{{ t("button.window_open") }}</template>
+        <button class="go" type="button" :aria-disabled="waiting(first, snapshot)" @click="act(first, snapshot)">
+          <template v-if="waiting(first, snapshot)">{{ t("button.window_open") }}</template>
           <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first, snapshot)" name="open" /></template>
         </button>
         <button v-if="canDeclare(first, snapshot)" class="plain" type="button" @click="markOwned(first.id)">{{ t("button.owned") }}</button>
@@ -116,18 +106,18 @@ function act(offer: OfferView): void {
     <section v-if="next.length" class="rows aside">
       <h2 class="section-title">{{ t("home.next") }}</h2>
       <ul>
-        <li v-for="offer in next" :key="offer.id">
+        <li v-for="offer in next" :key="offer.id" class="card" :data-game="offer.id">
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div class="text">
-            <h3 class="item-title">{{ titleOf(offer) }}</h3>
+            <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
             <p class="dim small">{{ taskText(offer, snapshot).what }}</p>
             <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
               {{ t("button.owned") }}<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
             </button>
           </div>
           <span v-if="hasDeadline(offer)" class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
-          <button class="quiet" type="button" :aria-disabled="waiting(offer)" @click="act(offer)">
-            {{ waiting(offer) ? t("button.window_open") : taskText(offer, snapshot).button
+          <button class="quiet" type="button" :aria-disabled="waiting(offer, snapshot)" @click="act(offer, snapshot)">
+            {{ waiting(offer, snapshot) ? t("button.window_open") : taskText(offer, snapshot).button
             }}<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
           </button>
         </li>
@@ -137,10 +127,10 @@ function act(offer: OfferView): void {
     <section v-if="failed.length" class="rows failed">
       <h2 class="section-title">{{ t("home.failed") }}</h2>
       <ul>
-        <li v-for="offer in failed" :key="offer.id">
+        <li v-for="offer in failed" :key="offer.id" class="card" :data-game="offer.id">
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div v-if="offer.failure" class="text">
-            <h3 class="item-title">{{ titleOf(offer) }}</h3>
+            <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
             <p class="small prose">{{ t("sentence", { text: failureText(offer.failure, offer.store).what }) }}</p>
             <p class="dim small prose">{{ failureText(offer.failure, offer.store).todo }}</p>
             <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
@@ -152,10 +142,10 @@ function act(offer: OfferView): void {
             v-if="canRetry(offer)"
             class="quiet"
             type="button"
-            :aria-disabled="waiting(offer)"
-            @click="act(offer)"
+            :aria-disabled="waiting(offer, snapshot)"
+            @click="act(offer, snapshot)"
           >
-            {{ waiting(offer) ? t("button.window_open") : t("button.open", { store: STORES[offer.store] })
+            {{ waiting(offer, snapshot) ? t("button.window_open") : t("button.open", { store: STORES[offer.store] })
             }}<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
           </button>
         </li>
@@ -165,9 +155,9 @@ function act(offer: OfferView): void {
     <section v-if="shelf.length" class="shelf">
       <h2 class="section-title">{{ t("home.current") }}</h2>
       <ul :style="{ '--n': shelf.length }">
-        <li v-for="offer in shelf" :key="offer.id">
+        <li v-for="offer in shelf" :key="offer.id" class="card" :data-game="offer.id">
           <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" whole />
-          <h3 class="item-title" :title="titleOf(offer)">{{ titleOf(offer) }}</h3>
+          <h3 class="item-title" :title="titleOf(offer)"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
           <p class="dim small">
             {{ STORES[offer.store] }} · {{ ended(offer) ? t("offer.ended") : offer.ends_at ? t("offer.left", { left: remaining(offer.ends_at, app.now) ?? "" }) : t("offer.end_unknown") }}
           </p>
@@ -181,10 +171,10 @@ function act(offer: OfferView): void {
     <section v-if="snapshot.upcoming.length" class="rows upcoming" :class="{ aside: shelf.length }">
       <h2 class="section-title">{{ t("home.upcoming") }}</h2>
       <ul>
-        <li v-for="offer in snapshot.upcoming" :key="offer.id">
+        <li v-for="offer in snapshot.upcoming" :key="offer.id" class="card" :data-game="offer.id">
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div class="text">
-            <h3 class="item-title">{{ titleOf(offer) }}</h3>
+            <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
             <p class="dim small">
               {{ STORES[offer.store] }} · {{ offer.starts_at ? t("offer.starts", { when: moment(offer.starts_at, app.now) }) : t("offer.start_unknown") }}
             </p>

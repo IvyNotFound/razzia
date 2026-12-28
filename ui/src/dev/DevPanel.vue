@@ -16,6 +16,7 @@ const pick = reactive({
   fail: url.get("fail") ?? "",
   load: url.get("load") ?? "",
   history: url.get("history") ?? "",
+  sheet: url.get("sheet") ?? "",
 });
 const ERRORS: ApiError[] = ["offline", "busy", "unknown_offer", "invalid_settings", "closed_by_user", "login_refused", "store_changed", "storage", "internal"];
 
@@ -32,6 +33,7 @@ watch(
         fail: (pick.fail || undefined) as Options["fail"],
         load: (pick.load || undefined) as Options["load"],
         history: (pick.history || undefined) as Options["history"],
+        sheet: (pick.sheet || undefined) as Options["sheet"],
         mode: pairs("mode"),
         account: pairs("account"),
         delay: 1500,
@@ -55,6 +57,7 @@ const bare = url.has("bare");
     <label>Commandes <select v-model="pick.fail"><option value="">réussies</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
     <label>Chargement <select v-model="pick.load"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
     <label>Historique <select v-model="pick.history"><option value="">réussi</option><option>wait</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
+    <label>Fiche <select v-model="pick.sheet"><option value="">complète</option><option>wait</option><option>partial</option><option>empty</option><option>foreign</option><option v-for="e in ERRORS" :key="e">{{ e }}</option></select></label>
   </details>
 </template>
 

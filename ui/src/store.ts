@@ -1,11 +1,13 @@
-import { computed, reactive, shallowRef, watch } from "vue";
+import { computed, reactive, shallowReactive, shallowRef, watch } from "vue";
 import { type Api, toApiError } from "./api";
 import { followFocus } from "./lib/focus";
-import { canLogin } from "./lib/text";
-import type { ApiError, AppSnapshot, History, Settings } from "./contract/contract";
+import { canLogin, needsUser } from "./lib/text";
+import type { ApiError, AppSnapshot, GameDetails, History, Settings } from "./contract/contract";
 
 export const snapshot = shallowRef<AppSnapshot | null>(null);
 export const history = shallowRef<History | null>(null);
+/** Fiches déjà lues, et ce qui a empêché de lire les autres. */
+export const details = shallowReactive(new Map<string, GameDetails | ApiError>());
 export const app = reactive({
   now: 0,
   loadError: null as ApiError | null,
@@ -26,6 +28,7 @@ export function connect(source: Api): () => void {
   history.value = null;
   Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false });
   app.pending.clear();
+  details.clear();
   const live = (next: AppSnapshot): void => {
     if (api !== source) return;
     app.now = api.now();
@@ -60,6 +63,18 @@ export async function loadHistory(): Promise<void> {
     if (api === source) app.historyError = toApiError(error);
   }
 }
+
+export async function loadDetails(id: string): Promise<void> {
+  const source = api;
+  // Une fiche lue le reste ; une erreur se retente.
+  if (typeof details.get(id) === "object") return;
+  details.delete(id);
+  const asked = snapshot.value?.settings.language;
+  const found = await source.getDetails(id).catch(toApiError);
+  if (api === source && asked === snapshot.value?.settings.language) details.set(id, found);
+}
+// La description suit la langue choisie.
+watch(() => snapshot.value?.settings.language, () => details.clear());
 
 /** L'historique change quand une offre vient d'être acquise. */
 const acquired = computed(
@@ -105,7 +120,9 @@ export const openOffer = (id: string) =>
     await api.openOffer(id);
     const after = find(await api.getSnapshot());
     // Fenêtre refermée sans effet visible : le dire plutôt que de laisser l'écran inchangé.
-    if (before && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store) ? "unchanged" : "unseen";
+    // Rien à dire si razzia n'attendait rien de cette visite.
+    const expected = before && snapshot.value && (before.failure !== null || needsUser(before, snapshot.value));
+    if (expected && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store) ? "unchanged" : "unseen";
   });
 export const markOwned = (offer: string) => run(`own:${offer}`, () => api.markOwned(offer));
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));

@@ -40,6 +40,12 @@ function isSoon(end: string | null, now: number): boolean {
   return left > 0 && left < DAY;
 }
 
+/** La pose du volet pendant la lecture d'une fiche : il examine le jeu avec vous. */
+export function readingPose(snapshot: AppSnapshot, now: number): Pose {
+  const pose = statePose(snapshot, now);
+  return pose === "dort" ? "recherche" : pose;
+}
+
 /** La pose du volet gauche. `null` : l'écran montre déjà le raton en grand, un seul suffit. */
 export function panelPose(route: RouteName, snapshot: AppSnapshot, now: number, items: number | null): Pose | null {
   if (route === "historique" && !items) return null;

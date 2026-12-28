@@ -6,6 +6,7 @@ import Cover from "../lib/Cover.vue";
 import { followFocus } from "../lib/focus";
 import { apiErrorText, money, STORES, total } from "../lib/text";
 import { date, month } from "../lib/time";
+import GameLink from "../parts/GameLink.vue";
 import Scene from "../parts/Scene.vue";
 import { app, history, loadHistory } from "../store";
 
@@ -50,9 +51,9 @@ const count = computed(() => history.value?.items.length ?? 0);
     <section v-for="group in months" :key="group.title" class="month">
       <h2 class="section-title">{{ group.title }}</h2>
       <ul class="grid">
-        <li v-for="item in group.items" :key="item.id + item.acquired_at">
+        <li v-for="item in group.items" :key="item.id + item.acquired_at" class="card" :data-game="item.id">
           <Cover :id="item.id" :url="item.cover_url" whole />
-          <h3 class="item-title" :title="item.title">{{ item.title }}</h3>
+          <h3 class="item-title" :title="item.title"><GameLink :id="item.id" :title="item.title" /></h3>
           <p class="dim small">{{ STORES[item.store] }} · {{ date(item.acquired_at) }}</p>
           <p v-if="item.original_price" class="small">{{ money(item.original_price) }}</p>
         </li>

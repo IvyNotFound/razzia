@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, ref } from "vue";
 import type { Pose } from "../lib/mascot";
 import Mascot from "./Mascot.vue";
 
-export type Place = "ile" | "terrier" | "cabane" | "atelier" | "sentier";
+export type Place = "ile" | "terrier" | "cabane" | "atelier" | "sentier" | "lecture";
 
 /** Le raton dans son décor. `near` : de 0 à 1, les îles lointaines du sentier se rapprochent. */
 withDefaults(defineProps<{ place: Place; pose: Pose; near?: number }>(), { near: 0 });
@@ -52,7 +52,7 @@ onUnmounted(() => {
 .place { position: absolute; inset: 0; --at: 17.4%; --size: 65.2%; }
 .terrier { --at: 15.2%; --size: 61.7%; }
 .cabane { --at: 34.3%; --size: 59.1%; }
-.atelier { --at: 33%; --size: 60%; }
+.atelier, .lecture { --at: 33%; --size: 60%; }
 .sentier { --at: 32.6%; --size: 60.9%; }
 .place > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* 336 sur 400 : la ligne de sol, commune à toutes les poses. */

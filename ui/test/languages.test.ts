@@ -50,7 +50,7 @@ describe.each(TAGS)("%s", (tag) => {
 
   test("chaque écran s'affiche", async () => {
     await setLanguage(tag);
-    for (const [scenario, screens] of [["action_required", ROUTES.map((r) => r.name)], ["failures", ["accueil"]], ["onboarding", ["accueil"]]] as const)
+    for (const [scenario, screens] of [["action_required", ROUTES.map((r) => r.name)], ["failures", ["accueil"]], ["active", ["jeu/gog:memento-quest"]], ["onboarding", ["accueil"]]] as const)
       for (const name of screens) {
         document.body.innerHTML = "";
         const app = createApp(App);
@@ -60,7 +60,7 @@ describe.each(TAGS)("%s", (tag) => {
         dispatchEvent(new Event("hashchange"));
         await new Promise((done) => setTimeout(done, 5));
         await nextTick();
-        expect(document.querySelectorAll("h1")).toHaveLength(1);
+        expect(document.querySelectorAll('main:not([style*="none"]) h1')).toHaveLength(1);
         expect(document.body.textContent).not.toMatch(/\b(undefined|null|NaN)\b|\{\w+\}/);
         stop();
         app.unmount();

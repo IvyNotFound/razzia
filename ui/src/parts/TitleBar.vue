@@ -30,7 +30,7 @@ onUnmounted(() => {
   <div class="bar" :class="{ asleep: !active }" data-tauri-drag-region>
     <p><img :src="head" width="22" height="22" alt="" />razzia</p>
     <button type="button" :aria-label="t('window.minimize')" :title="t('window.minimize')" @click="shell?.minimize()">
-      <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.500h10" /></svg>
+      <i class="line" />
     </button>
     <button
       type="button"
@@ -38,13 +38,10 @@ onUnmounted(() => {
       :title="maximized ? t('window.restore') : t('window.maximize')"
       @click="shell?.toggleMaximize()"
     >
-      <svg viewBox="0 0 10 10" aria-hidden="true">
-        <path v-if="maximized" d="M.5 2.500h7v7h-7zM2.500 2.500v-2h7v7h-2" />
-        <path v-else d="M.5.5h9v9h-9z" />
-      </svg>
+      <i :class="maximized ? 'pair' : 'square'" />
     </button>
     <button type="button" :aria-label="t('window.close')" :title="t('window.close')" @click="shell?.close()">
-      <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.500.5l-9 9" /></svg>
+      <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9" /></svg>
     </button>
   </div>
 </template>
@@ -59,9 +56,16 @@ button { display: grid; place-items: center; width: 46px; padding: 0; border: 0;
 button:hover { background: #33755f; color: #fff; }
 button:active { background: #15382c; color: var(--text); }
 button:focus-visible { outline-offset: -3px; }
-svg { width: 10px; height: 10px; fill: none; stroke: currentColor; }
-path { shape-rendering: crispEdges; }
-button:last-child path { shape-rendering: auto; }
+/*
+ * Des bordures et non un SVG : Windows à 125 % coupe un trait posé au bord d'un SVG, alors que le navigateur
+ * cale toujours une bordure sur des pixels entiers, au moins un. La croix, en biais, garde une marge de 2 px.
+ */
+i { position: relative; display: block; width: 10px; height: 10px; }
+.line { height: 0; border-top: 1px solid; }
+.square, .pair::before { border: 1px solid; }
+.pair::before { content: ""; position: absolute; inset: 2px 2px 0 0; }
+.pair::after { content: ""; position: absolute; inset: 0 0 2px 2px; border: 1px solid; border-color: currentColor currentColor transparent transparent; }
+svg { width: 14px; height: 14px; fill: none; stroke: currentColor; }
 @media (forced-colors: active) {
   .bar { border-bottom: 1px solid CanvasText; }
   button:hover { background: Highlight; color: HighlightText; }
