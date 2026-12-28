@@ -49,6 +49,10 @@ pub const FR: Texts = Texts {
         "abonnement à retirer",
         "Un abonnement publicitaire est resté actif après l'ajout du jeu.",
     ],
+    update: [
+        "razzia {version} est disponible",
+        "Ouvrez les réglages pour mettre à jour.",
+    ],
 };
 
 pub const EN: Texts = Texts {
@@ -96,6 +100,10 @@ pub const EN: Texts = Texts {
     marketing: [
         "subscription to remove",
         "A marketing subscription is still active after the game was added.",
+    ],
+    update: [
+        "razzia {version} is available",
+        "Open the settings to update.",
     ],
 };
 
@@ -145,6 +153,10 @@ pub const ES: Texts = Texts {
         "suscripción por retirar",
         "Una suscripción publicitaria sigue activa después de añadir el juego.",
     ],
+    update: [
+        "razzia {version} está disponible",
+        "Abre los ajustes para actualizar.",
+    ],
 };
 
 pub const DE: Texts = Texts {
@@ -192,6 +204,10 @@ pub const DE: Texts = Texts {
     marketing: [
         "Abonnement entfernen",
         "Nach dem Hinzufügen des Spiels ist ein Werbe-Abonnement aktiv geblieben.",
+    ],
+    update: [
+        "razzia {version} ist verfügbar",
+        "Öffnen Sie die Einstellungen, um zu aktualisieren.",
     ],
 };
 
@@ -241,6 +257,10 @@ pub const IT: Texts = Texts {
         "iscrizione da rimuovere",
         "Un'iscrizione pubblicitaria è rimasta attiva dopo l'aggiunta del gioco.",
     ],
+    update: [
+        "razzia {version} è disponibile",
+        "Apri le impostazioni per aggiornare.",
+    ],
 };
 
 pub const PT_BR: Texts = Texts {
@@ -288,6 +308,10 @@ pub const PT_BR: Texts = Texts {
     marketing: [
         "assinatura a remover",
         "Uma assinatura publicitária continuou ativa depois que o jogo foi adicionado.",
+    ],
+    update: [
+        "O razzia {version} está disponível",
+        "Abra as configurações para atualizar.",
     ],
 };
 
@@ -337,6 +361,10 @@ pub const PT_PT: Texts = Texts {
         "subscrição a remover",
         "Uma subscrição publicitária continuou ativa depois de o jogo ser adicionado.",
     ],
+    update: [
+        "O razzia {version} está disponível",
+        "Abra as definições para atualizar.",
+    ],
 };
 
 pub const NL: Texts = Texts {
@@ -384,6 +412,10 @@ pub const NL: Texts = Texts {
     marketing: [
         "abonnement om te verwijderen",
         "Er is een reclameabonnement actief gebleven na het toevoegen van het spel.",
+    ],
+    update: [
+        "razzia {version} is beschikbaar",
+        "Open de instellingen om bij te werken.",
     ],
 };
 
@@ -439,6 +471,10 @@ pub const PL: Texts = Texts {
         "subskrypcja do usunięcia",
         "Po dodaniu gry pozostała aktywna subskrypcja reklamowa.",
     ],
+    update: [
+        "Dostępna jest wersja razzia {version}",
+        "Otwórz ustawienia, aby zaktualizować.",
+    ],
 };
 
 pub const CS: Texts = Texts {
@@ -489,6 +525,10 @@ pub const CS: Texts = Texts {
     marketing: [
         "odběr k odstranění",
         "Po přidání hry zůstal aktivní reklamní odběr.",
+    ],
+    update: [
+        "Je k dispozici razzia {version}",
+        "Aktualizaci spustíte v nastavení.",
     ],
 };
 
@@ -544,6 +584,10 @@ pub const SK: Texts = Texts {
         "odber na odstránenie",
         "Po pridaní hry zostal aktívny reklamný odber.",
     ],
+    update: [
+        "K dispozícii je razzia {version}",
+        "Aktualizáciu spustíte v nastaveniach.",
+    ],
 };
 
 pub const SV: Texts = Texts {
@@ -591,6 +635,10 @@ pub const SV: Texts = Texts {
     marketing: [
         "prenumeration att ta bort",
         "En reklamprenumeration är fortfarande aktiv efter att spelet lades till.",
+    ],
+    update: [
+        "razzia {version} är tillgängligt",
+        "Öppna inställningarna för att uppdatera.",
     ],
 };
 
@@ -640,6 +688,10 @@ pub const DA: Texts = Texts {
         "abonnement at fjerne",
         "Et reklameabonnement er stadig aktivt, efter at spillet blev tilføjet.",
     ],
+    update: [
+        "razzia {version} er tilgængelig",
+        "Åbn indstillingerne for at opdatere.",
+    ],
 };
 
 pub const NB: Texts = Texts {
@@ -688,6 +740,10 @@ pub const NB: Texts = Texts {
         "abonnement å fjerne",
         "Et reklameabonnement er fortsatt aktivt etter at spillet ble lagt til.",
     ],
+    update: [
+        "razzia {version} er tilgjengelig",
+        "Åpne innstillingene for å oppdatere.",
+    ],
 };
 
 pub const FI: Texts = Texts {
@@ -732,6 +788,10 @@ pub const FI: Texts = Texts {
     marketing: [
         "tilaus poistettavana",
         "Mainostilaus jäi voimaan pelin lisäämisen jälkeen.",
+    ],
+    update: [
+        "razzia {version} on saatavilla",
+        "Päivitä avaamalla asetukset.",
     ],
 };
 
@@ -780,6 +840,10 @@ pub const HU: Texts = Texts {
     marketing: [
         "eltávolítandó feliratkozás",
         "A játék hozzáadása után aktív maradt egy reklámfeliratkozás.",
+    ],
+    update: [
+        "Elérhető a razzia {version}",
+        "A frissítéshez nyissa meg a beállításokat.",
     ],
 };
 
@@ -835,6 +899,10 @@ pub const RO: Texts = Texts {
         "abonament de eliminat",
         "Un abonament publicitar a rămas activ după adăugarea jocului.",
     ],
+    update: [
+        "razzia {version} este disponibil",
+        "Deschide setările pentru a actualiza.",
+    ],
 };
 
 pub const BG: Texts = Texts {
@@ -882,6 +950,10 @@ pub const BG: Texts = Texts {
     marketing: [
         "абонамент за премахване",
         "След добавянето на играта остана активен рекламен абонамент.",
+    ],
+    update: [
+        "Налична е razzia {version}",
+        "Отворете настройките, за да актуализирате.",
     ],
 };
 
@@ -931,6 +1003,10 @@ pub const EL: Texts = Texts {
         "συνδρομή προς κατάργηση",
         "Μια διαφημιστική συνδρομή παρέμεινε ενεργή μετά την προσθήκη του παιχνιδιού.",
     ],
+    update: [
+        "Το razzia {version} είναι διαθέσιμο",
+        "Ανοίξτε τις ρυθμίσεις για ενημέρωση.",
+    ],
 };
 
 pub const TR: Texts = Texts {
@@ -978,6 +1054,10 @@ pub const TR: Texts = Texts {
     marketing: [
         "kaldırılacak abonelik",
         "Oyun eklendikten sonra bir reklam aboneliği etkin kaldı.",
+    ],
+    update: [
+        "razzia {version} kullanılabilir",
+        "Güncellemek için ayarları açın.",
     ],
 };
 
@@ -1034,6 +1114,10 @@ pub const UK: Texts = Texts {
     marketing: [
         "підписка для видалення",
         "Після додавання гри залишилася активною рекламна підписка.",
+    ],
+    update: [
+        "Доступна razzia {version}",
+        "Відкрийте налаштування, щоб оновити.",
     ],
 };
 
@@ -1095,6 +1179,10 @@ pub const RU: Texts = Texts {
         "подписка для удаления",
         "После добавления игры осталась активной рекламная подписка.",
     ],
+    update: [
+        "Доступна razzia {version}",
+        "Откройте настройки, чтобы обновить.",
+    ],
 };
 
 pub const JA: Texts = Texts {
@@ -1143,6 +1231,10 @@ pub const JA: Texts = Texts {
         "配信登録の解除が必要です",
         "ゲームの追加後も、広告の配信登録が有効なままです。",
     ],
+    update: [
+        "razzia {version} を利用できます",
+        "更新するには設定を開いてください。",
+    ],
 };
 
 pub const KO: Texts = Texts {
@@ -1188,6 +1280,10 @@ pub const KO: Texts = Texts {
         "구독 해지 필요",
         "게임을 추가한 후에도 광고 구독이 활성 상태로 남아 있습니다.",
     ],
+    update: [
+        "razzia {version} 사용 가능",
+        "업데이트하려면 설정을 여세요.",
+    ],
 };
 
 pub const ZH_HANS: Texts = Texts {
@@ -1218,6 +1314,7 @@ pub const ZH_HANS: Texts = Texts {
     accept_terms: ["有条款待阅读", "添加游戏前，商店需要您的同意。"],
     check_possession: ["添加结果待确认", "无法确认游戏是否已在您的账户中。"],
     marketing: ["有订阅待取消", "添加游戏后，仍有一项广告订阅处于启用状态。"],
+    update: ["razzia {version} 现已推出", "打开设置即可更新。"],
 };
 
 pub const ZH_HANT: Texts = Texts {
@@ -1248,6 +1345,7 @@ pub const ZH_HANT: Texts = Texts {
     accept_terms: ["有條款待閱讀", "新增遊戲前，商店需要您的同意。"],
     check_possession: ["新增結果待確認", "無法確認遊戲是否已在您的帳戶中。"],
     marketing: ["有訂閱待取消", "新增遊戲後，仍有一項廣告訂閱處於啟用狀態。"],
+    update: ["razzia {version} 現已推出", "開啟設定即可更新。"],
 };
 
 pub const ID: Texts = Texts {
@@ -1296,6 +1394,10 @@ pub const ID: Texts = Texts {
         "langganan perlu dihapus",
         "Langganan iklan masih aktif setelah game ditambahkan.",
     ],
+    update: [
+        "razzia {version} tersedia",
+        "Buka pengaturan untuk memperbarui.",
+    ],
 };
 
 pub const VI: Texts = Texts {
@@ -1341,6 +1443,7 @@ pub const VI: Texts = Texts {
         "có đăng ký cần hủy",
         "Một đăng ký nhận quảng cáo vẫn còn hiệu lực sau khi thêm trò chơi.",
     ],
+    update: ["Đã có razzia {version}", "Hãy mở phần cài đặt để cập nhật."],
 };
 
 pub const TH: Texts = Texts {
@@ -1380,6 +1483,7 @@ pub const TH: Texts = Texts {
         "มีการสมัครรับที่ต้องยกเลิก",
         "การสมัครรับโฆษณายังเปิดใช้งานอยู่หลังจากเพิ่มเกม",
     ],
+    update: ["razzia {version} พร้อมใช้งานแล้ว", "เปิดการตั้งค่าเพื่ออัปเดต"],
 };
 
 pub const HI: Texts = Texts {
@@ -1419,6 +1523,7 @@ pub const HI: Texts = Texts {
         "सदस्यता हटानी है",
         "गेम जोड़ने के बाद एक विज्ञापन सदस्यता चालू रह गई है।",
     ],
+    update: ["razzia {version} उपलब्ध है", "अपडेट करने के लिए सेटिंग खोलें।"],
 };
 
 pub const AR: Texts = Texts {
@@ -1481,6 +1586,7 @@ pub const AR: Texts = Texts {
         "اشتراك يجب إلغاؤه",
         "بقي اشتراك إعلاني مفعّلًا بعد إضافة اللعبة.",
     ],
+    update: ["يتوفر razzia {version}", "افتح الإعدادات للتحديث."],
 };
 
 pub const HE: Texts = Texts {
@@ -1514,4 +1620,5 @@ pub const HE: Texts = Texts {
     accept_terms: ["יש תנאים לקריאה", "החנות מבקשת את הסכמתך לפני הוספת המשחק."],
     check_possession: ["יש לבדוק את המשחק", "לא ניתן לאשר שהמשחק נמצא בחשבון שלך."],
     marketing: ["יש מינוי להסרה", "מינוי פרסומי נשאר פעיל לאחר הוספת המשחק."],
+    update: ["razzia {version} זמין", "יש לפתוח את ההגדרות כדי לעדכן."],
 };

@@ -9,6 +9,7 @@ pub mod policy;
 pub mod product;
 pub mod proof;
 pub mod store;
+pub mod update;
 
 /// Schéma SQLite initial (`PRAGMA user_version = 1`). Appliqué par `razzia-core`.
 pub const SCHEMA_V1: &str = include_str!("../schema/001_init.sql");

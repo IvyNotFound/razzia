@@ -23,6 +23,7 @@ pub enum Page {
     Home,
     History,
     Accounts,
+    Settings,
 }
 
 impl Page {
@@ -31,6 +32,7 @@ impl Page {
             Page::Home => "#/accueil",
             Page::History => "#/historique",
             Page::Accounts => "#/comptes",
+            Page::Settings => "#/reglages",
         }
     }
 }

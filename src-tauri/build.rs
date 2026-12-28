@@ -14,6 +14,8 @@ const COMMANDS: &[&str] = &[
     "unmark_owned",
     "get_details",
     "save_settings",
+    "search_update",
+    "install_update",
 ];
 
 fn main() {
