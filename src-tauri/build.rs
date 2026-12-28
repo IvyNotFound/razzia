@@ -16,6 +16,8 @@ const COMMANDS: &[&str] = &[
     "save_settings",
     "get_version",
     "open_link",
+    "search_update",
+    "install_update",
 ];
 
 fn main() {

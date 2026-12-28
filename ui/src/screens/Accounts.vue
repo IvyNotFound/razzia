@@ -107,8 +107,8 @@ li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: 1.4rem
 li:last-child { border-bottom: 1px solid var(--line); }
 .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .buttons .go { padding: 0.5rem 0.9rem; font-size: 1rem; }
-h2 { --logo: clamp(2.5rem, 2.1rem + 0.9vw, 3.4rem); line-height: 0; }
-h2 .small { line-height: 1.3; }
+li h2 { --logo: clamp(2.5rem, 2.1rem + 0.9vw, 3.4rem); line-height: 0; }
+li h2 .small { line-height: 1.3; }
 .declares { align-items: start; }
 .declares .text { grid-column: 2 / -1; }
 .declares .buttons { grid-column: 2 / -1; justify-content: flex-start; }

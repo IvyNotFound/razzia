@@ -25,6 +25,8 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         save_settings,
         crate::about::get_version,
         crate::about::open_link,
+        search_update,
+        install_update,
     ])
 }
 
@@ -81,4 +83,14 @@ async fn get_details(api: Api<'_>, offer: OfferId) -> Result<GameDetails, ApiErr
 #[tauri::command]
 async fn save_settings(api: Api<'_>, settings: Settings) -> Result<(), ApiError> {
     api.save_settings(settings).await
+}
+
+#[tauri::command]
+async fn search_update(api: Api<'_>) -> Result<Option<String>, ApiError> {
+    api.search_update().await
+}
+
+#[tauri::command]
+async fn install_update(api: Api<'_>) -> Result<(), ApiError> {
+    api.install_update().await
 }

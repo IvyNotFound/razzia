@@ -41,6 +41,8 @@ pub struct Texts {
     pub accept_terms: [&'static str; 2],
     pub check_possession: [&'static str; 2],
     pub marketing: [&'static str; 2],
+    /// `{version}` est la nouvelle version de razzia.
+    pub update: [&'static str; 2],
 }
 
 /// Titre d'une notification, selon ce qu'elle annonce. `mixed` : jeux et DLC ensemble.
@@ -185,7 +187,7 @@ impl Lang {
         }
     }
 
-    /// « razzia : à jour ».
+    /// « Razzia : à jour ».
     pub fn label(self, name: &str, what: &str) -> String {
         self.line(format!("{name}{}{what}", self.texts().colon))
     }
@@ -313,6 +315,12 @@ mod tests {
             for one in [t.free.game, t.free.dlc] {
                 assert_eq!(one.matches("{store}").count(), 1, "{}", lang.tag());
             }
+            assert_eq!(
+                t.update[0].matches("{version}").count(),
+                1,
+                "{}",
+                lang.tag()
+            );
         }
     }
 
@@ -415,6 +423,7 @@ mod tests {
             t.accept_terms,
             t.check_possession,
             t.marketing,
+            t.update,
         ] {
             all.extend(pair);
         }

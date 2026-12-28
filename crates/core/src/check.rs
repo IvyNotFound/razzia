@@ -72,7 +72,10 @@ enum Step {
 
 impl Engine {
     pub(crate) async fn check(&self, job: Job) {
-        let targets = self.start(job);
+        // Une mise à jour vient de commencer : le contrôle attendra.
+        let Some(targets) = self.start(job) else {
+            return;
+        };
         self.publish();
         let mut out = Outcome::default();
         let complete = match self.work(job, &targets, &mut out).await {
@@ -89,14 +92,18 @@ impl Engine {
         self.publish();
     }
 
-    fn start(&self, job: Job) -> BTreeSet<StoreId> {
+    /// `None` si une mise à jour a pris la place.
+    fn start(&self, job: Job) -> Option<BTreeSet<StoreId>> {
         let now = self.clock.now();
         let mut s = self.state();
+        if s.update.blocks() {
+            return None;
+        }
         s.running = Some(Running {
             // Seul un contrôle complet répond à la demande : sinon elle reste en attente.
             manual: job == Job::Full && std::mem::take(&mut s.manual),
         });
-        match job {
+        Some(match job {
             Job::Full => {
                 (s.full, s.last_full, s.retry_at) = (false, Some(now), None);
                 s.known.clear();
@@ -107,7 +114,7 @@ impl Engine {
                 s.failing.clone()
             }
             Job::Known => std::mem::take(&mut s.known),
-        }
+        })
     }
 
     fn finish(

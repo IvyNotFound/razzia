@@ -5,7 +5,7 @@ import { fakeApi, FIXTURES, type Options } from "../src/dev/fake";
 import { clearFilter, filters } from "../src/lib/filter";
 import { ROUTES } from "../src/router";
 import { setLanguage } from "../src/i18n";
-import { connect } from "../src/store";
+import { app, connect } from "../src/store";
 
 let stop = (): void => {};
 const warnings: unknown[] = [];
@@ -853,4 +853,108 @@ test("mentions : une par boutique, hors d'« À propos »", async () => {
   expect(rights[3]).toContain("razzia n’est affilié à aucune d’elles");
   expect(all(".end section")[0]!.textContent).not.toMatch(/Valve|affilié/);
   expect(text()).not.toMatch(/humble/i);
+});
+
+test("À propos : le projet et le signalement s'ouvrent par une adresse que l'interface ne connaît pas", async () => {
+  const api = await open("active", {}, "reglages");
+  await press("Projet sur GitHub");
+  await press("Signaler un bug");
+  expect(api.calls).toEqual(["open_link project", "open_link bug"]);
+  expect(text()).toContain("Le signalement est public et demande un compte GitHub.");
+  expect(all('[href*="github"]')).toHaveLength(0);
+});
+
+test("démarrage avec Windows : la mémoire est dite dans l'unité de la langue", async () => {
+  const words = "environ 3 Mo de mémoire et presque pas de processeur";
+  await open("active", {}, "reglages");
+  expect(text()).toContain(words);
+  stop();
+  localStorage.setItem("razzia.tutoriel", "5");
+  await open("onboarding");
+  expect(text()).toContain(words);
+  stop();
+  await setLanguage("ru");
+  localStorage.clear();
+  await open("active", { language: "ru" }, "reglages");
+  expect(text()).toMatch(/3 МБ/);
+});
+
+test("À propos : la version du programme, ou rien si elle est inconnue", async () => {
+  const api = await open("active", {}, "reglages");
+  expect(all(".version")[0]!.textContent).toBe("razzia 1.0.0");
+  stop();
+  api.getVersion = async () => { throw "internal"; };
+  stop = connect(api);
+  await settle();
+  expect(app.version).toBe("");
+  expect(app.problem).toBeNull();
+});
+
+const notice = () => all(".side .update")[0]!;
+
+test("mise à jour : visible depuis chaque écran, refus expliqué", async () => {
+  const api = await open("update");
+  for (const name of [...ROUTES.map((r) => r.name), "jeu/gog:memento-quest"]) {
+    await go(name);
+    expect(notice().textContent).toContain("razzia 1.1.0 est disponible");
+  }
+  notice().querySelector("button")!.click();
+  await settle();
+  expect(api.calls).toEqual(["install_update"]);
+  // Sur une fiche ouverte aussi.
+  expect(all('main:not([style*="none"]) [role="alert"]')[0]!.textContent).toContain("La mise à jour a été refusée");
+  expect(notice().querySelector("button")!.getAttribute("aria-disabled")).toBe("false");
+  stop();
+  await open("update", { fail: "claim_pending" });
+  notice().querySelector("button")!.click();
+  await settle();
+  expect(text()).toContain("Un ajout n’est pas encore confirmé");
+});
+
+test("mise à jour : elle attend la fin d'un ajout, et n'est pas lancée deux fois", async () => {
+  for (const options of [{ account: { epic: "busy" } }, { update: { stage: "searching" } }] as Options[]) {
+    const api = await open("update", options);
+    expect(notice().textContent).toContain("Possible dès la fin de l’opération en cours");
+    notice().querySelector("button")!.click();
+    expect(api.calls).toEqual([]);
+    stop();
+  }
+  await open("claiming", { update: { available: "1.1.0" } });
+  expect(notice().textContent).toContain("Possible dès la fin");
+  stop();
+  const api = await open("update", { delay: 30 });
+  notice().querySelector("button")!.focus();
+  notice().querySelector("button")!.click();
+  await settle();
+  expect(notice().textContent).toContain("Téléchargement de razzia 1.1.0");
+  expect(button("Contrôler").getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement?.textContent).toContain("Mettre à jour");
+  notice().querySelector("button")!.click();
+  expect(api.calls).toEqual(["install_update"]);
+  await new Promise((done) => setTimeout(done, 40));
+  stop();
+  await open("update", { update: { stage: "installing" } });
+  expect(notice().textContent).toContain("Installation, razzia va redémarrer");
+});
+
+test("À propos : rechercher une mise à jour, ou couper la recherche", async () => {
+  const api = await open("active", { latest: true }, "reglages");
+  expect(notice().textContent!.trim()).toBe("");
+  await press("Rechercher une mise à jour");
+  expect(text()).toContain("razzia est à jour");
+  all("#updates")[0]!.click();
+  await settle();
+  expect(api.snapshot().settings.search_updates).toBe(false);
+  stop();
+  await open("active", {}, "reglages");
+  await press("Rechercher une mise à jour");
+  expect(notice().textContent).toContain("razzia 1.1.0 est disponible");
+  expect(all("main .update button")).toHaveLength(1);
+});
+
+test("mise à jour impossible : tout est masqué, sauf la version", async () => {
+  await open("active", { update: null }, "reglages");
+  expect(all(".update, .updates")).toHaveLength(0);
+  expect(text()).not.toContain("mise à jour");
+  expect(text()).toContain("razzia 1.0.0");
 });

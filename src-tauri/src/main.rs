@@ -18,6 +18,7 @@ mod screens;
 mod shell;
 mod toast;
 mod tray;
+mod update;
 mod win32;
 mod window;
 
@@ -36,6 +37,7 @@ fn main() {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "démarrage");
 
     let app = commands::register(tauri::Builder::default())
+        .plugin(update::plugin())
         .setup(|app| {
             let app = app.handle();
             win32::set_app_id(paths::IDENTIFIER);

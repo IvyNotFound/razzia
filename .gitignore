@@ -4,6 +4,7 @@ node_modules/
 dist/
 # secrets, sessions et données locales : jamais dans git
 .env*
+*.key
 *.sqlite*
 *.db
 *.db-*

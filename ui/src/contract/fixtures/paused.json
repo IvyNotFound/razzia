@@ -300,7 +300,8 @@
       "notify_acquired": true,
       "notify_action": true,
       "onboarding_done": true,
-      "open_in": "client"
+      "open_in": "client",
+      "search_updates": true
     },
     "upcoming": [
       {
@@ -335,6 +336,11 @@
         "store": "epic",
         "title": "Mystery Game 46"
       }
-    ]
+    ],
+    "update": {
+      "available": null,
+      "current": "1.0.0",
+      "stage": "idle"
+    }
   }
 }
