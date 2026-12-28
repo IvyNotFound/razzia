@@ -1,7 +1,7 @@
-//! GamerPower : un signal, jamais une confirmation.
+//! GamerPower: a signal, never a confirmation.
 //!
-//! La liste mélange jeux, DLC, bêtas et clés, avec des entrées périmées encore « Active ».
-//! Il n'en reste qu'une référence de produit, à vérifier auprès de la boutique.
+//! The list mixes games, DLC, betas and keys, with stale entries still "Active".
+//! All that remains is a product reference, to be checked with the store.
 
 use crate::{
     PAUSE,
@@ -17,7 +17,7 @@ use url::Url;
 const MAX_HOPS: usize = 3;
 const MAX_LINKS: usize = 30;
 
-/// Nom de la boutique dans l'adresse, puis dans le champ `platforms`.
+/// Name of the store in the address, then in the `platforms` field.
 fn names(store: StoreId) -> (&'static str, &'static str) {
     match store {
         StoreId::Epic => ("epic-games-store", "Epic Games Store"),
@@ -26,7 +26,7 @@ fn names(store: StoreId) -> (&'static str, &'static str) {
     }
 }
 
-/// Une seule requête, limitée aux boutiques actives.
+/// A single request, limited to the active stores.
 pub(crate) fn list_url(stores: &[StoreId]) -> String {
     let platforms: Vec<_> = StoreId::ALL
         .into_iter()
@@ -52,7 +52,7 @@ struct Entry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Signal {
     pub store: StoreId,
-    /// Slug pour Epic et GOG, `appid` pour Steam.
+    /// Slug for Epic and GOG, `appid` for Steam.
     pub reference: String,
     pub title: String,
 }
@@ -64,8 +64,8 @@ pub(crate) struct Signals {
 }
 
 impl Signal {
-    /// Epic hors flux officiel : ni prix, ni dates, jaquette ni `claim_ref` : voir
-    /// [`crate::epic::complete`]. La date de fin de GamerPower est approximative : elle n'est pas reprise.
+    /// Epic outside the official feed: no price, dates, cover or `claim_ref`, see
+    /// [`crate::epic::complete`]. GamerPower's end date is approximate: it is not used.
     pub fn into_epic_offer(self) -> Offer {
         Offer {
             id: OfferId::new(StoreId::Epic, &self.reference),
@@ -104,9 +104,9 @@ impl Entry {
             && current
     }
 
-    /// Fuseau non précisé, lu comme UTC. « 23:59 » ne donne que le jour : passé la fin la plus
-    /// matinale observée en boutique (14:00 UTC, GOG), l'offre est peut-être déjà terminée.
-    /// Sans date, l'entrée est le plus souvent morte.
+    /// Time zone not given, read as UTC. "23:59" only gives the day: past the earliest end
+    /// observed in a store (14:00 UTC, GOG), the offer may already be over.
+    /// Without a date, the entry is usually dead.
     fn ends_before_doubt(&self) -> Option<DateTime<Utc>> {
         let end = NaiveDateTime::parse_from_str(&self.end_date, "%Y-%m-%d %H:%M:%S").ok()?;
         let day_only = end.date().and_hms_opt(23, 59, 0)? == end;
@@ -118,7 +118,7 @@ impl Entry {
         Some(end.and_utc())
     }
 
-    /// « Jeu (Epic Games) Giveaway » → « Jeu ».
+    /// "Game (Epic Games) Giveaway" → "Game".
     fn clean_title(&self) -> Option<String> {
         let title = normalize::title(&self.title)?;
         let title = title.strip_suffix(" Giveaway").unwrap_or(&title);
@@ -131,8 +131,8 @@ impl Entry {
     }
 }
 
-/// Suit les redirections sans jamais contacter un autre domaine que GamerPower : la page de la
-/// boutique est reconnue à son adresse, pas ouverte.
+/// Follows redirects without ever contacting a domain other than GamerPower: the store page is
+/// recognized by its address, not opened.
 async fn resolve(http: &dyn Fetch, link: &str) -> Result<Option<(StoreId, String)>, FetchError> {
     let Ok(mut url) = Url::parse(link) else {
         return Ok(None);
@@ -146,7 +146,7 @@ async fn resolve(http: &dyn Fetch, link: &str) -> Result<Option<(StoreId, String
                 Ok(next) => url = next,
                 Err(_) => return Ok(None),
             },
-            // Lien mort ou page sans redirection : cette entrée seulement est perdue.
+            // Dead link or page without a redirect: only this entry is lost.
             Ok(Reply::Body(_)) | Err(FetchError::Missing | FetchError::Changed(_)) => {
                 return Ok(None);
             }
@@ -160,7 +160,7 @@ pub(crate) async fn signals(http: &dyn Fetch, now: DateTime<Utc>, stores: &[Stor
     let mut signals = Signals::default();
     let entries = match get_json::<Value>(http, &list_url(stores)).await {
         Ok(Value::Array(entries)) => entries,
-        // Réponse documentée quand il n'y a rien : `{"status":0,"status_message":"No active…"}`.
+        // Documented response when there is nothing: `{"status":0,"status_message":"No active…"}`.
         Ok(Value::Object(o)) if o.get("status") == Some(&Value::from(0)) => return signals,
         Ok(_) => {
             signals.failure = Some(FailureReason::StoreChanged);
@@ -182,7 +182,7 @@ pub(crate) async fn signals(http: &dyn Fetch, now: DateTime<Utc>, stores: &[Stor
     for entry in plausible.iter().take(MAX_LINKS) {
         tokio::time::sleep(PAUSE).await;
         match resolve(http, &entry.open_giveaway_url).await {
-            // Une entrée commune à plusieurs boutiques peut mener à une boutique inactive.
+            // An entry shared by several stores can lead to an inactive one.
             Ok(Some((store, reference))) if stores.contains(&store) => {
                 if let Some(title) = entry.clean_title() {
                     signals.found.push(Signal {

@@ -1,4 +1,4 @@
-//! Catalogue public d'Epic, celui que lisent les pages de sa boutique. Sans compte ni cookie.
+//! Epic's public catalog, the one its store pages read. No account, no cookies.
 
 use crate::{
     epic::{Image, cover},
@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::{collections::HashMap, fmt::Write};
 
-/// Vrais identifiants d'un produit, et sa jaquette.
+/// Real identifiers of a product, and its cover.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Product {
     pub sandbox: String,
@@ -24,13 +24,13 @@ pub(crate) fn url(query: &str, variables: &Value) -> String {
     format!("https://store.epicgames.com/graphql?{query}")
 }
 
-/// Une seule requête pour tous les slugs, déjà validés par [`crate::normalize::is_slug`].
+/// A single request for all the slugs, already validated by [`crate::normalize::is_slug`].
 pub(crate) fn products_url<S: AsRef<str>>(slugs: &[S]) -> String {
     let (mut parameters, mut fields) = (Vec::new(), String::new());
     let mut variables = Map::new();
     for (i, slug) in slugs.iter().enumerate() {
         parameters.push(format!("$p{i}: String!"));
-        // Écrire dans une chaîne n'échoue pas.
+        // Writing to a string cannot fail.
         let _ = write!(fields, "p{i}: mapping(pageSlug: $p{i}) {{ ...page }} ");
         variables.insert(format!("p{i}"), slug.as_ref().into());
     }
@@ -54,15 +54,15 @@ struct Failure {
 }
 
 impl<T> Answer<T> {
-    /// Une réponse peut porter des erreurs avec un statut 200. Seule l'erreur 404 dit que le
-    /// produit n'existe pas ; les autres sont des pannes.
+    /// A response can carry errors with a 200 status. Only error 404 says that the product does
+    /// not exist; the others are failures.
     pub fn read(self) -> Result<Option<T>, FetchError> {
         if self.errors.iter().any(|e| e.status != Some(404)) {
-            return Err(FetchError::Changed("catalogue Epic"));
+            return Err(FetchError::Changed("Epic catalog"));
         }
         match self.data {
             Some(data) => Ok(Some(data)),
-            None if self.errors.is_empty() => Err(FetchError::Changed("catalogue Epic")),
+            None if self.errors.is_empty() => Err(FetchError::Changed("Epic catalog")),
             None => Ok(None),
         }
     }
@@ -99,7 +99,7 @@ pub(crate) fn is_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// Par slug. Un slug inconnu, ou sans offre principale, manque : rien n'est deviné.
+/// By slug. An unknown slug, or one without a main offer, is missing: nothing is guessed.
 pub(crate) async fn products<S: AsRef<str>>(
     http: &dyn Fetch,
     slugs: &[S],
@@ -117,7 +117,7 @@ pub(crate) async fn products<S: AsRef<str>>(
             continue;
         };
         if page.page_slug != slug.as_ref() {
-            return Err(FetchError::Changed("page du catalogue Epic"));
+            return Err(FetchError::Changed("Epic catalog page"));
         }
         let (Some(sandbox), Some(main)) = (page.sandbox_id, page.mappings) else {
             continue;

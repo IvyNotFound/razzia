@@ -1,5 +1,5 @@
-//! Client HTTP : lecture seule, sans cookie, sans redirection suivie, réponse bornée.
-//! Aucune nouvelle tentative ici : c'est le planificateur de `core` qui décide.
+//! HTTP client: read-only, no cookies, redirects not followed, bounded response.
+//! No retry here: the scheduler in `core` decides.
 
 use async_trait::async_trait;
 use razzia_contracts::{offer::FailureReason, store::StoreError};
@@ -9,20 +9,20 @@ use url::Url;
 
 const USER_AGENT: &str = concat!("razzia/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(15);
-/// La plus grosse réponse observée fait 36 Ko.
+/// The largest response observed is 36 KB.
 const MAX_BODY: usize = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FetchError {
-    /// Connexion impossible, coupée, ou délai dépassé.
+    /// Connection impossible, cut off, or timed out.
     Network,
-    /// 401, 403 ou 429. On s'arrête là : rien n'est contourné.
+    /// 401, 403 or 429. We stop there: nothing is bypassed.
     Refused,
     /// 5xx.
     Down,
-    /// 404 ou 410.
+    /// 404 or 410.
     Missing,
-    /// Réponse trop grosse ou illisible, champ attendu absent.
+    /// Response too large or unreadable, expected field missing.
     Changed(&'static str),
 }
 
@@ -41,10 +41,10 @@ impl From<FetchError> for StoreError {
         match e {
             FetchError::Network | FetchError::Down => StoreError::Network,
             FetchError::Refused => StoreError::StoreChanged {
-                what: "accès refusé par la boutique",
+                what: "access refused by the store",
             },
             FetchError::Missing => StoreError::StoreChanged {
-                what: "adresse introuvable",
+                what: "address not found",
             },
             FetchError::Changed(what) => StoreError::StoreChanged { what },
         }
@@ -54,11 +54,11 @@ impl From<FetchError> for StoreError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Reply {
     Body(Vec<u8>),
-    /// Cible brute d'une redirection, non suivie.
+    /// Raw target of a redirect, not followed.
     Redirect(String),
 }
 
-/// Séparé du client réel pour que les tests n'aient jamais besoin du réseau.
+/// Separate from the real client so that tests never need the network.
 #[async_trait]
 pub(crate) trait Fetch: Send + Sync {
     async fn get(&self, url: &str) -> Result<Reply, FetchError>;
@@ -70,9 +70,9 @@ pub(crate) async fn get_json<T: DeserializeOwned>(
 ) -> Result<T, FetchError> {
     match http.get(url).await? {
         Reply::Body(body) => {
-            serde_json::from_slice(&body).map_err(|_| FetchError::Changed("réponse JSON"))
+            serde_json::from_slice(&body).map_err(|_| FetchError::Changed("JSON response"))
         }
-        Reply::Redirect(_) => Err(FetchError::Changed("redirection inattendue")),
+        Reply::Redirect(_) => Err(FetchError::Changed("unexpected redirect")),
     }
 }
 
@@ -102,11 +102,11 @@ impl Client {
 #[async_trait]
 impl Fetch for Client {
     async fn get(&self, url: &str) -> Result<Reply, FetchError> {
-        let url = Url::parse(url).map_err(|_| FetchError::Changed("adresse"))?;
+        let url = Url::parse(url).map_err(|_| FetchError::Changed("address"))?;
         let network = |_| FetchError::Network;
         let mut response = self.inner.get(url).send().await.map_err(network)?;
         match response.status().as_u16() {
-            // 201 : GamerPower, quand sa liste est vide.
+            // 201: GamerPower, when its list is empty.
             200 | 201 => {}
             301 | 302 | 303 | 307 | 308 => {
                 return response
@@ -114,19 +114,19 @@ impl Fetch for Client {
                     .get(reqwest::header::LOCATION)
                     .and_then(|v| v.to_str().ok())
                     .map(|v| Reply::Redirect(v.to_owned()))
-                    .ok_or(FetchError::Changed("redirection sans cible"));
+                    .ok_or(FetchError::Changed("redirect without a target"));
             }
             401 | 403 | 429 => return Err(FetchError::Refused),
             404 | 410 => return Err(FetchError::Missing),
             500..=599 => return Err(FetchError::Down),
-            _ => return Err(FetchError::Changed("statut HTTP")),
+            _ => return Err(FetchError::Changed("HTTP status")),
         }
-        // Lecture par morceaux : `Content-Length` peut manquer ou mentir, et la limite
-        // porte sur la taille décompressée.
+        // Read in chunks: `Content-Length` can be missing or wrong, and the limit applies to
+        // the decompressed size.
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(network)? {
             if body.len() + chunk.len() > self.max_body {
-                return Err(FetchError::Changed("réponse trop volumineuse"));
+                return Err(FetchError::Changed("response too large"));
             }
             body.extend_from_slice(&chunk);
         }
@@ -144,7 +144,7 @@ mod tests {
         thread,
     };
 
-    /// Sert une seule réponse sur la boucle locale, et rend la requête reçue.
+    /// Serves a single response on the loopback, and returns the request received.
     fn serve(response: Option<&str>) -> (String, mpsc::Receiver<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/", listener.local_addr().unwrap());
@@ -157,7 +157,7 @@ mod tests {
             let _ = sent.send(String::from_utf8_lossy(&buffer[..n]).into_owned());
             match response {
                 Some(r) => drop(socket.write_all(r.as_bytes())),
-                // Muet : garde la connexion ouverte jusqu'à ce que le client abandonne.
+                // Silent: keeps the connection open until the client gives up.
                 None => drop(socket.read(&mut buffer)),
             }
         });
@@ -187,8 +187,8 @@ mod tests {
     #[tokio::test]
     async fn redirects_are_reported_not_followed() {
         assert_eq!(
-            status("301 Moved", "location: https://ailleurs.test/x\r\n").await,
-            Ok(Reply::Redirect("https://ailleurs.test/x".into()))
+            status("301 Moved", "location: https://elsewhere.test/x\r\n").await,
+            Ok(Reply::Redirect("https://elsewhere.test/x".into()))
         );
         assert!(matches!(
             status("302 Found", "").await,
@@ -218,7 +218,7 @@ mod tests {
         )));
         assert_eq!(
             client().get(&url).await,
-            Err(FetchError::Changed("réponse trop volumineuse"))
+            Err(FetchError::Changed("response too large"))
         );
     }
 

@@ -1,8 +1,8 @@
-//! Sources, normalisation, recoupement, filtre « à conserver ». Lane `discovery`.
+//! Sources, normalization, cross-checking, "free to keep" filter. `discovery` lane.
 //!
-//! Chaque boutique décide seule de ce qui est gratuit et à conserver. GamerPower ne fait que
-//! signaler : sans confirmation de la boutique, son entrée disparaît, sauf sur Epic où elle
-//! attend la lecture de la page produit ([`Confirmation::NeedsStorePage`]).
+//! Each store alone decides what is free and to keep. GamerPower only points things out: without
+//! the store's confirmation its entry is dropped, except on Epic, where it waits for the product
+//! page to be read ([`Confirmation::NeedsStorePage`]).
 
 mod details;
 mod epic;
@@ -28,10 +28,10 @@ use razzia_contracts::{
 };
 use std::time::Duration;
 
-/// Entre deux requêtes d'une même série.
+/// Between two requests of the same series.
 const PAUSE: Duration = Duration::from_millis(500);
 
-/// Ce qu'une source a donné, même en partie.
+/// What a source gave, even in part.
 #[derive(Default)]
 struct Found {
     offers: Vec<Offer>,
@@ -46,7 +46,7 @@ impl Found {
         }
     }
 
-    /// Écarter une offre est normal ; ne plus savoir la lire est une panne à signaler.
+    /// Dropping an offer is normal; no longer being able to read it is a failure to report.
     fn push(&mut self, evaluated: Result<Offer, FailureReason>) {
         match evaluated {
             Ok(offer) => self.offers.push(offer),
@@ -66,7 +66,7 @@ pub struct HttpDiscovery {
 
 impl HttpDiscovery {
     pub fn new() -> Result<Self, StoreError> {
-        let client = Client::new().map_err(|_| StoreError::Internal("client HTTP"))?;
+        let client = Client::new().map_err(|_| StoreError::Internal("HTTP client"))?;
         Ok(Self {
             http: Box::new(client),
         })
@@ -78,7 +78,7 @@ impl Discovery for HttpDiscovery {
     async fn discover(&self, now: DateTime<Utc>, stores: &[StoreId]) -> DiscoveryReport {
         let http = &*self.http;
         let active = |store| stores.contains(&store);
-        // Une requête non attendue ne part jamais.
+        // A request that is not awaited never leaves.
         let (epic, gog, search, gamerpower) = tokio::join!(
             only_if(active(StoreId::Epic), epic::discover(http, now)),
             only_if(active(StoreId::Gog), gog::discover(http, now)),
@@ -100,7 +100,7 @@ impl Discovery for HttpDiscovery {
                 unseen.push(id.clone());
             }
         }
-        // Refus ou coupure : on n'insiste pas auprès du même service.
+        // Refused or cut off: do not insist with the same service.
         if !matches!(
             steam.found.failure,
             None | Some(FailureReason::StoreChanged)
@@ -137,14 +137,14 @@ impl Discovery for HttpDiscovery {
         .into_iter()
         .filter_map(|(source, reason)| {
             let reason = reason?;
-            tracing::warn!(?source, ?reason, "source en échec");
+            tracing::warn!(?source, ?reason, "source failed");
             Some(SourceFailure { source, reason })
         })
         .collect();
         tracing::info!(
             offers = offers.len(),
             failures = failures.len(),
-            "recherche terminée"
+            "search finished"
         );
         DiscoveryReport { offers, failures }
     }
@@ -179,7 +179,7 @@ fn merge_sources(offer: &mut Offer, sources: &[SourceId]) {
     }
 }
 
-/// Une seule offre par identifiant ; la première vue garde ses données.
+/// One offer per identifier; the first one seen keeps its data.
 fn add(offers: &mut Vec<Offer>, offer: Offer) {
     match offers.iter_mut().find(|o| o.id == offer.id) {
         Some(known) => merge_sources(known, &offer.sources),
@@ -187,20 +187,20 @@ fn add(offers: &mut Vec<Offer>, offer: Offer) {
     }
 }
 
-/// Rapproche un signal GamerPower d'une offre déjà donnée par la boutique.
+/// Matches a GamerPower signal with an offer the store already gave.
 fn cross_check(offers: &mut Vec<Offer>, signal: Signal) {
     let page = normalize::page_url(signal.store, &signal.reference);
     let title = signal.title.to_lowercase();
     let known = offers.iter_mut().find(|o| {
         o.store == signal.store
-            // Un jeu Epic peut avoir deux slugs : le titre évite une deuxième offre, donc un
-            // deuxième ajout.
+            // An Epic game can have two slugs: the title avoids a second offer, hence a second
+            // claim.
             && (o.page_url == page || o.title.to_lowercase() == title)
     });
     match known {
         Some(offer) => merge_sources(offer, &[SourceId::GamerPower]),
         None if signal.store == StoreId::Epic => offers.push(signal.into_epic_offer()),
-        // GOG et Steam : la boutique a déjà répondu, elle ne confirme pas ce signal.
+        // GOG and Steam: the store has already answered and does not confirm this signal.
         None => {}
     }
 }

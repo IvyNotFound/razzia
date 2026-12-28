@@ -1,247 +1,253 @@
-# Sources : résultats des tests
+# Sources: what the real stores answered
 
-Tests du 2026-12-27, vers 18:06 UTC, **sans compte connecté**, depuis la France.
+Observations made on 2026-12-27 and 2026-12-28, from France. Each section says whether an account was
+connected. Store texts are quoted as displayed, with their meaning in English.
 
 ## Epic Games
 
-| Endpoint | Résultat |
+Without an account, 2026-12-27 around 18:06 UTC.
+
+| Endpoint | Result |
 |---|---|
 | `store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=fr&country=FR&allowCountries=FR` | 200, JSON |
-| `store.epicgames.com/...` (page produit, `/free-games`, `/graphql`) en HTTP simple | 403, défi Cloudflare |
+| `store.epicgames.com/...` (product page, `/free-games`) over plain HTTP | 403, Cloudflare challenge |
+| `store.epicgames.com/graphql` over plain HTTP | 403 on 2026-12-27; on 2026-12-28, `GET ?query=…&variables=…` answers without cookies |
 
-- Offre en cours : *Monument Valley 3*, du 27/12 16:00 au 28/12 16:00 UTC. Suivante : « Mystery Game 13 ».
-- **Le prix du flux ne prouve rien.** Pendant les fêtes, l'offre est un emplacement générique : `offerType: OTHERS`, `originalPrice: 0`, `isCodeRedemptionOnly: true`. Le vrai jeu n'est relié que par `productSlug`.
-- `discountPercentage: 0` signifie « gratuit » (0 % du prix reste à payer), pas « aucune remise ».
-- Un « Mystery Game » a `productSlug: "[]"`.
-- Le flux ne liste pas tous les jeux à -100 % : GamerPower en signale d'autres sur Epic, à confirmer auprès de la boutique.
+- Current offer: *Monument Valley 3*, from 12/27 16:00 to 12/28 16:00 UTC. Next: "Mystery Game 13".
+- **The feed price proves nothing.** During the holidays the offer is a generic slot: `offerType: OTHERS`, `originalPrice: 0`, `isCodeRedemptionOnly: true`. The real game is linked only by `productSlug`.
+- `discountPercentage: 0` means "free" (0% of the price left to pay), not "no discount".
+- A "Mystery Game" has `productSlug: "[]"`.
+- The feed does not list every game at -100%: three others were checked on their product page. GamerPower points them out, and the store must confirm.
+
+### Public catalog (2026-12-28)
+
+- `StorePageMapping.mapping(pageSlug)` gives `sandboxId` and `offerId` from the slug. `Catalog.catalogOffer` then gives texts, studio, publisher, genres (`groupName: genre`), screenshots (`featuredMedia`) and date (`pcReleaseDate`).
+- Unknown slug: `mapping: null`. Unknown offer: status 200 with `errors[].status: 404`. Introspection is refused.
+- `store-content.ak.epicgames.com/api/fr/content/products/<slug>`: 404.
 
 ## GOG
 
-| Endpoint | Résultat |
-|---|---|
-| `www.gog.com/giveaway/api/get` | **404 alors qu'un cadeau est actif : ne pas utiliser** |
-| `sections.gog.com/v1/pages/2f?countryCode=FR&locale=en-US&currencyCode=EUR` | 200, contient l'identifiant de la section `GIVEAWAY_SECTION` |
-| `sections.gog.com/v1/pages/2f/sections/<sectionId>?...` | 200, produit et `endDate` |
-| `www.gog.com/giveaway/status` | 401 sans session |
-| `www.gog.com/userData.json` | 200, indique si la session est connectée |
+Without an account, 2026-12-27.
 
-- Cadeau en cours : *Memoria*, `endDate` 2026-12-28T16:00:59+02:00.
-- D'après le script public de la page, l'ajout est un `POST www.gog.com/giveaway/claim` authentifié par un jeton `Bearer`. **Non testé** : l'appel ajoute réellement le jeu.
-- **Le prix affiché reste payant pendant le cadeau** (1,99 €). Le panier facturerait donc le jeu ; seul le parcours « giveaway » est gratuit. Aucun total à 0 n'est lisible.
+| Endpoint | Result |
+|---|---|
+| `www.gog.com/giveaway/api/get` | **404 while a giveaway is active: do not use** |
+| `sections.gog.com/v1/pages/2f?countryCode=FR&locale=en-US&currencyCode=EUR` | 200, contains the identifier of the `GIVEAWAY_SECTION` section |
+| `sections.gog.com/v1/pages/2f/sections/<sectionId>?...` | 200, product and `endDate` |
+| `www.gog.com/giveaway/status` | 401 without a session |
+| `www.gog.com/userData.json` | 200, says whether the session is connected |
+
+- Current giveaway: *Memoria*, `endDate` 2026-12-28T16:00:59+02:00.
+- According to the page's public script, the claim is a `POST www.gog.com/giveaway/claim` authenticated by a `Bearer` token. Never called directly: the button is used instead.
+- **The displayed price stays paid during the giveaway** (€1.99). The cart would therefore charge for the game; only the "giveaway" path is free. No total at 0 can be read.
 
 ## Steam
 
-| Endpoint | Résultat |
-|---|---|
-| `store.steampowered.com/search/results/?maxprice=free&specials=1&infinite=1&cc=FR` | 200, 4 résultats |
-| `store.steampowered.com/api/appdetails?appids=<id>&cc=FR` | 200 |
-| `store.steampowered.com/api/packagedetails?packageids=<id>` | 200 |
-| `store.steampowered.com/dynamicstore/userdata/` | 200, listes vides sans session |
+Without an account. The JSON store services are the ones in use; they have no known official documentation.
 
-- Aucun **jeu** à conserver en ce moment : trois DLC à -100 %, et *Train Simulator Classic* (5,99 €), que la recherche renvoie à tort. Il faut filtrer sur `type: "game"` et sur le prix.
-- Signature d'un cadeau à conserver : `price_overview.discount_percent: 100`, avec un paquet `is_free_license: true` à 0 centime, nommé « Limited Free Promotional Package ».
-- Piège : `price_overview.final` garde le prix plein (699) malgré la remise de 100 %.
+- `api.steampowered.com/IStoreQueryService/Query/v1` lists free promotions (`only_free_items`, `min_discount_percent: 1`). An unknown filter is ignored without an error: beyond 100 results, the source is declared failed.
+- `api.steampowered.com/IStoreBrowseService/GetItems/v1` confirms: `is_free_to_keep`, `free_to_keep_ends` (UTC), `packageid`, final and original prices.
+- `type: 0` is a game, `4` a DLC. `is_free` and `is_free_temporarily` are misleading: both true for a game sold at €5.99.
+- `store.steampowered.com/dynamicstore/userdata/`: 200, empty lists without a session.
+- On 2026-12-27, no **game** to keep: three DLC at -100%.
+- Not observed yet: a real game to keep, or a free weekend.
+
+Seen on the older endpoints, all answering 200:
+
+- `search/results/?maxprice=free&specials=1&infinite=1&cc=FR` (replaced by `Query`) gave 4 results, including *Train Simulator Classic* (€5.99) by mistake.
+- `api/appdetails?appids=<id>&cc=FR` (still used for the details of a game): `price_overview.final` keeps the full price (699) despite `discount_percent: 100`. Its `fullgame` field gives the base game of a DLC.
+- `api/packagedetails?packageids=<id>`: a gift to keep has a package with `is_free_license: true` at 0 cents, named "Limited Free Promotional Package".
 
 ## GamerPower
 
-`www.gamerpower.com/api/giveaways?platform=epic-games-store|gog|steam` : 200, JSON. Mélange jeux, DLC, bêtas et clés, avec des entrées périmées. Utilisable seulement comme signal. Lien actif obligatoire vers GamerPower.com.
+`www.gamerpower.com/api/giveaways?platform=epic-games-store|gog|steam`: 200, JSON. The app uses `api/filter`, which takes several stores at once and answers 201 when it has nothing. It mixes games, DLC, betas and keys, with stale entries. Usable only as a signal. An active link to GamerPower.com is mandatory.
 
-## Projets étudiés et licences
+## Projects studied and licenses
 
-| Projet | Licence | Usage |
+| Project | License | Use |
 |---|---|---|
-| `vogler/free-games-claimer` | AGPL-3.0 | lecture seule, aucun code repris |
-| `P-Adamiec/free-games-claimer-remaster` | AGPL-3.0 | lecture seule, aucun code repris |
-| `Citrinate/FreePackages` | Apache-2.0 | lecture seule à ce stade |
+| `vogler/free-games-claimer` | AGPL-3.0 | read only, no code reused |
+| `P-Adamiec/free-games-claimer-remaster` | AGPL-3.0 | read only, no code reused |
+| `Citrinate/FreePackages` | Apache-2.0 | read only |
 
-SteamDB n'est pas utilisé : sa FAQ interdit le scraping.
+SteamDB is not used: its FAQ forbids scraping.
 
-## Parcours observés sur les pages (2026-12-27)
+## Terms of use
 
-- **Steam** : la page d'un contenu à -100 % affiche « Free to keep when you get it before… », un prix final `0,--€` et un formulaire `POST freelicense/addfreelicense/` contenant le `subid`. Le total à 0 est donc lisible avant l'ajout.
-- **GOG** : le bouton « Add to library » est visible sans connexion. Le texte associé vaut accord pour recevoir du marketing de GOG, y compris via ses partenaires ; il se retire ensuite dans « Privacy & settings ».
-- **Epic** : l'état de connexion est exposé par `<egs-navigation isloggedin>`. Un jeu possédé affiche un bouton désactivé « Dans la bibliothèque ».
+- **Steam**: section 4.C of the subscriber agreement forbids scripts, bots and macros to interact with Steam.
+- **Epic and GOG**: not checked, the pages refuse automated reading (403). To be read by hand.
 
-## Conditions d'utilisation
+## WebView2 prototype, accounts connected (2026-12-27)
 
-- **Steam** : l'accord de souscription, section 4.C, interdit les scripts, bots et macros pour interagir avec Steam.
-- **Epic et GOG** : non vérifié, les pages refusent la lecture automatisée (403). À lire à la main.
-
-## Prototype WebView2, comptes connectés (2026-12-27)
-
-Connexions faites par l'auteur dans les fenêtres du prototype. Relectures faites après relance de l'application, fenêtre cachée, **sans aucun clic d'ajout**.
+The author signed in through the prototype's windows. Everything was read again after restarting the application, window hidden, **without any claim click**.
 
 | | GOG | Steam | Epic |
 |---|---|---|---|
-| Connexion dans WebView2 | oui | oui | oui, hCaptcha présent sur la page mais non bloquant |
-| Session conservée après relance de l'application | oui | oui | oui |
-| Possession lue | `/user/data/games` | `dynamicstore/userdata` | bouton de la page produit |
-| Dernier bouton atteint | « Add to library » | « Ajouter au compte » | « Ajouter à la bibliothèque » |
-| Total à 0 lisible | non | oui (`0,--€`) | oui (`0,00 €`) |
-| Commande de l'application appelée depuis la page | refusée | refusée | refusée |
+| Sign-in inside WebView2 | yes | yes | yes, hCaptcha present on the page but not blocking |
+| Session kept after restarting the application | yes | yes | yes |
+| Ownership read from | `/user/data/games` | `dynamicstore/userdata` | button of the product page |
+| Last button reached | "Add to library" | « Ajouter au compte » (add to account) | « Ajouter à la bibliothèque » (add to library) |
+| Total at 0 readable | no | yes (`0,--€`) | yes (`0,00 €`) |
+| Application command called from the page | refused | refused | refused |
 
-Non testé : session après redémarrage du PC, connexion via Google, durée de vie réelle des sessions, ajout réel.
+Not tested: session after a PC restart, sign-in through Google, real lifetime of the sessions.
 
-### Epic : parcours détaillé
+## Epic: from the product page to the library
 
-- La page produit affiche `-100 %`, l'ancien prix barré, « Gratuit » et la date de fin. Cela distingue un cadeau d'un jeu gratuit permanent.
-- `offerId` et `sandboxId` se lisent dans les données de rendu du bouton « Obtenir ».
-- `store.epicgames.com/purchase?offers=1-<sandboxId>-<offerId>` ouvre directement la commande, avec le total et le bouton final.
-- hCaptcha est chargé sur cette page mais invisible avant le clic. **Inconnu : se déclenche-t-il au clic ?** Des utilisateurs de projets existants le signalent.
-- D'autres jeux à -100 % existent hors du flux officiel (trois vérifiés), d'où l'intérêt du recoupement GamerPower.
+### Product page and order
 
-### GOG : preuve de gratuité sans total
+- The sign-in state is exposed by `<egs-navigation isloggedin>`.
+- The product page shows `-100 %`, the old price struck through, « Gratuit » (free) and the end date. This tells a giveaway from a permanently free game.
+- `offerId` and `sandboxId` can be read in the rendering data of the « Obtenir » (get) button.
+- An owned game shows a disabled button, « Dans la bibliothèque » (in library).
+- `store.epicgames.com/purchase?offers=1-<sandboxId>-<offerId>` opens the order directly, with the total and the final button.
+- Under the final button, a legal notice says that the user states they are over 18, with a link to the EULA. 204 characters, FNV-1a fingerprint `4546f6e370190edc`, identical on two offers. The author agrees that razzia confirms it for them.
+- The title is translated on the order (« Messager des morts »), while the product page and GamerPower give the English title.
+- hCaptcha is loaded on the order page. A challenge screen is present but invisible (`visibility: hidden`). It contains the user's IP address: never log the text of this page.
 
-Avant l'ajout, toutes ces conditions doivent être vraies, sinon abandon :
+### First real claim: *The Seven Enchantments* (2026-12-27)
 
-1. l'API des sections annonce un seul cadeau, non expiré ;
-2. le bandeau de la page désigne le même jeu (même `slug`, même titre) et propose « Add to library » ;
-3. le bandeau ne contient aucun lien vers le panier ou le paiement, et l'application bloque ces pages.
+Done with the author's agreement, in a single click, after the six checks of the prototype.
 
-Après l'ajout : l'identifiant est dans `/user/data/games`, et la commande a `total.isZero` vrai dans `/account/settings/orders/data`. Que le cadeau crée bien une commande reste à confirmer au premier ajout réel.
-
-### GOG : marketing
-
-Les abonnements sont des cases lisibles dans `/account/settings/subscriptions`. Parcours prévu : relever leur état, ajouter le jeu, relire, décocher seulement celles que l'ajout a cochées, puis relire pour vérifier. En cas d'échec : « action requise ». Le retrait lui-même n'est pas encore testé.
-
-## Premier ajout réel : *Memoria* sur GOG (2026-12-27)
-
-Fait avec l'accord de l'auteur, en un seul clic, après les huit vérifications de `prototype/sondes/gog-ajout.js`.
-
-| Question | Réponse |
+| Question | Answer |
 |---|---|
-| Le cadeau crée-t-il une commande ? | Oui, `status: purchase`, `total.isZero: true`, `0.00 EUR`, visible aussitôt |
-| Quand le jeu apparaît-il dans `/user/data/games` ? | Environ une minute après la commande : relire plusieurs fois avant de conclure |
-| Quels abonnements l'ajout active-t-il ? | Exactement deux : « Trusted Partners » et « Promotions and hot deals » |
-| Peut-on les retirer automatiquement ? | Oui, en décochant les cases ; état d'origine confirmé par une relecture dans une nouvelle instance |
+| Does a captcha appear on the final click? | Not on this run. Users of existing projects report some, so it stays possible |
+| What happens after the click? | Epic shows « Informations sur le droit de rétractation » (information on the right of withdrawal), with « J'accepte » (I accept) and « Annuler » (cancel). The author accepted it themselves this time |
+| Is the game owned? | Yes, the product page shows « Dans la bibliothèque » |
 
-- Chaque abonnement e-mail a un identifiant stable, visible dans l'attribut de changement de sa case : `changeSubscriptionChannel('<uuid>')`. L'enregistrement est immédiat, sans bouton. Partenaires : `5353f0f4-3c06-11ee-b0fc-fa163ec9fc5f`. Promotions : `6c689b94-18f1-11ea-9c45-00163e4e09cc`.
-- **La réponse au clic s'est perdue** : le prototype attendait 20 s au plus, moins que la sonde. Le clic avait pourtant eu lieu. Le connecteur doit rendre la main juste après le clic et laisser `owns` conclure.
-- Avant et après : comparer toutes les cases, ne rétablir que celles que l'ajout a changées.
+- The author chose to automate « J'accepte ». Only the text recognized by `proof::is_epic_withdrawal_waiver` is accepted, after a total checked at 0. Any other text: `action_required` / `accept_terms`.
+- The order page contains this text **before** the click, under the keys `eu.waiver.title` and `eu.waiver.content`. The connector therefore checks it before clicking, then checks that the window displayed is that one. Remove the « En savoir plus » (learn more) link before comparing.
+- The fingerprint is that of the French version: open Epic in `/fr/`.
 
-## Premier ajout réel : *The Seven Enchantments* sur Epic (2026-12-27)
+### First automatic claim by the application: *Bunnyhop* (2026-12-28)
 
-Fait avec l'accord de l'auteur, en un seul clic, après les six vérifications de `prototype/sondes/epic-ajout.js`.
+Trial build limited to this offer, author present. Total `0,00 €` checked, single click, waiver recognized (2 buttons, 1 title, 4 lines) and accepted, ownership read again 9 s after the end of the attempt. No captcha. The four other offers stayed in simulation.
 
-| Question | Réponse |
+## GOG: from the banner to the library
+
+### Proof that it is free, without a total
+
+Before the claim, all these conditions must be true, otherwise give up:
+
+1. the sections API announces a single giveaway, not expired;
+2. the banner of the page names the same game (same `slug`, same title) and offers "Add to library";
+3. the banner contains no link to the cart or to payment, and the application blocks those pages.
+
+After the claim: the identifier is in `/user/data/games`, and the order has `total.isZero` true in `/account/settings/orders/data`.
+
+### Marketing
+
+- The "Add to library" button is visible without signing in. The text next to it counts as consent to receive marketing from GOG, including through its partners; it can be withdrawn afterwards in "Privacy & settings".
+- The subscriptions are readable checkboxes in `/account/settings/subscriptions`. Each has a stable identifier, visible in the change attribute of its box: `changeSubscriptionChannel('<uuid>')`. Saving is immediate, without a button. Partners: `5353f0f4-3c06-11ee-b0fc-fa163ec9fc5f`. Promotions: `6c689b94-18f1-11ea-9c45-00163e4e09cc`.
+- Before and after the claim: compare all the boxes, and restore only those the claim changed. On failure: "action required".
+
+### First real claim: *Memoria* (2026-12-27)
+
+Done with the author's agreement, in a single click, after the eight checks of the prototype.
+
+| Question | Answer |
 |---|---|
-| Un captcha apparaît-il au clic final ? | Non, sur cet essai. Un seul essai ne garantit rien pour la suite |
-| Que se passe-t-il après le clic ? | Epic affiche « Informations sur le droit de rétractation », avec « J'accepte » et « Annuler ». L'auteur l'a accepté lui-même cette fois |
-| Le jeu est-il possédé ? | Oui, la page produit affiche « Dans la bibliothèque » |
+| Does the giveaway create an order? | Yes, `status: purchase`, `total.isZero: true`, `0.00 EUR`, visible at once |
+| When does the game appear in `/user/data/games`? | About a minute after the order: read several times before concluding |
+| Which subscriptions does the claim turn on? | Exactly two: "Trusted Partners" and "Promotions and hot deals" |
+| Can they be withdrawn automatically? | Yes, by unchecking the boxes; original state confirmed by reading it again in a new instance |
 
-- L'auteur a choisi d'automatiser « J'accepte ». Seul le texte reconnu par `proof::is_epic_withdrawal_waiver` est accepté, après un total vérifié à 0. Tout autre texte : `action_required` / `accept_terms`.
-- La page de commande contient ce texte **avant** le clic, sous les clés `eu.waiver.title` et `eu.waiver.content` (`prototype/sondes/epic-renonciation.js`). Le connecteur le vérifie donc avant de cliquer, puis vérifie que la fenêtre affichée est bien celle-là. Retirer le lien « En savoir plus » avant la comparaison.
-- L'empreinte porte sur la version française : ouvrir Epic en `/fr/`.
-- L'enchaînement complet clic, puis « J'accepte » automatique, n'est pas encore testé.
+- **The answer to the click was lost**: the prototype waited 20 s at most, less than the probe. Yet the click had happened. The connector must return right after the click and let `owns` conclude.
 
-## Steam : API JSON du magasin (2026-12-27)
+## Steam: from the product page to the library
 
-Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documentation officielle connue.
+### Product page
 
-- `api.steampowered.com/IStoreQueryService/Query/v1` liste les promotions gratuites (`only_free_items`, `min_discount_percent: 1`). Un filtre non reconnu est ignoré sans erreur : au-delà de 100 résultats, la source est déclarée en panne.
-- `api.steampowered.com/IStoreBrowseService/GetItems/v1` confirme : `is_free_to_keep`, `free_to_keep_ends` (UTC), `packageid`, prix final et d'origine.
-- `type: 0` désigne un jeu, `4` un DLC. `is_free` et `is_free_temporarily` sont trompeurs : vrais pour un jeu vendu 5,99 €.
-- Pas encore observé : un vrai jeu à conserver, ni un week-end gratuit.
+- The page of a content at -100% shows "Free to keep when you get it before…", a final price of `0,--€` and a form `POST freelicense/addfreelicense/` containing the `subid`. The total at 0 can therefore be read before the claim.
+- The free box is `form[name=add_to_cart_<subid>]`. The boxes next to it are paid (« Acheter avec les DLC requis », buy with the required DLC).
+- **Trap**: the button calls `addToCart(<subid>)`. If this form is missing or not free, the same function adds to the cart through `IAccountCartService`, without going through `/cart`. The connector requires the form by its name and blocks this service.
 
-## Commande Epic : vraie page, application installée (2026-12-27)
+### First automatic claim by the application: *The Holiday Express* (2026-12-28)
 
-- Sous le bouton final, une mention légale dit que l'utilisateur affirme avoir plus de 18 ans, avec un lien vers le CLUF. 204 caractères, empreinte FNV-1a `4546f6e370190edc`, identique sur deux offres. L'auteur accepte que razzia la confirme pour lui.
-- Le titre est traduit sur la commande (« Messager des morts »), alors que la page produit et GamerPower donnent le titre anglais.
-- Un écran de défi est présent mais invisible (`visibility: hidden`). Il contient l'adresse IP de l'utilisateur : ne jamais journaliser le texte de cette page.
+DLC `222621`, package `1998885`. Trial build limited to this offer, author present. A single click, claim notification about 6 s later. Before that, the simulation with the real account had stopped at the same point on the three free DLC.
 
-## Premier ajout automatique Epic par l'application (2026-12-28)
-
-*Bunnyhop*, build d'essai limité à cette offre, auteur présent. Total `0,00 €` vérifié, clic unique, renonciation reconnue (2 boutons, 1 titre, 4 lignes) et acceptée, possession relue 9 s après la fin de la tentative. Aucun captcha. Les quatre autres offres sont restées en simulation.
-
-## Premier ajout automatique Steam par l'application (2026-12-28)
-
-*The Holiday Express* (DLC, `222621`, lot `1998885`), build d'essai limité à cette offre, auteur présent. Un seul clic, notification d'ajout environ 6 s plus tard. Avant cela, la simulation avec le vrai compte s'était arrêtée au même endroit sur les trois DLC offerts.
-
-| Question | Réponse |
+| Question | Answer |
 |---|---|
-| La connexion passe-t-elle dans la fenêtre de razzia ? | Oui, sans rien débloquer sous `checkout.steampowered.com` |
-| La page d'un compte connecté diffère-t-elle de la page publique ? | Non pour l'encadré : un formulaire gratuit, deux montants, un bouton, aucun champ |
-| Une page d'âge ou un captcha apparaît-il ? | Non, sur cet essai. Un seul essai ne garantit rien pour la suite |
-| Que se passe-t-il au clic ? | La page du produit est quittée. Le texte de la réponse n'est pas relevé |
+| Does signing in work in razzia's window? | Yes, without unblocking anything under `checkout.steampowered.com` |
+| Does the page of a connected account differ from the public one? | Not for the box: one free form, two amounts, one button, no field |
+| Does an age page or a captcha appear? | Not on this run. A single run guarantees nothing for the future |
+| What happens on the click? | The product page is left. The text of the answer was not recorded |
 
-- L'encadré gratuit est `form[name=add_to_cart_<subid>]`, vers `freelicense/addfreelicense/`. Les encadrés voisins sont payants (« Acheter avec les DLC requis »).
-- **Piège** : le bouton appelle `addToCart(<subid>)`. Si ce formulaire manque ou n'est pas gratuit, la même fonction ajoute au panier par `IAccountCartService`, sans passer par `/cart`. Le connecteur exige le formulaire par son nom et bloque ce service.
-- La page affiche un avis « nécessite le jeu de base ». L'auteur ne le possédait pas : l'ajout est passé quand même.
-- Possession : `dynamicstore/userdata`, par `rgOwnedApps` ou `rgOwnedPackages`. Laquelle des deux a répondu n'est pas journalisé.
+- The page shows a notice, « nécessite le jeu de base » (requires the base game). The author did not own it: the claim went through anyway.
+- Afterwards, *Train Simulator Classic* also appeared in the library, without a license in the author's name.
+- Ownership: `dynamicstore/userdata`, through `rgOwnedApps` or `rgOwnedPackages`. Which of the two answered was not logged.
 
-## Steam : ce que la boutique répond après le clic (2026-12-28)
+### A real refusal (2026-12-28)
 
-- **Refus réel**, vu par l'auteur sur `5557680` (lot `1999404`) : fil d'Ariane « Accueil > Oups ! », titre « Oups ! », « Une erreur est survenue lors du traitement de votre requête », puis « Un problème est survenu lors de l'ajout de ce produit à votre compte Steam. » Aucune raison donnée.
-- Refusé deux fois : par la 0.1.9, puis à la main dans la fenêtre de l'application. L'automatisation n'est pas en cause.
-- La même page, ouverte sans compte ni produit, met son erreur dans `#error_box .error`, en français comme en anglais. Le connecteur lit cette structure, sans citer le texte. La forme d'une réussite reste inconnue ; seule la possession la prouve.
-- L'auteur ne possédait aucun des trois jeux de base. `222621` et `4680240` ont été acceptés, `5557680` non. Même avis « nécessite le jeu de base », même infobulle (« Jusqu'à épuisement du stock »), mêmes champs dans `GetItems`, aucune condition dans `packagedetails` : **rien de public n'annonce le refus**. Cause inconnue, peut-être une règle propre au lot.
-- Après `222621`, *Train Simulator Classic* est aussi apparu dans la bibliothèque, sans licence au nom de l'auteur.
-- Conséquence : ne jamais prédire un refus ni écarter un DLC d'avance. Un seul essai, puis lire la réponse.
-- L'API publique donne le jeu de base (`appdetails`, champ `fullgame`).
+- Seen by the author on `5557680` (package `1999404`): breadcrumb « Accueil > Oups ! » (home > oops), title « Oups ! », « Une erreur est survenue lors du traitement de votre requête » (an error occurred while processing your request), then « Un problème est survenu lors de l'ajout de ce produit à votre compte Steam. » (there was a problem adding this product to your Steam account). No reason given.
+- Refused twice: by version 0.1.9, then by hand in the application's window. Automation is not the cause.
+- The same page, opened without an account or a product, puts its error in `#error_box .error`, in French as in English. The connector reads this structure, without quoting the text. The shape of a success is still unknown; only ownership proves it.
+- The author owned none of the three base games. `222621` and `4680240` were accepted, `5557680` was not. Same « nécessite le jeu de base » notice, same tooltip (« Jusqu'à épuisement du stock », while stocks last), same fields in `GetItems`, no condition in `packagedetails`: **nothing public announces the refusal**. Cause unknown, perhaps a rule specific to the package.
+- Consequence: never predict a refusal nor drop a DLC in advance. Try once, then read the answer.
 
-## Bandes-annonces (2026-12-28)
+## Trailers (2026-12-28)
 
-Étude seule, rien n'est développé. Requêtes en HTTP simple, sans compte ni cookie.
+Plain HTTP requests, without an account or cookies.
 
-**Recommandation :** lire dans la fiche la bande-annonce Steam, au clic, avec une simple balise `<video>` et sans bibliothèque. Pour GOG, proposer seulement « Voir sur YouTube » dans le navigateur. Pour Epic, ne rien afficher pour l'instant.
+**What the application does:** the Steam trailer plays in the sheet with a plain `<video>` tag and no library. For GOG, only the YouTube identifier is kept, to open the video in the browser. For Epic, nothing.
 
-### Ce que donnent les boutiques
+### What the stores give
 
 | | Steam | GOG | Epic |
 |---|---|---|---|
-| Source | `appdetails`, déjà lue : ajouter `movies` à `filters` | `api.gog.com/v2/games/<id>`, déjà lue | catalogue, déjà lu, plus deux requêtes |
-| Champ | `movies[].hls_h264`, `dash_h264`, `dash_av1` | `_embedded.videos[]` : `provider`, `videoId` | `keyImages[]` de type `heroCarouselVideo` |
-| Format | HLS et DASH, H.264 ou AV1, son compris | YouTube seulement | WebM VP8, MP4 H.264, HLS ; image et son séparés |
-| Tailles | 360p à 1080p (720p au plus pour une vidéo ancienne) | celles de YouTube | 480p, 720p, 1080p |
-| Aperçu | `movies[].thumbnail`, 600 × 337 ou 293 × 165 | `img.youtube.com` | paramètre `cover` de l'adresse, sur `cdn1.epicgames.com` |
-| Domaine vidéo | `video.akamai.steamstatic.com` | `www.youtube.com` | `media-cdn.epicgames.com` |
+| Source | `appdetails`, with `movies` in `filters` | `api.gog.com/v2/games/<id>` | catalog, plus two requests |
+| Field | `movies[].hls_h264`, `dash_h264`, `dash_av1` | `_embedded.videos[]`: `provider`, `videoId` | `keyImages[]` of type `heroCarouselVideo` |
+| Format | HLS and DASH, H.264 or AV1, sound included | YouTube only | WebM VP8, MP4 H.264, HLS; picture and sound separate |
+| Sizes | 360p to 1080p (720p at most for an old video) | those of YouTube | 480p, 720p, 1080p |
+| Preview | `movies[].thumbnail`, 600 × 337 or 293 × 165 | `img.youtube.com` | `cover` parameter of the address, on `cdn1.epicgames.com` |
+| Video domain | `video.akamai.steamstatic.com` | `www.youtube.com` | `media-cdn.epicgames.com` |
 
-- **Steam, extrait :** `GetItems` avec `include_trailers` donne aussi un `microtrailer` de 6 s, muet, 480p, en WebM ou MP4 (2,4 et 2,0 Mo sur celui mesuré).
-- **Steam, anciens fichiers `movie480.mp4` :** présents pour une vidéo ancienne, 404 pour une récente. Ne pas s'en servir.
-- **Epic, ancienne forme** `com.epicgames.video://<id>` : `Video.fetchVideoByLocale(videoId, locale)` donne des `mediaRefId`, puis `Media.getMediaRef(mediaRefId)` les adresses.
-- **Epic, nouvelle forme** `com.epicgames.video.qs://<id>` : ces requêtes échouent (erreurs 500 et 400) et aucune adresse publique n'a été trouvée. Un des serveurs essayés répond 403 : on s'arrête là.
+- **Steam, excerpt:** `GetItems` with `include_trailers` also gives a `microtrailer` of 6 s, silent, 480p, in WebM or MP4 (2.4 and 2.0 MB on the one measured).
+- **Steam, old `movie480.mp4` files:** present for an old video, 404 for a recent one. Do not use them.
+- **Epic, old form** `com.epicgames.video://<id>`: `Video.fetchVideoByLocale(videoId, locale)` gives `mediaRefId`s, then `Media.getMediaRef(mediaRefId)` the addresses.
+- **Epic, new form** `com.epicgames.video.qs://<id>`: these requests fail (errors 500 and 400) and no public address was found. One of the servers tried answers 403: we stop there.
 
-### Poids des vidéos Steam, son non compris
+### Weight of the Steam videos, without sound
 
-| Vidéo | Durée | 1080p | 720p | 480p | 360p |
+| Video | Length | 1080p | 720p | 480p | 360p |
 |---|---|---|---|---|---|
-| *Train Simulator Classic* | 30 s | 21 Mo | 9,5 Mo | 5,1 Mo | 3,7 Mo |
-| *Tagah Character Pack* | 99 s | 72 Mo | 33 Mo | 18 Mo | 13 Mo |
-| *The Holiday Express* | 82 s | aucune | 27 Mo | 15 Mo | 11 Mo |
+| *Train Simulator Classic* | 30 s | 21 MB | 9.5 MB | 5.1 MB | 3.7 MB |
+| *Tagah Character Pack* | 99 s | 72 MB | 33 MB | 18 MB | 13 MB |
+| *The Holiday Express* | 82 s | none | 27 MB | 15 MB | 11 MB |
 
-Le son ajoute 0,7 à 2,4 Mo. Pour comparer, une vidéo Epic de 20 s pèse 1,5 Mo (480p), 3 Mo (720p) ou 6 Mo (1080p) en WebM, sans le son.
+Sound adds 0.7 to 2.4 MB. For comparison, a 20 s Epic video weighs 1.5 MB (480p), 3 MB (720p) or 6 MB (1080p) in WebM, without sound.
 
-### Lecture dans WebView2
+### Playback in WebView2
 
-Essai dans un vrai WebView2 159 (`wry`, fenêtre invisible, son coupé), avec `default-src 'none'` et `media-src` seul.
+Tried in a real WebView2 159 (`wry`, invisible window, sound muted), with `default-src 'none'` and `media-src` only.
 
-| Source | `<video>` seule |
+| Source | `<video>` alone |
 |---|---|
-| Steam HLS | oui, en 1080p avec le son. Environ 7 Mo chargés pour 4 s lues : le lecteur prend de l'avance |
-| Steam `microtrailer` | oui, muet |
-| Steam DASH | non, il faudrait une bibliothèque |
-| Epic HLS | non, malgré la lecture native. Cause non établie |
-| Epic WebM | oui, mais sans le son, livré dans un autre fichier. Le réunir demanderait du code (Media Source Extensions) |
-| GOG | non, lecteur YouTube obligatoire |
+| Steam HLS | yes, in 1080p with sound. About 7 MB loaded for 4 s played: the player reads ahead |
+| Steam `microtrailer` | yes, silent |
+| Steam DASH | no, it would need a library |
+| Epic HLS | no, despite native playback. Cause not established |
+| Epic WebM | yes, but without the sound, delivered in another file. Joining them would take code (Media Source Extensions) |
+| GOG | no, YouTube player mandatory |
 
-- `preload="none"` : la vidéo reste inactive jusqu'au clic. L'image d'aperçu, elle, se charge avec la fiche.
-- La lecture HLS native date de Chromium 142, selon la presse et non une note officielle. WebView2 se met à jour seul ; sur un poste figé à une version antérieure, la vidéo ne se lirait pas : prévoir de masquer le bouton après une erreur, ou d'ouvrir la page Steam.
-- Pas de réglage simple de la qualité : le lecteur choisit. Les listes par taille de Steam n'ont pas le son.
+- `preload="none"`: the video stays idle until the click. The preview image loads with the sheet.
+- Native HLS playback dates from Chromium 142, according to the press and not an official note. WebView2 updates itself; on a PC frozen at an earlier version, the video would not play.
+- No simple quality setting: the player chooses. Steam's per-size playlists have no sound.
 
-### Offres du moment (12, sans l'emplacement « Mystery Game »)
+### Offers of the day (12, without the "Mystery Game" slot)
 
-| Boutique | Offres | Vidéo annoncée | Lisible au clic, avec le son |
+| Store | Offers | Video announced | Playable on click, with sound |
 |---|---|---|---|
-| Epic | 8 | 6 | 0 (2 lisibles sans le son, 4 sans adresse trouvée) |
+| Epic | 8 | 6 | 0 (2 playable without sound, 4 without an address found) |
 | GOG | 1 | 0 | 0 |
 | Steam | 3 DLC | 2 | 2 |
 
-Jeux connus : 7 sur 7 ont une vidéo chez Steam, 7 sur 7 chez GOG. L'apport viendra donc surtout de Steam ; pour les offres Epic, les plus nombreuses, il est nul aujourd'hui.
+Well-known games: 7 out of 7 have a video on Steam, 7 out of 7 on GOG.
 
-### Sécurité et vie privée
+### Security and privacy
 
-- **CSP pour Steam :** ajouter `media-src https://*.steamstatic.com`. Ni `connect-src` ni `frame-src`. L'image d'aperçu passe déjà par `img-src`. Seul `video.akamai` a été observé ; l'astérisque suit la règle des images.
-- **Vie privée pour Steam :** aucun cookie déposé pendant l'essai. Steam voit l'adresse IP, comme pour les captures déjà affichées.
-- **YouTube intégré, avant tout clic :** environ 1,3 Mo et neuf domaines, dont `doubleclick.net`, et cinq cookies, dont quatre gardés 180 jours.
-- **`youtube-nocookie.com`, avant tout clic :** aucun cookie ni `doubleclick.net`, mais autant de poids et sept domaines, dont `www.google.com`. Après lecture : non mesuré.
-- **Conclusion :** on peut s'en passer. Garder `frame-src` fermé et ouvrir `https://www.youtube.com/watch?v=<videoId>` dans le navigateur, après avoir vérifié `provider: youtube` et la forme de l'identifiant. Ne pas afficher l'aperçu de `img.youtube.com`, qui contacterait Google dès l'ouverture de la fiche.
+- **CSP for Steam:** `media-src https://*.steamstatic.com`. Neither `connect-src` nor `frame-src`. Only `video.akamai` was observed; the wildcard follows the rule for images.
+- **Privacy for Steam:** no cookie set during the trial. Steam sees the IP address, as for the screenshots.
+- **Embedded YouTube, before any click:** about 1.3 MB and nine domains, including `doubleclick.net`, and five cookies, four of them kept 180 days.
+- **`youtube-nocookie.com`, before any click:** no cookie and no `doubleclick.net`, but the same weight and seven domains, including `www.google.com`. After playback: not measured.
+- **Conclusion:** keep `frame-src` closed and open `https://www.youtube.com/watch?v=<videoId>` in the browser, after checking `provider: youtube` and the shape of the identifier. Do not show the `img.youtube.com` preview, which would contact Google as soon as the sheet opens.

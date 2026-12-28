@@ -1,5 +1,5 @@
-//! Scénarios complets sur réponses enregistrées. Aucun accès au réseau : une adresse non
-//! prévue répond comme une page introuvable.
+//! Full scenarios on recorded responses. No network access: an unexpected address answers like
+//! a page not found.
 
 use crate::{
     HttpDiscovery, details, epic, epic_catalog, gamerpower, gog,
@@ -29,7 +29,7 @@ const EPIC_PRODUCTS: &str = include_str!("../tests/fixtures/epic_products.json")
 const GAMERPOWER: &str = include_str!("../tests/fixtures/gamerpower.json");
 
 const GOG_SECTION: &str = "5fc1d634-cb15-4288-a390-3d4da7d981b6";
-/// Jeux de base des trois DLC, dans l'ordre de la requête.
+/// Base games of the three DLC, in the order of the request.
 const PARENTS: [&str; 3] = ["24010", "2424420", "4678800"];
 const MONUMENT: &str = "monument-valley-3-e8f642";
 
@@ -57,7 +57,7 @@ impl Fetch for Arc<FakeWeb> {
 }
 
 impl FakeWeb {
-    /// Rien en ligne : chaque source répond, sans aucune offre.
+    /// Nothing online: each source answers, without any offer.
     fn empty() -> Arc<Self> {
         let web = Arc::new(Self::default());
         web.json(epic::FEED_URL, &epic_feed(vec![]))
@@ -70,7 +70,7 @@ impl FakeWeb {
         web
     }
 
-    /// Les réponses du 27 décembre 2026.
+    /// The responses of December 27, 2026.
     fn recorded() -> Arc<Self> {
         let web = Arc::new(Self::default());
         web.text(epic::FEED_URL, EPIC)
@@ -150,35 +150,35 @@ fn epic_feed(elements: Vec<Value>) -> Value {
     json!({ "data": { "Catalog": { "searchStore": { "elements": elements } } } })
 }
 
-/// Emplacement réel de Monument Valley 3, modifié.
+/// Real slot of Monument Valley 3, modified.
 fn epic_element(edit: impl FnOnce(&mut Value)) -> Value {
     let mut element = parse(EPIC)["data"]["Catalog"]["searchStore"]["elements"][0].take();
     edit(&mut element);
     element
 }
 
-/// Semaine ordinaire : un vrai produit, avec son prix et sa page dans `offerMappings`.
+/// Ordinary week: a real product, with its price and its page in `offerMappings`.
 fn epic_weekly(edit: impl FnOnce(&mut Value)) -> Value {
     epic_element(|e| {
-        e["title"] = json!("Jeu de la semaine");
+        e["title"] = json!("Game of the week");
         e["id"] = json!("0123456789abcdef0123456789abcdef");
         e["namespace"] = json!("fedcba9876543210fedcba9876543210");
         e["offerType"] = json!("BASE_GAME");
         e["isCodeRedemptionOnly"] = json!(false);
         e["productSlug"] = Value::Null;
         e["offerMappings"] =
-            json!([{ "pageSlug": "jeu-de-la-semaine-1a2b3c", "pageType": "productHome" }]);
+            json!([{ "pageSlug": "game-of-the-week-1a2b3c", "pageType": "productHome" }]);
         e["price"]["totalPrice"]["originalPrice"] = json!(1999);
         edit(e);
     })
 }
 
-/// Fiche réelle : 0, DLC à garder ; 1, Train Simulator Classic ; 2, Team Fortress 2 ; 3, inconnu.
+/// Real item: 0, DLC to keep; 1, Train Simulator Classic; 2, Team Fortress 2; 3, unknown.
 fn steam_item(index: usize) -> Value {
     parse(STEAM_ITEMS)["response"]["store_items"][index].take()
 }
 
-/// Le DLC réel à garder, renuméroté et présenté comme un jeu, puis modifié.
+/// The real DLC to keep, renumbered and presented as a game, then modified.
 fn steam_gift(edit: impl FnOnce(&mut Value)) -> Value {
     let mut item = steam_item(0);
     item["id"] = json!(4242);
@@ -199,7 +199,7 @@ fn steam_items(items: &[Value]) -> Value {
     json!({ "response": { "store_items": items } })
 }
 
-/// Même fiche dans la recherche et à la confirmation.
+/// Same item in the search and at confirmation.
 fn with_steam(item: &Value) -> Arc<FakeWeb> {
     let web = FakeWeb::empty();
     let items = std::slice::from_ref(item);
@@ -222,7 +222,7 @@ fn with_gog(edit: impl FnOnce(&mut Value)) -> Arc<FakeWeb> {
     web
 }
 
-/// Une seule entrée GamerPower, réelle puis modifiée, menant à `target`.
+/// A single GamerPower entry, real then modified, leading to `target`.
 fn with_signal(target: &str, edit: impl FnOnce(&mut Value)) -> Arc<FakeWeb> {
     let web = FakeWeb::empty();
     let mut entry = parse(GAMERPOWER)[1].take();
@@ -232,14 +232,14 @@ fn with_signal(target: &str, edit: impl FnOnce(&mut Value)) -> Arc<FakeWeb> {
     web
 }
 
-// --- Journée réelle -----------------------------------------------------------------------
+// --- Real day -----------------------------------------------------------------------------
 
 #[tokio::test(start_paused = true)]
 async fn recorded_day_gives_only_products_to_keep() {
     let web = FakeWeb::recorded();
     let report = discover(&web).await;
     assert_eq!(report.failures, vec![]);
-    // Ni Train Simulator Classic, ni la clé, ni la bêta, ni le jeu mobile.
+    // No Train Simulator Classic, no key, no beta, no mobile game.
     assert_eq!(
         ids(&report),
         [
@@ -282,7 +282,7 @@ async fn only_known_hosts_are_contacted() {
                 GOG_HOST,
                 STEAM_HOST,
                 "https://www.gamerpower.com/",
-                // Le catalogue seulement, jamais les pages.
+                // Only the catalog, never the pages.
                 "https://store.epicgames.com/graphql?",
             ]
             .iter()
@@ -292,12 +292,12 @@ async fn only_known_hosts_are_contacted() {
     }
 }
 
-// --- Boutiques actives ----------------------------------------------------------------------
+// --- Active stores --------------------------------------------------------------------------
 
-/// Hôtes et liens GamerPower contactés quand seules `stores` sont actives.
+/// GamerPower hosts and links contacted when only `stores` are active.
 async fn contacted(stores: &[StoreId]) -> (DiscoveryReport, Vec<String>) {
     let web = FakeWeb::recorded();
-    // La vraie API filtre ; ici elle renvoie tout, pour prouver que le filtre local suffit.
+    // The real API filters; here it returns everything, to prove that the local filter is enough.
     web.text(&gamerpower::list_url(stores), GAMERPOWER);
     let report = discovery(&web).discover(now(), stores).await;
     (report, web.calls())
@@ -352,7 +352,7 @@ async fn an_inactive_store_and_its_signals_are_left_alone() {
 
 #[tokio::test(start_paused = true)]
 async fn a_shared_signal_never_leads_to_an_inactive_store() {
-    let web = with_signal("https://store.steampowered.com/app/4242/Jeu/", |e| {
+    let web = with_signal("https://store.steampowered.com/app/4242/Game/", |e| {
         e["platforms"] = json!("PC, Steam, Epic Games Store");
     });
     let list = web.replies.lock().unwrap()[&all_signals()].clone();
@@ -384,7 +384,7 @@ async fn epic_holiday_slot_needs_the_product_page() {
         offer.page_url,
         "https://store.epicgames.com/p/monument-valley-3-e8f642"
     );
-    // Les identifiants de l'emplacement ne sont pas ceux du jeu, et son prix ne prouve rien.
+    // The identifiers of the slot are not those of the game, and its price proves nothing.
     assert_eq!(offer.claim_ref, None);
     assert_eq!(offer.original_price, None);
     assert_eq!(offer.ends_at, Some("2026-12-28T16:00:00Z".parse().unwrap()));
@@ -424,9 +424,9 @@ async fn epic_regular_game_is_confirmed_with_its_ids() {
     let web = FakeWeb::empty();
     web.json(epic::FEED_URL, &epic_feed(vec![epic_weekly(|_| ())]));
     let offer = discover(&web).await.offers.swap_remove(0);
-    assert_eq!(offer.id.0, "epic:jeu-de-la-semaine-1a2b3c");
+    assert_eq!(offer.id.0, "epic:game-of-the-week-1a2b3c");
     let Ok(Confirmation::Confirmed(fresh)) = confirm(&web, &offer).await else {
-        panic!("non confirmé");
+        panic!("not confirmed");
     };
     assert_eq!(
         fresh.claim_ref.as_deref(),
@@ -498,7 +498,7 @@ async fn epic_keeps_neither_dlc_nor_permanent_free_games_nor_discounts() {
                 e["price"]["totalPrice"]["originalPrice"] = json!(0);
             }),
             epic_weekly(|e| e["price"]["totalPrice"]["originalPrice"] = json!(0)),
-            // « 20 % du prix reste à payer » et « 100 % reste à payer ».
+            // "20% of the price left to pay" and "100% left to pay".
             epic_weekly(|e| discount(e, 20)),
             epic_weekly(|e| discount(e, 100)),
             epic_weekly(|e| e["promotions"] = Value::Null),
@@ -513,7 +513,7 @@ async fn epic_expired_offer_disappears_and_is_rejected() {
     let web = FakeWeb::recorded();
     let offer = discover(&web).await.offers.swap_remove(0);
     let later = "2026-12-28T16:00:00Z".parse().unwrap();
-    // GamerPower l'annonce encore jusqu'à 23:59 : il ne doit pas la faire revenir.
+    // GamerPower still announces it until 23:59: it must not bring it back.
     let report = discovery(&web).discover(later, &StoreId::ALL).await;
     assert!(!ids(&report).contains(&"epic:monument-valley-3-e8f642"));
     assert_eq!(
@@ -524,9 +524,9 @@ async fn epic_expired_offer_disappears_and_is_rejected() {
 
 #[tokio::test(start_paused = true)]
 async fn epic_offer_outside_the_feed_needs_the_product_page() {
-    let web = with_signal("https://store.epicgames.com/p/hors-flux-1a2b3c", |_| ());
+    let web = with_signal("https://store.epicgames.com/p/off-feed-1a2b3c", |_| ());
     let report = discover(&web).await;
-    assert_eq!(ids(&report), ["epic:hors-flux-1a2b3c"]);
+    assert_eq!(ids(&report), ["epic:off-feed-1a2b3c"]);
     let offer = &report.offers[0];
     assert_eq!(offer.title, "Together After Dark");
     assert_eq!(offer.sources, [SourceId::GamerPower]);
@@ -547,7 +547,7 @@ async fn epic_missing_field_is_reported_without_losing_the_rest() {
         &epic_feed(vec![incomplete, untitled, epic_weekly(|_| ())]),
     );
     let report = discover(&web).await;
-    assert_eq!(ids(&report), ["epic:jeu-de-la-semaine-1a2b3c"]);
+    assert_eq!(ids(&report), ["epic:game-of-the-week-1a2b3c"]);
     assert_eq!(
         report.failures,
         failure(SourceId::EpicFeed, FailureReason::StoreChanged)
@@ -560,16 +560,16 @@ async fn hostile_values_never_reach_an_offer() {
     web.json(
         epic::FEED_URL,
         &epic_feed(vec![epic_element(|e| {
-            e["title"] = json!("Jeu\u{202e}\u{0}\n piégé");
+            e["title"] = json!("Trapped\u{202e}\u{0}\n game");
             e["keyImages"] =
                 json!([{ "type": "OfferImageWide", "url": "https://evil.test/x.png" }]);
         })]),
     );
     let offer = discover(&web).await.offers.swap_remove(0);
-    assert_eq!(offer.title, "Jeu piégé");
+    assert_eq!(offer.title, "Trapped game");
     assert_eq!(offer.cover_url, None);
 
-    // Un slug qui sortirait de la page produit n'est pas un slug.
+    // A slug that would leave the product page is not a slug.
     web.json(
         epic::FEED_URL,
         &epic_feed(vec![epic_weekly(|e| {
@@ -637,11 +637,11 @@ async fn gog_two_giveaways_or_none_cannot_be_confirmed() {
     page["sections"]
         .as_array_mut()
         .unwrap()
-        .push(json!({ "sectionId": "autre", "sectionType": "GIVEAWAY_SECTION" }));
+        .push(json!({ "sectionId": "other", "sectionType": "GIVEAWAY_SECTION" }));
     let mut other = parse(GOG_GIVEAWAY);
     other["properties"]["product"]["id"] = json!("42");
     web.json(gog::PAGE_URL, &page)
-        .json(&gog::section_url("autre"), &other);
+        .json(&gog::section_url("other"), &other);
     assert_eq!(
         confirm(&web, &offer).await,
         Ok(Confirmation::Rejected(FailureReason::ProofMismatch))
@@ -678,7 +678,7 @@ async fn steam_gift_is_found_and_confirmed_with_its_package_and_end() {
             "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/222621/header.jpg?t=1796406978"
         )
     );
-    // Une seule requête suffit à la recherche.
+    // A single request is enough for the search.
     let steam = |u: &&String| u.starts_with(STEAM_HOST);
     assert_eq!(web.calls().iter().filter(steam).count(), 1);
     assert_eq!(
@@ -702,7 +702,7 @@ fn steam_requests_are_grouped_and_encoded() {
 async fn steam_keeps_only_paid_games_explicitly_free_to_keep() {
     let offer = steam_offer().await;
     let option = |d: &mut Value, key: &str, value: Value| d["purchase_options"][0][key] = value;
-    // Train Simulator Classic, renvoyé à tort par la recherche, puis un free-to-play permanent.
+    // Train Simulator Classic, wrongly returned by the search, then a permanent free-to-play.
     let renumbered = |index| {
         let mut item = steam_item(index);
         item["id"] = json!(4242);
@@ -712,16 +712,16 @@ async fn steam_keeps_only_paid_games_explicitly_free_to_keep() {
     for item in [
         renumbered(1),
         renumbered(2),
-        // Démo, logiciel, bande-son.
+        // Demo, software, soundtrack.
         steam_gift(|d| d["type"] = json!(1)),
         steam_gift(|d| d["type"] = json!(6)),
         steam_gift(|d| d["type"] = json!(11)),
         steam_gift(|d| d["purchase_options"] = json!([])),
-        // Week-end gratuit : jouable sans être à garder.
+        // Free weekend: playable but not to keep.
         steam_gift(|d| option(d, "is_free_to_keep", json!(false))),
         steam_gift(|d| option(d, "final_price_in_cents", json!("1"))),
         steam_gift(|d| option(d, "original_price_in_cents", json!("0"))),
-        // Deux paquets gratuits : lequel garde le jeu ?
+        // Two free packages: which one keeps the game?
         steam_gift(|d| {
             let first = d["purchase_options"][0].clone();
             d["purchase_options"][1] = first;
@@ -777,13 +777,13 @@ async fn steam_missing_or_unexpected_field_is_a_failure_never_an_offer() {
         without("formatted_original_price"),
         with("is_free_to_keep", json!("true")),
         with("free_to_keep_ends", json!(0)),
-        with("free_to_keep_ends", json!("bientôt")),
+        with("free_to_keep_ends", json!("soon")),
         with("final_price_in_cents", json!(0)),
         with("original_price_in_cents", json!("6,99")),
         with("formatted_original_price", json!("$6.99")),
         steam_gift(|d| drop(d.as_object_mut().unwrap().remove("type"))),
         steam_gift(|d| drop(d.as_object_mut().unwrap().remove("success"))),
-        // La fiche d'un autre jeu.
+        // Another game's item.
         steam_gift(|d| d["appid"] = json!(7)),
     ] {
         let web = with_steam(&item);
@@ -804,7 +804,7 @@ async fn steam_missing_or_unexpected_field_is_a_failure_never_an_offer() {
 async fn steam_search_without_a_working_filter_is_a_failure() {
     let changed = failure(SourceId::SteamSearch, FailureReason::StoreChanged);
     let mut ignored = steam_found(&[steam_gift(|_| ())]);
-    // Total observé quand Steam ne reconnaît pas le filtre.
+    // Total observed when Steam does not recognize the filter.
     ignored["response"]["metadata"]["total_matching_records"] = json!(79736);
     let mut emptied = steam_found(&[]);
     emptied["response"]["metadata"]["total_matching_records"] = json!(3);
@@ -820,19 +820,19 @@ async fn steam_search_without_a_working_filter_is_a_failure() {
 async fn steam_signal_is_checked_like_a_search_result() {
     let details = steam::items_url(&["4242"]);
     let asked = |web: &Arc<FakeWeb>| web.calls().iter().filter(|u| **u == details).count();
-    let web = with_signal("https://store.steampowered.com/app/4242/Jeu/", |_| ());
+    let web = with_signal("https://store.steampowered.com/app/4242/Game/", |_| ());
     web.json(&details, &steam_items(&[steam_gift(|_| ())]));
     let report = discover(&web).await;
     assert_eq!(ids(&report), ["steam:4242"]);
     assert_eq!(report.offers[0].sources, [SourceId::GamerPower]);
     assert_eq!(asked(&web), 1);
 
-    // Signalé mais pas à garder : la boutique tranche.
+    // Signaled but not to keep: the store settles it.
     let soundtrack = steam_gift(|d| d["type"] = json!(11));
     web.json(&details, &steam_items(&[soundtrack]));
     assert_eq!(discover(&web).await.offers, vec![]);
 
-    // Vu par les deux : une offre, deux sources, aucune requête de plus.
+    // Seen by both: one offer, two sources, no extra request.
     let found = steam_found(&[steam_gift(|_| ())]);
     web.json(&steam::search_url(), &found);
     web.calls.lock().unwrap().clear();
@@ -844,13 +844,13 @@ async fn steam_signal_is_checked_like_a_search_result() {
     );
     assert_eq!(asked(&web), 0);
 
-    // Recherche refusée : on n'insiste pas auprès du même service.
+    // Search refused: do not insist with the same service.
     web.reply(&steam::search_url(), Err(FetchError::Refused));
     assert_eq!(discover(&web).await.offers, vec![]);
     assert_eq!(asked(&web), 0);
 }
 
-/// Réponse réelle réduite à un jeu de base, puis modifiée.
+/// Real response reduced to one base game, then modified.
 fn steam_parent(index: usize, edit: impl FnOnce(&mut Value)) -> Value {
     let mut item = parse(STEAM_PARENTS)["response"]["store_items"][index].take();
     edit(&mut item);
@@ -880,7 +880,7 @@ async fn steam_dlcs_come_with_their_base_game() {
         title: title.into(),
         is_free: Some(false),
     };
-    // Steam le dit « is_free » et « is_free_temporarily » : il est pourtant payant.
+    // Steam calls it `is_free` and `is_free_temporarily`: it is paid all the same.
     assert_eq!(
         base("steam:222621"),
         paid("24010", "Train Simulator Classic")
@@ -892,28 +892,28 @@ async fn steam_dlcs_come_with_their_base_game() {
     );
     let games = report.offers.iter().filter(|o| o.kind != OfferKind::Dlc);
     assert!(games.into_iter().all(|o| o.base_game.is_none()));
-    // Une seule requête pour les trois jeux de base.
+    // A single request for the three base games.
     let asked = steam::items_url(&PARENTS);
     assert_eq!(web.calls().iter().filter(|u| **u == asked).count(), 1);
 }
 
 #[tokio::test(start_paused = true)]
 async fn steam_dlcs_are_confirmed_with_their_base_game() {
-    // Team Fortress 2, free-to-play qui vend un paquet.
+    // Team Fortress 2, a free-to-play that sells a package.
     let mut free = steam_item(2);
     free["id"] = json!(24010);
     free["appid"] = json!(24010);
     for (parent, is_free) in [
         (steam_parent(0, |_| ()), Some(false)),
         (free, Some(true)),
-        // Ni gratuit, ni en vente.
+        // Neither free nor on sale.
         (steam_parent(0, |p| p["purchase_options"] = json!([])), None),
     ] {
         let web = with_dlc(Ok(parent));
         let offer = discover(&web).await.offers.swap_remove(0);
         assert_eq!(offer.base_game.as_ref().unwrap().is_free, is_free);
         let Ok(Confirmation::Confirmed(fresh)) = confirm(&web, &offer).await else {
-            panic!("DLC non confirmé");
+            panic!("DLC not confirmed");
         };
         assert_eq!(*fresh, offer);
     }
@@ -921,7 +921,7 @@ async fn steam_dlcs_are_confirmed_with_their_base_game() {
 
 #[tokio::test(start_paused = true)]
 async fn a_steam_dlc_whose_base_game_is_unknown_stays_an_offer() {
-    // Jeu de base retiré, qui n'est pas un jeu, ou que Steam ne nomme pas.
+    // Base game removed, not a game, or not named by Steam.
     let gone = json!({ "id": 24010, "success": 15, "visible": false });
     let orphan = steam_gift(|d| {
         d["type"] = json!(4);
@@ -943,7 +943,7 @@ async fn a_steam_dlc_whose_base_game_is_unknown_stays_an_offer() {
     }
 }
 
-/// Le DLC attend la prochaine recherche ; un jeu trouvé en même temps reste.
+/// The DLC waits for the next search; a game found at the same time stays.
 #[tokio::test(start_paused = true)]
 async fn a_failure_on_the_base_game_is_reported() {
     let mut game = steam_gift(|_| ());
@@ -985,10 +985,10 @@ async fn stale_or_irrelevant_signals_are_dropped_before_any_request() {
         |e| e["status"] = json!("Expired"),
         |e| e["type"] = json!("DLC"),
         |e| e["platforms"] = json!("Epic Games Store, Android, iOS"),
-        |e| e["title"] = json!("Jeu (Steam) Key Giveaway"),
-        |e| e["title"] = json!("Jeu (Beta) Giveaway"),
+        |e| e["title"] = json!("Game (Steam) Key Giveaway"),
+        |e| e["title"] = json!("Game (Beta) Giveaway"),
     ] {
-        let web = with_signal("https://store.epicgames.com/p/jeu", edit);
+        let web = with_signal("https://store.epicgames.com/p/game", edit);
         assert_eq!(discover(&web).await, DiscoveryReport::default());
         assert!(!web.calls().contains(&open_link("x")));
     }
@@ -998,20 +998,20 @@ async fn stale_or_irrelevant_signals_are_dropped_before_any_request() {
 async fn signal_links_never_leave_the_allowed_hosts() {
     for target in [
         "https://na.alienwarearena.com/giveaway",
-        "https://store.epicgames.com.evil.test/p/jeu",
-        "http://store.epicgames.com/p/jeu",
+        "https://store.epicgames.com.evil.test/p/game",
+        "http://store.epicgames.com/p/game",
         "https://store.epicgames.com/mobile?lang=en-US",
         "https://www.gamerpower.com/",
         "javascript:alert(1)",
-        "/open/x", // boucle
+        "/open/x", // loop
     ] {
         let web = with_signal(target, |_| ());
         assert_eq!(discover(&web).await, DiscoveryReport::default(), "{target}");
         let outside = |u: &String| u.contains("alienware") || u.contains("evil");
         assert!(!web.calls().iter().any(outside), "{target}");
     }
-    // Une entrée qui pointe d'emblée ailleurs n'est pas suivie non plus.
-    let web = with_signal("https://store.epicgames.com/p/jeu", |e| {
+    // An entry that points elsewhere from the start is not followed either.
+    let web = with_signal("https://store.epicgames.com/p/game", |e| {
         e["open_giveaway_url"] = json!("https://evil.test/open/x");
     });
     assert_eq!(discover(&web).await.offers, vec![]);
@@ -1034,7 +1034,7 @@ async fn epic_game_with_two_slugs_stays_a_single_offer() {
     );
 }
 
-// --- Pannes --------------------------------------------------------------------------------
+// --- Failures ------------------------------------------------------------------------------
 
 #[tokio::test(start_paused = true)]
 async fn one_broken_source_never_hides_the_others() {
@@ -1049,7 +1049,7 @@ async fn one_broken_source_never_hides_the_others() {
         (Err(FetchError::Refused), FailureReason::Unavailable),
         (Err(FetchError::Down), FailureReason::Unavailable),
         (Err(FetchError::Missing), FailureReason::StoreChanged),
-        // JSON tronqué, puis page HTML à la place du JSON.
+        // Truncated JSON, then an HTML page instead of JSON.
         (
             Ok(Reply::Body(EPIC.as_bytes()[..EPIC.len() / 2].to_vec())),
             FailureReason::StoreChanged,
@@ -1067,15 +1067,15 @@ async fn one_broken_source_never_hides_the_others() {
             let report = discover(&web).await;
             assert_eq!(report.failures, failure(source, *reason), "{url}");
             for (_, other, prefix) in sources {
-                // GamerPower signale aussi Monument Valley 3 : il reste visible sans le flux.
+                // GamerPower also signals Monument Valley 3: it stays visible without the feed.
                 if other != source {
                     assert!(
                         ids(&report).iter().any(|id| id.starts_with(prefix)),
-                        "{source:?} cache {other:?}"
+                        "{source:?} hides {other:?}"
                     );
                 }
             }
-            // Pas de nouvelle tentative.
+            // No retry.
             assert_eq!(web.calls().iter().filter(|u| *u == url).count(), 1);
         }
     }
@@ -1127,14 +1127,14 @@ async fn confirm_reports_store_errors_and_never_uses_a_cache() {
             match confirm(&web, offer).await {
                 Err(StoreError::Network) => assert!(network, "{url}"),
                 Err(StoreError::StoreChanged { .. }) => assert!(!network, "{url}"),
-                other => panic!("{url} : {other:?}"),
+                other => panic!("{url}: {other:?}"),
             }
         }
         web.reply(&url, before);
     }
 }
 
-// --- Fiches ---------------------------------------------------------------------------------
+// --- Sheets ---------------------------------------------------------------------------------
 
 const EPIC_OFFER: &str = include_str!("../tests/fixtures/details_epic_offer.json");
 const STEAM_TAGS: &str = include_str!("../tests/fixtures/details_steam_tags.json");
@@ -1154,7 +1154,7 @@ fn game(store: StoreId, reference: &str) -> Offer {
         id: OfferId::new(store, reference),
         store,
         kind: OfferKind::Game,
-        title: "Titre de l'offre".into(),
+        title: "Offer title".into(),
         product_ref: reference.into(),
         claim_ref: None,
         page_url: String::new(),
@@ -1167,7 +1167,7 @@ fn game(store: StoreId, reference: &str) -> Offer {
     }
 }
 
-/// Réponse pour un seul slug.
+/// Response for a single slug.
 fn epic_product(index: usize) -> Value {
     let page = parse(EPIC_PRODUCTS)["data"]["StorePageMapping"][format!("p{index}")].take();
     json!({ "data": { "StorePageMapping": { "p0": page } } })
@@ -1299,16 +1299,16 @@ async fn english_needs_a_single_request() {
         let sheet = discovery(&web).details(&offer, "en").await.unwrap();
         assert_eq!(sheet.language.as_deref(), Some("en"));
     }
-    // GOG, puis Steam et ses étiquettes.
+    // GOG, then Steam and its tags.
     assert_eq!(web.calls().len(), 3);
 }
 
-/// `core` retient l'absence de fiche un jour, et ne retient jamais une panne.
+/// `core` caches a missing sheet for one day, and never caches a failure.
 #[tokio::test]
 async fn a_missing_sheet_is_not_a_failure() {
     let web = Arc::new(FakeWeb::default());
     web.json(
-        &epic_catalog::products_url(&["inconnu"]),
+        &epic_catalog::products_url(&["unknown"]),
         &json!({ "data": { "StorePageMapping": { "p0": null } } }),
     )
     .json(
@@ -1324,13 +1324,13 @@ async fn a_missing_sheet_is_not_a_failure() {
         &json!({ "response": { "store_items": [{ "id": 42, "success": 15 }] } }),
     );
     for offer in [
-        game(StoreId::Epic, "inconnu"),
+        game(StoreId::Epic, "unknown"),
         game(StoreId::Gog, "42"),
         game(StoreId::Steam, "42"),
     ] {
         assert_eq!(details_of(&web, &offer).await, Ok(title_only(&offer)));
     }
-    // Offre retirée du catalogue : réponse 200 avec une erreur 404.
+    // Offer removed from the catalog: 200 response with a 404 error.
     let gone = json!({
         "errors": [{ "status": 404 }],
         "data": { "Catalog": { "local": null, "english": null } },
@@ -1361,11 +1361,11 @@ async fn failures_and_foreign_sheets_are_errors() {
     );
     changed(details_of(&web, &epic).await);
     let mut other = parse(EPIC_OFFER);
-    other["data"]["Catalog"]["local"]["id"] = json!("autre");
+    other["data"]["Catalog"]["local"]["id"] = json!("other");
     web.json(&epic_url, &other);
     changed(details_of(&web, &epic).await);
     let mut other = epic_product(0);
-    other["data"]["StorePageMapping"]["p0"]["pageSlug"] = json!("autre");
+    other["data"]["StorePageMapping"]["p0"]["pageSlug"] = json!("other");
     web.json(&epic_catalog::products_url(&[MONUMENT]), &other);
     changed(details_of(&web, &epic).await);
 
@@ -1426,13 +1426,13 @@ async fn images_from_elsewhere_are_dropped() {
     );
 }
 
-/// Une fiche mise en cache avant les codes reste lisible.
+/// A sheet cached before the codes is still readable.
 #[test]
 fn sheets_without_codes_still_load() {
     let mut old = serde_json::to_value(title_only(&game(StoreId::Gog, "1"))).unwrap();
     let fields = old.as_object_mut().unwrap();
     fields.remove("genre_codes");
-    // `core` distingue la clé absente, à relire, de la clé à `null`, déjà cherchée.
+    // `core` tells the missing key, to be read again, from the `null` key, already looked up.
     assert_eq!(fields.remove("trailer"), Some(Value::Null));
     let sheet: GameDetails = serde_json::from_value(old).unwrap();
     assert_eq!(sheet.trailer, None);
@@ -1457,10 +1457,10 @@ async fn epic_offers_seen_elsewhere_get_their_cover_and_identifiers() {
     );
     let cover = offer.cover_url.as_deref().unwrap();
     assert!(cover.starts_with("https://cdn1.epicgames.com/"));
-    // Des identifiants ne prouvent pas la gratuité.
+    // Identifiers do not prove that it is free.
     assert_eq!(confirm(&web, offer).await, Ok(Confirmation::NeedsStorePage));
 
-    // Catalogue muet, refusé ou sans ce produit : l'offre reste, sans panne déclarée.
+    // Catalog silent, refused or without this product: the offer stays, with no failure reported.
     let unknown = json!({ "data": { "StorePageMapping": { "p0": null } } });
     for reply in [
         Err(FetchError::Refused),
@@ -1476,7 +1476,7 @@ async fn epic_offers_seen_elsewhere_get_their_cover_and_identifiers() {
     }
 }
 
-/// Une offre du flux officiel garde ses données : le catalogue ne sert qu'aux autres.
+/// An offer from the official feed keeps its data: the catalog only serves the others.
 #[tokio::test(start_paused = true)]
 async fn the_catalog_is_asked_once_and_only_for_unseen_offers() {
     let web = FakeWeb::recorded();
@@ -1518,7 +1518,7 @@ async fn steam_trailer(edit: impl FnOnce(&mut Value)) -> Option<Trailer> {
     web.json(&details::steam_url(TRAIN, "french"), &sheet);
     let sheet = details_of(&web, &game(StoreId::Steam, TRAIN)).await;
     let sheet = sheet.unwrap();
-    // La fiche ne dépend jamais de sa vidéo.
+    // The sheet never depends on its video.
     assert!(sheet.description.is_some());
     sheet.trailer
 }
@@ -1533,13 +1533,13 @@ async fn steam_gives_its_first_playable_trailer() {
         })
     };
     assert_eq!(steam_trailer(|_| ()).await, stream(Some(poster)));
-    // Une vidéo illisible laisse sa place à la suivante.
+    // An unreadable video gives way to the next one.
     let second = steam_trailer(|m| {
         let good = m[0].take();
         *m = json!([{ "hls_h264": "https://evil.test/a.m3u8" }, good]);
     });
     assert_eq!(second.await, stream(Some(poster)));
-    // Image d'ailleurs, ou absente : la vidéo reste.
+    // Image from elsewhere, or missing: the video stays.
     for image in [json!("https://evil.test/a.jpg"), Value::Null] {
         let trailer = steam_trailer(|m| m[0]["thumbnail"] = image).await;
         assert_eq!(trailer, stream(None));
@@ -1585,7 +1585,7 @@ async fn gog_trailer(videos: Value) -> Option<Trailer> {
 
 #[tokio::test]
 async fn gog_gives_a_youtube_identifier_and_nothing_else() {
-    // Première vidéo de Hollow Knight.
+    // First video of Hollow Knight.
     let real = json!({
         "provider": "youtube",
         "videoId": "jFwdbtqsM8c",
@@ -1618,7 +1618,7 @@ async fn gog_gives_a_youtube_identifier_and_nothing_else() {
     for videos in [json!([elsewhere]), json!([]), json!("x"), Value::Null] {
         assert_eq!(gog_trailer(videos).await, None);
     }
-    // Memoria n'a pas de vidéo, Epic n'en donne jamais.
+    // Memoria has no video, Epic never gives one.
     let web = sheets();
     for offer in [game(StoreId::Gog, MEMORIA), game(StoreId::Epic, MONUMENT)] {
         assert_eq!(details_of(&web, &offer).await.unwrap().trailer, None);
