@@ -70,9 +70,13 @@ fn describe(lang: Lang, notice: &Notice) -> Text {
         },
         Notice::Action {
             store,
-            title,
+            item,
             reason,
-        } => describe_action(lang, store_name(*store), title.as_deref(), *reason),
+        } => {
+            // La phrase vaut pour un jeu comme pour un DLC : le genre n'y change rien.
+            let title = item.as_ref().map(|(_, title)| title.as_str());
+            describe_action(lang, store_name(*store), title, *reason)
+        }
     }
 }
 
@@ -158,7 +162,12 @@ mod tests {
 
     fn acquired(titles: &[&str]) -> Text {
         let items = titles.iter().map(|t| (OfferKind::Game, t.to_string()));
-        describe(Lang::Fr, &Notice::Acquired { items: items.collect() })
+        describe(
+            Lang::Fr,
+            &Notice::Acquired {
+                items: items.collect(),
+            },
+        )
     }
 
     #[test]
@@ -176,7 +185,9 @@ mod tests {
     #[test]
     fn texts_follow_the_language() {
         let available = |lang, titles: &[&str]| {
-            let offers = titles.iter().map(|t| (StoreId::Gog, OfferKind::Game, t.to_string()));
+            let offers = titles
+                .iter()
+                .map(|t| (StoreId::Gog, OfferKind::Game, t.to_string()));
             describe(
                 lang,
                 &Notice::Available {
@@ -191,7 +202,7 @@ mod tests {
         );
         assert_eq!(
             available(Lang::Ja, &["A", "B", "C", "D"]).body,
-            "「A」、「B」、ほか 2 本"
+            "「A」、「B」、ほか 2 件"
         );
 
         let action =
