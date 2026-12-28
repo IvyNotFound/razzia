@@ -20,6 +20,7 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         logout,
         open_offer,
         mark_owned,
+        unmark_owned,
         get_details,
         save_settings,
     ])
@@ -63,6 +64,11 @@ async fn open_offer(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
 #[tauri::command]
 async fn mark_owned(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
     api.mark_owned(offer).await
+}
+
+#[tauri::command]
+async fn unmark_owned(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
+    api.unmark_owned(offer).await
 }
 
 #[tauri::command]

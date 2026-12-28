@@ -152,6 +152,24 @@
         "acquired_at": "2026-12-27T18:00:00Z",
         "base_game": null,
         "cover_url": null,
+        "declared": true,
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
+        "id": "steam:pack-de-costumes",
+        "kind": "dlc",
+        "original_price": {
+          "currency": "EUR",
+          "minor": 1999
+        },
+        "store": "steam",
+        "title": "Pack de costumes"
+      },
+      {
+        "acquired_at": "2026-12-27T18:00:00Z",
+        "base_game": null,
+        "cover_url": null,
         "declared": false,
         "genre_codes": [
           "adventure",
@@ -204,7 +222,7 @@
     "saved": [
       {
         "currency": "EUR",
-        "minor": 5497
+        "minor": 7496
       }
     ]
   },
@@ -265,7 +283,7 @@
         "action": null,
         "base_game": null,
         "cover_url": null,
-        "declared": false,
+        "declared": true,
         "ends_at": "2026-12-30T11:00:00Z",
         "failure": null,
         "genre_codes": [

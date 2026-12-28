@@ -185,6 +185,7 @@ impl Scenario {
                     },
                     OfferView {
                         kind: OfferKind::Dlc,
+                        declared: true,
                         ..live(
                             StoreId::Steam,
                             "Pack de costumes",
@@ -256,10 +257,39 @@ impl Scenario {
                 ..items[1].clone()
             };
         }
+        // Ceux que l'utilisateur a déclarés, du plus récent au plus ancien.
+        let snapshot = self.snapshot(now);
+        let mine = snapshot.current.iter().filter(|o| o.declared);
+        items.splice(0..0, mine.map(|o| declared(o, now)));
         History {
+            saved: saved(&items),
             items,
-            saved: vec![eur(games.iter().map(|g| g.2).sum())],
         }
+    }
+}
+
+/// Entrée d'historique d'un jeu déclaré.
+pub(crate) fn declared(o: &OfferView, at: DateTime<Utc>) -> HistoryItem {
+    HistoryItem {
+        id: o.id.clone(),
+        store: o.store,
+        kind: o.kind,
+        title: o.title.clone(),
+        base_game: o.base_game.clone(),
+        cover_url: o.cover_url.clone(),
+        original_price: o.original_price.clone(),
+        acquired_at: at,
+        declared: true,
+        genre_codes: o.genre_codes.clone(),
+    }
+}
+
+/// Toutes les données fictives sont en euros.
+pub(crate) fn saved(items: &[HistoryItem]) -> Vec<Money> {
+    let total = items.iter().filter_map(|i| i.original_price.as_ref());
+    match total.map(|p| p.minor).sum() {
+        0 => vec![],
+        minor => vec![eur(minor)],
     }
 }
 

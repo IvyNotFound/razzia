@@ -358,7 +358,7 @@ async fn a_login_refused_by_the_provider_is_reported() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_declared_game_is_owned_but_not_counted() {
+async fn a_declared_game_counts_as_recovered() {
     // Mode notification, compte connecté.
     let world = World::new();
     let steam = world.offer(StoreId::Steam, "42");
@@ -371,15 +371,30 @@ async fn a_declared_game_is_owned_but_not_counted() {
         .edit(|s| s.session = Ok(SessionStatus::Disconnected));
     let b = world.start();
     b.first_check().await;
+    let mut dates = vec![];
     for offer in [&steam, &epic] {
+        minutes(1).await;
+        dates.push(b.clock.now().timestamp_millis());
         b.engine.mark_owned(offer.id.clone()).await.unwrap();
+        minutes(1).await;
+        // La seconde fois ne change ni la date, ni l'état à rendre.
         b.engine.mark_owned(offer.id.clone()).await.unwrap();
         assert_eq!(b.state(offer), state(OfferState::AlreadyOwned));
     }
     b.next_check().await;
     assert_eq!(b.state(&steam), state(OfferState::AlreadyOwned));
     let history = b.engine.get_history().await.unwrap();
-    assert_eq!((history.items, history.saved), (vec![], vec![]));
+    let items = history.items.iter();
+    let items: Vec<_> = items
+        .map(|i| (&i.id, i.declared, i.acquired_at.timestamp_millis()))
+        .collect();
+    assert_eq!(
+        items,
+        [(&epic.id, true, dates[1]), (&steam.id, true, dates[0])]
+    );
+    assert_eq!(history.items[0].original_price, epic.original_price);
+    assert_eq!(history.saved[0].minor, 2 * 1999);
+    assert!(b.snapshot().await.current.iter().all(|o| o.declared));
     let unknown = OfferId::new(StoreId::Epic, "nope");
     let refused = b.engine.mark_owned(unknown).await;
     assert_eq!(refused, Err(ApiError::UnknownOffer));
@@ -400,4 +415,147 @@ async fn a_connected_automatic_store_refuses_a_declaration() {
     let after = b.engine.mark_owned(offer.id.clone()).await;
     assert_eq!(after, Err(ApiError::Internal));
     assert_eq!(b.state(&offer), before);
+}
+
+/// La boutique le disait déjà possédé : ni compté, ni annulable, même si l'utilisateur le déclare.
+#[tokio::test(start_paused = true)]
+async fn a_game_owned_before_us_never_counts() {
+    let world = World::new();
+    let offer = world.offer(StoreId::Steam, "42");
+    world.publish([offer.clone()]);
+    world.steam.fake.edit(|s| {
+        s.owned.insert("42".into());
+    });
+    let b = world.start();
+    b.first_check().await;
+    b.engine.mark_owned(offer.id.clone()).await.unwrap();
+    assert_eq!(b.state(&offer), state(OfferState::AlreadyOwned));
+    assert!(!b.snapshot().await.current[0].declared);
+    assert!(b.acquired().await.is_empty());
+    let refused = b.engine.unmark_owned(offer.id.clone()).await;
+    assert_eq!(refused, Err(ApiError::Internal));
+}
+
+#[tokio::test(start_paused = true)]
+async fn undoing_a_declaration_gives_the_offer_back_without_a_word() {
+    let world = World::new();
+    let offer = world.offer(StoreId::Steam, "42");
+    world.publish([offer.clone()]);
+    let b = world.start();
+    b.first_check().await;
+    let before = b.snapshot().await.current;
+    let notices = b.shell.notices();
+    assert_eq!(notices.len(), 1);
+    for _ in 0..2 {
+        b.engine.mark_owned(offer.id.clone()).await.unwrap();
+        b.engine.unmark_owned(offer.id.clone()).await.unwrap();
+        assert_eq!(b.snapshot().await.current, before);
+        assert!(b.acquired().await.is_empty());
+    }
+    let twice = b.engine.unmark_owned(offer.id.clone()).await;
+    assert_eq!(twice, Err(ApiError::Internal));
+    b.next_check().await;
+    assert_eq!(b.shell.notices(), notices);
+    let unknown = b
+        .engine
+        .unmark_owned(OfferId::new(StoreId::Epic, "nope"))
+        .await;
+    assert_eq!(unknown, Err(ApiError::UnknownOffer));
+
+    // Déclarée avant même d'avoir été annoncée.
+    let world = World::new();
+    let offer = world.offer(StoreId::Steam, "42");
+    let db = crate::Db::open_in_memory().unwrap();
+    db.save_settings(&settings(|_| ())).unwrap();
+    db.record_discovered(&offer, world.clock.now()).unwrap();
+    world.publish([offer.clone()]);
+    let engine = world.engine(db);
+    engine.mark_owned(offer.id.clone()).await.unwrap();
+    engine.unmark_owned(offer.id.clone()).await.unwrap();
+    let task = spawn(&engine);
+    let b = Bench {
+        world,
+        engine,
+        task,
+    };
+    b.first_check().await;
+    assert_eq!(b.state(&offer), state(OfferState::Confirmed));
+    assert_eq!(b.shell.notices(), []);
+}
+
+/// L'état rendu garde sa raison. Une offre déjà cliquée n'est toujours pas recliquée.
+#[tokio::test(start_paused = true)]
+async fn undoing_never_allows_a_second_click() {
+    let (world, offer) = one_epic_offer();
+    world.epic.fake.edit(|s| s.click_grants = false);
+    let b = world.start();
+    b.first_check().await;
+    let uncertain = action(ActionReason::CheckPossession);
+    assert_eq!((b.state(&offer), b.clicks()), (uncertain, 1));
+    let notify = settings(|s| s.modes.epic = StoreMode::Notify);
+    b.engine.save_settings(notify).await.unwrap();
+    minutes(5).await;
+    b.engine.mark_owned(offer.id.clone()).await.unwrap();
+    b.engine.unmark_owned(offer.id.clone()).await.unwrap();
+    assert_eq!(b.state(&offer), uncertain);
+    b.engine.save_settings(settings(|_| ())).await.unwrap();
+    b.engine.check_now().await.unwrap();
+    b.next_check().await;
+    assert_eq!((b.state(&offer), b.clicks()), (uncertain, 1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_live_declaration_can_be_undone() {
+    // Un ajout vérifié.
+    let (world, offer) = one_epic_offer();
+    let b = world.start();
+    b.first_check().await;
+    let refused = b.engine.unmark_owned(offer.id.clone()).await;
+    assert_eq!(refused, Err(ApiError::Internal));
+    assert_eq!(b.state(&offer), state(OfferState::Acquired));
+
+    // Une offre finie : elle reste dans l'historique.
+    let world = World::new();
+    let offer = world.offer(StoreId::Steam, "42");
+    world.publish([offer.clone()]);
+    let b = world.start();
+    b.first_check().await;
+    b.engine.mark_owned(offer.id.clone()).await.unwrap();
+    b.publish([]);
+    minutes(10 * 24 * 60).await;
+    let refused = b.engine.unmark_owned(offer.id.clone()).await;
+    assert_eq!(refused, Err(ApiError::Internal));
+    assert_eq!(b.acquired().await, std::slice::from_ref(&offer.id));
+
+    // Pendant un contrôle de la boutique.
+    let world = World::new();
+    let offer = world.offer(StoreId::Steam, "42");
+    world.publish([offer.clone()]);
+    let b = world.start();
+    b.first_check().await;
+    b.engine.mark_owned(offer.id.clone()).await.unwrap();
+    let other = b.offer(StoreId::Steam, "43");
+    b.publish([offer.clone(), other]);
+    b.steam.hang_at(Some(Point::Session));
+    b.engine.check_now().await.unwrap();
+    b.steam.reached().await;
+    let busy = b.engine.unmark_owned(offer.id.clone()).await;
+    assert_eq!(busy, Err(ApiError::Busy));
+}
+
+/// Le prix d'origine noté à la déclaration ne bouge plus.
+#[tokio::test(start_paused = true)]
+async fn a_declared_game_keeps_its_price() {
+    let world = World::new();
+    let offer = world.offer(StoreId::Steam, "42");
+    world.publish([offer.clone()]);
+    let b = world.start();
+    b.first_check().await;
+    b.engine.mark_owned(offer.id.clone()).await.unwrap();
+    let mut cheaper = offer.clone();
+    cheaper.original_price.as_mut().unwrap().minor = 1;
+    b.publish([cheaper]);
+    b.next_check().await;
+    let history = b.engine.get_history().await.unwrap();
+    assert_eq!(history.items[0].original_price, offer.original_price);
 }

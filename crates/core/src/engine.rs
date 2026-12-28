@@ -387,7 +387,7 @@ fn view(o: &StoredOffer, genre_codes: Vec<Genre>) -> OfferView {
         starts_at: offer.starts_at,
         ends_at: offer.ends_at,
         genre_codes,
-        declared: false,
+        declared: o.declared,
         state,
         action,
         failure: o.failure,

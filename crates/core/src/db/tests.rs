@@ -90,7 +90,7 @@ fn a_new_base_is_migrated_and_reopened() {
             })
             .unwrap()
         };
-        assert_eq!(pragma("user_version"), "Integer(3)");
+        assert_eq!(pragma("user_version"), "Integer(4)");
         assert_eq!(pragma("foreign_keys"), "Integer(1)");
         assert_eq!(pragma("synchronous"), "Integer(2)");
         assert_eq!(pragma("journal_mode"), "Text(\"wal\")");
@@ -113,7 +113,7 @@ fn an_unreadable_base_is_refused_and_left_untouched() {
 #[test]
 fn a_newer_or_foreign_base_is_refused_and_left_untouched() {
     for (name, sql, version) in [
-        ("newer", "CREATE TABLE futur (x)", 4),
+        ("newer", "CREATE TABLE futur (x)", 5),
         ("foreign", "CREATE TABLE autre (x)", 0),
         ("negative", "CREATE TABLE autre (x)", -1),
     ] {
@@ -167,7 +167,11 @@ fn filled_v2(file: &TempFile) {
 fn fill(file: &TempFile, version: i64) {
     match version {
         1 => filled_v1(file),
-        _ => filled_v2(file),
+        2 => filled_v2(file),
+        _ => {
+            filled_v2(file);
+            Db::prepare(Connection::open(&file.0).unwrap(), &MIGRATIONS[..3]).unwrap();
+        }
     }
 }
 
@@ -210,7 +214,7 @@ fn content(c: &Connection) -> Vec<Vec<String>> {
 
 #[test]
 fn filled_v1_and_v2_bases_keep_every_row() {
-    for old in [1, 2] {
+    for old in [1, 2, 3] {
         let file = TempFile::new(&format!("v{old}"));
         fill(&file, old);
         let c = Connection::open(&file.0).unwrap();
@@ -229,7 +233,7 @@ fn filled_v1_and_v2_bases_keep_every_row() {
         // Deux ouvertures : la migration ne passe qu'une fois.
         for _ in 0..2 {
             let db = Db::open(&file.0).unwrap();
-            assert_eq!(version(&db.conn()), 3);
+            assert_eq!(version(&db.conn()), 4);
             assert_eq!(content(&db.conn()), before);
             assert!(!has_table(&db.conn(), "offer_v3"));
             assert!(has_table(&db.conn(), "offer_by_state"));
@@ -239,7 +243,10 @@ fn filled_v1_and_v2_bases_keep_every_row() {
             assert!(!settings.include_dlc);
             assert!(db.paused().unwrap());
             assert_eq!(db.offers().unwrap().len(), 8);
-            assert_eq!(db.history().unwrap().len(), 1);
+            // `steam:7` avait été déclaré : le journal le prouve.
+            let history = db.history().unwrap();
+            let history: Vec<_> = history.iter().map(|i| (&*i.id.0, i.declared)).collect();
+            assert_eq!(history, [("epic:acquis", false), ("steam:7", true)]);
             let open = db.open_attempt().unwrap().unwrap();
             assert!(open.clicked, "un clic d'avant la migration reste protégé");
             assert!(db.begin_attempt(&open.offer_id, now()).is_err());
@@ -257,7 +264,7 @@ fn filled_v1_and_v2_bases_keep_every_row() {
 
 #[test]
 fn a_failed_migration_leaves_the_old_base_intact() {
-    for old in [1, 2] {
+    for old in [1, 2, 3] {
         let file = TempFile::new(&format!("v{old}-failed"));
         fill(&file, old);
         let read = |c: &Connection| (version(c), content(c), has_table(c, "game_details"));
@@ -272,7 +279,49 @@ fn a_failed_migration_leaves_the_old_base_intact() {
             assert_eq!(read(&Connection::open(&file.0).unwrap()), before);
         }
         // La version corrigée la reprend.
-        assert_eq!(version(&Db::open(&file.0).unwrap().conn()), 3);
+        assert_eq!(version(&Db::open(&file.0).unwrap().conn()), 4);
+    }
+}
+
+/// Seule une déclaration certaine est reprise.
+#[test]
+fn old_declarations_are_only_taken_back_when_the_journal_proves_them() {
+    let shop = "UPDATE journal SET detail = NULL WHERE offer_id = 'steam:7'
+                AND code = 'offer_already_owned'";
+    let other = "UPDATE journal SET detail = 'autre' WHERE detail = 'declared'";
+    let gone = "DELETE FROM journal WHERE offer_id = 'steam:7'";
+    let older =
+        "UPDATE offer SET detected_at = '2026-12-21T00:00:00.000Z' WHERE offer_id = 'steam:7'";
+    let later = "INSERT INTO journal (at, level, code, store, offer_id)
+                 VALUES ('2026-12-21T00:00:00.000Z', 'info', 'offer_already_owned', 'steam', 'steam:7')";
+    for (name, sql, expected) in [
+        ("sure", "SELECT 1", true),
+        ("shop", shop, false),
+        ("other", other, false),
+        ("gone", gone, false),
+        ("older", older, false),
+        ("later", later, false),
+    ] {
+        let file = TempFile::new(&format!("declared-{name}"));
+        filled_v1(&file);
+        let c = Connection::open(&file.0).unwrap();
+        c.execute_batch(sql).unwrap();
+        drop(c);
+        let db = Db::open(&file.0).unwrap();
+        let id = OfferId("steam:7".into());
+        assert_eq!(db.offer(&id).unwrap().unwrap().declared, expected, "{name}");
+        let item = db.history().unwrap().into_iter().find(|i| i.id == id);
+        assert_eq!(item.is_some(), expected, "{name}");
+        let live = "2026-12-25T00:00:00Z".parse().unwrap();
+        if let Some(item) = item {
+            assert_eq!(date(item.acquired_at), "2026-12-20T21:00:00.000Z");
+        }
+        // État d'avant inconnu : la prochaine confirmation tranchera.
+        assert_eq!(db.undeclare(&id, live).unwrap(), expected, "{name}");
+        if expected {
+            let state = db.offer(&id).unwrap().unwrap().state;
+            assert_eq!(state, OfferState::Confirmed);
+        }
     }
 }
 
