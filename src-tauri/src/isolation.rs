@@ -49,6 +49,8 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("mark_owned", json!({ "offer": "steam:1" })),
         ("unmark_owned", json!({ "offer": "steam:1" })),
         ("get_details", json!({ "offer": "epic:inconnue" })),
+        ("dismiss_offer", json!({ "offer": "steam:1" })),
+        ("restore_offer", json!({ "offer": "steam:1" })),
         ("save_settings", json!({ "settings": settings })),
         ("get_version", json!({})),
         // Lien inconnu : l'accès est jugé, mais aucun navigateur ne s'ouvre.
