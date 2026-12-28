@@ -77,8 +77,10 @@ if (box) {
         if (!e.closest('h1, h2, script, style, noscript') && drawn(e)) words += ' ' + walk.currentNode.data;
     }
 }
-const coin = '(?:\\p{Sc}|(?<!\\p{L})(?:EUR|USD|GBP|CHF|CAD|AUD|NZD|PLN|SEK|NOK|DKK|CZK|HUF|RON|TRY|JPY|CNY|KRW|BRL|MXN|zł|kr|руб)(?!\\p{L}))';
-const amount = new RegExp(`${coin}\\s*\\d[\\d.,]*(?:--)?|\\d[\\d.,]*(?:--)?\\s*${coin}`, 'gu');
+// Sans tenir compte des majuscules, et collé ou non au nombre : « 5eur », « 5 euros », « EUR 5 ».
+const coin = '(?:\\p{Sc}|(?<!\\p{L})(?:euros?|dollars?|EUR|USD|GBP|CHF|CAD|AUD|NZD|PLN|SEK|NOK|DKK|CZK|HUF|RON|TRY|JPY|CNY|KRW|BRL|MXN|zł|kr|руб)(?!\\p{L}))';
+const amount = new RegExp(`${coin}\\s*\\d[\\d.,]*(?:--)?|\\d[\\d.,]*(?:--)?\\s*${coin}`, 'giu');
+const lasting = /par (?:mois|an|semaine)|\/\s*(?:mois|an|month|mo|year)(?!\p{L})|mensuel|annuel|abonnement|per (?:month|year|week)|monthly|yearly|subscription/iu;
 const order = {
     langs: [document.documentElement.lang].filter(Boolean),
     path: location.pathname,
@@ -93,8 +95,9 @@ const order = {
     subs: field('subid'),
     apps: field('navdata_appid'),
     prices: inside('.discount_final_price, .game_purchase_price').map(text),
-    originals: inside('.discount_original_price').length,
+    originals: inside('.discount_original_price').map(text),
     amounts: (words.match(amount) ?? []).length,
+    lasting: lasting.test(words),
     labels: buttons.map(b => text(b) || b.value || ''),
     link: buttons.length === 1 ? (buttons[0].getAttribute('href') ?? '').replace(/\s+/g, '') : null,
     asks: inside('input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea').length,
@@ -155,8 +158,11 @@ pub(crate) struct Order {
     subs: Vec<String>,
     apps: Vec<String>,
     prices: Vec<String>,
-    originals: u32,
+    /// Prix hors promotion : un vrai montant, sans quoi le produit est gratuit en permanence.
+    originals: Vec<String>,
     amounts: u32,
+    /// L'encadré parle d'un paiement qui revient.
+    lasting: bool,
     labels: Vec<String>,
     link: Option<String>,
     /// Champs ou cases à remplir dans l'encadré.
@@ -189,6 +195,10 @@ impl Order {
         if self.forms == 0 {
             return Ok(Verdict::Gone);
         }
+        // Possédé et encore à prendre : la page se contredit.
+        if self.owned {
+            return changed("produit Steam déjà possédé");
+        }
         let free = format!("https://{}/freelicense/addfreelicense/", site.host);
         let post = self.method.as_deref() == Some("post");
         // Deux formulaires pour le même `subid`, ou un achat : aucun n'est choisi.
@@ -211,12 +221,20 @@ impl Order {
             return changed("bouton d'ajout de Steam");
         }
         // Un seul prix d'origine et un seul prix final. Un montant de plus reste inexpliqué.
-        let alone = self.originals == 1 && self.amounts == 2;
+        let paid = matches!(self.originals.as_slice(), [one] if is_due(one));
+        let alone = paid && self.amounts == 2 && !self.lasting;
         Ok(Verdict::Total(match self.prices.as_slice() {
             [price] if alone => Some(price.clone()),
             _ => None,
         }))
     }
+}
+
+/// Un montant dû : une devise, et au moins un chiffre qui n'est pas zéro.
+fn is_due(price: &str) -> bool {
+    let coin = price.chars().any(|c| matches!(c, '€' | '$' | '£'))
+        || ["EUR", "USD", "GBP"].iter().any(|c| price.contains(c));
+    coin && price.chars().any(|c| matches!(c, '1'..='9'))
 }
 
 /// `/app/<id>`, suivi ou non du nom du produit.
@@ -280,10 +298,17 @@ impl Steam {
             .read_steady("formulaire Steam", args.clone(), ORDER_JS, Order::settled)
             .await;
         match order {
-            // Rien à attendre de plus : la page est là, sans formulaire gratuit.
-            Err(StoreError::StoreChanged { .. }) => {
-                tab.read("page produit Steam", args, ORDER_JS, |_| true)
-                    .await
+            // Rien à attendre de plus si la page n'a aucun formulaire gratuit. Avec un formulaire,
+            // elle n'a pas cessé de changer : une lecture de plus ne prouverait rien.
+            Err(unsettled @ StoreError::StoreChanged { .. }) => {
+                let last: Order = tab
+                    .read("page produit Steam", args, ORDER_JS, |_| true)
+                    .await?;
+                if last.forms == 0 {
+                    Ok(last)
+                } else {
+                    Err(unsettled)
+                }
             }
             order => order,
         }
