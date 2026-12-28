@@ -18,7 +18,7 @@ const pick = reactive({
   history: url.get("history") ?? "",
   sheet: url.get("sheet") ?? "",
 });
-const ERRORS: ApiError[] = ["offline", "busy", "unknown_offer", "invalid_settings", "closed_by_user", "login_refused", "store_changed", "storage", "internal"];
+const ERRORS: ApiError[] = ["offline", "busy", "unknown_offer", "invalid_settings", "closed_by_user", "login_refused", "store_changed", "claim_pending", "update_refused", "storage", "internal"];
 
 let stop = (): void => {};
 watch(

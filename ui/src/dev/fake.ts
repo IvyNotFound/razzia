@@ -1,5 +1,5 @@
 import { type Api, toApiError } from "../api";
-import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, OfferView, StoreId, StoreMode } from "../contract/contract";
+import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, OfferView, StoreId, StoreMode, UpdateView } from "../contract/contract";
 import { opensInClient, STORE_IDS } from "../lib/text";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
@@ -36,6 +36,10 @@ export type Options = {
   games?: number;
   /** Fiche d'un jeu : erreur, attente, incomplète, vide, sans capture, longue, ou dans une autre langue. */
   sheet?: ApiError | "wait" | "partial" | "empty" | "foreign" | "long" | "arabic" | "no_shots" | undefined;
+  /** Mise à jour de razzia ; `null` : ce programme ne se met pas à jour. */
+  update?: Partial<UpdateView> | null;
+  /** La recherche ne trouve rien. */
+  latest?: boolean;
   /** Durée des opérations, en ms. */
   delay?: number;
 };
@@ -119,6 +123,8 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   const listeners = new Set<(snapshot: AppSnapshot) => void>();
 
   snapshot.settings.language = options.language ?? null;
+  if (options.update === null) snapshot.update = null;
+  else if (snapshot.update) Object.assign(snapshot.update, options.update);
   snapshot.dry_run ||= options.dry ?? false;
   Object.assign(snapshot.settings.modes, options.mode);
   for (const account of snapshot.accounts) {
@@ -232,6 +238,27 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       if (kind && toApiError(kind) === kind) throw kind;
       return fakeSheet(id, about.title, kind);
     },
+    searchUpdate: async () => {
+      calls.push("search_update");
+      if (options.fail) throw options.fail;
+      const { update } = snapshot;
+      if (!update) throw "internal" satisfies ApiError;
+      if (snapshot.phase === "offline") throw "offline" satisfies ApiError;
+      change(() => (update.stage = "searching"));
+      await wait();
+      change(() => Object.assign(update, { stage: "idle", available: options.latest ? null : "1.1.0" }));
+      return update.available;
+    },
+    // N'installe rien : la vraie commande ferme l'application, ou répond par une erreur.
+    installUpdate: command("install_update", async () => {
+      const { update } = snapshot;
+      if (["checking", "claiming"].includes(snapshot.phase)) throw "busy" satisfies ApiError;
+      if (snapshot.phase === "offline") throw "offline" satisfies ApiError;
+      if (update) change(() => (update.stage = "downloading"));
+      await wait();
+      if (update) change(() => (update.stage = "idle"));
+      throw "update_refused" satisfies ApiError;
+    }),
     getVersion: async () => "1.0.0",
     openLink: command("open_link", () => {}),
     saveSettings: command("save_settings", (settings: AppSnapshot["settings"]) => change(() => (snapshot.settings = settings))),
