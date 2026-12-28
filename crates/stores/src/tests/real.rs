@@ -7,7 +7,7 @@
 use super::TestGuard;
 use crate::{
     epic, gog,
-    shop::Shop,
+    shop::{PATIENCE, Shop},
     tab::{Browser, Site, Tab, View},
     webview::{ALIVE, FAULTS, Fault, Webviews},
 };
@@ -115,7 +115,8 @@ impl Lab {
 
     async fn tab_in(&self, view: View, url: Url) -> Tab {
         let page = self.browser.open(&SITE, &self.account, url, view);
-        Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(5))
+        // Celle de l'application : une seule réponse perdue prend déjà 5 s.
+        Tab::new(page.await.unwrap(), &SITE, PATIENCE)
     }
 
     fn profile(&self) -> PathBuf {
@@ -1673,7 +1674,7 @@ async fn steam_walk(
         .browser
         .open(&STEAM, &lab.account, url, View::Hidden)
         .await;
-    let tab = Tab::new(page.unwrap(), &STEAM, Duration::from_secs(5));
+    let tab = Tab::new(page.unwrap(), &STEAM, PATIENCE);
     let seen = value(
         &tab,
         "return [localStorage.clics ?? '0', localStorage.lot ?? null];",

@@ -304,3 +304,14 @@ fn pages_shown_to_the_user_impose_no_language() {
         assert!(imposes(connector.claim_url(&offer).unwrap()));
     }
 }
+
+#[test]
+fn ownership_is_logged_in_one_word() {
+    use crate::shop::word;
+    assert_eq!(word(&Ok(Ownership::Owned)), "oui");
+    assert_eq!(word(&Ok(Ownership::NotOwned)), "non");
+    let failed = Err(StoreError::StoreChanged {
+        what: "bibliothèque",
+    });
+    assert_eq!(word(&failed), "inconnue");
+}

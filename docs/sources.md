@@ -152,3 +152,19 @@ Remplace la recherche HTML et `appdetails`. Sans clé ni compte, et sans documen
 ## Premier ajout automatique Epic par l'application (2026-12-28)
 
 *Bunnyhop*, build d'essai limité à cette offre, auteur présent. Total `0,00 €` vérifié, clic unique, renonciation reconnue (2 boutons, 1 titre, 4 lignes) et acceptée, possession relue 9 s après la fin de la tentative. Aucun captcha. Les quatre autres offres sont restées en simulation.
+
+## Premier ajout automatique Steam par l'application (2026-12-28)
+
+*The Holiday Express* (DLC, `222621`, lot `1998885`), build d'essai limité à cette offre, auteur présent. Un seul clic, notification d'ajout environ 6 s plus tard. Avant cela, la simulation avec le vrai compte s'était arrêtée au même endroit sur les trois DLC offerts.
+
+| Question | Réponse |
+|---|---|
+| La connexion passe-t-elle dans la fenêtre de razzia ? | Oui, sans rien débloquer sous `checkout.steampowered.com` |
+| La page d'un compte connecté diffère-t-elle de la page publique ? | Non pour l'encadré : un formulaire gratuit, deux montants, un bouton, aucun champ |
+| Une page d'âge ou un captcha apparaît-il ? | Non, sur cet essai. Un seul essai ne garantit rien pour la suite |
+| Que se passe-t-il au clic ? | La page du produit est quittée. Le texte de la réponse n'est pas relevé |
+
+- L'encadré gratuit est `form[name=add_to_cart_<subid>]`, vers `freelicense/addfreelicense/`. Les encadrés voisins sont payants (« Acheter avec les DLC requis »).
+- **Piège** : le bouton appelle `addToCart(<subid>)`. Si ce formulaire manque ou n'est pas gratuit, la même fonction ajoute au panier par `IAccountCartService`, sans passer par `/cart`. Le connecteur exige le formulaire par son nom et bloque ce service.
+- La page affiche un avis « nécessite le jeu de base ». Elle ne dit pas si le compte le possède ; l'ajout sans jeu de base n'est donc pas établi.
+- Possession : `dynamicstore/userdata`, par `rgOwnedApps` ou `rgOwnedPackages`. Laquelle des deux a répondu n'est pas journalisé.

@@ -694,3 +694,37 @@ async fn a_window_still_changing_is_read_again_before_it_is_accepted() {
     let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
     assert_eq!(b.claim(&game()).await, terms);
 }
+
+/// Machine très chargée : chaque lecture prend presque les 5 s permises. La renonciation reconnue ne
+/// doit pas être abandonnée parce que l'attente se termine entre sa lecture et son acceptation.
+#[tokio::test(start_paused = true)]
+async fn a_known_waiver_in_sight_is_not_given_up() {
+    let b = bench();
+    let nothing = Reply::Value(json!({ "dialog": null, "windows": 0 }));
+    b.set(
+        DIALOG_JS,
+        [nothing.clone(), nothing, Reply::Value(dialog(BODY))],
+    );
+    b.world.lock().unwrap().slow = Some((DIALOG_JS, std::time::Duration::from_millis(4900)));
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 1));
+}
+
+/// Limite ferme : une page qui refuse sans cesse finit par être rendue à l'utilisateur.
+#[tokio::test(start_paused = true)]
+async fn a_known_waiver_never_accepted_ends_after_a_minute() {
+    let b = bench();
+    b.value(DIALOG_JS, dialog(BODY));
+    b.value(ACCEPT_JS, json!(false));
+    let start = tokio::time::Instant::now();
+    let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
+    assert_eq!(b.claim(&game()).await, terms);
+    let seconds = start.elapsed().as_secs();
+    assert!((60..75).contains(&seconds), "{seconds}");
+    // Une fenêtre inconnue n'a pas droit à ce délai.
+    let b = bench();
+    b.value(DIALOG_JS, dialog("Autre texte."));
+    let start = tokio::time::Instant::now();
+    assert_eq!(b.claim(&game()).await, terms);
+    assert!(start.elapsed().as_secs() < 20);
+}
