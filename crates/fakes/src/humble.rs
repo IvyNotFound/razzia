@@ -144,8 +144,11 @@ impl KeyLibrary for FakeHumble {
 #[async_trait]
 impl Activation for FakeHumble {
     /// Le champ est rempli à la fin de l'attente, comme après une connexion.
-    async fn activate(&self, _: &AccountId, key: &HeldKey) -> Result<Filled, StoreError> {
+    async fn activate(&self, _: &AccountId, with: ActivateWith<'_>) -> Result<Filled, StoreError> {
         let filled = self.enter(HumbleCall::Activate).await.activate?;
+        let ActivateWith::Fill(key) = with else {
+            return Ok(Filled::No);
+        };
         match key.read(|k| k.expose().to_owned()) {
             Some(text) if filled == Filled::Yes => {
                 lock(&self.filled).push(text);

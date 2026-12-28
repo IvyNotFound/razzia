@@ -15,9 +15,27 @@ const STEAM: usize = 0;
 const GOG: usize = 1;
 const BATTLE_NET: usize = 2;
 
-/// Humble activé, liste lue.
+/// Humble activé, liste lue, champ rempli partout.
 async fn bench() -> Bench {
-    let b = World::new().start_with(|s| s.humble_enabled = true);
+    bench_with(fill_all).await
+}
+
+fn fill_all(s: &mut Settings) {
+    let choices = &mut s.humble_activation;
+    for choice in [
+        &mut choices.steam,
+        &mut choices.gog,
+        &mut choices.battle_net,
+    ] {
+        choice.mode = ActivationMode::Fill;
+    }
+}
+
+async fn bench_with(edit: impl FnOnce(&mut Settings)) -> Bench {
+    let b = World::new().start_with(|s| {
+        s.humble_enabled = true;
+        edit(s);
+    });
     b.humble.edit(|s| {
         s.list = Ok(vec![
             item("steam", "Le Phare", KeyPlatform::Steam),
@@ -100,6 +118,61 @@ async fn consent_is_dated_once_and_the_reminder_stays_off() {
     assert_eq!(save(true, None).await, Some(given));
     assert_eq!(save(false, Some(given)).await, None);
     assert_eq!(save(true, None).await, Some(b.clock.now()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_platform_has_its_own_consent() {
+    let b = World::new().start();
+    let fill = ActivationMode::Fill;
+    let save = async |edit: fn(&mut ActivationChoices)| {
+        let settings = settings(|s| edit(&mut s.humble_activation));
+        b.engine.save_settings(settings).await.unwrap();
+        let saved = b.snapshot().await.settings.humble_activation;
+        [&saved.steam, &saved.gog, &saved.battle_net].map(|c| c.consent_at)
+    };
+    let first = Some(b.clock.now());
+    assert_eq!(
+        save(|c| c.steam.mode = ActivationMode::Fill).await,
+        [first, None, None]
+    );
+    minutes(60).await;
+    let second = Some(b.clock.now());
+    let both = |c: &mut ActivationChoices| {
+        (c.steam.mode, c.battle_net.mode) = (ActivationMode::Fill, ActivationMode::Fill);
+        // Une date sans mode ne vaut pas accord.
+        c.gog.consent_at = Some("2020-01-01T00:00:00Z".parse().unwrap());
+    };
+    assert_eq!(save(both).await, [first, None, second]);
+    let modes = b.snapshot().await.settings.humble_activation;
+    assert_eq!(modes.mode(KeyPlatform::BattleNet), fill);
+    assert_eq!(modes.mode(KeyPlatform::Gog), ActivationMode::Copy);
+    assert_eq!(modes.mode(KeyPlatform::Unknown), ActivationMode::Copy);
+    assert_eq!(save(|_| ()).await, [None; 3]);
+}
+
+/// Par défaut, la page s'ouvre nue : rien n'y est rempli, rien n'est relu ensuite.
+#[tokio::test(start_paused = true)]
+async fn copy_mode_never_fills_nor_reads_the_platform() {
+    let b = bench_with(|s| s.humble_activation.gog.mode = ActivationMode::Fill).await;
+    for page in &b.activations {
+        page.edit(|s| {
+            s.owns = Ok(Known::Yes);
+            s.delay = seconds(5);
+        });
+    }
+    for (index, name) in [(STEAM, "steam"), (BATTLE_NET, "bnet")] {
+        let (opened, ()) = tokio::join!(b.open(name), async {
+            sleep(seconds(1)).await;
+            // « Copier » est proposé dès l'ouverture.
+            assert_eq!(b.key().await.unwrap().filled, Some(false));
+            b.engine.humble_copy_key().await.unwrap();
+        });
+        assert_eq!(opened, Ok(Redeemed::ToCheck));
+        assert_eq!(b.activations[index].calls(), [HumbleCall::Activate]);
+        assert!(b.activations[index].filled.lock().unwrap().is_empty());
+    }
+    assert_eq!(b.open("gog").await, Ok(Redeemed::Owned));
+    assert_eq!(*b.activations[GOG].filled.lock().unwrap(), [KEY]);
 }
 
 #[test]
@@ -399,6 +472,7 @@ async fn a_steam_login_never_leads_to_a_claim() {
     world.publish([offer.clone()]);
     let b = world.start_with(|s| {
         s.humble_enabled = true;
+        fill_all(s);
         s.modes.steam = StoreMode::Auto;
     });
     b.engine.login(SiteId::Steam).await.unwrap();

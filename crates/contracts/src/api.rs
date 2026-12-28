@@ -1,5 +1,8 @@
 use crate::{
-    humble::{HumbleItemId, HumbleList, HumbleStatus, Redeemed, Revealed},
+    humble::{
+        ActivationChoices, ActivationMode, HumbleItemId, HumbleList, HumbleStatus, Redeemed,
+        Revealed, date_consent,
+    },
     money::Money,
     offer::{ActionReason, FailureReason, OfferId, OfferKind, OfferState, StoreId},
     site::SiteId,
@@ -59,6 +62,9 @@ pub struct Settings {
     /// redevient faux : la valeur envoyée par l'interface est ignorée.
     #[serde(default)]
     pub humble_consent_at: Option<DateTime<Utc>>,
+    /// Ce que razzia fait d'une clé révélée, plateforme par plateforme. Absent : tout en `copy`.
+    #[serde(default)]
+    pub humble_activation: ActivationChoices,
     /// Place réservée au rappel mensuel, qui demandera son propre accord. Non branché : `core`
     /// garde toujours `false`.
     #[serde(default)]
@@ -68,6 +74,21 @@ pub struct Settings {
 impl Settings {
     pub const MIN_INTERVAL: u32 = 60;
     pub const MAX_INTERVAL: u32 = 24 * 60;
+
+    /// À appliquer avant d'enregistrer. Chaque accord est daté ici, à partir des réglages connus ;
+    /// les dates envoyées par l'interface sont ignorées. Le rappel mensuel reste éteint.
+    pub fn date_consents(&mut self, known: &Settings, now: DateTime<Utc>) {
+        self.humble_consent_at = date_consent(self.humble_enabled, known.humble_consent_at, now);
+        let (new, old) = (&mut self.humble_activation, &known.humble_activation);
+        for (new, old) in [
+            (&mut new.steam, &old.steam),
+            (&mut new.gog, &old.gog),
+            (&mut new.battle_net, &old.battle_net),
+        ] {
+            new.consent_at = date_consent(new.mode == ActivationMode::Fill, old.consent_at, now);
+        }
+        self.humble_reminder = false;
+    }
 }
 
 impl Default for Settings {
@@ -87,6 +108,7 @@ impl Default for Settings {
             language: None,
             humble_enabled: false,
             humble_consent_at: None,
+            humble_activation: ActivationChoices::default(),
             humble_reminder: false,
         }
     }

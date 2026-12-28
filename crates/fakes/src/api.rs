@@ -141,7 +141,7 @@ impl AppApi for FakeApi {
         fake.answer
     }
 
-    async fn save_settings(&self, settings: Settings) -> Result<(), ApiError> {
+    async fn save_settings(&self, mut settings: Settings) -> Result<(), ApiError> {
         if !(Settings::MIN_INTERVAL..=Settings::MAX_INTERVAL)
             .contains(&settings.check_interval_minutes)
         {
@@ -151,12 +151,8 @@ impl AppApi for FakeApi {
             shell.set_autostart(settings.autostart);
         }
         self.change(|s| {
-            let known = s.settings.humble_consent_at;
+            settings.date_consents(&s.settings, Utc::now());
             s.settings = settings;
-            s.settings.humble_consent_at = s
-                .settings
-                .humble_enabled
-                .then(|| known.unwrap_or_else(Utc::now));
         });
         Ok(())
     }
@@ -187,6 +183,7 @@ impl AppApi for FakeApi {
             }
             entry.item.clone()
         };
+        let mode = self.state().settings.humble_activation.mode(game.platform);
         self.change(|s| {
             s.humble = HumbleStatus {
                 task: Some(HumbleTask::Opening),
@@ -194,7 +191,7 @@ impl AppApi for FakeApi {
                     item,
                     platform: game.platform,
                     expires_at: Utc::now() + KEY_LIFETIME,
-                    filled: None,
+                    filled: (mode == ActivationMode::Copy).then_some(false),
                 }),
             }
         });
@@ -202,7 +199,7 @@ impl AppApi for FakeApi {
         self.change(|s| {
             s.humble.task = None;
             if let Some(key) = &mut s.humble.key {
-                key.filled = Some(game.platform != KeyPlatform::Unknown);
+                key.filled = Some(mode == ActivationMode::Fill);
             }
         });
         Ok(if game.keyless {

@@ -3,7 +3,13 @@
 
 use crate::humble;
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{api::*, humble::HumbleStatus, money::Money, offer::*, site::SiteId};
+use razzia_contracts::{
+    api::*,
+    humble::{ActivationChoice, ActivationMode, HumbleStatus},
+    money::Money,
+    offer::*,
+    site::SiteId,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scenario {
@@ -100,7 +106,13 @@ impl Scenario {
         };
         if self.uses_humble() {
             s.settings.humble_enabled = true;
-            s.settings.humble_consent_at = Some(now - TimeDelta::days(2));
+            let consent = Some(now - TimeDelta::days(2));
+            s.settings.humble_consent_at = consent;
+            // Les deux modes, pour l'interface : Steam remplit, les autres copient.
+            s.settings.humble_activation.steam = ActivationChoice {
+                mode: ActivationMode::Fill,
+                consent_at: consent,
+            };
             for (site, state) in [
                 (SiteId::Humble, AccountState::Connected),
                 (SiteId::BattleNet, AccountState::Disconnected),

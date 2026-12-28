@@ -308,12 +308,8 @@ impl AppApi for Engine {
         {
             return Err(ApiError::InvalidSettings);
         }
-        // L'accord est daté ici, une fois. Le rappel mensuel attend le sien.
-        let known = self.state().settings.humble_consent_at;
-        settings.humble_consent_at = settings
-            .humble_enabled
-            .then(|| known.unwrap_or_else(|| self.clock.now()));
-        settings.humble_reminder = false;
+        let known = self.state().settings.clone();
+        settings.date_consents(&known, self.clock.now());
         self.db.save_settings(&settings)?;
         if !settings.humble_enabled {
             self.humble.forget();

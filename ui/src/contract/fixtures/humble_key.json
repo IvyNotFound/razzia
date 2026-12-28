@@ -307,6 +307,20 @@
     "settings": {
       "autostart": true,
       "check_interval_minutes": 360,
+      "humble_activation": {
+        "battle_net": {
+          "consent_at": null,
+          "mode": "copy"
+        },
+        "gog": {
+          "consent_at": null,
+          "mode": "copy"
+        },
+        "steam": {
+          "consent_at": "2026-12-25T18:00:00Z",
+          "mode": "fill"
+        }
+      },
       "humble_consent_at": "2026-12-25T18:00:00Z",
       "humble_enabled": true,
       "humble_reminder": false,

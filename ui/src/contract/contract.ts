@@ -15,6 +15,24 @@ busy: boolean, };
 
 export type ActionReason = "session_expired" | "captcha" | "two_factor" | "accept_terms" | "check_possession" | "marketing_opt_out";
 
+export type ActivationChoice = { mode: ActivationMode, 
+/**
+ * Accord donné pour `Fill` sur cette plateforme. Mêmes règles que
+ * [`crate::api::Settings::humble_consent_at`].
+ */
+consent_at: string | null, };
+
+/**
+ * Un choix et un accord par plateforme.
+ */
+export type ActivationChoices = { steam: ActivationChoice, gog: ActivationChoice, battle_net: ActivationChoice, };
+
+/**
+ * Ce que razzia fait de la clé sur la page d'activation. Dans les deux cas, l'utilisateur coche et
+ * valide lui-même.
+ */
+export type ActivationMode = "copy" | "fill";
+
 /**
  * L'interface traduit ces codes en « ce qui s'est passé, quoi faire ».
  */
@@ -135,7 +153,8 @@ export type KeyPlatform = "steam" | "gog" | "battle_net" | "unknown";
  */
 export type KeyReady = { item: HumbleItemId, platform: KeyPlatform, expires_at: string, 
 /**
- * Le champ de la page a été rempli. `None` tant que la page est ouverte.
+ * Le champ de la page a été rempli. `None` tant qu'une page à remplir est ouverte ; `false`
+ * aussitôt en mode `copy`.
  */
 filled: boolean | null, };
 
@@ -210,6 +229,10 @@ humble_enabled: boolean,
  * redevient faux : la valeur envoyée par l'interface est ignorée.
  */
 humble_consent_at: string | null, 
+/**
+ * Ce que razzia fait d'une clé révélée, plateforme par plateforme. Absent : tout en `copy`.
+ */
+humble_activation: ActivationChoices, 
 /**
  * Place réservée au rappel mensuel, qui demandera son propre accord. Non branché : `core`
  * garde toujours `false`.

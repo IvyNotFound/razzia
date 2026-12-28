@@ -258,6 +258,10 @@ impl Engine {
         Ok(Redeemed::ToCheck)
     }
 
+    fn activation_mode(&self, platform: KeyPlatform) -> ActivationMode {
+        self.state().settings.humble_activation.mode(platform)
+    }
+
     fn mark(&self, id: &HumbleItemId, state: HumbleState) {
         if let Err(e) = self.db.set_humble_state(id, state, self.clock.now()) {
             tracing::error!("état Humble non enregistré : {e}");
@@ -266,11 +270,12 @@ impl Engine {
 
     fn hold(&self, item: &HumbleItem, key: Revealed) -> Arc<HeldKey> {
         let key = Arc::new(HeldKey::new(key));
+        let mode = self.activation_mode(item.platform);
         let ready = KeyReady {
             item: item.id.clone(),
             platform: item.platform,
             expires_at: self.clock.now() + KEY_LIFETIME,
-            filled: None,
+            filled: (mode == ActivationMode::Copy).then_some(false),
         };
         *self.humble.key() = Some((ready, key.clone()));
         let late = Arc::downgrade(&key);
@@ -304,15 +309,23 @@ impl Engine {
             }
             _ => None,
         };
-        let filled = page.activate(&self.account, key).await;
-        self.set_filled(filled == Ok(Filled::Yes));
+        // Relu ici : le réglage a pu changer pendant l'attente.
+        let fill = self.activation_mode(item.platform) == ActivationMode::Fill;
+        let with = if fill {
+            ActivateWith::Fill(key)
+        } else {
+            ActivateWith::Copy
+        };
+        let filled = page.activate(&self.account, with).await;
+        self.set_filled(fill && filled == Ok(Filled::Yes));
         if let Err(e) = filled {
             if e != StoreError::ClosedByUser {
                 tracing::warn!(%site, "activation : {e}");
             }
             return false;
         }
-        bounded(page.owns_title(&self.account, &item.title)).await == Ok(Known::Yes)
+        // Sans accord pour cette plateforme, razzia n'y lit rien : l'utilisateur répondra.
+        fill && bounded(page.owns_title(&self.account, &item.title)).await == Ok(Known::Yes)
     }
 
     fn set_filled(&self, filled: bool) {

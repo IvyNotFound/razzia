@@ -127,6 +127,61 @@ pub struct HumbleList {
     pub entries: Vec<HumbleEntry>,
 }
 
+// --- Réglage de l'activation ---
+
+/// Ce que razzia fait de la clé sur la page d'activation. Dans les deux cas, l'utilisateur coche et
+/// valide lui-même.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum ActivationMode {
+    /// La page s'ouvre nue, l'utilisateur copie et colle. razzia ne lit rien ensuite.
+    #[default]
+    Copy,
+    /// razzia remplit le champ, puis relit la bibliothèque à la fermeture.
+    Fill,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export, export_to = "contract.ts")]
+pub struct ActivationChoice {
+    pub mode: ActivationMode,
+    /// Accord donné pour `Fill` sur cette plateforme. Mêmes règles que
+    /// [`crate::api::Settings::humble_consent_at`].
+    pub consent_at: Option<DateTime<Utc>>,
+}
+
+/// Un choix et un accord par plateforme.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export, export_to = "contract.ts")]
+pub struct ActivationChoices {
+    pub steam: ActivationChoice,
+    pub gog: ActivationChoice,
+    pub battle_net: ActivationChoice,
+}
+
+impl ActivationChoices {
+    pub fn mode(&self, platform: KeyPlatform) -> ActivationMode {
+        match platform {
+            KeyPlatform::Steam => self.steam.mode,
+            KeyPlatform::Gog => self.gog.mode,
+            KeyPlatform::BattleNet => self.battle_net.mode,
+            KeyPlatform::Unknown => ActivationMode::Copy,
+        }
+    }
+}
+
+/// Garde la première date d'un accord, et l'efface quand il est retiré.
+pub(crate) fn date_consent(
+    given: bool,
+    known: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Option<DateTime<Utc>> {
+    given.then(|| known.unwrap_or(now))
+}
+
 // --- Instantané ---
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -145,7 +200,8 @@ pub struct KeyReady {
     pub item: HumbleItemId,
     pub platform: KeyPlatform,
     pub expires_at: DateTime<Utc>,
-    /// Le champ de la page a été rempli. `None` tant que la page est ouverte.
+    /// Le champ de la page a été rempli. `None` tant qu'une page à remplir est ouverte ; `false`
+    /// aussitôt en mode `copy`.
     pub filled: Option<bool>,
 }
 
@@ -321,14 +377,26 @@ pub trait KeyLibrary: Account {
     ) -> Result<Option<Revealed>, StoreError>;
 }
 
+/// Mode d'une activation. En `Copy`, le connecteur ne reçoit pas la clé : il ne peut pas remplir.
+#[derive(Debug, Clone, Copy)]
+pub enum ActivateWith<'a> {
+    Copy,
+    Fill(&'a HeldKey),
+}
+
 /// Page d'activation d'une plateforme.
 #[async_trait]
 pub trait Activation: Account {
-    /// Visible. Ouvre la page exacte, attend la connexion, remplit le champ s'il est vide. Ne coche
-    /// et ne valide rien : l'utilisateur termine, et la méthode rend la main à la fermeture.
-    async fn activate(&self, account: &AccountId, key: &HeldKey) -> Result<Filled, StoreError>;
+    /// Visible. `Copy` : ouvre la page exacte, sans aucun script qui la lise ou la modifie, et rend
+    /// [`Filled::No`]. `Fill` : attend la connexion, puis remplit le champ s'il est vide. Ne coche
+    /// et ne valide jamais rien : l'utilisateur termine, et la méthode rend la main à la fermeture.
+    async fn activate(
+        &self,
+        account: &AccountId,
+        with: ActivateWith<'_>,
+    ) -> Result<Filled, StoreError>;
 
-    /// `Yes` ou `No` seulement si un seul jeu du catalogue porte exactement ce titre.
+    /// Appelé seulement après un `Fill`. `Yes` ou `No` seulement si un seul jeu du catalogue porte exactement ce titre.
     async fn owns_title(&self, account: &AccountId, title: &str) -> Result<Known, StoreError>;
 }
 
