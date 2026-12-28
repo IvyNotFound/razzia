@@ -49,6 +49,7 @@ public static IntPtr Popup(int process) { return Find(process, null, "#32768"); 
 public static Rect Client(IntPtr h) { Rect r; GetClientRect(h, out r); var p = new Point(); ClientToScreen(h, ref p); r.L += p.X; r.R += p.X; r.T += p.Y; r.B += p.Y; return r; }
 public static Rect Frame(IntPtr h) { Rect r; DwmGetWindowAttribute(h, 9, out r, 16); return r; }
 public static Rect Work() { Rect r; SystemParametersInfo(0x30, 0, out r, 0); return r; }
+[DllImport("user32.dll")] public static extern bool LockWorkStation();
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, int data, IntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
@@ -210,7 +211,10 @@ try {
   Send-Touches 0x12, 0x73
   Wait-For 'Alt+F4 détruit la fenêtre' { $U::Main($app.Id) -eq $zero }
   Assert "l'application continue" (-not $app.HasExited)
-  if (Select-String $log -Pattern 'cadre de la fenêtre|menu système' -Encoding utf8 -Quiet) { throw 'ÉCHEC : Windows ou WebView2 a refusé un réglage de la fenêtre' }
+  # En dernier : l'écran de la machine reste verrouillé.
+  $null = $U::LockWorkStation()
+  Wait-For 'le verrouillage de Windows est reçu' { Select-String $log -Pattern 'session verrouillée' -Encoding utf8 -Quiet }
+  if (Select-String $log -Pattern 'cadre de la fenêtre|menu système|verrouillage de session' -Encoding utf8 -Quiet) { throw 'ÉCHEC : Windows ou WebView2 a refusé un réglage de la fenêtre' }
   Write-Output 'La fenêtre se comporte comme une fenêtre Windows.'
 }
 finally {
