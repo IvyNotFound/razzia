@@ -3,6 +3,7 @@
 #![allow(unsafe_code)]
 #![warn(clippy::undocumented_unsafe_blocks)]
 
+pub mod clipboard;
 pub mod frame;
 pub mod instance;
 pub mod registry;

@@ -1,5 +1,8 @@
-use crate::{autostart, toast, tray, window};
-use razzia_contracts::api::{AppSnapshot, Notice, Phase, SNAPSHOT_EVENT, Shell};
+use crate::{autostart, toast, tray, win32::clipboard, window};
+use razzia_contracts::{
+    api::{AppSnapshot, Notice, Phase, SNAPSHOT_EVENT, Shell},
+    humble::{CLIPBOARD_LIFETIME, Revealed},
+};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 
@@ -44,5 +47,9 @@ impl Shell for WindowsShell {
 
     fn set_autostart(&self, enabled: bool) {
         autostart::set(enabled);
+    }
+
+    fn copy_key(&self, key: &Revealed) -> bool {
+        clipboard::copy_secret(key.expose(), CLIPBOARD_LIFETIME)
     }
 }

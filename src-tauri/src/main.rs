@@ -84,6 +84,8 @@ fn shut_down(app: &AppHandle) {
         });
         let clean = wait.recv_timeout(Duration::from_secs(3)).is_ok();
         toast::clear();
+        // Son délai ne finira pas : une clé copiée part maintenant.
+        win32::clipboard::forget();
         tracing::info!(clean, "arrêt");
     });
 }

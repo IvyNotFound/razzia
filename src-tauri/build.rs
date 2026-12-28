@@ -13,6 +13,11 @@ const COMMANDS: &[&str] = &[
     "mark_owned",
     "get_details",
     "save_settings",
+    "humble_list",
+    "humble_open",
+    "humble_copy_key",
+    "humble_forget_key",
+    "humble_confirm",
 ];
 
 fn main() {

@@ -27,6 +27,8 @@ pub enum Event {
     Appearance,
     Network(Level),
     Resumed,
+    /// Session Windows verrouillée.
+    Locked,
     Quit,
 }
 
@@ -77,6 +79,10 @@ pub async fn run(app: AppHandle, api: Arc<dyn AppApi>, mut events: UnboundedRece
             Event::Resumed => {
                 tracing::info!("sortie de veille");
                 api.signal(SystemSignal::Resumed).await;
+            }
+            Event::Locked => {
+                tracing::info!("session verrouillée");
+                api.signal(SystemSignal::Locked).await;
             }
             Event::Quit => app.exit(0),
         }

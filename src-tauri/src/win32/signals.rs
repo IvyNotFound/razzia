@@ -1,4 +1,5 @@
-//! Ce que Windows nous dit, sans jamais l'interroger : apparence, veille, réseau, seconde instance.
+//! Ce que Windows nous dit, sans jamais l'interroger : apparence, veille, verrouillage, réseau,
+//! seconde instance.
 //! La fin de session passe par `RunEvent::Exit`, que Tauri émet sur `WM_ENDSESSION`.
 
 use crate::{
@@ -6,7 +7,10 @@ use crate::{
     paths,
 };
 use razzia_contracts::api::SystemSignal;
-use std::ffi::c_void;
+use std::{
+    ffi::c_void,
+    sync::atomic::{AtomicIsize, Ordering},
+};
 use windows::{
     Win32::{
         Foundation::{HANDLE, HWND, LPARAM, LRESULT, WPARAM},
@@ -18,11 +22,12 @@ use windows::{
         System::{
             LibraryLoader::GetModuleHandleW,
             Power::{DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, PowerRegisterSuspendResumeNotification},
+            RemoteDesktop::{NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification},
         },
         UI::WindowsAndMessaging::{
             CreateWindowExW, DEVICE_NOTIFY_CALLBACK, DefWindowProcW, PBT_APMRESUMEAUTOMATIC,
-            RegisterClassW, WINDOW_STYLE, WM_APP, WM_DISPLAYCHANGE, WM_SETTINGCHANGE, WNDCLASSW,
-            WS_EX_TOOLWINDOW,
+            RegisterClassW, WINDOW_STYLE, WM_APP, WM_DISPLAYCHANGE, WM_SETTINGCHANGE,
+            WM_WTSSESSION_CHANGE, WNDCLASSW, WS_EX_TOOLWINDOW, WTS_SESSION_LOCK,
         },
     },
     core::{HSTRING, PCWSTR, Result},
@@ -35,6 +40,16 @@ pub fn class_name() -> HSTRING {
 
 /// Envoyé par une seconde instance.
 pub const OPEN: u32 = WM_APP + 1;
+
+/// La fenêtre cachée, une fois créée. Elle vit jusqu'à la fin du processus.
+static WINDOW: AtomicIsize = AtomicIsize::new(0);
+
+pub fn window() -> Option<HWND> {
+    match WINDOW.load(Ordering::Relaxed) {
+        0 => None,
+        hwnd => Some(HWND(hwnd as *mut c_void)),
+    }
+}
 
 /// À appeler sur le fil principal : la boucle de Tauri distribue les messages de la fenêtre.
 pub fn start() -> Result<()> {
@@ -51,7 +66,7 @@ pub fn start() -> Result<()> {
             ..Default::default()
         });
         // Jamais affichée. Une fenêtre « message seulement » ne recevrait pas les diffusions.
-        CreateWindowExW(
+        let window = CreateWindowExW(
             WS_EX_TOOLWINDOW,
             &class,
             &class,
@@ -65,6 +80,11 @@ pub fn start() -> Result<()> {
             Some(module.into()),
             None,
         )?;
+        WINDOW.store(window.0 as isize, Ordering::Relaxed);
+        // Sans lui, une clé en attente s'efface quand même au bout de quelques minutes.
+        if let Err(error) = WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION) {
+            tracing::warn!(%error, "verrouillage de session non suivi");
+        }
 
         // Abonnements gardés jusqu'à la fin du processus : Windows les libère.
         let resume = Box::leak(Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
@@ -92,6 +112,9 @@ unsafe extern "system" fn on_message(
     match message {
         OPEN => events::open(None),
         WM_SETTINGCHANGE | WM_DISPLAYCHANGE => events::send(Event::Appearance),
+        WM_WTSSESSION_CHANGE if wparam.0 == WTS_SESSION_LOCK as usize => {
+            events::send(Event::Locked);
+        }
         // SAFETY: paramètres reçus de Windows, rendus tels quels.
         _ => return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
@@ -139,6 +162,7 @@ pub fn network_signal(previous: Option<Level>, level: Level) -> Option<SystemSig
 mod tests {
     use super::{Level::*, *};
     use SystemSignal::{NetworkDown, NetworkUp};
+    use windows::Win32::UI::WindowsAndMessaging::WTS_SESSION_UNLOCK;
 
     #[test]
     fn network_transitions() {
@@ -177,5 +201,23 @@ mod tests {
         unsafe { on_power(std::ptr::null(), PBT_APMRESUMEAUTOMATIC, std::ptr::null()) };
         let event = events.blocking_recv();
         assert!(matches!(event, Some(Event::Resumed)), "{event:?}");
+        let session = |change: u32| {
+            let window = window().unwrap();
+            // SAFETY: fenêtre créée par ce fil ; ce message ne transporte aucun pointeur.
+            unsafe {
+                on_message(
+                    window,
+                    WM_WTSSESSION_CHANGE,
+                    WPARAM(change as usize),
+                    LPARAM(1),
+                )
+            };
+        };
+        // Un déverrouillage ne dit rien : le verrouillage est le premier événement reçu.
+        session(WTS_SESSION_UNLOCK);
+        session(WTS_SESSION_LOCK);
+        let next = std::iter::repeat_with(|| events.blocking_recv())
+            .find(|e| !matches!(e, Some(Event::Network(_) | Event::Appearance)));
+        assert!(matches!(next, Some(Some(Event::Locked))), "{next:?}");
     }
 }
