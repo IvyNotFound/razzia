@@ -105,5 +105,11 @@ async fn search_update(api: Api<'_>) -> Result<Option<String>, ApiError> {
 
 #[tauri::command]
 async fn install_update(api: Api<'_>) -> Result<(), ApiError> {
-    api.install_update().await
+    // Un refus ne laisserait sinon aucune trace : l'interface le montre, le journal l'ignore.
+    tracing::info!("mise à jour demandée");
+    let result = api.install_update().await;
+    if let Err(reason) = &result {
+        tracing::warn!(%reason, "mise à jour non faite");
+    }
+    result
 }

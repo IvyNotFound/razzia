@@ -57,32 +57,28 @@ function Test-Installation([string]$Version) {
 
 # Par son nom, comme un lecteur d'écran. La machine de CI est en anglais.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type -Namespace Rz -Name Souris -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, int data, IntPtr extra);'
-# Un clic donné pendant que la page finit de s'afficher peut se perdre : `$Effet` dit s'il a compté, et
-# le second essai passe par la souris.
+# Un seul clic, sur un bouton affiché et actif depuis deux secondes. `$Effet` dit s'il a compté : un clic
+# perdu est un échec, jamais répété.
 function Invoke-Bouton([string]$Nom, [scriptblock]$Effet) {
   $A = [Windows.Automation.AutomationElement]
   $et = { param($x, $y) [Windows.Automation.AndCondition]::new($x, $y) }
   $est = { param($quoi, $valeur) [Windows.Automation.PropertyCondition]::new($quoi, $valeur) }
   $fenetre = & $et (& $est $A::NameProperty 'Razzia') (& $est $A::ProcessIdProperty (Get-Process razzia).Id)
   $bouton = & $et (& $est $A::NameProperty $Nom) (& $est $A::ControlTypeProperty ([Windows.Automation.ControlType]::Button))
-  $essais = 0
-  for ($i = 0; $i -lt 60 -and $essais -lt 4; $i++) {
-    Start-Sleep -Milliseconds 1000
-    if (& $Effet) { return Write-Output "ok : clic sur « $Nom », tardif" }
+  $trouve = $null; $stable = 0
+  for ($i = 0; $i -lt 60 -and $stable -lt 4; $i++) {
+    Start-Sleep -Milliseconds 500
     $trouve = $A::RootElement.FindFirst('Children', $fenetre)?.FindFirst('Descendants', $bouton)
-    if (-not $trouve) { continue }
-    $essais++
-    if ($essais % 2) { $trouve.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
-    else {
-      $r = $trouve.Current.BoundingRectangle
-      $null = [Rz.Souris]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2)
-      [Rz.Souris]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [Rz.Souris]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
-    }
-    for ($j = 0; $j -lt 20; $j++) { if (& $Effet) { return Write-Output "ok : clic sur « $Nom », essai $essais" }; Start-Sleep -Milliseconds 200 }
+    # `aria-disabled` se lit ici.
+    $stable = if ($trouve -and $trouve.Current.IsEnabled) { $stable + 1 } else { 0 }
   }
+  if ($stable -ge 4) {
+    $trouve.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    for ($i = 0; $i -lt 50; $i++) { if (& $Effet) { return Write-Output "ok : clic sur « $Nom »" }; Start-Sleep -Milliseconds 200 }
+  }
+  $etat = if (-not $trouve) { 'introuvable' } elseif ($stable -lt 4) { 'inactif' } else { 'cliqué, sans effet' }
   $vus = $A::RootElement.FindFirst('Children', $fenetre)?.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
-  throw "ÉCHEC : « $Nom » sans effet après $essais clics. À l'écran : $($vus -join ' | ')"
+  throw "ÉCHEC : bouton « $Nom » $etat. À l'écran : $($vus -join ' | ')"
 }
 
 Push-Location $PSScriptRoot
