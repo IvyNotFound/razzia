@@ -134,7 +134,9 @@ fn open_in_browser(url: &Url) {
         tracing::warn!(host = url.host_str(), "lien externe refusé");
         return;
     }
-    win32::open_url(url.as_str());
+    if !win32::open_url(url.as_str()) {
+        tracing::warn!("navigateur non ouvert");
+    }
 }
 
 #[cfg(test)]
