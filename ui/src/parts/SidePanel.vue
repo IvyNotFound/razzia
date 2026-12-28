@@ -10,6 +10,7 @@ import { game, route, type RouteName, ROUTES } from "../router";
 import { app, checkNow, history, setPaused } from "../store";
 import Scene, { type Place } from "./Scene.vue";
 import Simulation from "./Simulation.vue";
+import UpdateNotice from "./UpdateNotice.vue";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 const state = computed(() => headline(props.snapshot, app.now));
@@ -23,7 +24,8 @@ const pose = computed(() =>
 const PLACES: Record<RouteName, Place> = { accueil: "ile", historique: "terrier", comptes: "cabane", reglages: "atelier" };
 const paused = computed(() => props.snapshot.phase === "paused");
 const working = computed(() => ["checking", "claiming"].includes(props.snapshot.phase) || app.pending.has("check"));
-const blocked = computed(() => working.value || props.snapshot.phase === "offline");
+const updating = computed(() => ["downloading", "installing"].includes(props.snapshot.update?.stage ?? ""));
+const blocked = computed(() => working.value || updating.value || props.snapshot.phase === "offline");
 
 const notes = computed(() => {
   const accounts = props.snapshot.accounts;
@@ -64,6 +66,7 @@ const notes = computed(() => {
         </button>
       </div>
     </div>
+    <UpdateNotice class="news" :snapshot="snapshot" announce />
     <nav :aria-label="t('nav.label')">
       <a
         v-for="item in ROUTES"
@@ -86,6 +89,7 @@ const notes = computed(() => {
 .more { margin-top: 0.25rem; text-wrap: balance; }
 .controls { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-block-start: 1.3rem; margin-inline-end: -0.95rem; }
 .controls .quiet { gap: 0.4rem; padding-inline: 0.55rem; }
+.news.shown { flex: none; margin-block-end: 0.9rem; padding-block-start: 0.8rem; border-top: 1px solid var(--line); }
 nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.15rem; margin: 0 -0.75rem; }
 a { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; text-decoration: none; }
 a:hover { background: #222426; }

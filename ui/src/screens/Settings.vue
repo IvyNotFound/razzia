@@ -10,7 +10,8 @@ import LanguagePicker from "../parts/LanguagePicker.vue";
 import SteamOptions from "../parts/SteamOptions.vue";
 import StoreLogo from "../parts/StoreLogo.vue";
 import ModePicker from "../parts/ModePicker.vue";
-import { app, openLink } from "../store";
+import UpdateNotice from "../parts/UpdateNotice.vue";
+import { app, openLink, searchUpdate } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
@@ -25,6 +26,8 @@ const RIGHTS = [
   "© GOG sp. z o.o. All rights reserved.",
   "©2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.",
 ];
+
+const searching = computed(() => app.pending.has("update:search") || props.snapshot.update?.stage === "searching");
 
 const INTERVALS = [60, 180, 360, 720, 1440];
 const intervals = computed(() => [...new Set([...INTERVALS, draft.value.check_interval_minutes])]);
@@ -103,10 +106,30 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
     </ul>
   </section>
 
+  <section>
+    <h2 class="section-title">{{ t("settings.about") }}</h2>
+    <p v-if="app.version" class="version" dir="ltr">razzia <bdi>{{ app.version }}</bdi></p>
+    <ul v-if="snapshot.update" class="updates">
+      <li>
+        <UpdateNotice v-if="snapshot.update.available" class="grow" :snapshot="snapshot" />
+        <template v-else>
+          <button class="quiet" type="button" :aria-disabled="searching" @click="searching || searchUpdate()">
+            <Icon :name="searching ? 'spin' : 'refresh'" />{{ t("update.search") }}
+          </button>
+          <p class="latest" role="status"><template v-if="app.latest && !searching"><Icon name="check" />{{ t("update.latest") }}</template></p>
+        </template>
+      </li>
+      <li>
+        <div>
+          <label for="updates">{{ t("settings.search_updates") }}</label>
+          <p id="updates-note" class="dim small">{{ t("settings.search_updates.note") }}</p>
+        </div>
+        <input id="updates" v-model="draft.search_updates" type="checkbox" role="switch" aria-describedby="updates-note" @change="save" />
+      </li>
+    </ul>
+  </section>
   <div class="end">
     <section>
-      <h2 class="section-title">{{ t("settings.about") }}</h2>
-      <p v-if="app.version" class="version" dir="ltr">razzia <bdi>{{ app.version }}</bdi></p>
       <p class="prose">
         {{ t("settings.about.text") }} {{ source[0] }}<a href="https://www.gamerpower.com/">GamerPower.com</a>{{ source[1] }}
       </p>
@@ -134,7 +157,7 @@ li { --inset: 1.9rem; display: flex; flex-wrap: wrap; align-items: center; justi
 .saved .icon { color: var(--accent); }
 .store { display: flex; align-items: center; gap: 0.6rem; }
 /* « À propos » à gauche, les mentions au bord droit. Elles passent dessous quand la place manque. */
-.end { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 2rem; }
+.end { display: flex; flex-wrap: wrap; margin-top: -0.8rem; align-items: flex-end; justify-content: space-between; gap: 2rem; }
 .end section { flex: 1 1 36rem; }
 footer { flex: 0 1 28rem; margin-inline-start: auto; font-size: 0.8rem; line-height: 1.4; text-align: right; text-wrap: balance; }
 footer p + p { margin-top: 0.3rem; }
@@ -143,6 +166,10 @@ footer p + p { margin-top: 0.3rem; }
 .version { width: fit-content; margin-bottom: 0.5rem; font-weight: 600; user-select: text; }
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
 .bug { margin-top: 0.6rem; }
+.updates { margin-top: 0.8rem; }
+.grow { flex: 1; }
+.latest { display: flex; flex: 1; align-items: center; gap: 0.5rem; }
+.latest .icon { color: var(--accent); }
 li > label { flex: 1; }
 li > div { flex: 1; min-width: 9rem; text-wrap: balance; }
 .consent { max-width: 60ch; margin-top: 0.2rem; text-wrap: pretty; }

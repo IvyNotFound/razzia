@@ -18,7 +18,7 @@ export type ActionReason = "session_expired" | "captcha" | "two_factor" | "accep
 /**
  * L'interface traduit ces codes en « ce qui s'est passé, quoi faire ».
  */
-export type ApiError = "offline" | "busy" | "unknown_offer" | "invalid_settings" | "closed_by_user" | "login_refused" | "store_changed" | "storage" | "internal";
+export type ApiError = "offline" | "busy" | "unknown_offer" | "invalid_settings" | "closed_by_user" | "login_refused" | "store_changed" | "claim_pending" | "update_refused" | "storage" | "internal";
 
 export type AppSnapshot = { phase: Phase, last_check_at: string | null, next_check_at: string | null, 
 /**
@@ -33,6 +33,10 @@ current: Array<OfferView>, upcoming: Array<OfferView>, accounts: Array<AccountVi
  * Boutiques dont le logiciel est installé.
  */
 clients: Array<StoreId>, settings: Settings, 
+/**
+ * `None` : ce programme ne se met pas à jour lui-même.
+ */
+update: UpdateView | null, 
 /**
  * Aucun clic final n'est autorisé dans ce build.
  */
@@ -189,7 +193,11 @@ language: string | null, open_in: OpenIn,
  * Inclure les DLC de Steam. Faux : ni listés, ni annoncés, ni ajoutés ; ceux déjà acquis
  * restent dans l'historique.
  */
-include_dlc: boolean, };
+include_dlc: boolean, 
+/**
+ * Chercher une nouvelle version de razzia au démarrage, puis chaque jour.
+ */
+search_updates: boolean, };
 
 export type SourceId = "epic_feed" | "gog_sections" | "steam_search" | "gamer_power";
 
@@ -198,3 +206,15 @@ export type StoreId = "epic" | "gog" | "steam";
 export type StoreMode = "auto" | "notify" | "off";
 
 export type StoreModes = { epic: StoreMode, gog: StoreMode, steam: StoreMode, };
+
+export type UpdateStage = "idle" | "searching" | "downloading" | "installing";
+
+export type UpdateView = { 
+/**
+ * Version qui tourne.
+ */
+current: string, 
+/**
+ * Version plus récente, trouvée et pas encore installée.
+ */
+available: string | null, stage: UpdateStage, };

@@ -3,7 +3,15 @@
 
 use crate::details::genre_codes;
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{api::*, money::Money, offer::*};
+use razzia_contracts::{
+    api::*,
+    money::Money,
+    offer::*,
+    update::{UpdateStage, UpdateView},
+};
+
+/// Version que les états fictifs trouvent.
+pub const NEXT_VERSION: &str = "1.1.0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scenario {
@@ -23,12 +31,14 @@ pub enum Scenario {
     Offline,
     /// Titres longs, sans jaquette, beaucoup d'offres.
     Crowded,
+    /// Nouvelle version de razzia à installer.
+    Update,
     /// DLC inclus : à ajouter soi-même, sans jeu de base connu, et un déjà acquis.
     Dlc,
 }
 
 impl Scenario {
-    pub const ALL: [(&'static str, Scenario); 11] = [
+    pub const ALL: [(&'static str, Scenario); 12] = [
         ("onboarding", Scenario::Onboarding),
         ("empty", Scenario::Empty),
         ("active", Scenario::Active),
@@ -39,6 +49,7 @@ impl Scenario {
         ("paused", Scenario::Paused),
         ("offline", Scenario::Offline),
         ("crowded", Scenario::Crowded),
+        ("update", Scenario::Update),
         ("dlc", Scenario::Dlc),
     ];
 
@@ -72,6 +83,11 @@ impl Scenario {
                 onboarding_done: !first_run,
                 ..Settings::default()
             },
+            update: Some(UpdateView {
+                current: "1.0.0".into(),
+                available: (self == Scenario::Update).then(|| NEXT_VERSION.into()),
+                stage: UpdateStage::Idle,
+            }),
             dry_run: false,
         };
         let live = |id, title, h, state| view(now, id, title, h, state);
@@ -81,7 +97,8 @@ impl Scenario {
             | Scenario::Checking
             | Scenario::Claiming
             | Scenario::Paused
-            | Scenario::Offline => {
+            | Scenario::Offline
+            | Scenario::Update => {
                 s.current = vec![
                     live(
                         StoreId::Epic,
