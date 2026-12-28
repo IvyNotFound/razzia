@@ -69,7 +69,7 @@ const fn is_offer_id(id: &[u8]) -> bool {
     }
 }
 
-const fn is_reference(text: &[u8], digits_only: bool) -> bool {
+pub(crate) const fn is_reference(text: &[u8], digits_only: bool) -> bool {
     let mut i = 0;
     while i < text.len() {
         let c = text[i];

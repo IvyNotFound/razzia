@@ -26,6 +26,7 @@
         "store": "steam"
       }
     ],
+    "clients": [],
     "current": [],
     "dry_run": false,
     "failing_stores": [],
@@ -43,7 +44,8 @@
       },
       "notify_acquired": true,
       "notify_action": true,
-      "onboarding_done": false
+      "onboarding_done": false,
+      "open_in": "client"
     },
     "upcoming": []
   }

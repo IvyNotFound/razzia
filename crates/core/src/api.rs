@@ -2,12 +2,12 @@
 
 use crate::{
     check::bounded,
-    db::{DbError, Next},
+    db::{DbError, Next, StoredOffer},
     engine::{Engine, Slot, marketing_left},
     schedule::WAKE_DELAY,
 };
 use async_trait::async_trait;
-use razzia_contracts::{api::*, money::Money, offer::*, store::*};
+use razzia_contracts::{api::*, money::Money, offer::*, product::ProductRef, store::*};
 use std::collections::BTreeMap;
 use tokio::sync::MutexGuard;
 
@@ -107,6 +107,24 @@ impl Engine {
         }
         self.wake.notify_one();
         Ok(())
+    }
+
+    /// Vrai si le logiciel de la boutique montre le jeu. Seulement quand razzia n'a rien à relire
+    /// après la visite, ou chez Steam, où l'utilisateur ajoute le jeu lui-même.
+    fn shown_in_client(&self, known: &StoredOffer) -> bool {
+        let offer = &known.offer;
+        let owned = matches!(known.state, OfferState::Acquired | OfferState::AlreadyOwned)
+            && !marketing_left(known);
+        let upcoming = offer.starts_at.is_some_and(|at| at > self.clock.now());
+        if self.state().settings.open_in != OpenIn::Client
+            || offer.kind == OfferKind::Mystery
+            || !(owned || upcoming || offer.store == StoreId::Steam)
+            || !self.shell.client_installed(offer.store)
+        {
+            return false;
+        }
+        ProductRef::parse(offer.store, &offer.product_ref)
+            .is_some_and(|product| self.shell.open_client(&product))
     }
 
     async fn visit_by_user(&self, slot: &Slot, id: &OfferId) -> Result<(), ApiError> {
@@ -246,12 +264,11 @@ impl AppApi for Engine {
     }
 
     async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError> {
-        let store = self
-            .db
-            .offer(&offer)?
-            .ok_or(ApiError::UnknownOffer)?
-            .offer
-            .store;
+        let known = self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer)?;
+        if self.shown_in_client(&known) {
+            return Ok(());
+        }
+        let store = known.offer.store;
         self.require_network()?;
         let window = self.window(store, false).await?;
         let result = self.visit_by_user(window.slot, &offer).await;

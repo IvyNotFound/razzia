@@ -1,6 +1,7 @@
 use crate::{
     money::Money,
     offer::{ActionReason, FailureReason, OfferId, OfferKind, OfferState, StoreId},
+    product::ProductRef,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -37,6 +38,17 @@ impl StoreModes {
     }
 }
 
+/// Où s'ouvre un jeu que l'utilisateur veut seulement regarder.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "contract.ts")]
+pub enum OpenIn {
+    /// Le logiciel de la boutique s'il est installé, sinon la page web.
+    #[default]
+    Client,
+    Web,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "contract.ts")]
 pub struct Settings {
@@ -50,6 +62,8 @@ pub struct Settings {
     /// Étiquette BCP 47 choisie par l'utilisateur. `None` : celle de Windows.
     #[serde(default)]
     pub language: Option<String>,
+    #[serde(default)]
+    pub open_in: OpenIn,
 }
 
 impl Settings {
@@ -72,6 +86,7 @@ impl Default for Settings {
             },
             onboarding_done: false,
             language: None,
+            open_in: OpenIn::Client,
         }
     }
 }
@@ -139,6 +154,8 @@ pub struct AppSnapshot {
     pub current: Vec<OfferView>,
     pub upcoming: Vec<OfferView>,
     pub accounts: Vec<AccountView>,
+    /// Boutiques dont le logiciel est installé.
+    pub clients: Vec<StoreId>,
     pub settings: Settings,
     /// Aucun clic final n'est autorisé dans ce build.
     pub dry_run: bool,
@@ -221,6 +238,10 @@ pub trait AppApi: Send + Sync {
     async fn login(&self, store: StoreId) -> Result<(), ApiError>;
     async fn logout(&self, store: StoreId) -> Result<(), ApiError>;
     /// Ouvre la page de l'offre, puis relit la possession à la fermeture.
+    ///
+    /// Avec [`OpenIn::Client`] et le logiciel de la boutique installé, un jeu acquis, déjà possédé
+    /// ou à venir s'y ouvre, de même que tout jeu Steam : l'appel rend alors la main aussitôt, sans
+    /// rien relire. Une offre Epic ou GOG à terminer reste toujours dans la fenêtre de razzia.
     async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError>;
     /// « Je l'ai ajouté » : déclaré par l'utilisateur, donc `already_owned`, hors historique et
     /// économies. Seulement en mode `Notify` ou sans compte connecté, sinon `Internal` ; `Busy`
@@ -260,4 +281,12 @@ pub trait Shell: Send + Sync {
     fn snapshot_changed(&self, snapshot: &AppSnapshot);
     fn notify(&self, notice: Notice);
     fn set_autostart(&self, enabled: bool);
+    /// Le logiciel de la boutique est installé. Lu à chaque instantané : la réponse doit être rapide.
+    fn client_installed(&self, _store: StoreId) -> bool {
+        false
+    }
+    /// Montre le jeu dans le logiciel de sa boutique, sans attendre. Faux si rien ne s'est ouvert.
+    fn open_client(&self, _product: &ProductRef) -> bool {
+        false
+    }
 }

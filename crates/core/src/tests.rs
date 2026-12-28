@@ -2,6 +2,7 @@
 //! `final_clicks()` est le juge de paix.
 
 mod bench;
+mod client;
 mod crash;
 mod cycle;
 mod details;

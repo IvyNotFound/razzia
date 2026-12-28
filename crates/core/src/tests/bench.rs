@@ -1,7 +1,9 @@
 use crate::{Clock, Config, Db, Engine};
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
-use razzia_contracts::{api::*, offer::*, policy::ClickPolicy, proof::FreeProof, store::*};
+use razzia_contracts::{
+    api::*, offer::*, policy::ClickPolicy, product::ProductRef, proof::FreeProof, store::*,
+};
 use razzia_fakes::{Call, FakeDiscovery, FakeStore, Script, scenario};
 use std::{
     fs,
@@ -38,6 +40,10 @@ pub struct Recorder {
     pub notices: Mutex<Vec<Notice>>,
     pub phases: Mutex<Vec<Phase>>,
     pub autostart: Mutex<Option<bool>>,
+    /// Logiciels installés, et ce qu'ils répondent.
+    pub clients: Mutex<Vec<(StoreId, bool)>>,
+    /// Jeux montrés par un logiciel, réponse fausse comprise.
+    pub shown: Mutex<Vec<String>>,
 }
 
 impl Recorder {
@@ -66,6 +72,18 @@ impl Shell for Recorder {
 
     fn set_autostart(&self, enabled: bool) {
         *self.autostart.lock().unwrap() = Some(enabled);
+    }
+
+    fn client_installed(&self, store: StoreId) -> bool {
+        self.clients.lock().unwrap().iter().any(|c| c.0 == store)
+    }
+
+    fn open_client(&self, product: &ProductRef) -> bool {
+        self.shown.lock().unwrap().push(product.to_string());
+        self.clients
+            .lock()
+            .unwrap()
+            .contains(&(product.store(), true))
     }
 }
 

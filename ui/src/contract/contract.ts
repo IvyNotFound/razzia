@@ -28,7 +28,11 @@ failing_stores: Array<StoreId>,
 /**
  * Offres en cours, celles qui demandent une action comprises.
  */
-current: Array<OfferView>, upcoming: Array<OfferView>, accounts: Array<AccountView>, settings: Settings, 
+current: Array<OfferView>, upcoming: Array<OfferView>, accounts: Array<AccountView>, 
+/**
+ * Boutiques dont le logiciel est installé.
+ */
+clients: Array<StoreId>, settings: Settings, 
 /**
  * Aucun clic final n'est autorisé dans ce build.
  */
@@ -110,6 +114,11 @@ action: ActionReason | null,
  */
 failure: FailureReason | null, };
 
+/**
+ * Où s'ouvre un jeu que l'utilisateur veut seulement regarder.
+ */
+export type OpenIn = "client" | "web";
+
 export type Phase = "idle" | "checking" | "claiming" | "paused" | "offline";
 
 export type Settings = { autostart: boolean, 
@@ -120,7 +129,7 @@ check_interval_minutes: number, notify_acquired: boolean, notify_action: boolean
 /**
  * Étiquette BCP 47 choisie par l'utilisateur. `None` : celle de Windows.
  */
-language: string | null, };
+language: string | null, open_in: OpenIn, };
 
 export type SourceId = "epic_feed" | "gog_sections" | "steam_search" | "gamer_power";
 
