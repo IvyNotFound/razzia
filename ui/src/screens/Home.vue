@@ -13,6 +13,7 @@ import { moment, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import NoMatch from "../parts/NoMatch.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
+import UndoButton from "../parts/UndoButton.vue";
 import Scene from "../parts/Scene.vue";
 import FilterBar from "../parts/FilterBar.vue";
 import GameLink from "../parts/GameLink.vue";
@@ -174,7 +175,7 @@ const notices = computed(() => {
             {{ ended(offer) ? t("offer.ended") : offer.ends_at ? t("offer.left", { left: remaining(offer.ends_at, app.now) ?? "" }) : t("offer.end_unknown") }}
           </p>
           <p class="mark small" :class="statusText(offer, snapshot).icon">
-            <Icon :name="statusText(offer, snapshot).icon" />{{ statusText(offer, snapshot).text }}
+            <Icon :name="statusText(offer, snapshot).icon" />{{ statusText(offer, snapshot).text }}<UndoButton :offer="offer" />
           </p>
         </li>
       </ul>

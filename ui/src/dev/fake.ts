@@ -1,5 +1,5 @@
 import { type Api, toApiError } from "../api";
-import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, StoreId, StoreMode } from "../contract/contract";
+import type { AccountState, ApiError, AppSnapshot, GameDetails, Genre, History, OfferView, StoreId, StoreMode } from "../contract/contract";
 import { opensInClient, STORE_IDS } from "../lib/text";
 import { hash, motif, MOTIF_VIEW } from "../lib/motif";
 
@@ -115,6 +115,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
   const { snapshot, history } = source;
   const now = Date.parse(source.now);
   const calls: string[] = [];
+  const undo = new Map<string, Partial<OfferView>>();
   const listeners = new Set<(snapshot: AppSnapshot) => void>();
 
   snapshot.settings.language = options.language ?? null;
@@ -132,7 +133,7 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
     const [store, title, minor] = [STORE_IDS[i % 3]!, `Partie ${i + 1}`, 999 + i * 100];
     history.items.push({
       id: `${store}:partie-${i}`, store, kind: "game", title, base_game: null, cover_url: null, original_price: { minor, currency: "EUR" },
-      acquired_at: new Date(now - (i + 10) * 5 * 86_400_000).toISOString(), genre_codes: i % 9 > 6 ? [] : [CODES[i % 9]!],
+      acquired_at: new Date(now - (i + 10) * 5 * 86_400_000).toISOString(), genre_codes: i % 9 > 6 ? [] : [CODES[i % 9]!], declared: false,
     });
     if (history.saved[0]) history.saved[0].minor += minor;
   }
@@ -211,7 +212,16 @@ export function fakeApi(name: string, options: Options = {}): Api & { snapshot()
       if (!offer) throw "unknown_offer" satisfies ApiError;
       const connected = account(offer.store)?.state === "connected";
       if (connected && snapshot.settings.modes[offer.store] !== "notify") throw "internal" satisfies ApiError;
-      change(() => Object.assign(offer, { state: "already_owned", action: null, failure: null }));
+      undo.set(id, { state: offer.state, action: offer.action, failure: offer.failure });
+      const { store, kind, title, base_game, cover_url, original_price, genre_codes } = offer;
+      history.items.unshift({ id, store, kind, title, base_game, cover_url, original_price, genre_codes, acquired_at: source.now, declared: true });
+      change(() => Object.assign(offer, { state: "already_owned", action: null, failure: null, declared: true }));
+    }),
+    unmarkOwned: command("unmark_owned", (id: string) => {
+      const offer = snapshot.current.find((o) => o.id === id);
+      if (!offer?.declared) throw "internal" satisfies ApiError;
+      history.items = history.items.filter((item) => item.id !== id);
+      change(() => Object.assign(offer, undo.get(id), { declared: false }));
     }),
     getDetails: async (id: string) => {
       await wait();

@@ -12,6 +12,7 @@ import { dayOnly, fullDate, moment, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
 import Problem from "../parts/Problem.vue";
+import UndoButton from "../parts/UndoButton.vue";
 import Story from "../parts/Story.vue";
 import { closeGame } from "../router";
 import { app, details, history, loadDetails, loadHistory } from "../store";
@@ -169,7 +170,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
         <h1 class="lead-title">{{ title }}</h1>
         <DlcNote class="dlc" :item="known" />
         <p class="line starts" :class="{ sr: !when }">{{ when }}<span class="sr">{{ ` ${STORES[known.store]}` }}</span></p>
-        <p v-if="status" class="mark" :class="status.icon"><Icon :name="status.icon" />{{ status.text }}</p>
+        <p v-if="status" class="mark" :class="status.icon"><Icon :name="status.icon" />{{ status.text }}<UndoButton v-if="offer" :offer="offer" /></p>
         <p v-if="price" class="price">{{ price }}</p>
         <p v-if="task" class="need"><strong>{{ t("sentence", { text: task.what }) }}</strong> {{ task.todo }}</p>
         <p v-else-if="failure" class="need"><strong>{{ t("sentence", { text: failure.what }) }}</strong> {{ failure.todo }}</p>

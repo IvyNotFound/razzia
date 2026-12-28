@@ -12,6 +12,7 @@ export interface Api {
   logout(store: StoreId): Promise<void>;
   openOffer(offer: OfferId): Promise<void>;
   markOwned(offer: OfferId): Promise<void>;
+  unmarkOwned(offer: OfferId): Promise<void>;
   getDetails(offer: OfferId): Promise<GameDetails>;
   saveSettings(settings: Settings): Promise<void>;
   onSnapshot(listener: (snapshot: AppSnapshot) => void): Promise<unknown>;
@@ -28,6 +29,7 @@ export const tauriApi: Api = {
   logout: (store) => invoke("logout", { store }),
   openOffer: (offer) => invoke("open_offer", { offer }),
   markOwned: (offer) => invoke("mark_owned", { offer }),
+  unmarkOwned: (offer) => invoke("unmark_owned", { offer }),
   getDetails: (offer) => invoke("get_details", { offer }),
   saveSettings: (settings) => invoke("save_settings", { settings }),
   onSnapshot: (listener) => listen<AppSnapshot>("snapshot", (event) => listener(event.payload)),
