@@ -76,7 +76,7 @@ impl Shelf {
 
     pub fn genres(&self, id: &OfferId) -> Vec<Genre> {
         match self.sheets().get(id) {
-            Some(Sheet::Genres(codes)) => codes.clone(),
+            Some(Sheet::Known { genres, .. }) => genres.clone(),
             _ => vec![],
         }
     }
@@ -85,7 +85,7 @@ impl Shelf {
     fn put(&self, id: &OfferId, sheet: Sheet) -> bool {
         let before = self.genres(id);
         // Une absence dans une langue n'efface pas les genres lus dans une autre.
-        if matches!(sheet, Sheet::Genres(_)) || before.is_empty() {
+        if matches!(sheet, Sheet::Known { .. }) || before.is_empty() {
             self.sheets().insert(id.clone(), sheet);
         }
         before != self.genres(id)
@@ -139,7 +139,7 @@ impl Engine {
         let tried = self.shelf.tried();
         let missing = |offer: &Offer| {
             let known = match sheets.get(&offer.id) {
-                Some(Sheet::Genres(_)) => true,
+                Some(Sheet::Known { outdated, .. }) => !outdated,
                 Some(Sheet::Absent(at)) => now - *at < FRESH,
                 None => false,
             };
@@ -180,7 +180,15 @@ impl Engine {
             };
             let call = self.discovery.details(offer, language);
             match tokio::time::timeout(limit, call).await {
-                Ok(Ok(found)) => return Ok(self.keep(offer, language, found)),
+                Ok(Ok(mut found)) => {
+                    // Jeu retiré de la vente, par exemple : ce qu'on en savait reste utile.
+                    if is_empty(&found)
+                        && let Some(known) = old.and_then(|o| o.details)
+                    {
+                        found = known;
+                    }
+                    return Ok(self.keep(offer, language, found));
+                }
                 Ok(Err(StoreError::StoreChanged { .. })) => ApiError::StoreChanged,
                 Ok(Err(StoreError::Network)) | Err(_) => ApiError::Offline,
                 Ok(Err(_)) => ApiError::Internal,
@@ -223,7 +231,10 @@ impl Engine {
             tracing::error!("fiche non gardée : {e}");
         }
         let sheet = match kept {
-            Some(kept) => Sheet::Genres(kept.genre_codes.clone()),
+            Some(kept) => Sheet::Known {
+                genres: kept.genre_codes.clone(),
+                outdated: false,
+            },
             None => Sheet::Absent(now),
         };
         if self.shelf.put(&offer.id, sheet) {
@@ -263,6 +274,7 @@ fn empty(offer: &Offer) -> GameDetails {
         genre_codes: vec![],
         released: None,
         screenshots: vec![],
+        trailer: None,
     }
 }
 
@@ -275,4 +287,5 @@ fn is_empty(d: &GameDetails) -> bool {
         && d.genre_codes.is_empty()
         && d.released.is_none()
         && d.screenshots.is_empty()
+        && d.trailer.is_none()
 }
