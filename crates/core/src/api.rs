@@ -93,10 +93,21 @@ impl Engine {
         }
     }
 
+    /// Razzia n'ajoutera rien lui-même dans cette boutique : à l'utilisateur de le faire.
+    fn by_hand(&self, store: StoreId) -> Result<bool, DbError> {
+        let account = self.db.account(store)?;
+        let connected = account.is_some_and(|(state, _)| state == AccountState::Connected);
+        Ok(!connected || self.mode(store) == StoreMode::Notify)
+    }
+
     /// Les offres bloquées par la session repartent de `confirmed`.
     fn release_expired_session(&self, store: StoreId) -> Result<(), DbError> {
         for o in self.db.offers()? {
-            if o.offer.store == store && o.action == Some(ActionReason::SessionExpired) {
+            // Écartée : elle doit revenir telle quelle. Rétablie, le contrôle suivant la reprend.
+            if o.offer.store == store
+                && !o.dismissed
+                && o.action == Some(ActionReason::SessionExpired)
+            {
                 self.db
                     .transition(&o.offer.id, Next::Confirmed, None, self.clock.now())?;
             }
@@ -296,17 +307,11 @@ impl AppApi for Engine {
         let store = load()?.offer.store;
         let _lock = self.reserve(store)?;
         let known = load()?;
-        let connected = self
-            .db
-            .account(store)?
-            .is_some_and(|(state, _)| state == AccountState::Connected);
         match known.state {
             // Interrompue par un arrêt brutal, pas encore reprise.
             OfferState::Claiming => return Err(ApiError::Busy),
             OfferState::Acquired | OfferState::AlreadyOwned => return Ok(()),
-            _ if known.offer.kind == OfferKind::Mystery
-                || (connected && self.mode(store) != StoreMode::Notify) =>
-            {
+            _ if known.offer.kind == OfferKind::Mystery || !self.by_hand(store)? => {
                 return Err(ApiError::Internal);
             }
             _ => {}
@@ -320,6 +325,38 @@ impl AppApi for Engine {
         let known = self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer)?;
         let _lock = self.reserve(known.offer.store)?;
         if !self.db.undeclare(&offer, self.clock.now())? {
+            return Err(ApiError::Internal);
+        }
+        self.publish();
+        Ok(())
+    }
+
+    async fn dismiss_offer(&self, offer: OfferId) -> Result<(), ApiError> {
+        let load = || self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer);
+        let store = load()?.offer.store;
+        let _lock = self.reserve(store)?;
+        let known = load()?;
+        let allowed = match known.state {
+            OfferState::Claiming => return Err(ApiError::Busy),
+            OfferState::ActionRequired | OfferState::Failed => true,
+            OfferState::Detected | OfferState::Confirmed => {
+                known.offer.kind != OfferKind::Mystery && self.by_hand(store)?
+            }
+            OfferState::Acquired => marketing_left(&known),
+            OfferState::AlreadyOwned | OfferState::Expired => false,
+        };
+        if !allowed {
+            return Err(ApiError::Internal);
+        }
+        self.db.dismiss(&offer, self.clock.now())?;
+        self.publish();
+        Ok(())
+    }
+
+    /// Sans attendre un contrôle en cours : il ignore l'offre jusqu'au suivant.
+    async fn restore_offer(&self, offer: OfferId) -> Result<(), ApiError> {
+        self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer)?;
+        if !self.db.restore(&offer, self.clock.now())? {
             return Err(ApiError::Internal);
         }
         self.publish();

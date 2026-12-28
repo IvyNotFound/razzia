@@ -13,6 +13,8 @@ pub struct FakeApi {
     history: Mutex<History>,
     /// État d'avant « Je l'ai ajouté ».
     declared: Mutex<Vec<OfferView>>,
+    /// Offres écartées, avec leur place.
+    dismissed: Mutex<Vec<(usize, OfferView)>>,
     shell: Option<Arc<dyn Shell>>,
 }
 
@@ -23,6 +25,7 @@ impl FakeApi {
             snapshot: Mutex::new(scenario.snapshot(now)),
             history: Mutex::new(scenario.history(now)),
             declared: Mutex::default(),
+            dismissed: Mutex::default(),
             shell,
         }
     }
@@ -136,6 +139,39 @@ impl AppApi for FakeApi {
                 history.saved = scenario::saved(&history.items);
             }
         });
+        Ok(())
+    }
+
+    async fn dismiss_offer(&self, offer: OfferId) -> Result<(), ApiError> {
+        let mut result = Err(ApiError::UnknownOffer);
+        self.change(|s| {
+            let Some(place) = s.current.iter().position(|o| o.id == offer) else {
+                return;
+            };
+            let known = &s.current[place];
+            let connected = s
+                .accounts
+                .iter()
+                .any(|a| a.store == known.store && a.state == AccountState::Connected);
+            let by_hand = !connected || s.settings.modes.get(known.store) == StoreMode::Notify;
+            result = match known.state {
+                OfferState::Claiming => Err(ApiError::Busy),
+                OfferState::ActionRequired | OfferState::Failed => Ok(()),
+                OfferState::Detected | OfferState::Confirmed if by_hand => Ok(()),
+                _ => Err(ApiError::Internal),
+            };
+            if result.is_ok() {
+                lock(&self.dismissed).push((place, s.current.remove(place)));
+            }
+        });
+        result
+    }
+
+    async fn restore_offer(&self, offer: OfferId) -> Result<(), ApiError> {
+        let mut dismissed = lock(&self.dismissed);
+        let known = dismissed.iter().position(|(_, o)| o.id == offer);
+        let (place, known) = dismissed.remove(known.ok_or(ApiError::Internal)?);
+        self.change(|s| s.current.insert(place.min(s.current.len()), known));
         Ok(())
     }
 
@@ -281,5 +317,27 @@ mod tests {
             (api.get_snapshot().await, api.get_history().await),
             (expired, before.1)
         );
+    }
+
+    #[tokio::test]
+    async fn a_dismissed_offer_comes_back_in_its_place() {
+        let api = FakeApi::new(Scenario::ActionRequired, None);
+        let before = api.get_snapshot().await.unwrap();
+        let ids = [1, 0].map(|i: usize| before.current[i].id.clone());
+        for id in &ids {
+            api.dismiss_offer(id.clone()).await.unwrap();
+        }
+        let left = api.get_snapshot().await.unwrap().current;
+        assert!(left.iter().all(|o| !ids.contains(&o.id)));
+        for id in ids.iter().rev() {
+            api.restore_offer(id.clone()).await.unwrap();
+        }
+        assert_eq!(api.get_snapshot().await.unwrap(), before);
+        let twice = api.restore_offer(ids[0].clone()).await;
+        assert_eq!(twice, Err(ApiError::Internal));
+
+        let api = FakeApi::new(Scenario::Active, None);
+        let acquired = OfferId("epic:les-jardins-de-brume".into());
+        assert_eq!(api.dismiss_offer(acquired).await, Err(ApiError::Internal));
     }
 }

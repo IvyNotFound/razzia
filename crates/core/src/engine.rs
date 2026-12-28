@@ -283,7 +283,9 @@ impl Engine {
             retry_at: s.retry_at,
             starts: offers
                 .iter()
-                .filter(|o| o.state != OfferState::Expired && wanted(&s.settings, &o.offer))
+                .filter(|o| {
+                    o.state != OfferState::Expired && !o.dismissed && wanted(&s.settings, &o.offer)
+                })
                 .filter_map(|o| o.offer.starts_at)
                 .collect(),
         }
@@ -305,7 +307,7 @@ impl Engine {
         let next_check_at = self.plan(now, &offers).next().map(|(at, _)| at);
 
         let s = self.state();
-        let shown = |o: &&StoredOffer| wanted(&s.settings, &o.offer);
+        let shown = |o: &&StoredOffer| !o.dismissed && wanted(&s.settings, &o.offer);
         let shown_view = |o: &StoredOffer| view(o, self.shelf.genres(&o.offer.id));
         let upcoming = |o: &StoredOffer| o.offer.starts_at.is_some_and(|at| at > now);
         let mut current: Vec<_> = offers
