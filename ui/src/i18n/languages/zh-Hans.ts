@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam 的条款禁止自动添加。您的账号可能会受到限制，razzia 无法保证不会发生这种情况。",
   "steam.warning.accept": "仍然启用",
+  "steam.warning.login": "启用并登录",
 
   "simulation.title": "模拟模式",
   "simulation.text": "razzia 会一直走到最后一个按钮，但不会添加任何游戏。",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "请在 {store} 窗口中完成登录，或关闭窗口以取消。",
   "accounts.steam": "无需登录",
   "accounts.steam.todo": "有游戏赠送时，razzia 会通知您，由您自己添加。",
+  "accounts.steam.link": "如果您更希望自动添加，请登录。",
   "accounts.leave.title": "要退出 {store} 吗？",
   "accounts.leave.text":
     "razzia 会从这台电脑上清除您的 {store} 登录会话和全部浏览数据。如需让 razzia 再次访问，您必须重新登录。",
   "accounts.leave.kept": "已领取的游戏会留在您的账号里。",
+  "accounts.leave.steam": "Steam 将恢复为“{notify}”。",
   "accounts.leave.confirm": "清除并退出",
 
   "settings.intro": "每次更改都会立即保存。",

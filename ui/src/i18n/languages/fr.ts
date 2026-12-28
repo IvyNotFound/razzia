@@ -50,6 +50,7 @@ export default {
   // Juridique : avant d'activer l'ajout automatique sur Steam
   "steam.warning.text": "Les conditions de Steam interdisent l’ajout automatique. Votre compte pourrait être restreint, et razzia ne peut pas vous garantir le contraire.",
   "steam.warning.accept": "Activer malgré tout",
+  "steam.warning.login": "Activer et se connecter",
 
   // Simulation
   "simulation.title": "Simulation",
@@ -274,10 +275,12 @@ export default {
   "accounts.busy.todo": "Terminez dans la fenêtre de {store}, ou fermez-la pour annuler.",
   "accounts.steam": "Sans connexion",
   "accounts.steam.todo": "razzia vous prévient quand un jeu est offert, vous l’ajoutez vous-même.",
+  "accounts.steam.link": "Connectez-vous si vous préférez l’ajout automatique.",
   "accounts.leave.title": "Se déconnecter de {store}\u00a0?",
   "accounts.leave.text":
     "razzia efface de ce PC votre session et toutes les données de navigation de {store}. Pour que razzia y ait de nouveau accès, il faudra vous reconnecter.",
   "accounts.leave.kept": "Les jeux déjà récupérés restent sur votre compte.",
+  "accounts.leave.steam": "Steam repassera en «\u00a0{notify}\u00a0».",
   "accounts.leave.confirm": "Effacer et se déconnecter",
 
   // Réglages

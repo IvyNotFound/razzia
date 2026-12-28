@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steamin ehdot kieltävät automaattisen lisäämisen. Tiliäsi voidaan rajoittaa, eikä razzia voi taata, ettei niin käy.",
   "steam.warning.accept": "Ota silti käyttöön",
+  "steam.warning.login": "Ota käyttöön ja kirjaudu",
 
   "simulation.title": "Simulaatio",
   "simulation.text": "razzia etenee viimeiseen painikkeeseen asti, mutta ei lisää yhtään peliä.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "Viimeistele {store}-kaupan ikkunassa tai peruuta sulkemalla se.",
   "accounts.steam": "Ei kirjautumista",
   "accounts.steam.todo": "razzia ilmoittaa, kun peli on ilmainen, ja sinä lisäät sen itse.",
+  "accounts.steam.link": "Kirjaudu, jos haluat mieluummin automaattisen lisäämisen.",
   "accounts.leave.title": "Kirjaudutaanko ulos {store}-kaupasta?",
   "accounts.leave.text":
     "razzia poistaa tältä tietokoneelta istuntosi ja kaikki {store}-kaupan selaustiedot. Jotta razzia pääsee sinne taas, sinun on kirjauduttava uudelleen.",
   "accounts.leave.kept": "Jo lunastetut pelit pysyvät tililläsi.",
+  "accounts.leave.steam": "Steam palaa valintaan ”{notify}”.",
   "accounts.leave.confirm": "Poista ja kirjaudu ulos",
 
   "settings.intro": "Jokainen muutos tallentuu heti.",

@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "A Steam feltételei tiltják az automatikus hozzáadást. A fiókját korlátozhatják, és razzia nem tudja garantálni, hogy ez nem történik meg.",
   "steam.warning.accept": "Bekapcsolás mindenképp",
+  "steam.warning.login": "Bekapcsolás és bejelentkezés",
 
   "simulation.title": "Szimuláció",
   "simulation.text": "razzia eljut az utolsó gombig, de egyetlen játékot sem ad hozzá.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "Fejezze be a {store} ablakában, vagy zárja be a megszakításhoz.",
   "accounts.steam": "Bejelentkezés nélkül",
   "accounts.steam.todo": "razzia szól, ha egy játék ingyenes, Ön pedig saját maga adja hozzá.",
+  "accounts.steam.link": "Jelentkezzen be, ha inkább az automatikus hozzáadást szeretné.",
   "accounts.leave.title": "Kijelentkezik a {store} áruházból?",
   "accounts.leave.text":
     "razzia törli erről a számítógépről a munkamenetét és a {store} összes böngészési adatát. Ahhoz, hogy razzia újra hozzáférjen, ismét be kell majd jelentkeznie.",
   "accounts.leave.kept": "A már megszerzett játékok a fiókjában maradnak.",
+  "accounts.leave.steam": "A Steam visszaáll erre: „{notify}”.",
   "accounts.leave.confirm": "Törlés és kijelentkezés",
 
   "settings.intro": "Minden módosítás azonnal mentődik.",

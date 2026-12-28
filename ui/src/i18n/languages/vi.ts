@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Điều khoản của Steam cấm thêm game tự động. Tài khoản của bạn có thể bị hạn chế, và razzia không thể đảm bảo điều đó sẽ không xảy ra.",
   "steam.warning.accept": "Vẫn bật",
+  "steam.warning.login": "Bật và đăng nhập",
 
   "simulation.title": "Mô phỏng",
   "simulation.text": "razzia làm đến tận nút cuối cùng nhưng không thêm game nào.",
@@ -246,10 +247,12 @@ export default language({
   "accounts.busy.todo": "Hoàn tất trong cửa sổ {store}, hoặc đóng cửa sổ để hủy.",
   "accounts.steam": "Không cần đăng nhập",
   "accounts.steam.todo": "razzia báo cho bạn khi có game được tặng, bạn tự thêm game.",
+  "accounts.steam.link": "Hãy đăng nhập nếu bạn muốn game được thêm tự động.",
   "accounts.leave.title": "Đăng xuất khỏi {store}?",
   "accounts.leave.text":
     "razzia sẽ xóa khỏi PC này phiên đăng nhập của bạn và toàn bộ dữ liệu duyệt web của {store}. Để razzia truy cập lại được, bạn sẽ phải đăng nhập lại.",
   "accounts.leave.kept": "Các game đã nhận vẫn ở trong tài khoản của bạn.",
+  "accounts.leave.steam": "Steam sẽ trở về “{notify}”.",
   "accounts.leave.confirm": "Xóa và đăng xuất",
 
   "settings.intro": "Mọi thay đổi được lưu ngay.",

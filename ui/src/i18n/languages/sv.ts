@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steams villkor förbjuder att spel läggs till automatiskt. Ditt konto kan begränsas, och razzia kan inte garantera att det inte händer.",
   "steam.warning.accept": "Aktivera ändå",
+  "steam.warning.login": "Aktivera och logga in",
 
   "simulation.title": "Simulering",
   "simulation.text": "razzia går ända till sista knappen, men lägger inte till några spel.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Gör klart i fönstret för {store}, eller stäng det för att avbryta.",
   "accounts.steam": "Utan inloggning",
   "accounts.steam.todo": "razzia säger till när ett spel är gratis och du lägger till det själv.",
+  "accounts.steam.link": "Logga in om du hellre vill att spel läggs till automatiskt.",
   "accounts.leave.title": "Logga ut från {store}?",
   "accounts.leave.text":
     "razzia raderar din session och alla webbdata för {store} från den här datorn. För att razzia ska få åtkomst igen måste du logga in på nytt.",
   "accounts.leave.kept": "Spel som redan har hämtats blir kvar på ditt konto.",
+  "accounts.leave.steam": "Steam går tillbaka till ”{notify}”.",
   "accounts.leave.confirm": "Radera och logga ut",
 
   "settings.intro": "Varje ändring sparas direkt.",

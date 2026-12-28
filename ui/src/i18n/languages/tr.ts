@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam’in koşulları otomatik eklemeyi yasaklıyor. Hesabınız kısıtlanabilir ve razzia bunun olmayacağını garanti edemez.",
   "steam.warning.accept": "Yine de etkinleştir",
+  "steam.warning.login": "Etkinleştir ve giriş yap",
 
   "simulation.title": "Simülasyon",
   "simulation.text": "razzia son düğmeye kadar gider ama hiçbir oyun eklemez.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "{store} penceresinde girişi tamamlayın veya iptal etmek için pencereyi kapatın.",
   "accounts.steam": "Giriş gerekmez",
   "accounts.steam.todo": "Bir oyun hediye edildiğinde razzia haber verir, oyunu siz eklersiniz.",
+  "accounts.steam.link": "Otomatik eklemeyi tercih ederseniz giriş yapın.",
   "accounts.leave.title": "{store} hesabından çıkış yapılsın mı?",
   "accounts.leave.text":
     "razzia, {store} oturumunuzu ve bu mağazaya ait tüm gezinme verilerini bu bilgisayardan siler. razzia yeniden erişebilsin diye tekrar giriş yapmanız gerekir.",
   "accounts.leave.kept": "Daha önce alınan oyunlar hesabınızda kalır.",
+  "accounts.leave.steam": "Steam yeniden “{notify}” olarak ayarlanacak.",
   "accounts.leave.confirm": "Sil ve çıkış yap",
 
   "settings.intro": "Her değişiklik hemen kaydedilir.",

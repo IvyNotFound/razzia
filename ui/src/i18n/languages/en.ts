@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steam’s terms forbid adding games automatically. Your account could be restricted, and razzia can’t guarantee that it won’t be.",
   "steam.warning.accept": "Turn on anyway",
+  "steam.warning.login": "Turn on and sign in",
 
   "simulation.title": "Simulation",
   "simulation.text": "razzia goes all the way to the last button, but adds no games.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "Finish in the {store} window, or close it to cancel.",
   "accounts.steam": "No sign-in needed",
   "accounts.steam.todo": "razzia lets you know when a game is free, you add it yourself.",
+  "accounts.steam.link": "Sign in if you’d rather have games added automatically.",
   "accounts.leave.title": "Sign out of {store}?",
   "accounts.leave.text":
     "razzia erases your {store} session and all its browsing data from this PC. You’ll have to sign in again to give razzia access.",
   "accounts.leave.kept": "Games you’ve already claimed stay in your account.",
+  "accounts.leave.steam": "Steam will go back to “{notify}”.",
   "accounts.leave.confirm": "Erase and sign out",
 
   "settings.intro": "Every change is saved right away.",

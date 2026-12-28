@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "De voorwaarden van Steam verbieden automatisch toevoegen. Je account kan worden beperkt, en razzia kan niet garanderen dat dit niet gebeurt.",
   "steam.warning.accept": "Toch inschakelen",
+  "steam.warning.login": "Inschakelen en inloggen",
 
   "simulation.title": "Simulatie",
   "simulation.text": "razzia gaat door tot de laatste knop, maar voegt geen spellen toe.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Ga verder in het venster van {store}, of sluit het om te annuleren.",
   "accounts.steam": "Zonder inloggen",
   "accounts.steam.todo": "razzia laat het je weten als een spel gratis is, jij voegt het zelf toe.",
+  "accounts.steam.link": "Log in als je liever automatisch laat toevoegen.",
   "accounts.leave.title": "Uitloggen bij {store}?",
   "accounts.leave.text":
     "razzia wist je sessie en alle browsegegevens van {store} van deze pc. Om razzia weer toegang te geven, moet je opnieuw inloggen.",
   "accounts.leave.kept": "Spellen die al zijn opgehaald, blijven in je account.",
+  "accounts.leave.steam": "Steam gaat terug naar “{notify}”.",
   "accounts.leave.confirm": "Wissen en uitloggen",
 
   "settings.intro": "Elke wijziging wordt meteen opgeslagen.",

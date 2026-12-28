@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Regulamin Steam zabrania automatycznego dodawania. Twoje konto może zostać ograniczone, a razzia nie może zagwarantować, że tak się nie stanie.",
   "steam.warning.accept": "Włącz mimo to",
+  "steam.warning.login": "Włącz i zaloguj się",
 
   "simulation.title": "Symulacja",
   "simulation.text": "razzia dochodzi do ostatniego przycisku, ale nie dodaje żadnej gry.",
@@ -270,10 +271,12 @@ export default language({
   "accounts.busy.todo": "Dokończ w oknie sklepu {store} lub zamknij je, aby anulować.",
   "accounts.steam": "Bez logowania",
   "accounts.steam.todo": "razzia da ci znać, gdy gra będzie za darmo, a ty dodasz ją samodzielnie.",
+  "accounts.steam.link": "Zaloguj się, jeśli wolisz automatyczne dodawanie.",
   "accounts.leave.title": "Wylogować się ze sklepu {store}?",
   "accounts.leave.text":
     "razzia usunie z tego komputera twoją sesję i wszystkie dane przeglądania sklepu {store}. Odzyska do niego dostęp, dopiero gdy zalogujesz się ponownie.",
   "accounts.leave.kept": "Odebrane już gry zostają na twoim koncie.",
+  "accounts.leave.steam": "Steam wróci do trybu „{notify}”.",
   "accounts.leave.confirm": "Usuń i wyloguj się",
 
   "settings.intro": "Każda zmiana zapisuje się od razu.",

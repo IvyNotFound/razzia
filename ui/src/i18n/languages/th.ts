@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "ข้อกำหนดของ Steam ห้ามการเพิ่มเกมโดยอัตโนมัติ บัญชีของคุณอาจถูกจำกัด และ razzia รับประกันไม่ได้ว่าจะไม่เกิดขึ้น",
   "steam.warning.accept": "เปิดใช้อยู่ดี",
+  "steam.warning.login": "เปิดใช้และเข้าสู่ระบบ",
 
   "simulation.title": "โหมดจำลอง",
   "simulation.text": "razzia จะทำไปจนถึงปุ่มสุดท้าย แต่จะไม่เพิ่มเกมใดๆ",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "ทำให้เสร็จในหน้าต่าง {store} หรือปิดหน้าต่างเพื่อยกเลิก",
   "accounts.steam": "ไม่ต้องเข้าสู่ระบบ",
   "accounts.steam.todo": "razzia จะแจ้งเมื่อมีเกมแจกฟรี แล้วคุณเพิ่มเกมเอง",
+  "accounts.steam.link": "เข้าสู่ระบบหากต้องการให้เพิ่มเกมโดยอัตโนมัติ",
   "accounts.leave.title": "ออกจากระบบ {store} ไหม?",
   "accounts.leave.text":
     "razzia จะลบเซสชันและข้อมูลการท่องเว็บทั้งหมดของ {store} ออกจากพีซีเครื่องนี้ หากต้องการให้ razzia เข้าถึงได้อีก คุณจะต้องเข้าสู่ระบบใหม่",
   "accounts.leave.kept": "เกมที่ได้รับแล้วจะยังอยู่ในบัญชีของคุณ",
+  "accounts.leave.steam": "Steam จะกลับไปเป็น “{notify}”",
   "accounts.leave.confirm": "ลบและออกจากระบบ",
 
   "settings.intro": "ทุกการเปลี่ยนแปลงจะบันทึกทันที",

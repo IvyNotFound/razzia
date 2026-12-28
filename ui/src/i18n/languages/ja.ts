@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Steamの規約は自動での追加を禁止しています。アカウントが制限される可能性があり、razziaはそうならないことを保証できません。",
   "steam.warning.accept": "それでも有効にする",
+  "steam.warning.login": "有効にしてログイン",
 
   "simulation.title": "シミュレーション",
   "simulation.text": "razziaは最後のボタンの手前まで進みますが、ゲームは追加しません。",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "{store}のウィンドウで手続きを終えてください。閉じるとキャンセルされます。",
   "accounts.steam": "ログイン不要",
   "accounts.steam.todo": "無料配布があるとrazziaがお知らせします。追加はご自分で行います。",
+  "accounts.steam.link": "自動での追加をご希望の場合はログインしてください。",
   "accounts.leave.title": "{store}からログアウトしますか？",
   "accounts.leave.text":
     "razziaは、{store}のログイン情報とすべての閲覧データをこのPCから消去します。razziaがもう一度アクセスするには、再ログインが必要です。",
   "accounts.leave.kept": "入手済みのゲームはアカウントに残ります。",
+  "accounts.leave.steam": "Steamは「{notify}」に戻ります。",
   "accounts.leave.confirm": "消去してログアウト",
 
   "settings.intro": "変更はすぐに保存されます。",

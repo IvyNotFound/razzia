@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "تحظر شروط Steam الإضافة التلقائية. قد يُقيَّد حسابك، ولا يستطيع razzia أن يضمن لك عكس ذلك.",
   "steam.warning.accept": "التفعيل رغم ذلك",
+  "steam.warning.login": "التفعيل وتسجيل الدخول",
 
   "simulation.title": "محاكاة",
   "simulation.text": "يصل razzia إلى الزر الأخير، لكنه لا يضيف أي لعبة.",
@@ -298,10 +299,12 @@ export default language({
   "accounts.busy.todo": "أكمل في نافذة {store}، أو أغلقها للإلغاء.",
   "accounts.steam": "بلا تسجيل دخول",
   "accounts.steam.todo": "ينبّهك razzia عندما تتوفر لعبة مجانًا، وتضيفها بنفسك.",
+  "accounts.steam.link": "سجّل الدخول إن كنت تفضّل الإضافة التلقائية.",
   "accounts.leave.title": "تسجيل الخروج من {store}؟",
   "accounts.leave.text":
     "يمسح razzia من هذا الكمبيوتر جلستك وجميع بيانات تصفح {store}. ليتمكن razzia من الوصول إليه مجددًا، عليك إعادة تسجيل الدخول.",
   "accounts.leave.kept": "الألعاب التي حصلت عليها تبقى في حسابك.",
+  "accounts.leave.steam": "سيعود Steam إلى «{notify}».",
   "accounts.leave.confirm": "مسح وتسجيل الخروج",
 
   "settings.intro": "يُحفظ كل تغيير فورًا.",

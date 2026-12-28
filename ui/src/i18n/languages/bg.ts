@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Условията на Steam забраняват автоматичното добавяне. Профилът ви може да бъде ограничен и razzia не може да ви гарантира обратното.",
   "steam.warning.accept": "Включване въпреки това",
+  "steam.warning.login": "Включване и вход",
 
   "simulation.title": "Симулация",
   "simulation.text": "razzia стига до последния бутон, но не добавя игри.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "Довършете входа в прозореца на {store} или го затворете за отказ.",
   "accounts.steam": "Без вход",
   "accounts.steam.todo": "razzia ви известява, когато има безплатна игра, а вие я добавяте сами.",
+  "accounts.steam.link": "Влезте, ако предпочитате автоматично добавяне.",
   "accounts.leave.title": "Изход от {store}?",
   "accounts.leave.text":
     "razzia изтрива от този компютър сесията ви и всички данни от сърфирането в {store}. За да получи razzia отново достъп, ще трябва да влезете пак.",
   "accounts.leave.kept": "Вече взетите игри остават в профила ви.",
+  "accounts.leave.steam": "Steam ще се върне на „{notify}“.",
   "accounts.leave.confirm": "Изтрий и излез",
 
   "settings.intro": "Всяка промяна се запазва веднага.",

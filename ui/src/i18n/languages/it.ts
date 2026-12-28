@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Le condizioni di Steam vietano l’aggiunta automatica. Il tuo account potrebbe subire restrizioni, e razzia non può garantirti il contrario.",
   "steam.warning.accept": "Attiva comunque",
+  "steam.warning.login": "Attiva e accedi",
 
   "simulation.title": "Simulazione",
   "simulation.text": "razzia arriva fino all’ultimo pulsante, ma non aggiunge nessun gioco.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Completa l’accesso nella finestra di {store}, o chiudila per annullare.",
   "accounts.steam": "Nessun accesso richiesto",
   "accounts.steam.todo": "razzia ti avvisa quando un gioco è in regalo, tu lo aggiungi.",
+  "accounts.steam.link": "Accedi se preferisci l’aggiunta automatica.",
   "accounts.leave.title": "Uscire da {store}?",
   "accounts.leave.text":
     "razzia cancella da questo PC la tua sessione e tutti i dati di navigazione di {store}. Perché razzia possa accedervi ancora, dovrai effettuare di nuovo l’accesso.",
   "accounts.leave.kept": "I giochi già riscattati restano nel tuo account.",
+  "accounts.leave.steam": "Steam tornerà su “{notify}”.",
   "accounts.leave.confirm": "Cancella ed esci",
 
   "settings.intro": "Ogni modifica viene salvata subito.",

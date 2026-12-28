@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Las condiciones de Steam prohíben añadir juegos de forma automática. Tu cuenta podría quedar restringida, y razzia no puede garantizarte lo contrario.",
   "steam.warning.accept": "Activar de todos modos",
+  "steam.warning.login": "Activar e iniciar sesión",
 
   "simulation.title": "Simulación",
   "simulation.text": "razzia llega hasta el último botón, pero no añade ningún juego.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Termina en la ventana de {store}, o ciérrala para cancelar.",
   "accounts.steam": "Sin iniciar sesión",
   "accounts.steam.todo": "razzia te avisa cuando regalan un juego y tú lo añades.",
+  "accounts.steam.link": "Inicia sesión si prefieres que se añadan automáticamente.",
   "accounts.leave.title": "¿Cerrar sesión en {store}?",
   "accounts.leave.text":
     "razzia borra de este PC tu sesión y todos los datos de navegación de {store}. Para que razzia vuelva a tener acceso, tendrás que iniciar sesión de nuevo.",
   "accounts.leave.kept": "Los juegos ya conseguidos se quedan en tu cuenta.",
+  "accounts.leave.steam": "Steam volverá a “{notify}”.",
   "accounts.leave.confirm": "Borrar y cerrar sesión",
 
   "settings.intro": "Cada cambio se guarda al instante.",

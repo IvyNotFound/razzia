@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Podmínky služby Steam zakazují automatické přidávání. Váš účet může být omezen a razzia vám nemůže zaručit, že se to nestane.",
   "steam.warning.accept": "Přesto zapnout",
+  "steam.warning.login": "Zapnout a přihlásit se",
 
   "simulation.title": "Simulace",
   "simulation.text": "razzia dojde až k poslednímu tlačítku, ale žádnou hru nepřidá.",
@@ -257,10 +258,12 @@ export default language({
   "accounts.busy.todo": "Dokončete přihlášení v okně obchodu {store}, nebo ho zavřením zrušte.",
   "accounts.steam": "Bez přihlášení",
   "accounts.steam.todo": "razzia vás upozorní, když se hra rozdává, a vy si ji přidáte sami.",
+  "accounts.steam.link": "Přihlaste se, pokud dáváte přednost automatickému přidávání.",
   "accounts.leave.title": "Odhlásit se z obchodu {store}?",
   "accounts.leave.text":
     "razzia z tohoto počítače smaže vaši relaci a všechna data prohlížení obchodu {store}. Přístup k němu znovu získá, až se zase přihlásíte.",
   "accounts.leave.kept": "Už získané hry zůstanou na vašem účtu.",
+  "accounts.leave.steam": "Steam se vrátí do režimu „{notify}“.",
   "accounts.leave.confirm": "Smazat a odhlásit se",
 
   "settings.intro": "Každá změna se hned uloží.",

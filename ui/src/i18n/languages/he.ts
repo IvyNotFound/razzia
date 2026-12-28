@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "התנאים של Steam אוסרים על הוספה אוטומטית. החשבון שלכם עלול להיות מוגבל, ו-razzia לא יכול להבטיח שזה לא יקרה.",
   "steam.warning.accept": "להפעיל בכל זאת",
+  "steam.warning.login": "להפעיל ולהתחבר",
 
   "simulation.title": "סימולציה",
   "simulation.text": "razzia מגיע עד הכפתור האחרון, אבל לא מוסיף אף משחק.",
@@ -248,10 +249,12 @@ export default language({
   "accounts.busy.todo": "סיימו בחלון של {store}, או סגרו אותו כדי לבטל.",
   "accounts.steam": "בלי התחברות",
   "accounts.steam.todo": "razzia מודיע לכם כשמשחק מחולק בחינם, ואתם מוסיפים אותו בעצמכם.",
+  "accounts.steam.link": "התחברו אם אתם מעדיפים הוספה אוטומטית.",
   "accounts.leave.title": "להתנתק מ-{store}?",
   "accounts.leave.text":
     "razzia מוחק מהמחשב הזה את ההתחברות שלכם ואת כל נתוני הגלישה של {store}. כדי ש-razzia יקבל שוב גישה, תצטרכו להתחבר מחדש.",
   "accounts.leave.kept": "המשחקים שכבר קיבלתם נשארים בחשבון שלכם.",
+  "accounts.leave.steam": "Steam תחזור למצב \"{notify}\".",
   "accounts.leave.confirm": "מחיקה והתנתקות",
 
   "settings.intro": "כל שינוי נשמר מיד.",

@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Os termos da Steam proíbem a adição automática. Sua conta pode ser restringida, e o razzia não pode garantir o contrário.",
   "steam.warning.accept": "Ativar mesmo assim",
+  "steam.warning.login": "Ativar e entrar",
 
   "simulation.title": "Simulação",
   "simulation.text": "O razzia vai até o último botão, mas não adiciona nenhum jogo.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Termine na janela da {store}, ou feche-a para cancelar.",
   "accounts.steam": "Sem login",
   "accounts.steam.todo": "O razzia avisa quando um jogo está de graça, e é você quem adiciona.",
+  "accounts.steam.link": "Entre se preferir a adição automática.",
   "accounts.leave.title": "Sair da {store}?",
   "accounts.leave.text":
     "O razzia apaga deste PC sua sessão e todos os dados de navegação da {store}. Para o razzia ter acesso de novo, você vai precisar entrar outra vez.",
   "accounts.leave.kept": "Os jogos já resgatados continuam na sua conta.",
+  "accounts.leave.steam": "A Steam voltará para “{notify}”.",
   "accounts.leave.confirm": "Apagar e sair",
 
   "settings.intro": "Cada mudança é salva na hora.",

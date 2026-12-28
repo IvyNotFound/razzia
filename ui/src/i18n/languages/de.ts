@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Die Nutzungsbedingungen von Steam verbieten das automatische Hinzufügen. Dein Konto könnte eingeschränkt werden, und razzia kann dir das Gegenteil nicht garantieren.",
   "steam.warning.accept": "Trotzdem aktivieren",
+  "steam.warning.login": "Aktivieren und anmelden",
 
   "simulation.title": "Simulation",
   "simulation.text": "razzia geht bis zum letzten Knopf, fügt aber kein Spiel hinzu.",
@@ -249,10 +250,12 @@ export default language({
   "accounts.busy.todo": "Schließe die Anmeldung im Fenster von {store} ab oder mach es zu, um abzubrechen.",
   "accounts.steam": "Ohne Anmeldung",
   "accounts.steam.todo": "razzia sagt dir Bescheid, wenn es ein Gratisspiel gibt, und du fügst es selbst hinzu.",
+  "accounts.steam.link": "Melde dich an, wenn du sie lieber automatisch hinzufügen lässt.",
   "accounts.leave.title": "Von {store} abmelden?",
   "accounts.leave.text":
     "razzia löscht deine Sitzung und alle Browserdaten von {store} von diesem PC. Damit razzia wieder Zugriff hat, musst du dich neu anmelden.",
   "accounts.leave.kept": "Spiele, die du schon geholt hast, bleiben in deinem Konto.",
+  "accounts.leave.steam": "Steam wechselt zurück zu „{notify}“.",
   "accounts.leave.confirm": "Löschen und abmelden",
 
   "settings.intro": "Jede Änderung wird sofort gespeichert.",

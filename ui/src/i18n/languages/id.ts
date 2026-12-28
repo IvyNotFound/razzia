@@ -40,6 +40,7 @@ export default language({
 
   "steam.warning.text": "Ketentuan Steam melarang penambahan otomatis. Akunmu bisa dibatasi, dan razzia tidak bisa menjamin hal itu tidak terjadi.",
   "steam.warning.accept": "Tetap aktifkan",
+  "steam.warning.login": "Aktifkan dan masuk",
 
   "simulation.title": "Simulasi",
   "simulation.text": "razzia berjalan sampai tombol terakhir, tetapi tidak menambahkan game apa pun.",
@@ -247,10 +248,12 @@ export default language({
   "accounts.busy.todo": "Selesaikan di jendela {store}, atau tutup untuk membatalkan.",
   "accounts.steam": "Tidak perlu masuk",
   "accounts.steam.todo": "razzia memberi tahu saat ada game gratis, kamu yang menambahkannya.",
+  "accounts.steam.link": "Masuk jika kamu lebih suka penambahan otomatis.",
   "accounts.leave.title": "Keluar dari {store}?",
   "accounts.leave.text":
     "razzia menghapus sesimu dan semua data penjelajahan {store} dari PC ini. Agar razzia bisa mengaksesnya lagi, kamu harus masuk kembali.",
   "accounts.leave.kept": "Game yang sudah diklaim tetap ada di akunmu.",
+  "accounts.leave.steam": "Steam akan kembali ke “{notify}”.",
   "accounts.leave.confirm": "Hapus dan keluar",
 
   "settings.intro": "Setiap perubahan langsung disimpan.",

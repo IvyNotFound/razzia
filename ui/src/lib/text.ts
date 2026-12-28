@@ -166,7 +166,7 @@ export const expiredStores = ({ accounts, settings }: AppSnapshot): StoreId[] =>
   accounts.filter((a) => canLogin(a.store, settings) && a.state === "expired" && settings.modes[a.store] !== "off").map((a) => a.store);
 
 export const noAccount = ({ accounts, settings }: AppSnapshot): boolean =>
-  accounts.every((a) => !canLogin(a.store, settings) || a.state === "disconnected");
+  accounts.every((a) => a.state === "disconnected" || (a.state !== "connected" && !canLogin(a.store, settings)));
 
 function accountsTitle(snapshot: AppSnapshot): string | null {
   const expired = expiredStores(snapshot);
