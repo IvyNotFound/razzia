@@ -665,3 +665,32 @@ async fn the_session_is_read_again_on_the_french_page() {
     let expired = StoreError::Action(ActionReason::SessionExpired);
     assert_eq!(b.claim(&game()).await, Err(expired));
 }
+
+/// Une réponse perdue n'est pas un refus : ne pas cliquer deux fois, laisser `owns` conclure.
+#[tokio::test(start_paused = true)]
+async fn an_acceptance_without_an_answer_is_never_repeated() {
+    let b = bench();
+    b.value(DIALOG_JS, dialog(BODY));
+    b.set(ACCEPT_JS, [Reply::Silence]);
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 1));
+}
+
+/// Un refus de la page veut dire qu'aucun clic n'a eu lieu : relire, puis réessayer.
+#[tokio::test(start_paused = true)]
+async fn a_window_still_changing_is_read_again_before_it_is_accepted() {
+    let b = bench();
+    b.value(DIALOG_JS, dialog(BODY));
+    b.set(
+        ACCEPT_JS,
+        [Reply::Value(json!(false)), Reply::Value(json!(true))],
+    );
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(b.count(ACCEPT_JS), 2);
+    // Toujours refusée : l'utilisateur doit finir.
+    let b = bench();
+    b.value(DIALOG_JS, dialog(BODY));
+    b.value(ACCEPT_JS, json!(false));
+    let terms = Err(StoreError::Action(ActionReason::AcceptTerms));
+    assert_eq!(b.claim(&game()).await, terms);
+}

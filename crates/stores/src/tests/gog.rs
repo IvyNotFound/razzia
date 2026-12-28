@@ -396,3 +396,23 @@ async fn the_giveaway_is_only_read_in_english() {
     assert_eq!(b.count(CLICK_JS), 0);
     assert!(b.guard.proofs.lock().unwrap().is_empty());
 }
+
+/// Décoché, mais la réponse s'est perdue : la relecture tranche, dans les deux sens.
+#[tokio::test(start_paused = true)]
+async fn an_untick_without_an_answer_is_settled_by_reading_again() {
+    let data = RecoveryData {
+        toggles: serde_json::from_value(toggles([true, false, false])).unwrap(),
+    };
+    let account = AccountId::default();
+    for (after, done) in [([true, false, false], true), ([true, true, false], false)] {
+        let b = bench();
+        let ticked = Reply::Value(toggles([true, true, false]));
+        // Deux relevés identiques avant le geste, puis ceux d'après.
+        let replies = [ticked.clone(), ticked, Reply::Value(toggles(after))];
+        b.set(TOGGLES_JS, replies);
+        b.set(UNTICK_JS, [Reply::Silence]);
+        let out = b.shop.settle(&account, &data).await;
+        assert_eq!(out.is_ok(), done, "{after:?} {out:?}");
+        assert_eq!(b.count(UNTICK_JS), 1);
+    }
+}

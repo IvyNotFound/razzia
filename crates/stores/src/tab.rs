@@ -190,6 +190,17 @@ pub(crate) trait Page: Send + Sync {
 #[derive(Debug)]
 pub(crate) struct Clicked(());
 
+/// Sort d'un geste évalué une seule fois.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Gesture {
+    Done,
+    /// La page l'a refusé, ou n'était pas en état de le recevoir : rien n'a été cliqué.
+    Refused,
+    /// Aucune réponse à temps. Le script a pu cliquer, ou le fera encore : ne jamais recommencer,
+    /// et relire le résultat ailleurs.
+    Unanswered,
+}
+
 pub(crate) struct Tab {
     page: Box<dyn Page>,
     site: &'static Site,
@@ -535,15 +546,28 @@ impl Tab {
     }
 
     /// Accepte un texte déjà reconnu, dans le prolongement du clic autorisé. Évalué une fois.
-    pub async fn accept(&self, _: &Clicked, args: Value, body: &str) -> Result<bool, StoreError> {
-        self.act(args, body).await
+    pub async fn accept(
+        &self,
+        _: &Clicked,
+        args: Value,
+        body: &str,
+    ) -> Result<Gesture, StoreError> {
+        match self.act(args, body).await {
+            // Comme pour `after` : une panne ne dit rien de l'ajout déjà demandé.
+            Err(e) if !matches!(e, StoreError::Action(_)) => Ok(Gesture::Refused),
+            out => out,
+        }
     }
 
-    /// Geste sans rapport avec un ajout, évalué une seule fois. Vrai s'il a eu lieu.
-    pub async fn act(&self, args: Value, body: &str) -> Result<bool, StoreError> {
-        Ok(matches!(
-            self.look(&args, body).await?,
-            Seen::Value(Value::Bool(true))
-        ))
+    /// Geste sans rapport avec un ajout, évalué une seule fois.
+    pub async fn act(&self, args: Value, body: &str) -> Result<Gesture, StoreError> {
+        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        if raw.is_null() {
+            return Ok(Gesture::Unanswered);
+        }
+        Ok(match interpret(self.site, raw)? {
+            Seen::Value(Value::Bool(true)) => Gesture::Done,
+            _ => Gesture::Refused,
+        })
     }
 }
