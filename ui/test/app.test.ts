@@ -828,3 +828,19 @@ test("fiche : « Réessayer » garde le clavier dans la fiche, historique en err
   expect(all(".sheet button").map((b) => b.textContent!.trim())).toContain("Réessayer");
   await go("accueil");
 });
+
+test("« Je l'ai ajouté » entre dans l'historique, et s'annule tant que l'offre est là", async () => {
+  const api = await open("action_required");
+  await press("Je l’ai ajouté");
+  await settle();
+  expect(api.snapshot().current.find((o) => o.id === "steam:turbo-taupe")).toMatchObject({ state: "already_owned", declared: true });
+  await go("historique");
+  expect(all(".grid li").map((li) => li.dataset.game)).toContain("steam:turbo-taupe");
+  await go("accueil");
+  await press("Annuler");
+  await settle();
+  expect(api.calls.at(-1)).toBe("unmark_owned steam:turbo-taupe");
+  expect(text()).toContain("Je l’ai ajouté");
+  await go("historique");
+  expect(all(".grid li").map((li) => li.dataset.game)).not.toContain("steam:turbo-taupe");
+});

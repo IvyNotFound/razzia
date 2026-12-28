@@ -132,5 +132,13 @@ export const openOffer = (id: string) =>
     const expected = before && snapshot.value && (before.failure !== null || needsUser(before, snapshot.value));
     if (expected && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store, snapshot.value!.settings) ? "unchanged" : "unseen";
   });
-export const markOwned = (offer: string) => run(`own:${offer}`, () => api.markOwned(offer));
+/** Un jeu déclaré entre dans l'historique, et en sort si l'on revient dessus. */
+const declare = (offer: string, command: (offer: string) => Promise<void>) =>
+  run(`own:${offer}`, async () => {
+    await command(offer);
+    app.visited.delete(offer);
+    await loadHistory();
+  });
+export const markOwned = (offer: string) => declare(offer, (id) => api.markOwned(id));
+export const unmarkOwned = (offer: string) => declare(offer, (id) => api.unmarkOwned(id));
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));

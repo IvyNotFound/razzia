@@ -243,6 +243,7 @@ impl Scenario {
                 cover_url: None,
                 original_price: Some(eur(minor)),
                 acquired_at: now - TimeDelta::days(7 * i),
+                declared: false,
             })
             .collect();
         if self == Scenario::Dlc {
@@ -294,6 +295,7 @@ fn view(
         starts_at: Some(now - TimeDelta::hours(2)),
         ends_at: Some(now + TimeDelta::hours(hours)),
         state,
+        declared: false,
         action: None,
         failure: None,
     }
