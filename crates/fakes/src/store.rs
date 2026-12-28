@@ -20,23 +20,23 @@ pub enum Call {
     OpenForUser,
 }
 
-/// Comportement de la fausse boutique. Tout est modifiable en cours de test.
+/// Behaviour of the fake store. Everything can be changed during a test.
 #[derive(Debug, Clone)]
 pub struct Script {
     pub session: Result<SessionStatus, StoreError>,
     pub login: Result<SessionStatus, StoreError>,
-    /// `product_ref` possédés.
+    /// Owned `product_ref`s.
     pub owned: HashSet<String>,
-    /// Remplace la réponse de `owns`, par exemple pour une coupure réseau.
+    /// Replaces the answer of `owns`, for example for a network cut.
     pub owns_error: Option<StoreError>,
-    /// `None` : l'offre est confirmée telle quelle.
+    /// `None`: the offer is confirmed as is.
     pub inspect: Option<Result<Confirmation, StoreError>>,
-    /// Lu « sur la page » juste avant le clic final.
+    /// Read "on the page" just before the final click.
     pub proof: FreeProof,
     pub before_click: Option<StoreError>,
-    /// Le clic a eu lieu, puis la réponse se perd.
+    /// The click takes place, then the answer is lost.
     pub after_click: Option<StoreError>,
-    /// Faux : le clic réussit mais le jeu n'arrive jamais dans la bibliothèque.
+    /// False: the click succeeds but the game never reaches the library.
     pub click_grants: bool,
     pub recovery: RecoveryData,
     pub settle: Result<(), StoreError>,
@@ -85,7 +85,7 @@ impl FakeStore {
         lock(&self.calls).clone()
     }
 
-    /// Le nombre qui compte : combien de fois le bouton final a été actionné.
+    /// The number that matters: how many times the final button was pressed.
     pub fn final_clicks(&self) -> usize {
         self.calls()
             .iter()

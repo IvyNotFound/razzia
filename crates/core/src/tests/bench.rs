@@ -17,7 +17,7 @@ use std::{
 };
 use tokio::{sync::Notify, task::JoinHandle, time::Instant};
 
-/// Suit le temps simulé de tokio. `jump` avance l'heure seule, comme une mise en veille.
+/// Follows tokio's simulated time. `jump` moves only the clock forward, like a sleep.
 pub struct TestClock {
     base: DateTime<Utc>,
     start: Instant,
@@ -41,9 +41,9 @@ pub struct Recorder {
     pub notices: Mutex<Vec<Notice>>,
     pub phases: Mutex<Vec<Phase>>,
     pub autostart: Mutex<Option<bool>>,
-    /// Logiciels installés, et ce qu'ils répondent.
+    /// Installed clients, and what they answer.
     pub clients: Mutex<Vec<(StoreId, bool)>>,
-    /// Jeux montrés par un logiciel, réponse fausse comprise.
+    /// Games shown by a client, false answers included.
     pub shown: Mutex<Vec<String>>,
 }
 
@@ -110,7 +110,7 @@ impl Discovery for CountingDiscovery {
     }
 }
 
-/// Étapes d'une tentative où le processus peut mourir.
+/// Steps of an attempt where the process may die.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Point {
     Session,
@@ -118,9 +118,9 @@ pub enum Point {
     ClaimStarted,
     RecoverySaved,
     BeforePermit,
-    /// Clic enregistré en base, mais pas encore effectué.
+    /// Click recorded in the database, but not made yet.
     PermitGiven,
-    /// Clic effectué, réponse jamais reçue.
+    /// Click made, answer never received.
     Clicked,
     OwnsAfterClick,
     BeforeSettle,
@@ -129,13 +129,13 @@ pub enum Point {
 
 type Hook = Box<dyn FnMut() + Send>;
 
-/// `FakeStore` qui peut se figer à une étape, ou exécuter un geste juste avant le permis.
+/// `FakeStore` that can freeze at a step, or perform an action just before the permit.
 pub struct Probe {
     pub fake: FakeStore,
     hang: Mutex<Option<Point>>,
     reached: Notify,
     before_permit: Mutex<Option<Hook>>,
-    /// Relectures après le clic qui ne voient pas encore le jeu.
+    /// Readings after the click that do not see the game yet.
     pub late_reads: AtomicUsize,
 }
 
@@ -271,7 +271,7 @@ impl Store for Probe {
     }
 }
 
-/// Le monde extérieur : il survit à un crash du moteur.
+/// The outside world: it survives a crash of the engine.
 pub struct World {
     pub epic: Arc<Probe>,
     pub gog: Arc<Probe>,
@@ -281,7 +281,7 @@ pub struct World {
     pub clock: Arc<TestClock>,
     pub policy: ClickPolicy,
     pub version: &'static str,
-    /// Langue de Windows.
+    /// Windows language.
     pub language: &'static str,
     pub updater: Option<Arc<dyn Updater>>,
 }
@@ -300,14 +300,14 @@ impl World {
                 start: Instant::now(),
                 jump: Mutex::new(TimeDelta::zero()),
             }),
-            policy: ClickPolicy::Tous,
+            policy: ClickPolicy::All,
             version: "1",
             language: "fr-FR",
             updater: None,
         }
     }
 
-    /// Offre de dix jours : assez pour plusieurs contrôles.
+    /// Ten-day offer: enough for several checks.
     pub fn offer(&self, store: StoreId, product_ref: &str) -> Offer {
         Offer {
             ends_at: Some(self.clock.now() + TimeDelta::days(10)),
@@ -354,7 +354,7 @@ impl World {
         Arc::new(engine.unwrap())
     }
 
-    /// Premier lancement terminé, boucle démarrée.
+    /// First run finished, loop started.
     pub fn start(self) -> Bench {
         self.start_with(|_| ())
     }
@@ -399,12 +399,12 @@ impl std::ops::Deref for Bench {
 }
 
 impl Bench {
-    /// Laisse passer le premier contrôle, relectures après clic comprises.
+    /// Lets the first check pass, readings after a click included.
     pub async fn first_check(&self) {
         minutes(8).await;
     }
 
-    /// Laisse passer un contrôle normal.
+    /// Lets a normal check pass.
     pub async fn next_check(&self) {
         minutes(6 * 60 + 3).await;
     }
@@ -439,12 +439,12 @@ pub fn failed(reason: FailureReason) -> (OfferState, Option<ActionReason>, Optio
     (OfferState::Failed, None, Some(reason))
 }
 
-/// Temps simulé : aucune attente réelle.
+/// Simulated time: no real waiting.
 pub async fn minutes(n: u64) {
     tokio::time::sleep(Duration::from_secs(60 * n)).await;
 }
 
-/// Dossier des bases d'un test.
+/// Folder of a test's databases.
 pub struct TempDb(PathBuf);
 
 impl TempDb {
@@ -462,8 +462,8 @@ impl Drop for TempDb {
     }
 }
 
-/// Test sur disque, en temps simulé. Le dossier est supprimé après le runtime, donc après les
-/// tâches qui tiennent encore la base : Windows refuse de supprimer un fichier ouvert.
+/// Test on disk, in simulated time. The folder is deleted after the runtime, hence after the tasks
+/// that still hold the database: Windows refuses to delete an open file.
 pub fn on_disk(name: &str, test: impl AsyncFnOnce(&TempDb)) {
     let dir = std::env::temp_dir().join(format!("razzia-core-{}-{name}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();

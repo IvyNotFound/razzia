@@ -1,6 +1,6 @@
--- Schéma v5 : offre écartée par l'utilisateur (« Ne plus afficher »). L'état, la raison et les
--- tentatives ne bougent pas : l'annulation rend l'offre telle quelle, clic enregistré compris.
--- Gardé après la fin de l'offre, pour reconnaître la même période si elle revient.
+-- Schema v5: offer dismissed by the user ("Don't show again"). State, reason and attempts do not
+-- change: undoing gives the offer back as it was, recorded click included. Kept after the offer
+-- ends, to recognize the same period if it comes back.
 
 ALTER TABLE offer ADD COLUMN dismissed_at TEXT
   CHECK (dismissed_at IS NULL OR state NOT IN ('claiming', 'already_owned'));

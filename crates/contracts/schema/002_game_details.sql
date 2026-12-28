@@ -1,11 +1,11 @@
--- Schéma v2 : fiches des jeux. Un simple cache de textes publics, sans lien avec un compte :
--- le vider ne perd rien.
+-- Schema v2: game details. A plain cache of public texts, not linked to any account: clearing it
+-- loses nothing.
 
 CREATE TABLE game_details (
   offer_id     TEXT NOT NULL,
-  -- Langue demandée. Celle du texte est dans `details_json`.
+  -- Requested language. The language of the text is in `details_json`.
   language     TEXT NOT NULL,
-  -- `GameDetails` sérialisé. NULL : la boutique n'a rien sur ce jeu.
+  -- Serialized `GameDetails`. NULL: the store has nothing on this game.
   details_json TEXT,
   fetched_at   TEXT NOT NULL,
   PRIMARY KEY (offer_id, language)

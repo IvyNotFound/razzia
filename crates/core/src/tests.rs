@@ -1,5 +1,4 @@
-//! Le moteur entier, sur de faux connecteurs et un temps simulé.
-//! `final_clicks()` est le juge de paix.
+//! The whole engine, on fake connectors and simulated time. `final_clicks()` has the last word.
 
 mod bench;
 mod client;

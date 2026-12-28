@@ -1,7 +1,7 @@
 use super::*;
 use crate::{clock::Clock, guard::Guard};
 use razzia_contracts::{
-    policy::ClickPolicy::{self, Aucun, Tous},
+    policy::ClickPolicy::{self, All, Never},
     store::{ClaimGuard, FinalClickPermit, Refusal, Toggle},
 };
 use razzia_fakes::scenario;
@@ -28,7 +28,7 @@ fn free() -> FreeProof {
     }
 }
 
-/// Fichier supprimé à la fin du test.
+/// File deleted at the end of the test.
 struct TempFile(PathBuf);
 
 impl TempFile {
@@ -74,7 +74,7 @@ async fn authorize(
     .await
 }
 
-// --- Ouverture ---
+// --- Opening ---
 
 #[test]
 fn a_new_base_is_migrated_and_reopened() {
@@ -104,7 +104,7 @@ fn a_new_base_is_migrated_and_reopened() {
 #[test]
 fn an_unreadable_base_is_refused_and_left_untouched() {
     let file = TempFile::new("corrupt");
-    let bytes = b"ceci n'est pas une base SQLite, mais un fichier precieux".repeat(40);
+    let bytes = b"this is not an SQLite database, but a precious file".repeat(40);
     fs::write(&file.0, &bytes).unwrap();
     assert!(Db::open(&file.0).is_err());
     assert_eq!(fs::read(&file.0).unwrap(), bytes);
@@ -113,9 +113,9 @@ fn an_unreadable_base_is_refused_and_left_untouched() {
 #[test]
 fn a_newer_or_foreign_base_is_refused_and_left_untouched() {
     for (name, sql, version) in [
-        ("newer", "CREATE TABLE futur (x)", 6),
-        ("foreign", "CREATE TABLE autre (x)", 0),
-        ("negative", "CREATE TABLE autre (x)", -1),
+        ("newer", "CREATE TABLE future (x)", 6),
+        ("foreign", "CREATE TABLE other (x)", 0),
+        ("negative", "CREATE TABLE other (x)", -1),
     ] {
         let file = TempFile::new(name);
         let c = Connection::open(&file.0).unwrap();
@@ -137,9 +137,9 @@ fn a_second_process_cannot_open_the_base() {
 
 // --- Migrations ---
 
-/// Contenu d'une vraie base v1, écrit par razzia 0.1.4.
+/// Content of a real v1 database, written by razzia 0.1.4.
 const V1: &str = include_str!("v1.sql");
-/// Tables jamais refaites, comparées avec leur schéma.
+/// Tables never rebuilt, compared along with their schema.
 const SAME_TABLES: [&str; 5] = ["account", "offer_source", "attempt", "setting", "journal"];
 const V1_OFFER: &str = "SELECT account_id, offer_id, cycle, store, kind, title, product_ref,
     claim_ref, page_url, cover_url, price_minor, price_currency, starts_at, ends_at, state, reason,
@@ -154,12 +154,12 @@ fn filled_v1(file: &TempFile) {
     c.pragma_update(None, "user_version", 1).unwrap();
 }
 
-/// La même base passée en v2 par razzia 0.1.5, avec des fiches en cache.
+/// The same database taken to v2 by razzia 0.1.5, with cached details.
 fn filled_v2(file: &TempFile) {
     filled_v1(file);
     let db = Db::prepare(Connection::open(&file.0).unwrap(), &MIGRATIONS[..2]).unwrap();
-    let id = OfferId("epic:acquis".into());
-    let full = razzia_fakes::details::full(&id, "Jeu acquis", "fr");
+    let id = OfferId("epic:acquired".into());
+    let full = razzia_fakes::details::full(&id, "Acquired game", "fr");
     db.save_details(&id, "fr", Some(&full), now()).unwrap();
     db.save_details(&id, "de", None, now()).unwrap();
 }
@@ -200,7 +200,7 @@ fn has_table(c: &Connection, name: &str) -> bool {
     c.query_row(sql, [name], |r| r.get(0)).unwrap()
 }
 
-/// Toutes les lignes, et le schéma des tables qui ne changent pas.
+/// Every row, and the schema of the tables that do not change.
 fn content(c: &Connection) -> Vec<Vec<String>> {
     let mut out = vec![rows(c, V1_OFFER)];
     for table in SAME_TABLES {
@@ -227,14 +227,14 @@ fn filled_v1_and_v2_bases_keep_every_row() {
         assert_eq!(
             (before[0].len(), before[3].len()),
             (8, 16),
-            "offres et sources"
+            "offers and sources"
         );
         if old == 1 {
-            // La table des fiches naît vide.
+            // The details table starts empty.
             before.push(vec![]);
         }
         drop(c);
-        // Deux ouvertures : la migration ne passe qu'une fois.
+        // Opened twice: the migration runs only once.
         for _ in 0..2 {
             let db = Db::open(&file.0).unwrap();
             assert_eq!(version(&db.conn()), 5);
@@ -247,20 +247,23 @@ fn filled_v1_and_v2_bases_keep_every_row() {
             assert!(!settings.include_dlc);
             assert!(db.paused().unwrap());
             assert_eq!(db.offers().unwrap().len(), 8);
-            // `steam:7` avait été déclaré : le journal le prouve.
+            // `steam:7` had been declared: the journal proves it.
             let history = db.history().unwrap();
             let history: Vec<_> = history.iter().map(|i| (&*i.id.0, i.declared)).collect();
-            assert_eq!(history, [("epic:acquis", false), ("steam:7", true)]);
+            assert_eq!(history, [("epic:acquired", false), ("steam:7", true)]);
             let open = db.open_attempt().unwrap().unwrap();
-            assert!(open.clicked, "un clic d'avant la migration reste protégé");
+            assert!(
+                open.clicked,
+                "a click from before the migration stays protected"
+            );
             assert!(db.begin_attempt(&open.offer_id, now()).is_err());
 
-            // Les clés étrangères visent la nouvelle table, et sont de nouveau actives.
+            // Foreign keys point to the new table, and are active again.
             let c = db.conn();
             assert!(rows(&c, "PRAGMA foreign_key_check").is_empty());
             let orphan = "INSERT INTO offer_source VALUES ('default', 'epic:x', 'epic_feed', 'd')";
             assert!(c.execute(orphan, []).is_err());
-            let clicked = "DELETE FROM offer WHERE offer_id = 'epic:acquis'";
+            let clicked = "DELETE FROM offer WHERE offer_id = 'epic:acquired'";
             assert!(c.execute(clicked, []).is_err());
         }
     }
@@ -273,26 +276,26 @@ fn a_failed_migration_leaves_the_old_base_intact() {
         fill(&file, old);
         let read = |c: &Connection| (version(c), content(c), has_table(c, "game_details"));
         let before = read(&Connection::open(&file.0).unwrap());
-        // La dernière étape casse après que les autres ont réussi : erreur, ou ligne orpheline.
+        // The last step breaks after the others succeeded: an error, or an orphan row.
         for last in [
-            "CREATE TABLE plus (x); DELETE FROM journal; UPDATE absente SET x = 1;",
-            "DELETE FROM offer WHERE offer_id = 'epic:acquis';",
+            "CREATE TABLE extra (x); DELETE FROM journal; UPDATE missing SET x = 1;",
+            "DELETE FROM offer WHERE offer_id = 'epic:acquired';",
         ] {
             let broken = [MIGRATIONS, &[last]].concat();
             assert!(Db::prepare(Connection::open(&file.0).unwrap(), &broken).is_err());
             assert_eq!(read(&Connection::open(&file.0).unwrap()), before);
         }
-        // La version corrigée la reprend.
+        // The fixed version picks it up.
         assert_eq!(version(&Db::open(&file.0).unwrap().conn()), 5);
     }
 }
 
-/// Seule une déclaration certaine est reprise.
+/// Only a certain declaration is taken back.
 #[test]
 fn old_declarations_are_only_taken_back_when_the_journal_proves_them() {
     let shop = "UPDATE journal SET detail = NULL WHERE offer_id = 'steam:7'
                 AND code = 'offer_already_owned'";
-    let other = "UPDATE journal SET detail = 'autre' WHERE detail = 'declared'";
+    let other = "UPDATE journal SET detail = 'other' WHERE detail = 'declared'";
     let gone = "DELETE FROM journal WHERE offer_id = 'steam:7'";
     let older =
         "UPDATE offer SET detected_at = '2026-12-21T00:00:00.000Z' WHERE offer_id = 'steam:7'";
@@ -320,7 +323,7 @@ fn old_declarations_are_only_taken_back_when_the_journal_proves_them() {
         if let Some(item) = item {
             assert_eq!(date(item.acquired_at), "2026-12-20T21:00:00.000Z");
         }
-        // État d'avant inconnu : la prochaine confirmation tranchera.
+        // Previous state unknown: the next confirmation will decide.
         assert_eq!(db.undeclare(&id, live).unwrap(), expected, "{name}");
         if expected {
             let state = db.offer(&id).unwrap().unwrap().state;
@@ -342,7 +345,7 @@ fn the_base_only_accepts_a_dlc_from_steam() {
     );
     assert!(db.begin_attempt(&dlc.id, now()).is_ok());
 
-    // À peine détecté, puis annoncé comme un jeu : il reste un DLC. L'inverse le devient.
+    // Just detected, then announced as a game: it stays a DLC. The opposite becomes one.
     for (first, second) in [
         (OfferKind::Dlc, OfferKind::Game),
         (OfferKind::Game, OfferKind::Dlc),
@@ -380,7 +383,7 @@ fn unreadable_details_are_asked_again() {
     let id = epic().id;
     db.save_details(&id, "fr", None, now()).unwrap();
     assert!(db.details(&id, "fr").unwrap().is_some());
-    let sql = "UPDATE game_details SET details_json = '{\"titre\": 1}'";
+    let sql = "UPDATE game_details SET details_json = '{\"heading\": 1}'";
     db.conn().execute(sql, []).unwrap();
     assert!(db.details(&id, "fr").unwrap().is_none());
 }
@@ -446,7 +449,7 @@ fn a_mystery_game_never_leaves_detected() {
     assert_eq!(state, OfferState::Detected);
 }
 
-// --- Garde ---
+// --- Guard ---
 
 #[tokio::test]
 async fn a_permit_is_only_given_after_the_click_is_recorded() {
@@ -454,10 +457,10 @@ async fn a_permit_is_only_given_after_the_click_is_recorded() {
     let db = db_with(&offer);
     let attempt = db.begin_attempt(&offer.id, now()).unwrap();
     assert!(!db.attempt(attempt).unwrap().clicked);
-    let permit = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
+    let permit = authorize(&db, attempt, &offer, &free(), now(), All, true).await;
     assert!(permit.is_ok());
     assert!(db.attempt(attempt).unwrap().clicked);
-    let again = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
+    let again = authorize(&db, attempt, &offer, &free(), now(), All, true).await;
     assert_eq!(again.unwrap_err(), Refusal::AlreadyClicked);
 }
 
@@ -471,26 +474,26 @@ async fn every_refusal_leaves_no_click() {
     };
     let late = now() + TimeDelta::hours(25);
     for (proof, at, policy, allowed, expected) in [
-        (free(), now(), Aucun, true, Refusal::DryRun),
-        (free(), now(), Tous, false, Refusal::Cancelled),
+        (free(), now(), Never, true, Refusal::DryRun),
+        (free(), now(), All, false, Refusal::Cancelled),
         (
             total("4,99 €"),
             now(),
-            Tous,
+            All,
             true,
             Refusal::NotFree(FailureReason::TotalNotZero),
         ),
         (
             total("Gratuit"),
             now(),
-            Tous,
+            All,
             true,
             Refusal::NotFree(FailureReason::TotalUnreadable),
         ),
         (
             free(),
             late,
-            Tous,
+            All,
             true,
             Refusal::NotFree(FailureReason::Unavailable),
         ),
@@ -503,7 +506,7 @@ async fn every_refusal_leaves_no_click() {
 
 #[tokio::test]
 async fn a_trial_click_is_refused_by_the_base_after_any_other_cycle() {
-    let trial = ClickPolicy::Seulement("epic:a");
+    let trial = ClickPolicy::Only("epic:a");
     let offer = epic();
     let db = db_with(&offer);
     let first = db.begin_attempt(&offer.id, now()).unwrap();
@@ -527,8 +530,8 @@ async fn a_trial_click_is_refused_by_the_base_after_any_other_cycle() {
     let refused = authorize(&db, second, &back, &free(), now(), trial, true).await;
     assert_eq!(refused.unwrap_err(), Refusal::DryRun);
     assert!(!db.attempt(second).unwrap().clicked);
-    // Hors essai, un nouveau cycle garde droit à son clic.
-    let open = authorize(&db, second, &back, &free(), now(), Tous, true).await;
+    // Outside a trial, a new cycle is still entitled to its click.
+    let open = authorize(&db, second, &back, &free(), now(), All, true).await;
     assert!(open.is_ok());
 }
 
@@ -538,7 +541,7 @@ async fn a_failed_write_means_no_permit() {
     let db = db_with(&offer);
     let attempt = db.begin_attempt(&offer.id, now()).unwrap();
     db.conn().pragma_update(None, "query_only", true).unwrap();
-    let got = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
+    let got = authorize(&db, attempt, &offer, &free(), now(), All, true).await;
     assert_eq!(got.unwrap_err(), Refusal::NotRecorded);
     db.conn().pragma_update(None, "query_only", false).unwrap();
     assert!(!db.attempt(attempt).unwrap().clicked);
@@ -551,7 +554,7 @@ async fn a_closed_attempt_gives_no_permit() {
     let attempt = db.begin_attempt(&offer.id, now()).unwrap();
     db.finish_attempt(attempt, "interrupted", Next::Confirmed, false, None, now())
         .unwrap();
-    let got = authorize(&db, attempt, &offer, &free(), now(), Tous, true).await;
+    let got = authorize(&db, attempt, &offer, &free(), now(), All, true).await;
     assert_eq!(got.unwrap_err(), Refusal::NotRecorded);
 }
 

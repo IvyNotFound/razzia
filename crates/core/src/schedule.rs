@@ -1,28 +1,28 @@
-//! Quand contrôler, et quoi. Calcul pur, en UTC.
+//! When to check, and what. Pure computation, in UTC.
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-/// Laisse au réseau et à la session Windows le temps de s'établir.
+/// Gives the network and the Windows session time to settle.
 pub(crate) const STARTUP_DELAY: TimeDelta = TimeDelta::seconds(30);
-/// Même raison, au retour du réseau ou à la sortie de veille.
+/// Same reason, when the network comes back or after sleep.
 pub(crate) const WAKE_DELAY: TimeDelta = TimeDelta::seconds(15);
-/// Au démarrage, un contrôle complet réussi depuis si peu suffit : relancer Razzia, l'installer ou
-/// un arrêt brutal ne doit pas solliciter les boutiques à chaque fois.
+/// At startup, a full check that succeeded this recently is enough: restarting Razzia, installing
+/// it or a crash must not query the stores every time.
 const RECENT_AT_STARTUP: TimeDelta = TimeDelta::minutes(30);
-/// Même idée à la sortie de veille.
+/// Same idea after sleep.
 const RECENT_AT_WAKE: TimeDelta = TimeDelta::hours(1);
-/// Les boutiques publient rarement à la seconde près.
+/// Stores rarely publish on the exact second.
 const START_MARGIN: TimeDelta = TimeDelta::minutes(1);
 const FIRST_BACKOFF: TimeDelta = TimeDelta::minutes(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Job {
-    /// Recherche, puis toutes les boutiques.
+    /// Search, then every store.
     Full,
-    /// Recherche, puis seulement les boutiques en panne : les échecs des autres offres
-    /// attendent le contrôle normal.
+    /// Search, then only the failing stores: the failures of other offers wait for the normal
+    /// check.
     Retry,
-    /// Offres déjà connues d'une boutique, par exemple après une connexion.
+    /// Offers already known of one store, for example after a login.
     Known,
 }
 
@@ -31,21 +31,21 @@ pub(crate) struct Plan {
     pub now: DateTime<Utc>,
     pub online: bool,
     pub paused: bool,
-    /// « Vérifier maintenant » : passe outre la pause et les délais.
+    /// "Check now": overrides the pause and the delays.
     pub manual: bool,
     pub full_requested: bool,
     pub known_requested: bool,
     pub hold_until: DateTime<Utc>,
-    /// Dernier contrôle complet de cette exécution, ou celui, récent, de la précédente.
+    /// Last full check of this run, or the recent one of the previous run.
     pub last_full: Option<DateTime<Utc>>,
     pub interval: TimeDelta,
     pub retry_at: Option<DateTime<Utc>>,
-    /// Débuts des offres annoncées.
+    /// Start times of the announced offers.
     pub starts: Vec<DateTime<Utc>>,
 }
 
 impl Plan {
-    /// `None` : dormir jusqu'à un signal.
+    /// `None`: sleep until a signal.
     pub fn next(&self) -> Option<(DateTime<Utc>, Job)> {
         if !self.online {
             return None;
@@ -74,28 +74,28 @@ impl Plan {
         ]
         .into_iter()
         .flatten()
-        // Ce qui est déjà dû est ramené à maintenant : le contrôle complet l'emporte.
+        // What is already due is brought to now: the full check wins.
         .map(|(at, job)| (at.max(self.hold_until).max(self.now), job))
         .min()
     }
 }
 
-/// Contrôle réussi avant ce démarrage et encore valable. L'intervalle repart alors de lui ; sinon, un
-/// contrôle complet part après [`STARTUP_DELAY`], quel que soit l'intervalle.
+/// Check that succeeded before this startup and is still valid. The interval then runs from it;
+/// otherwise, a full check starts after [`STARTUP_DELAY`], whatever the interval.
 pub(crate) fn still_recent(
     last: Option<DateTime<Utc>>,
     now: DateTime<Utc>,
 ) -> Option<DateTime<Utc>> {
-    // Une date future vient d'une horloge corrigée depuis.
+    // A future date comes from a clock corrected since.
     last.filter(|at| (TimeDelta::zero()..RECENT_AT_STARTUP).contains(&(now - *at)))
 }
 
-/// Vrai si la sortie de veille mérite un contrôle, même avant la fin de l'intervalle.
+/// True if waking up deserves a check, even before the interval ends.
 pub(crate) fn stale_at_wake(last: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
     last.is_none_or(|at| now - at > RECENT_AT_WAKE)
 }
 
-/// Recul après `failures` contrôles en échec d'affilée, plafonné à l'intervalle normal.
+/// Backoff after `failures` failed checks in a row, capped at the normal interval.
 pub(crate) fn backoff(failures: u32, interval: TimeDelta) -> TimeDelta {
     (FIRST_BACKOFF * (1 << failures.saturating_sub(1).min(10))).min(interval)
 }

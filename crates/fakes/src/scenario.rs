@@ -1,5 +1,5 @@
-//! États d'écran, tous fictifs. Exportés en JSON pour l'interface :
-//! `cargo test -p razzia-fakes` réécrit `ui/src/contract/fixtures/`.
+//! Screen states, all fictional. Exported as JSON for the UI: `cargo test -p razzia-fakes` rewrites
+//! `ui/src/contract/fixtures/`.
 
 use crate::details::genre_codes;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -10,30 +10,30 @@ use razzia_contracts::{
     update::{UpdateStage, UpdateView},
 };
 
-/// Version que les états fictifs trouvent.
+/// Version found by the fake states.
 pub const NEXT_VERSION: &str = "1.1.0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scenario {
-    /// Premier lancement, aucun compte.
+    /// First launch, no account.
     Onboarding,
-    /// Tout est à jour, aucune offre.
+    /// Everything is up to date, no offer.
     Empty,
-    /// Offres en cours et à venir, rien à faire.
+    /// Current and upcoming offers, nothing to do.
     Active,
-    /// Captcha, session expirée, possession à vérifier, marketing GOG.
+    /// Captcha, expired session, ownership to check, GOG marketing.
     ActionRequired,
-    /// Échecs et boutique en panne.
+    /// Failures, and a store that is down.
     Failures,
     Checking,
     Claiming,
     Paused,
     Offline,
-    /// Titres longs, sans jaquette, beaucoup d'offres.
+    /// Long titles, no covers, many offers.
     Crowded,
-    /// Nouvelle version de razzia à installer.
+    /// New version of razzia to install.
     Update,
-    /// DLC inclus : à ajouter soi-même, sans jeu de base connu, et un déjà acquis.
+    /// DLC included: one to add by hand, one without a known base game, and one already acquired.
     Dlc,
 }
 
@@ -100,14 +100,9 @@ impl Scenario {
             | Scenario::Offline
             | Scenario::Update => {
                 s.current = vec![
-                    live(
-                        StoreId::Epic,
-                        "Les Jardins de Brume",
-                        22,
-                        OfferState::Acquired,
-                    ),
+                    live(StoreId::Epic, "The Mist Gardens", 22, OfferState::Acquired),
                     live(StoreId::Gog, "Memento Quest", 41, OfferState::Confirmed),
-                    live(StoreId::Steam, "Turbo Taupe", 65, OfferState::AlreadyOwned),
+                    live(StoreId::Steam, "Turbo Mole", 65, OfferState::AlreadyOwned),
                 ];
                 s.upcoming = vec![mystery(now, 22), mystery(now, 46)];
                 s.phase = match self {
@@ -130,12 +125,7 @@ impl Scenario {
                     ..live(id, title, h, OfferState::ActionRequired)
                 };
                 s.current = vec![
-                    act(
-                        StoreId::Epic,
-                        "Les Jardins de Brume",
-                        3,
-                        ActionReason::Captcha,
-                    ),
+                    act(StoreId::Epic, "The Mist Gardens", 3, ActionReason::Captcha),
                     act(
                         StoreId::Gog,
                         "Memento Quest",
@@ -144,26 +134,26 @@ impl Scenario {
                     ),
                     act(
                         StoreId::Steam,
-                        "Turbo Taupe",
+                        "Turbo Mole",
                         65,
                         ActionReason::SessionExpired,
                     ),
                     act(
                         StoreId::Epic,
-                        "Cap sur Orion",
+                        "Bound for Orion",
                         70,
                         ActionReason::CheckPossession,
                     ),
-                    act(StoreId::Epic, "Petite Forge", 90, ActionReason::TwoFactor),
+                    act(StoreId::Epic, "Little Forge", 90, ActionReason::TwoFactor),
                     act(
                         StoreId::Epic,
-                        "Le Dernier Tram",
+                        "The Last Tram",
                         94,
                         ActionReason::AcceptTerms,
                     ),
                     act(
                         StoreId::Steam,
-                        "Le Phare des Glaces",
+                        "The Ice Lighthouse",
                         96,
                         ActionReason::StoreRefused,
                     ),
@@ -178,17 +168,17 @@ impl Scenario {
                 s.current = vec![
                     fail(
                         StoreId::Epic,
-                        "Les Jardins de Brume",
+                        "The Mist Gardens",
                         FailureReason::TotalNotZero,
                     ),
                     fail(
                         StoreId::Epic,
-                        "Cap sur Orion",
+                        "Bound for Orion",
                         FailureReason::TotalUnreadable,
                     ),
                     fail(StoreId::Gog, "Memento Quest", FailureReason::ProofMismatch),
-                    fail(StoreId::Steam, "Turbo Taupe", FailureReason::StoreChanged),
-                    fail(StoreId::Steam, "Petite Forge", FailureReason::Network),
+                    fail(StoreId::Steam, "Turbo Mole", FailureReason::StoreChanged),
+                    fail(StoreId::Steam, "Little Forge", FailureReason::Network),
                 ];
                 s.failing_stores = vec![StoreId::Gog];
                 s.accounts[1].state = AccountState::Unknown;
@@ -201,7 +191,7 @@ impl Scenario {
                         base_game: base_game(),
                         ..live(
                             StoreId::Steam,
-                            "Turbo Taupe : Galeries perdues",
+                            "Turbo Mole: Lost Tunnels",
                             65,
                             OfferState::Confirmed,
                         )
@@ -209,25 +199,20 @@ impl Scenario {
                     OfferView {
                         kind: OfferKind::Dlc,
                         declared: true,
-                        ..live(
-                            StoreId::Steam,
-                            "Pack de costumes",
-                            65,
-                            OfferState::AlreadyOwned,
-                        )
+                        ..live(StoreId::Steam, "Costume Pack", 65, OfferState::AlreadyOwned)
                     },
                     live(StoreId::Gog, "Memento Quest", 41, OfferState::Acquired),
                 ];
             }
             Scenario::Crowded => {
-                let long = "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire";
+                let long = "The Never-Ending Chronicles of the Forgotten Fortress: Definitive Twentieth Anniversary Edition";
                 s.current = (0..14)
                     .map(|i| {
                         let store = StoreId::ALL[i % 3];
                         let title = if i % 4 == 0 {
                             format!("{long} {i}")
                         } else {
-                            format!("Jeu {i}")
+                            format!("Game {i}")
                         };
                         let state = [
                             OfferState::Acquired,
@@ -251,9 +236,9 @@ impl Scenario {
             };
         }
         let games = [
-            (StoreId::Epic, "Les Jardins de Brume", 1999),
-            (StoreId::Gog, "Le Phare", 999),
-            (StoreId::Epic, "Cap sur Orion", 2499),
+            (StoreId::Epic, "The Mist Gardens", 1999),
+            (StoreId::Gog, "The Lighthouse", 999),
+            (StoreId::Epic, "Bound for Orion", 2499),
         ];
         let mut items: Vec<_> = (0i64..)
             .zip(games)
@@ -272,15 +257,15 @@ impl Scenario {
             .collect();
         if self == Scenario::Dlc {
             items[1] = HistoryItem {
-                id: OfferId::new(StoreId::Steam, "taupe-hiver"),
+                id: OfferId::new(StoreId::Steam, "mole-winter"),
                 store: StoreId::Steam,
                 kind: OfferKind::Dlc,
-                title: "Turbo Taupe : Hiver".into(),
+                title: "Turbo Mole: Winter".into(),
                 base_game: base_game(),
                 ..items[1].clone()
             };
         }
-        // Ceux que l'utilisateur a déclarés, du plus récent au plus ancien.
+        // Those the user declared, most recent first.
         let snapshot = self.snapshot(now);
         let mine = snapshot.current.iter().filter(|o| o.declared);
         items.splice(0..0, mine.map(|o| declared(o, now)));
@@ -291,7 +276,7 @@ impl Scenario {
     }
 }
 
-/// Entrée d'historique d'un jeu déclaré.
+/// History entry of a declared game.
 pub(crate) fn declared(o: &OfferView, at: DateTime<Utc>) -> HistoryItem {
     HistoryItem {
         id: o.id.clone(),
@@ -307,7 +292,7 @@ pub(crate) fn declared(o: &OfferView, at: DateTime<Utc>) -> HistoryItem {
     }
 }
 
-/// Toutes les données fictives sont en euros.
+/// All fake data is in euros.
 pub(crate) fn saved(items: &[HistoryItem]) -> Vec<Money> {
     let total = items.iter().filter_map(|i| i.original_price.as_ref());
     match total.map(|p| p.minor).sum() {
@@ -373,12 +358,12 @@ fn mystery(now: DateTime<Utc>, hours: i64) -> OfferView {
 fn base_game() -> Option<BaseGame> {
     Some(BaseGame {
         product_ref: "440".into(),
-        title: "Turbo Taupe".into(),
+        title: "Turbo Mole".into(),
         is_free: Some(false),
     })
 }
 
-/// DLC Steam confirmable, en cours pendant 24 h.
+/// Steam DLC that can be confirmed, current for 24 h.
 pub fn dlc(product_ref: &str) -> Offer {
     Offer {
         kind: OfferKind::Dlc,
@@ -387,14 +372,14 @@ pub fn dlc(product_ref: &str) -> Offer {
     }
 }
 
-/// Offre confirmable, en cours pendant 24 h.
+/// Offer that can be confirmed, current for 24 h.
 pub fn offer(store: StoreId, product_ref: &str) -> Offer {
     let now = Utc::now();
     Offer {
         id: OfferId::new(store, product_ref),
         store,
         kind: OfferKind::Game,
-        title: format!("Jeu {product_ref}"),
+        title: format!("Game {product_ref}"),
         product_ref: product_ref.into(),
         claim_ref: None,
         page_url: "https://example.test/".into(),
@@ -427,7 +412,7 @@ mod tests {
         }
     }
 
-    /// Une fiche ou une erreur par jeu, et le temps de réponse.
+    /// Details or an error for each game, and the response time.
     fn details(snapshot: &AppSnapshot, history: &History) -> serde_json::Value {
         let offers = snapshot.current.iter().chain(&snapshot.upcoming);
         let games = offers

@@ -1,4 +1,4 @@
-//! Ouverture dans le logiciel de la boutique : pour regarder un jeu, jamais pour le terminer.
+//! Opening in the store's client: to look at a game, never to finish claiming it.
 
 use super::bench::*;
 use crate::Clock;
@@ -11,7 +11,7 @@ fn install(world: &World, answer: bool) {
 }
 
 impl Bench {
-    /// Rend ce que le logiciel a montré, puis le nombre de fenêtres de razzia.
+    /// Returns what the client showed, then the number of razzia windows.
     async fn visit(&self, offer: &Offer) -> (Vec<String>, usize) {
         let windows = || -> usize {
             self.stores()
@@ -26,12 +26,12 @@ impl Bench {
     }
 }
 
-/// Acquis chez Epic, déjà possédé chez GOG, à venir chez Epic, annoncé chez Steam.
+/// Acquired at Epic, already owned at GOG, upcoming at Epic, announced at Steam.
 fn world() -> (World, [Offer; 4]) {
     let world = World::new();
     let later = Offer {
         starts_at: Some(world.clock.now() + TimeDelta::days(5)),
-        ..world.offer(StoreId::Epic, "bientot")
+        ..world.offer(StoreId::Epic, "soon")
     };
     let offers = [
         world.offer(StoreId::Epic, "acquis"),
@@ -56,7 +56,7 @@ async fn a_game_to_look_at_opens_in_the_client() {
     assert_eq!(b.state(&offers[1]), state(OfferState::AlreadyOwned));
     assert_eq!(b.state(&offers[3]), state(OfferState::Confirmed));
     assert_eq!(b.snapshot().await.clients, StoreId::ALL);
-    // Même hors ligne : c'est le logiciel qui le dira.
+    // Even offline: the client will say so.
     b.engine.signal(SystemSignal::NetworkDown).await;
     for offer in &offers {
         let expected = (vec![offer.product_ref.clone()], 0);
@@ -88,7 +88,7 @@ async fn the_web_page_replaces_a_missing_or_failing_client() {
 #[tokio::test(start_paused = true)]
 async fn an_epic_or_gog_offer_to_finish_stays_in_our_window() {
     for store in [StoreId::Epic, StoreId::Gog] {
-        for next in ["action", "échec", "à ajouter", "marketing"] {
+        for next in ["action", "failure", "to add", "marketing"] {
             let world = World::new();
             install(&world, true);
             let offer = world.offer(store, "7");
@@ -112,7 +112,7 @@ async fn an_epic_or_gog_offer_to_finish_stays_in_our_window() {
                     None,
                     now,
                 )),
-                "échec" => drop(b.engine.db.transition(
+                "failure" => drop(b.engine.db.transition(
                     &offer.id,
                     Next::Failed(FailureReason::Network),
                     None,

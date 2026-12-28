@@ -1,4 +1,4 @@
-//! Fiches fictives. Le jeu demandé choisit le cas : voir [`CASES`].
+//! Fake game details. The requested game selects the case: see [`CASES`].
 
 use razzia_contracts::{
     api::{ApiError, GameDetails, Trailer},
@@ -6,25 +6,25 @@ use razzia_contracts::{
 };
 use std::time::Duration;
 
-/// Les jeux de `Scenario::Active` et de son historique couvrent tous les cas. Tout autre jeu a
-/// une fiche complète, sauf un « Mystery Game », qui n'en a pas.
+/// The games of `Scenario::Active` and of its history cover every case. Any other game has full
+/// details, except a "Mystery Game", which has none.
 pub const CASES: [(&str, Case); 5] = [
-    ("epic:les-jardins-de-brume", Case::Full),
+    ("epic:the-mist-gardens", Case::Full),
     ("gog:memento-quest", Case::Partial),
-    ("steam:turbo-taupe", Case::Empty),
-    ("epic:cap-sur-orion", Case::Failing),
-    ("gog:le-phare", Case::Slow),
+    ("steam:turbo-mole", Case::Empty),
+    ("epic:bound-for-orion", Case::Failing),
+    ("gog:the-lighthouse", Case::Slow),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Case {
     Full,
-    /// En anglais, sans studio, date ni capture.
+    /// In English, without a studio, a date or a screenshot.
     Partial,
-    /// Le titre seul : la boutique n'a rien sur ce jeu.
+    /// Only the title: the store has nothing on this game.
     Empty,
     Failing,
-    /// Complète, après [`SLOW`].
+    /// Full, after [`SLOW`].
     Slow,
 }
 
@@ -57,11 +57,12 @@ pub fn of(id: &OfferId, title: &str) -> FakeDetails {
     }
 }
 
-/// Les captures sont des adresses locales sans fichier : rien ne part sur le réseau, et la CSP les
-/// accepte. L'interface dessine les siennes, comme pour les jaquettes.
-/// Genres qu'annoncent l'accueil et l'historique : ceux de la fiche, si elle est connue.
+/// Screenshots are local addresses without a file: nothing goes over the network, and the CSP
+/// accepts them. The UI draws its own, as for covers.
+///
+/// Genres announced by the home page and the history: those of the details, if they are known.
 pub fn genre_codes(id: &OfferId, title: &str) -> Vec<Genre> {
-    // Une fiche en erreur ou lente n'est pas encore là.
+    // Failing or slow details are not there yet.
     match of(id, title) {
         FakeDetails {
             answer: Ok(d),
@@ -82,15 +83,15 @@ pub fn full(id: &OfferId, title: &str, language: &str) -> GameDetails {
                 .into(),
         ),
         language: Some(language.into()),
-        developer: Some("Atelier du Héron".into()),
-        publisher: Some("Éditions Fictives".into()),
+        developer: Some("Heron Workshop".into()),
+        publisher: Some("Fictional Editions".into()),
         genre_codes: vec![Genre::Adventure, Genre::Puzzle],
         genres: ["Aventure", "Réflexion", "Coopération"]
             .map(String::from)
             .into(),
         released: Some("2024-10-17".into()),
         screenshots: (1..=6)
-            .map(|n| format!("/fictif/capture-{n}.jpg"))
+            .map(|n| format!("/fake/screenshot-{n}.jpg"))
             .collect(),
         trailer: trailer(id),
         ..empty(id, title)
@@ -124,15 +125,15 @@ pub fn empty(id: &OfferId, title: &str) -> GameDetails {
     }
 }
 
-/// Comme les vraies boutiques : une vidéo chez Steam, un lien chez GOG, rien chez Epic.
+/// Like the real stores: a video at Steam, a link at GOG, nothing at Epic.
 fn trailer(id: &OfferId) -> Option<Trailer> {
     match id.0.split(':').next() {
         Some("steam") => Some(Trailer::Stream {
-            url: "/fictif/bande-annonce.m3u8".into(),
-            poster: Some("/fictif/bande-annonce.jpg".into()),
+            url: "/fake/trailer.m3u8".into(),
+            poster: Some("/fake/trailer.jpg".into()),
         }),
         Some("gog") => Some(Trailer::Youtube {
-            video_id: "fictif-0000".into(),
+            video_id: "fake-000000".into(),
         }),
         _ => None,
     }

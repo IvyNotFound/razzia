@@ -10,7 +10,7 @@ rust-version = "1.98"
 publish = false
 license = "MIT"
 
-# Versions communes : une lane qui a besoin d'une nouvelle dépendance le signale au leader.
+# Shared versions: a lane that needs a new dependency asks the leader.
 [workspace.dependencies]
 razzia-contracts = { path = "crates/contracts" }
 razzia-core = { path = "crates/core" }
@@ -25,7 +25,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2.13", features = ["tray-icon"] }
 tauri-build = "2.8"
-# TLS de Windows, comme `reqwest` plus haut. Sans `zip` : la release contient l'installateur tel quel.
+# Windows TLS, like `reqwest` above. Without `zip`: the release contains the installer as is.
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls"] }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
@@ -33,9 +33,9 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false }
 ts-rs = { version = "12", features = ["chrono-impl"] }
 url = { version = "2", features = ["serde"] }
-# Même version que celle de Tauri, pour ne pas compiler la caisse deux fois.
+# Same version as Tauri's, so the crate is not compiled twice.
 windows = "0.62"
-# Même version que wry, à faire évoluer avec lui.
+# Same version as wry's, to be bumped together with it.
 webview2-com = "0.39"
 
 [workspace.lints.rust]

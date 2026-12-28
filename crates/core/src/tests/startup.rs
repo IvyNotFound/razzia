@@ -1,4 +1,4 @@
-//! Contrôle au démarrage et au réveil, quel que soit l'intervalle.
+//! Check at startup and on wake-up, whatever the interval.
 
 use super::bench::*;
 use crate::{Clock, Engine, engine::Running, schedule::Job};
@@ -13,8 +13,8 @@ fn daily(s: &mut Settings) {
     s.check_interval_minutes = DAY;
 }
 
-/// Lance Razzia sur la même base, le temps voulu, puis l'arrête. Rend le nombre de recherches et le
-/// prochain contrôle annoncé juste après le lancement.
+/// Starts Razzia on the same database, for the given time, then stops it. Returns the number of
+/// searches and the next check announced just after launch.
 async fn run(
     world: &World,
     file: &TempDb,
@@ -31,7 +31,7 @@ async fn run(
     let task = spawn(&engine);
     act(&engine).await;
     sleep(Duration::from_secs(seconds)).await;
-    // Comme un arrêt brutal : rien n'est rangé.
+    // Like a crash: nothing is put away.
     task.abort();
     let _ = task.await;
     (world.searches() - before, next)
@@ -49,7 +49,7 @@ fn every_start_checks_unless_the_last_one_is_fresh() {
         let (searches, next) = run(&world, file, 120, nothing).await;
         assert_eq!((searches, next), (1, expected));
 
-        // Relancé aussitôt, trois fois : l'intervalle court depuis le contrôle réussi.
+        // Restarted at once, three times: the interval runs from the successful check.
         for _ in 0..3 {
             let (searches, next) = run(&world, file, 300, nothing).await;
             assert_eq!(searches, 0);
@@ -58,7 +58,7 @@ fn every_start_checks_unless_the_last_one_is_fresh() {
             assert!((wait - day).abs() < TimeDelta::seconds(1), "{wait}");
         }
 
-        // Trente minutes ont passé : le PC allumé le matin n'attend plus des heures.
+        // Thirty minutes have passed: the PC turned on in the morning no longer waits for hours.
         world.clock.jump(TimeDelta::minutes(20));
         let expected = soon(&world);
         let second = world.clock.now() + TimeDelta::seconds(30);
@@ -71,13 +71,13 @@ fn every_start_checks_unless_the_last_one_is_fresh() {
         .await;
         assert_eq!((searches, next), (1, expected));
 
-        // Horloge reculée : la date enregistrée est dans le futur, elle ne vaut rien.
+        // Clock moved back: the recorded date is in the future, it is worth nothing.
         world.clock.jump(TimeDelta::hours(-5));
         assert_eq!(run(&world, file, 120, nothing).await.0, 1);
     });
 }
 
-/// Seul un contrôle complet et réussi dispense du suivant.
+/// Only a full and successful check exempts from the next one.
 #[test]
 fn a_failed_or_cut_check_is_done_again_at_the_next_start() {
     on_disk("startup-failed", async |file| {
@@ -89,7 +89,7 @@ fn a_failed_or_cut_check_is_done_again_at_the_next_start() {
         world.sources_fail(vec![down]);
         assert_eq!(run(&world, file, 60, nothing).await.0, 1);
         assert_eq!(run(&world, file, 60, nothing).await.0, 1);
-        // La reprise réussit cinq minutes plus tard : le démarrage suivant s'en contente.
+        // The retry succeeds five minutes later: the next startup settles for it.
         let (searches, _) = run(&world, file, 400, async |_| {
             sleep(Duration::from_secs(60)).await;
             world.sources_fail(vec![]);
@@ -98,7 +98,7 @@ fn a_failed_or_cut_check_is_done_again_at_the_next_start() {
         assert_eq!(searches, 2);
         assert_eq!(run(&world, file, 60, nothing).await.0, 0);
 
-        // Arrêt brutal en plein contrôle.
+        // Crash in the middle of a check.
         world.clock.jump(TimeDelta::hours(1));
         world.publish([world.offer(StoreId::Epic, "a")]);
         world.epic.hang_at(Some(Point::Session));
@@ -109,7 +109,7 @@ fn a_failed_or_cut_check_is_done_again_at_the_next_start() {
     });
 }
 
-/// Une demande faite juste avant l'arrêt n'est pas perdue.
+/// A request made just before the shutdown is not lost.
 #[test]
 fn a_login_or_a_new_mode_is_not_forgotten() {
     on_disk("startup-asked", async |file| {
@@ -135,8 +135,8 @@ fn a_login_or_a_new_mode_is_not_forgotten() {
     });
 }
 
-/// Clic fait, puis arrêt brutal, avec un contrôle récent en mémoire : la preuve est lue quand même,
-/// sans recherche ni second clic.
+/// Click made, then a crash, with a recent check in memory: the proof is read anyway, without a
+/// search or a second click.
 #[test]
 fn an_unfinished_click_is_settled_even_without_a_check() {
     on_disk("startup-click", async |file| {
@@ -204,7 +204,7 @@ async fn waking_up_checks_after_an_hour() {
     };
     assert_eq!(wake(TimeDelta::minutes(40)).await, 0);
     assert_eq!(wake(TimeDelta::minutes(20)).await, 1);
-    // Le compte repart de ce contrôle.
+    // The count starts again from this check.
     assert_eq!(wake(TimeDelta::minutes(40)).await, 0);
     assert_eq!(wake(TimeDelta::hours(9)).await, 1);
     let next = b.snapshot().await.next_check_at.unwrap() - b.clock.now();
@@ -213,7 +213,7 @@ async fn waking_up_checks_after_an_hour() {
         "{next}"
     );
 
-    // En pause, un réveil ne demande rien, même pour plus tard.
+    // While paused, waking up requests nothing, not even for later.
     b.engine.set_paused(true).await.unwrap();
     assert_eq!(wake(TimeDelta::hours(3)).await, 0);
     let before = b.searches();
@@ -222,8 +222,8 @@ async fn waking_up_checks_after_an_hour() {
     assert_eq!(b.searches(), before);
 }
 
-/// Premier lancement : un contrôle pour montrer les offres pendant le tutoriel, un second à sa fin,
-/// qui peut ajouter. Fermer Razzia au milieu n'y change rien.
+/// First run: one check to show the offers during the tutorial, a second one at its end, which may
+/// claim. Closing Razzia in the middle changes nothing.
 #[test]
 fn the_first_run_still_checks_at_the_end_of_the_tutorial() {
     on_disk("startup-first", async |file| {
@@ -231,7 +231,7 @@ fn the_first_run_still_checks_at_the_end_of_the_tutorial() {
         let offer = world.offer(StoreId::Epic, "a");
         world.publish([offer.clone()]);
         let db = file.open("razzia");
-        // Différents des réglages par défaut, que `run` remplace.
+        // Different from the default settings, which `run` replaces.
         db.save_settings(&settings(|s| {
             daily(s);
             s.onboarding_done = false;
@@ -249,7 +249,7 @@ fn the_first_run_still_checks_at_the_end_of_the_tutorial() {
     });
 }
 
-/// Installer une version ne sollicite les boutiques que si une offre en échec est à retenter.
+/// Installing a version queries the stores only if a failed offer is to be retried.
 #[test]
 fn a_new_version_only_checks_for_a_failed_offer() {
     for failing in [false, true] {
@@ -257,7 +257,7 @@ fn a_new_version_only_checks_for_a_failed_offer() {
             let mut world = World::new();
             world.publish([world.offer(StoreId::Epic, "a")]);
             if failing {
-                let refused = Some(StoreError::Internal("bouton absent"));
+                let refused = Some(StoreError::Internal("button missing"));
                 world.epic.fake.edit(|s| s.before_click = refused);
             }
             assert_eq!(run(&world, file, 240, nothing).await.0, 1);
@@ -272,7 +272,8 @@ fn a_new_version_only_checks_for_a_failed_offer() {
     }
 }
 
-/// Contrôle demandé peu après un autre, réussi, puis coupé net : le démarrage suivant le refait.
+/// Check requested shortly after another, successful one, then cut short: the next startup does it
+/// again.
 #[test]
 fn a_cut_check_erases_the_previous_success() {
     on_disk("startup-cut", async |file| {
@@ -290,7 +291,7 @@ fn a_cut_check_erases_the_previous_success() {
     });
 }
 
-/// Ni une erreur de base, ni un contrôle dépassé par une nouvelle demande ne comptent.
+/// Neither a database error nor a check overtaken by a new request counts.
 #[tokio::test(start_paused = true)]
 async fn only_a_check_that_settles_everything_counts() {
     let world = World::new();
@@ -301,7 +302,7 @@ async fn only_a_check_that_settles_everything_counts() {
     engine.check(Job::Full).await;
     assert!(engine.db.last_full().unwrap().is_some());
 
-    // Mode changé pendant l'ajout.
+    // Mode changed during the claim.
     world.publish([world.offer(StoreId::Epic, "b")]);
     let other = engine.clone();
     world.epic.before_permit(move || other.state().full = true);
@@ -316,7 +317,7 @@ async fn only_a_check_that_settles_everything_counts() {
     assert_eq!(engine.db.last_full().unwrap(), None);
 }
 
-/// Le contrôle en cours suffit : pas un second juste derrière.
+/// The running check is enough: no second one right behind.
 #[tokio::test(start_paused = true)]
 async fn waking_up_during_a_check_asks_for_nothing_more() {
     let (world, db) = (World::new(), crate::Db::open_in_memory().unwrap());

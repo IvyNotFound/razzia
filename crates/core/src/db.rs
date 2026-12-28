@@ -1,5 +1,5 @@
-//! Base SQLite. Chaque écriture est une transaction, chaque transition passe par
-//! [`OfferState::can_become`], sauf l'annulation d'une déclaration.
+//! SQLite database. Every write is a transaction, every transition goes through
+//! [`OfferState::can_become`], except undoing a declaration.
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use razzia_contracts::{
@@ -21,7 +21,7 @@ use std::{
     time::Duration,
 };
 
-/// La version de la base est le nombre de migrations appliquées. Une migration livrée ne change plus.
+/// The database version is the number of applied migrations. A shipped migration never changes.
 const MIGRATIONS: &[&str] = &[
     SCHEMA_V1,
     include_str!("../../contracts/schema/002_game_details.sql"),
@@ -33,17 +33,17 @@ const JOURNAL_DAYS: i64 = 90;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
-    #[error("sqlite : {0}")]
+    #[error("sqlite: {0}")]
     Sqlite(#[from] rusqlite::Error),
-    #[error("valeur illisible : {0}")]
+    #[error("unreadable value: {0}")]
     Value(#[from] serde_json::Error),
-    #[error("base créée par une version plus récente (schéma {0})")]
+    #[error("database created by a newer version (schema {0})")]
     Newer(i64),
-    #[error("fichier abîmé ou étranger à razzia")]
+    #[error("file damaged or foreign to razzia")]
     Unreadable,
-    #[error("transition interdite : {from:?} vers {to:?}")]
+    #[error("forbidden transition: {from:?} to {to:?}")]
     Transition { from: OfferState, to: OfferState },
-    #[error("ligne attendue absente")]
+    #[error("expected row missing")]
     Missing,
 }
 
@@ -54,7 +54,7 @@ pub struct Db {
     account: AccountId,
 }
 
-/// Où mener une offre. La raison voyage avec l'état, comme l'exige le schéma.
+/// Where to take an offer. The reason travels with the state, as the schema requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Next {
     Confirmed,
@@ -93,13 +93,13 @@ pub(crate) struct StoredOffer {
     pub action: Option<ActionReason>,
     pub failure: Option<FailureReason>,
     pub detected_at: DateTime<Utc>,
-    /// L'utilisateur dit l'avoir ajouté.
+    /// The user says they added it.
     pub declared: bool,
-    /// Écartée par l'utilisateur : ni montrée, ni annoncée, ni tentée.
+    /// Dismissed by the user: neither shown, nor announced, nor attempted.
     pub dismissed: bool,
-    /// Un clic final est enregistré pour le cycle en cours : ne plus jamais cliquer.
+    /// A final click is recorded for the current cycle: never click again.
     pub clicked: bool,
-    /// Tentative cliquée et close dont `settle` n'a pas abouti.
+    /// Clicked and closed attempt whose `settle` did not succeed.
     pub unsettled: Option<i64>,
 }
 
@@ -114,9 +114,9 @@ pub(crate) struct Attempt {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Sheet {
     Known {
-        /// Vide si la boutique ne donne aucun genre connu.
+        /// Empty if the store gives no known genre.
         genres: Vec<Genre>,
-        /// Gardée avant l'arrivée des bandes-annonces : à relire une fois.
+        /// Stored before trailers existed: to be read again once.
         outdated: bool,
     },
     Absent(DateTime<Utc>),
@@ -124,7 +124,7 @@ pub(crate) enum Sheet {
 
 #[derive(Debug)]
 pub(crate) struct CachedDetails {
-    /// `None` : la boutique n'a rien sur ce jeu.
+    /// `None`: the store has nothing on this game.
     pub details: Option<GameDetails>,
     pub fetched_at: DateTime<Utc>,
 }
@@ -135,7 +135,7 @@ pub(crate) enum ClickCommit {
     AlreadyClicked,
 }
 
-/// Codes du journal relus par `core`. Les autres ne servent qu'à l'utilisateur.
+/// Journal codes that `core` reads back. The others are only for the user.
 pub(crate) mod code {
     pub const FAILED: &str = "offer_failed";
     pub const RETRIES_RESET: &str = "retries_reset";
@@ -158,8 +158,8 @@ const OFFER_COLUMNS: &str = "o.offer_id, o.store, o.kind, o.title, o.product_ref
             AND s.offer_id = o.offer_id) AS sources";
 
 impl Db {
-    /// Crée la base si le fichier est absent ou vide, et met à jour une base plus ancienne. Un
-    /// fichier illisible, étranger ou plus récent est refusé sans être modifié.
+    /// Creates the database if the file is missing or empty, and updates an older one. An
+    /// unreadable, foreign or newer file is refused without being changed.
     pub fn open(path: &Path) -> Result<Self> {
         Self::prepare(Connection::open(path)?, MIGRATIONS)
     }
@@ -170,9 +170,9 @@ impl Db {
 
     fn prepare(mut conn: Connection, migrations: &[&str]) -> Result<Self> {
         conn.busy_timeout(Duration::from_secs(2))?;
-        // Un second processus ne peut pas ouvrir la base : pas d'ajout en double.
+        // A second process cannot open the database: no duplicate claims.
         conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
-        // En WAL, seul FULL garantit que l'écriture d'un clic survit à une coupure de courant.
+        // In WAL, only FULL guarantees that a recorded click survives a power cut.
         conn.pragma_update(None, "synchronous", "FULL")?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
         let latest = migrations.len() as i64;
@@ -195,8 +195,9 @@ impl Db {
         }
         conn.pragma_update(None, "journal_mode", "WAL")?;
         if version < latest {
-            // Tout ou rien, numéro de version compris : un échec ou une coupure rend la base d'avant.
-            // Refaire une table exige de couper les clés étrangères, ce qu'une transaction interdit.
+            // All or nothing, version number included: a failure or a cut gives the previous
+            // database back. Rebuilding a table requires turning foreign keys off, which a
+            // transaction forbids.
             conn.pragma_update(None, "foreign_keys", false)?;
             let tx = conn.transaction_with_behavior(TransactionBehavior::Exclusive)?;
             for migration in &migrations[version as usize..] {
@@ -216,7 +217,7 @@ impl Db {
     }
 
     pub(crate) fn conn(&self) -> MutexGuard<'_, Connection> {
-        // Un panic pendant une transaction l'annule : la connexion reste saine.
+        // A panic during a transaction rolls it back: the connection stays sound.
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -228,7 +229,7 @@ impl Db {
         Ok(out)
     }
 
-    // --- Réglages et comptes ---
+    // --- Settings and accounts ---
 
     pub(crate) fn settings(&self) -> Result<Settings> {
         match self.setting("settings")? {
@@ -249,7 +250,7 @@ impl Db {
         self.put_setting("paused", if paused { "true" } else { "false" })
     }
 
-    /// Début du dernier contrôle complet, s'il a réussi et que rien n'en demande un autre depuis.
+    /// Start of the last full check, if it succeeded and nothing has requested another one since.
     pub(crate) fn last_full(&self) -> Result<Option<DateTime<Utc>>> {
         let at = self.setting("last_full_at")?.filter(|at| !at.is_empty());
         at.map(parse_date).transpose()
@@ -259,7 +260,7 @@ impl Db {
         self.put_setting("last_full_at", &at.map(date).unwrap_or_default())
     }
 
-    /// Version de razzia déjà annoncée à l'utilisateur.
+    /// Version of razzia already announced to the user.
     pub(crate) fn update_told(&self) -> Result<Option<String>> {
         self.setting("update_told")
     }
@@ -268,7 +269,7 @@ impl Db {
         self.put_setting("update_told", version)
     }
 
-    /// Vide le journal WAL dans la base avant que le programme soit remplacé.
+    /// Flushes the WAL into the database before the program is replaced.
     pub(crate) fn flush(&self) -> Result<()> {
         self.conn()
             .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
@@ -301,7 +302,7 @@ impl Db {
         Ok(())
     }
 
-    /// `None` tant que la boutique n'a jamais été interrogée.
+    /// `None` until the store has been queried once.
     pub(crate) fn account(
         &self,
         store: StoreId,
@@ -333,7 +334,7 @@ impl Db {
         Ok(())
     }
 
-    // --- Offres ---
+    // --- Offers ---
 
     pub(crate) fn offers(&self) -> Result<Vec<StoredOffer>> {
         let conn = self.conn();
@@ -360,14 +361,14 @@ impl Db {
         rows.next()?.map(read_offer).transpose()
     }
 
-    /// Enregistre une offre vue par la recherche. Une offre expirée qui revient ouvre un cycle.
+    /// Records an offer seen by the search. An expired offer that comes back opens a cycle.
     pub(crate) fn record_discovered(&self, offer: &Offer, now: DateTime<Utc>) -> Result<()> {
         if offer.ends_at.is_some_and(|e| e <= now) {
             return Ok(());
         }
         self.write(|tx| {
             let mut old = self.find_offer(tx, &offer.id)?;
-            // Écartée, finie sans que razzia l'ait vu, puis offerte de nouveau : autre période.
+            // Dismissed, ended without razzia seeing it, then offered again: another period.
             if let Some(known) = &mut old
                 && known.dismissed
                 && known.offer.ends_at.is_some_and(|end| end <= now)
@@ -397,15 +398,15 @@ impl Db {
                     self.update_fields(tx, offer, now)?;
                 }
                 Some(old) if old.state == OfferState::Expired => {
-                    // Après un clic, seule une nouvelle période peut rouvrir un cycle : une
-                    // horloge déréglée ou une source instable ne doit pas autoriser un second clic.
+                    // After a click, only a new period may reopen a cycle: a wrong clock or an
+                    // unstable source must not allow a second click.
                     let same_period = offer.ends_at.is_none_or(|new| {
                         old.offer.ends_at.is_some_and(|old| date(old) == date(new))
                     });
                     if old.clicked && same_period {
                         return Ok(());
                     }
-                    // Sans date, avoir disparu suffit : c'est une nouvelle offre.
+                    // Without a date, having disappeared is enough: it is a new offer.
                     if old.dismissed && same_period && offer.ends_at.is_some() {
                         return Ok(());
                     }
@@ -437,7 +438,7 @@ impl Db {
         })
     }
 
-    /// Complète une offre confirmée par la boutique et la mène à `confirmed`.
+    /// Completes an offer confirmed by the store and takes it to `confirmed`.
     pub(crate) fn record_confirmed(&self, offer: &Offer, now: DateTime<Utc>) -> Result<()> {
         self.write(|tx| {
             self.update_fields(tx, offer, now)?;
@@ -446,11 +447,11 @@ impl Db {
         })
     }
 
-    /// Une valeur absente ne remplace jamais une valeur connue. L'historique garde son prix.
+    /// A missing value never replaces a known one. The history keeps its price.
     fn update_fields(&self, tx: &Transaction, o: &Offer, now: DateTime<Utc>) -> Result<()> {
         let mut stmt = tx.prepare_cached(
             "UPDATE offer SET
-               -- Un DLC le reste : au moindre doute, la règle la plus stricte.
+               -- A DLC stays one: when in doubt, the strictest rule.
                kind = CASE WHEN kind = 'dlc' THEN kind
                            WHEN state IN ('detected', 'expired') THEN :kind
                            WHEN :kind = 'dlc' AND state <> 'claiming' THEN :kind ELSE kind END,
@@ -494,7 +495,7 @@ impl Db {
         }
     }
 
-    /// Vrai si l'état ou la raison a changé.
+    /// True if the state or the reason changed.
     pub(crate) fn transition(
         &self,
         id: &OfferId,
@@ -505,7 +506,7 @@ impl Db {
         self.write(|tx| self.change(tx, id, next, detail, now))
     }
 
-    /// « Je l'ai ajouté ». Garde l'état d'avant pour pouvoir le rendre.
+    /// "I added it". Keeps the previous state to be able to restore it.
     pub(crate) fn declare(&self, id: &OfferId, now: DateTime<Utc>) -> Result<()> {
         self.write(|tx| {
             let (from, reason) = self.state(tx, id)?;
@@ -519,9 +520,9 @@ impl Db {
         })
     }
 
-    /// Annule une déclaration, seul retour possible depuis `already_owned` : rien n'avait été
-    /// vérifié. Faux si l'offre n'est pas déclarée ou si elle est finie. Un clic déjà enregistré
-    /// l'est toujours, donc l'offre n'est jamais recliquée.
+    /// Undoes a declaration, the only possible way back from `already_owned`: nothing had been
+    /// verified. False if the offer is not declared or has ended. A click already recorded still
+    /// is, so the offer is never clicked again.
     pub(crate) fn undeclare(&self, id: &OfferId, now: DateTime<Utc>) -> Result<bool> {
         self.write(|tx| {
             let undone = tx.execute(
@@ -536,13 +537,13 @@ impl Db {
                 return Ok(false);
             }
             self.log(tx, now, "info", "offer_undeclared", Some(id), None)?;
-            // L'utilisateur la connaît : ne pas la lui annoncer, même si ce n'était pas encore fait.
+            // The user knows about it: do not announce it, even if that was not done yet.
             self.log(tx, now, "info", code::TOLD_AVAILABLE, Some(id), None)?;
             Ok(true)
         })
     }
 
-    /// « Ne plus afficher ». Rien d'autre ne change.
+    /// "Don't show again". Nothing else changes.
     pub(crate) fn dismiss(&self, id: &OfferId, now: DateTime<Utc>) -> Result<()> {
         self.write(|tx| {
             tx.execute(
@@ -551,12 +552,12 @@ impl Db {
                 params![self.account.0, id.0, date(now)],
             )?;
             self.log(tx, now, "info", "offer_dismissed", Some(id), None)?;
-            // Rétablie, elle ne doit pas être annoncée, même si elle ne l'avait pas encore été.
+            // Once restored, it must not be announced, even if it had not been yet.
             self.log(tx, now, "info", code::TOLD_AVAILABLE, Some(id), None)
         })
     }
 
-    /// Faux si l'offre n'est pas écartée ou si elle est finie.
+    /// False if the offer is not dismissed or has ended.
     pub(crate) fn restore(&self, id: &OfferId, now: DateTime<Utc>) -> Result<bool> {
         self.write(|tx| {
             let restored = tx.execute(
@@ -572,8 +573,8 @@ impl Db {
         })
     }
 
-    /// L'utilisateur a terminé lui-même sur la page : le passage par `action_required` est la
-    /// seule voie vers `acquired` sans tentative.
+    /// The user finished by themselves on the page: going through `action_required` is the only way
+    /// to `acquired` without an attempt.
     pub(crate) fn acquired_by_user(&self, id: &OfferId, now: DateTime<Utc>) -> Result<()> {
         self.write(|tx| {
             if self.state(tx, id)?.0 != OfferState::ActionRequired {
@@ -597,7 +598,7 @@ impl Db {
         Ok((parse(state)?, reason))
     }
 
-    /// Unique écriture de `offer.state` hors découverte et début de tentative.
+    /// The only write to `offer.state` outside discovery and the start of an attempt.
     fn change(
         &self,
         tx: &Transaction,
@@ -609,7 +610,7 @@ impl Db {
         let (from, old_reason) = self.state(tx, id)?;
         let (to, reason) = (next.state(), next.reason()?);
         let same = from == to && old_reason == reason;
-        // Un échec répété compte : c'est ce qui borne les nouvelles tentatives.
+        // A repeated failure counts: this is what bounds the retries.
         if same && to != OfferState::Failed {
             return Ok(false);
         }
@@ -638,10 +639,10 @@ impl Db {
         Ok(!same)
     }
 
-    // --- Tentatives ---
+    // --- Attempts ---
 
-    /// Ouvre une tentative et passe l'offre à `claiming`, ou rien. La base refuse une seconde
-    /// tentative ouverte.
+    /// Opens an attempt and takes the offer to `claiming`, or does nothing. The database refuses a
+    /// second open attempt.
     pub(crate) fn begin_attempt(&self, id: &OfferId, now: DateTime<Utc>) -> Result<i64> {
         self.write(|tx| {
             let (from, _) = self.state(tx, id)?;
@@ -673,8 +674,8 @@ impl Db {
         })
     }
 
-    /// Écrit la preuve et l'instant du clic. Rien n'autorise un clic avant le retour de
-    /// `Committed`, donc avant la validation de la transaction.
+    /// Writes the proof and the time of the click. Nothing allows a click before `Committed` is
+    /// returned, hence before the transaction is committed.
     pub(crate) fn commit_click(
         &self,
         attempt: i64,
@@ -710,7 +711,7 @@ impl Db {
         })
     }
 
-    /// L'offre a-t-elle été cliquée lors d'une autre tentative, quel que soit le cycle ?
+    /// Was the offer clicked during another attempt, whatever the cycle?
     pub(crate) fn clicked_before(&self, attempt: i64) -> Result<bool> {
         Ok(self.conn().query_row(
             "SELECT EXISTS (SELECT 1 FROM attempt a JOIN attempt b ON a.offer_id = b.offer_id
@@ -720,7 +721,7 @@ impl Db {
         )?)
     }
 
-    /// Simulation : garde la preuve lue, sans clic.
+    /// Simulation: keeps the proof that was read, without a click.
     pub(crate) fn save_proof(&self, attempt: i64, proof: &FreeProof) -> Result<()> {
         self.update_open(attempt, "proof_json", &serde_json::to_string(proof)?)
     }
@@ -757,7 +758,7 @@ impl Db {
             .ok_or(DbError::Missing)
     }
 
-    /// Il y en a une au plus.
+    /// There is one at most.
     pub(crate) fn open_attempt(&self) -> Result<Option<Attempt>> {
         self.find_attempt("finished_at IS NULL AND ?1 = 0", 0)
     }
@@ -788,7 +789,7 @@ impl Db {
         .transpose()
     }
 
-    /// Clôt la tentative et mène l'offre à `next` dans la même transaction.
+    /// Closes the attempt and takes the offer to `next` in the same transaction.
     pub(crate) fn finish_attempt(
         &self,
         attempt: i64,
@@ -841,7 +842,7 @@ impl Db {
         offer: Option<&OfferId>,
         detail: Option<&str>,
     ) -> Result<()> {
-        // L'identifiant commence par la boutique : `<boutique>:<product_ref>`.
+        // The identifier starts with the store: `<store>:<product_ref>`.
         let store = offer.and_then(|o| o.0.split_once(':')).map(|(s, _)| s);
         conn.prepare_cached(
             "INSERT INTO journal (at, level, code, store, offer_id, detail)
@@ -872,7 +873,7 @@ impl Db {
         self.log(&self.conn(), now, "info", code, None, Some(detail))
     }
 
-    /// Nombre d'entrées `code` pour cette offre depuis le début du cycle en cours.
+    /// Number of `code` entries for this offer since the start of the current cycle.
     pub(crate) fn count(&self, code: &str, offer: &StoredOffer) -> Result<i64> {
         Ok(self.conn().query_row(
             "SELECT count(*) FROM journal WHERE code = ?1 AND offer_id = ?2 AND at >= ?3",
@@ -881,7 +882,7 @@ impl Db {
         )?)
     }
 
-    /// Échecs du cycle en cours, depuis la dernière remise à zéro.
+    /// Failures of the current cycle, since the last reset.
     pub(crate) fn failures(&self, offer: &StoredOffer) -> Result<i64> {
         Ok(self.conn().query_row(
             "SELECT count(*) FROM journal WHERE code = ?1 AND offer_id = ?2 AND at >= ?3
@@ -896,9 +897,9 @@ impl Db {
         )?)
     }
 
-    /// Note la version lancée. Si elle a changé, les offres en échec retrouvent leurs tentatives :
-    /// la panne venait peut-être de razzia. Jamais une offre déjà cliquée, même dans un cycle passé.
-    /// Vrai si une offre au moins est à retenter.
+    /// Records the running version. If it changed, failed offers get their retries back: the
+    /// failure may have come from razzia. Never an offer already clicked, even in a past cycle.
+    /// True if at least one offer is to be retried.
     pub(crate) fn started(&self, version: &str, now: DateTime<Utc>) -> Result<bool> {
         if self.setting("version")?.as_deref() == Some(version) {
             return Ok(false);
@@ -936,7 +937,7 @@ impl Db {
         })
     }
 
-    /// Un clic final a-t-il été enregistré pour cette offre, quel que soit le cycle ?
+    /// Was a final click recorded for this offer, whatever the cycle?
     pub(crate) fn ever_clicked(&self, id: &OfferId) -> Result<bool> {
         Ok(self.conn().query_row(
             "SELECT EXISTS (SELECT 1 FROM attempt
@@ -946,7 +947,7 @@ impl Db {
         )?)
     }
 
-    /// Les marques de notification sont gardées : sans elles, une annonce repartirait.
+    /// Notification marks are kept: without them, an announcement would be sent again.
     pub(crate) fn purge_journal(&self, now: DateTime<Utc>) -> Result<()> {
         self.conn().execute(
             "DELETE FROM journal WHERE at < ?1 AND code NOT IN (?2, ?3)",
@@ -959,8 +960,8 @@ impl Db {
         Ok(())
     }
 
-    /// Offres confirmées de `ids` pas encore annoncées dans ce cycle. Les marque annoncées :
-    /// mieux vaut une annonce perdue que répétée.
+    /// Confirmed offers among `ids` not announced yet in this cycle. Marks them as announced:
+    /// better an announcement lost than repeated.
     pub(crate) fn take_available(
         &self,
         ids: &[OfferId],
@@ -988,7 +989,7 @@ impl Db {
         })
     }
 
-    /// Jeux et DLC acquis jamais annoncés, même par une exécution précédente. Les marque annoncés.
+    /// Acquired games and DLC never announced, even by a previous run. Marks them as announced.
     pub(crate) fn take_acquired(&self, now: DateTime<Utc>) -> Result<Vec<(OfferKind, String)>> {
         self.write(|tx| {
             let rows: Vec<(String, String, String)> = tx
@@ -1024,9 +1025,9 @@ impl Db {
         )
     }
 
-    // --- Fiches ---
+    // --- Game details ---
 
-    /// `None` aussi pour une fiche devenue illisible : elle sera redemandée.
+    /// `None` also for details that became unreadable: they will be requested again.
     pub(crate) fn details(&self, id: &OfferId, language: &str) -> Result<Option<CachedDetails>> {
         let row: Option<(Option<String>, String)> = self
             .conn()
@@ -1046,15 +1047,15 @@ impl Db {
         Ok(row.and_then(|row| read(row).ok()))
     }
 
-    /// Ce que le cache sait des genres, toutes langues confondues : ils n'en dépendent pas. Une
-    /// fiche gardée avant l'arrivée des codes, ou illisible, n'y figure pas.
+    /// What the cache knows about genres, all languages together: they do not depend on the
+    /// language. Details stored before the codes existed, or unreadable, are not included.
     pub(crate) fn sheets(&self) -> Result<HashMap<OfferId, Sheet>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT offer_id, fetched_at, details_json IS NULL,
                CASE WHEN json_valid(details_json)
                     THEN json_extract(details_json, '$.genre_codes') END,
-               -- Epic n'en donne jamais : ses fiches sont à jour.
+               -- Epic never gives any: its details are up to date.
                offer_id NOT LIKE 'epic:%' AND json_valid(details_json)
                  AND json_type(details_json, '$.trailer') IS NULL
              FROM game_details ORDER BY details_json IS NOT NULL, fetched_at",
@@ -1094,7 +1095,7 @@ impl Db {
         Ok(())
     }
 
-    // --- Historique ---
+    // --- History ---
 
     pub(crate) fn history(&self) -> Result<Vec<HistoryItem>> {
         let conn = self.conn();
@@ -1189,7 +1190,7 @@ fn money(minor: Option<u32>, currency: Option<String>) -> Option<Money> {
     })
 }
 
-/// Millisecondes et `Z` fixes : les dates se comparent comme du texte.
+/// Fixed milliseconds and `Z`: dates compare as text.
 fn date(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
@@ -1200,7 +1201,7 @@ fn parse_date(s: String) -> Result<DateTime<Utc>> {
         .map_err(|_| DbError::Unreadable)
 }
 
-/// Les énumérations des contrats s'écrivent en base comme dans le JSON.
+/// The enums of the contracts are written in the database as in the JSON.
 fn text(value: impl Serialize) -> Result<String> {
     Ok(serde_json::from_value(serde_json::to_value(value)?)?)
 }

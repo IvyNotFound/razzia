@@ -1,4 +1,4 @@
-//! Commandes de la fenêtre locale et signaux du système.
+//! Commands of the local window and system signals.
 
 use crate::{
     check::bounded,
@@ -13,7 +13,7 @@ use tokio::sync::MutexGuard;
 
 impl From<DbError> for ApiError {
     fn from(e: DbError) -> Self {
-        tracing::error!("base : {e}");
+        tracing::error!("database: {e}");
         match e {
             DbError::Transition { .. } | DbError::Missing => ApiError::Internal,
             _ => ApiError::Storage,
@@ -31,7 +31,7 @@ fn api_error(e: StoreError) -> ApiError {
     }
 }
 
-/// Boutique réservée à une fenêtre de l'utilisateur. Libérée à la destruction.
+/// Store reserved for a user window. Released on drop.
 struct Window<'a> {
     engine: &'a Engine,
     store: StoreId,
@@ -53,7 +53,7 @@ impl Drop for Window<'_> {
 }
 
 impl Engine {
-    /// `Busy` si une fenêtre est déjà ouverte ou pendant une mise à jour ; attend la fin d'un contrôle en cours.
+    /// `Busy` if a window is already open or during an update; waits for a running check to end.
     async fn window(&self, store: StoreId, login: bool) -> Result<Window<'_>, ApiError> {
         let slot = self.stores.get(&store).ok_or(ApiError::Internal)?;
         {
@@ -76,8 +76,8 @@ impl Engine {
         Ok(window)
     }
 
-    /// Une tentative tient ce verrou du début à la fin. Une boutique peut ne pas avoir de
-    /// connecteur : aucune tentative n'y est possible.
+    /// An attempt holds this lock from start to end. A store may have no connector: no attempt is
+    /// possible there.
     fn reserve(&self, store: StoreId) -> Result<Option<MutexGuard<'_, ()>>, ApiError> {
         match self.stores.get(&store) {
             Some(slot) => Ok(Some(slot.lock.try_lock().map_err(|_| ApiError::Busy)?)),
@@ -93,17 +93,17 @@ impl Engine {
         }
     }
 
-    /// Razzia n'ajoutera rien lui-même dans cette boutique : à l'utilisateur de le faire.
+    /// Razzia will add nothing by itself in this store: it is up to the user.
     fn by_hand(&self, store: StoreId) -> Result<bool, DbError> {
         let account = self.db.account(store)?;
         let connected = account.is_some_and(|(state, _)| state == AccountState::Connected);
         Ok(!connected || self.mode(store) == StoreMode::Notify)
     }
 
-    /// Les offres bloquées par la session repartent de `confirmed`.
+    /// Offers blocked by the session start again from `confirmed`.
     fn release_expired_session(&self, store: StoreId) -> Result<(), DbError> {
         for o in self.db.offers()? {
-            // Écartée : elle doit revenir telle quelle. Rétablie, le contrôle suivant la reprend.
+            // Dismissed: it must come back as it was. Once restored, the next check picks it up.
             if o.offer.store == store
                 && !o.dismissed
                 && o.action == Some(ActionReason::SessionExpired)
@@ -115,7 +115,7 @@ impl Engine {
         Ok(())
     }
 
-    /// Un contrôle complet part aussitôt : la connexion prouve que le réseau répond.
+    /// A full check starts at once: the login proves that the network answers.
     fn connected(&self, store: StoreId) -> Result<(), DbError> {
         let now = self.clock.now();
         self.db.set_account(store, AccountState::Connected, now)?;
@@ -130,9 +130,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Vrai si le logiciel de la boutique montre le jeu. Seulement quand razzia n'a rien à relire
-    /// après la visite, ou chez Steam hors mode automatique, où l'utilisateur ajoute le
-    /// jeu lui-même.
+    /// True if the store's client shows the game. Only when razzia has nothing to read again after
+    /// the visit, or at Steam outside automatic mode, where the user adds the game themselves.
     fn shown_in_client(&self, known: &StoredOffer) -> bool {
         let offer = &known.offer;
         let owned = matches!(known.state, OfferState::Acquired | OfferState::AlreadyOwned)
@@ -153,7 +152,7 @@ impl Engine {
     async fn visit_by_user(&self, slot: &Slot, id: &OfferId) -> Result<(), ApiError> {
         let load = || self.db.offer(id)?.ok_or(ApiError::UnknownOffer);
         let mut known = load()?;
-        // La boutique est à nous : une offre encore `claiming` vient d'un arrêt brutal.
+        // The store is ours: an offer still `claiming` comes from a crash.
         if known.state == OfferState::Claiming
             && let Some(open) = self.db.open_attempt()?
         {
@@ -199,7 +198,7 @@ impl Engine {
             }
             Ok(Ownership::Owned) => {
                 self.acquired(slot, &known).await?;
-                // L'utilisateur vient de le faire : inutile de le lui annoncer.
+                // The user just did it: no need to announce it to them.
                 self.db.mark_acquired_told(id, self.clock.now())?;
                 Ok(())
             }
@@ -250,7 +249,7 @@ impl AppApi for Engine {
         self.db.set_paused(paused)?;
         {
             let mut s = self.state();
-            // Un contrôle manuel pendant la pause a pu confirmer des offres sans les ajouter.
+            // A manual check during the pause may have confirmed offers without adding them.
             if s.paused && !paused {
                 s.known.extend(StoreId::ALL);
             }
@@ -309,7 +308,7 @@ impl AppApi for Engine {
         let _lock = self.reserve(store)?;
         let known = load()?;
         match known.state {
-            // Interrompue par un arrêt brutal, pas encore reprise.
+            // Interrupted by a crash, not resumed yet.
             OfferState::Claiming => return Err(ApiError::Busy),
             OfferState::Acquired | OfferState::AlreadyOwned => return Ok(()),
             _ if known.offer.kind == OfferKind::Mystery || !self.by_hand(store)? => {
@@ -354,7 +353,7 @@ impl AppApi for Engine {
         Ok(())
     }
 
-    /// Sans attendre un contrôle en cours : il ignore l'offre jusqu'au suivant.
+    /// Without waiting for a running check: it ignores the offer until the next one.
     async fn restore_offer(&self, offer: OfferId) -> Result<(), ApiError> {
         self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer)?;
         if !self.db.restore(&offer, self.clock.now())? {
@@ -385,7 +384,7 @@ impl AppApi for Engine {
             s.settings = settings;
             changed
         };
-        // Demande tenue même si Razzia s'arrête avant de contrôler.
+        // The request holds even if Razzia stops before checking.
         if changed {
             self.note_full(None);
         }

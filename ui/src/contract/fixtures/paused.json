@@ -1,40 +1,9 @@
 {
   "details": {
-    "epic:cap-sur-orion": {
+    "epic:bound-for-orion": {
       "delay_ms": 0,
       "details": null,
       "error": "store_changed"
-    },
-    "epic:les-jardins-de-brume": {
-      "delay_ms": 0,
-      "details": {
-        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
-        "genre_codes": [
-          "adventure",
-          "puzzle"
-        ],
-        "genres": [
-          "Aventure",
-          "Réflexion",
-          "Coopération"
-        ],
-        "id": "epic:les-jardins-de-brume",
-        "language": "fr",
-        "publisher": "Éditions Fictives",
-        "released": "2024-10-17",
-        "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
-        ],
-        "title": "Les Jardins de Brume",
-        "trailer": null
-      },
-      "error": null
     },
     "epic:mystery-game-22": {
       "delay_ms": 0,
@@ -70,11 +39,11 @@
       },
       "error": null
     },
-    "gog:le-phare": {
-      "delay_ms": 4000,
+    "epic:the-mist-gardens": {
+      "delay_ms": 0,
       "details": {
         "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
-        "developer": "Atelier du Héron",
+        "developer": "Heron Workshop",
         "genre_codes": [
           "adventure",
           "puzzle"
@@ -84,23 +53,20 @@
           "Réflexion",
           "Coopération"
         ],
-        "id": "gog:le-phare",
+        "id": "epic:the-mist-gardens",
         "language": "fr",
-        "publisher": "Éditions Fictives",
+        "publisher": "Fictional Editions",
         "released": "2024-10-17",
         "screenshots": [
-          "/fictif/capture-1.jpg",
-          "/fictif/capture-2.jpg",
-          "/fictif/capture-3.jpg",
-          "/fictif/capture-4.jpg",
-          "/fictif/capture-5.jpg",
-          "/fictif/capture-6.jpg"
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
         ],
-        "title": "Le Phare",
-        "trailer": {
-          "kind": "youtube",
-          "video_id": "fictif-0000"
-        }
+        "title": "The Mist Gardens",
+        "trailer": null
       },
       "error": null
     },
@@ -123,24 +89,58 @@
         "title": "Memento Quest",
         "trailer": {
           "kind": "youtube",
-          "video_id": "fictif-0000"
+          "video_id": "fake-000000"
         }
       },
       "error": null
     },
-    "steam:turbo-taupe": {
+    "gog:the-lighthouse": {
+      "delay_ms": 4000,
+      "details": {
+        "description": "Un matin, la brume ne se lève pas. Avec une lanterne et un vieux plan, il faut remettre en route les jardins suspendus de la vallée, un canal après l'autre.\n\nChaque jardin a ses énigmes, ses habitants et ses raccourcis. Rien ne presse : le jeu se parcourt seul ou à deux, dans l'ordre que l'on veut.\n\nComptez huit heures pour l'histoire, et le double pour rallumer toutes les lanternes.",
+        "developer": "Heron Workshop",
+        "genre_codes": [
+          "adventure",
+          "puzzle"
+        ],
+        "genres": [
+          "Aventure",
+          "Réflexion",
+          "Coopération"
+        ],
+        "id": "gog:the-lighthouse",
+        "language": "fr",
+        "publisher": "Fictional Editions",
+        "released": "2024-10-17",
+        "screenshots": [
+          "/fake/screenshot-1.jpg",
+          "/fake/screenshot-2.jpg",
+          "/fake/screenshot-3.jpg",
+          "/fake/screenshot-4.jpg",
+          "/fake/screenshot-5.jpg",
+          "/fake/screenshot-6.jpg"
+        ],
+        "title": "The Lighthouse",
+        "trailer": {
+          "kind": "youtube",
+          "video_id": "fake-000000"
+        }
+      },
+      "error": null
+    },
+    "steam:turbo-mole": {
       "delay_ms": 0,
       "details": {
         "description": null,
         "developer": null,
         "genre_codes": [],
         "genres": [],
-        "id": "steam:turbo-taupe",
+        "id": "steam:turbo-mole",
         "language": null,
         "publisher": null,
         "released": null,
         "screenshots": [],
-        "title": "Turbo Taupe",
+        "title": "Turbo Mole",
         "trailer": null
       },
       "error": null
@@ -157,14 +157,14 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:les-jardins-de-brume",
+        "id": "epic:the-mist-gardens",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 1999
         },
         "store": "epic",
-        "title": "Les Jardins de Brume"
+        "title": "The Mist Gardens"
       },
       {
         "acquired_at": "2026-12-20T18:00:00Z",
@@ -172,14 +172,14 @@
         "cover_url": null,
         "declared": false,
         "genre_codes": [],
-        "id": "gog:le-phare",
+        "id": "gog:the-lighthouse",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 999
         },
         "store": "gog",
-        "title": "Le Phare"
+        "title": "The Lighthouse"
       },
       {
         "acquired_at": "2026-12-13T18:00:00Z",
@@ -187,14 +187,14 @@
         "cover_url": null,
         "declared": false,
         "genre_codes": [],
-        "id": "epic:cap-sur-orion",
+        "id": "epic:bound-for-orion",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
           "minor": 2499
         },
         "store": "epic",
-        "title": "Cap sur Orion"
+        "title": "Bound for Orion"
       }
     ],
     "saved": [
@@ -242,7 +242,7 @@
           "adventure",
           "puzzle"
         ],
-        "id": "epic:les-jardins-de-brume",
+        "id": "epic:the-mist-gardens",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -251,7 +251,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "acquired",
         "store": "epic",
-        "title": "Les Jardins de Brume"
+        "title": "The Mist Gardens"
       },
       {
         "action": null,
@@ -282,7 +282,7 @@
         "ends_at": "2026-12-30T11:00:00Z",
         "failure": null,
         "genre_codes": [],
-        "id": "steam:turbo-taupe",
+        "id": "steam:turbo-mole",
         "kind": "game",
         "original_price": {
           "currency": "EUR",
@@ -291,7 +291,7 @@
         "starts_at": "2026-12-27T16:00:00Z",
         "state": "already_owned",
         "store": "steam",
-        "title": "Turbo Taupe"
+        "title": "Turbo Mole"
       }
     ],
     "dry_run": false,

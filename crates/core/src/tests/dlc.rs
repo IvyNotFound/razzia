@@ -1,4 +1,4 @@
-//! DLC de Steam, et Steam en mode automatique : mêmes garanties que les autres boutiques.
+//! Steam DLC, and Steam in automatic mode: same guarantees as the other stores.
 
 use super::bench::*;
 use crate::Clock;
@@ -7,7 +7,7 @@ use razzia_contracts::{api::*, offer::*, proof::FreeProof, store::*};
 use razzia_fakes::{Call, scenario::dlc};
 use std::time::Duration;
 
-/// DLC Steam en cours pendant dix jours.
+/// Steam DLC running for ten days.
 fn world() -> (World, Offer) {
     let world = World::new();
     let offer = Offer {
@@ -18,7 +18,7 @@ fn world() -> (World, Offer) {
     (world, offer)
 }
 
-/// Réponses du connecteur Steam quand l'utilisateur n'est pas connecté.
+/// Answers of the Steam connector when the user is not connected.
 fn without_account(world: &World) {
     world.steam.fake.edit(|s| {
         s.session = Ok(SessionStatus::Disconnected);
@@ -41,7 +41,7 @@ impl Bench {
     }
 }
 
-/// Le parcours réel : détecté, annoncé une fois, ouvert dans Steam, déclaré, puis fini.
+/// The real path: detected, announced once, opened in Steam, declared, then ended.
 #[tokio::test(start_paused = true)]
 async fn a_steam_dlc_from_discovery_to_the_end() {
     let (world, offer) = world();
@@ -117,7 +117,7 @@ async fn without_the_setting_a_dlc_does_not_exist() {
     assert_eq!(b.steam.fake.calls(), []);
     assert!(b.discovery.inner.details_asked.lock().unwrap().is_empty());
 
-    // L'activer relance aussitôt un contrôle.
+    // Turning it on starts a check at once.
     let searches = b.searches();
     b.save(|s| {
         s.include_dlc = true;
@@ -155,7 +155,7 @@ async fn turning_the_setting_off_hides_dlc_but_keeps_the_history() {
     b.next_check().await;
     assert_eq!((b.shell.notices(), b.steam.fake.calls()), (notices, calls));
 
-    // Toujours là si l'utilisateur change d'avis, et fini à sa date sinon.
+    // Still there if the user changes their mind, and ended on its date otherwise.
     b.save(|s| s.include_dlc = true).await;
     assert_eq!(b.snapshot().await.current.len(), 2);
     b.save(|_| ()).await;
@@ -163,7 +163,7 @@ async fn turning_the_setting_off_hides_dlc_but_keeps_the_history() {
     assert_eq!(b.state(&left), state(OfferState::Expired));
 }
 
-/// Un ajout automatique demande les deux réglages.
+/// An automatic claim requires both settings.
 #[tokio::test(start_paused = true)]
 async fn a_dlc_is_claimed_only_with_both_settings() {
     for (include, mode, clicks) in [
@@ -186,7 +186,7 @@ async fn a_dlc_is_claimed_only_with_both_settings() {
     }
 }
 
-/// Le garde relit le réglage juste avant le clic.
+/// The guard reads the setting again just before the click.
 #[test]
 fn turning_the_setting_off_during_a_claim_stops_the_click() {
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -229,7 +229,7 @@ async fn epic_and_gog_never_get_a_dlc() {
             kind: OfferKind::Dlc,
             ..game.clone()
         };
-        // Il n'empêche pas les autres offres d'être traitées.
+        // It does not prevent the other offers from being processed.
         let next = world.offer(store, "8");
         world.publish([dlc.clone(), next.clone()]);
         let b = world
@@ -238,14 +238,14 @@ async fn epic_and_gog_never_get_a_dlc() {
         assert!(!b.known(&dlc));
         assert_eq!(b.state(&next), state(OfferState::Confirmed));
         b.save(auto).await;
-        // Annoncé comme un jeu, puis démenti par la boutique.
+        // Announced as a game, then contradicted by the store.
         b.publish([game.clone()]);
         *b.discovery.inner.confirmation.lock().unwrap() =
             Some(Ok(Confirmation::Confirmed(Box::new(dlc.clone()))));
         b.next_check().await;
         assert_eq!(b.state(&game), failed(FailureReason::StoreChanged));
         assert_eq!(b.stores().map(|s| s.count(Call::Claim)), [0; 3]);
-        // Déjà connu comme un jeu, puis annoncé comme un DLC : ignoré, sans gêner les autres.
+        // Already known as a game, then announced as a DLC: ignored, without disturbing the others.
         let last = b.offer(store, "9");
         b.publish([dlc.clone(), last.clone()]);
         *b.discovery.inner.confirmation.lock().unwrap() = None;
@@ -256,7 +256,7 @@ async fn epic_and_gog_never_get_a_dlc() {
     }
 }
 
-/// Une source hésitante ne transforme pas un DLC en jeu.
+/// A hesitant source does not turn a DLC into a game.
 #[tokio::test(start_paused = true)]
 async fn a_dlc_stays_a_dlc() {
     let (world, dlc) = world();
@@ -278,7 +278,7 @@ async fn a_dlc_stays_a_dlc() {
     assert_eq!(b.steam.count(Call::Claim), 0);
 }
 
-// --- Steam en mode automatique ---
+// --- Steam in automatic mode ---
 
 fn steam_game(world: &World) -> Offer {
     let offer = world.offer(StoreId::Steam, "42");
@@ -341,7 +341,7 @@ async fn an_uncertain_steam_click_is_never_repeated() {
         reason: ActionReason::CheckPossession,
     };
     assert_eq!(b.shell.notices(), [asked]);
-    // Caché, mais suivi jusqu'à sa preuve, et toujours sans second clic.
+    // Hidden, but followed until its proof, and still without a second click.
     b.save(|s| s.modes.steam = StoreMode::Auto).await;
     b.steam.fake.edit(|s| {
         s.owned.insert("4242".into());
@@ -353,7 +353,7 @@ async fn an_uncertain_steam_click_is_never_repeated() {
 
 #[tokio::test(start_paused = true)]
 async fn a_steam_control_or_expired_session_asks_the_user_in_our_window() {
-    // Captcha ou contrôle avant le clic.
+    // Captcha or check before the click.
     let world = World::new();
     let offer = steam_game(&world);
     *world.shell.clients.lock().unwrap() = vec![(StoreId::Steam, true)];
@@ -369,7 +369,7 @@ async fn a_steam_control_or_expired_session_asks_the_user_in_our_window() {
     assert!(b.shell.shown.lock().unwrap().is_empty());
     assert_eq!(b.clicks(), 0);
 
-    // Session perdue après une connexion.
+    // Session lost after a login.
     let world = World::new();
     let offer = steam_game(&world);
     let b = world.start_with(auto);
@@ -378,7 +378,7 @@ async fn a_steam_control_or_expired_session_asks_the_user_in_our_window() {
     b.first_check().await;
     assert_eq!(b.state(&offer), action(ActionReason::SessionExpired));
     assert_eq!(b.snapshot().await.accounts[2].state, AccountState::Expired);
-    // Connecté et automatique : « Je l'ai ajouté » ne remplace pas la preuve.
+    // Connected and automatic: "I added it" does not replace the proof.
     b.steam.fake.edit(|s| s.owns_error = None);
     b.engine.login(StoreId::Steam).await.unwrap();
     let declared = b.engine.mark_owned(offer.id.clone()).await;
@@ -410,8 +410,8 @@ fn older_settings_leave_dlc_out() {
     assert!(!old.include_dlc);
 }
 
-/// Steam affiche un refus après le clic : une seule relecture, puis le motif exact. Jamais de second
-/// clic, et une possession prouvée l'emporte, tout de suite comme plus tard.
+/// Steam shows a refusal after the click: a single reading, then the exact reason. Never a second
+/// click, and a proven ownership wins, right away as well as later.
 #[tokio::test(start_paused = true)]
 async fn a_refusal_shown_by_steam_is_told_at_once() {
     for grants in [false, true] {
@@ -421,7 +421,7 @@ async fn a_refusal_shown_by_steam_is_told_at_once() {
             s.after_click = Some(StoreError::Action(ActionReason::StoreRefused));
         });
         let b = world.start_with(auto);
-        // Bien avant les cinq minutes de relectures d'un clic sans réponse.
+        // Well before the five minutes of readings of an unanswered click.
         tokio::time::sleep(Duration::from_secs(45)).await;
         assert_eq!(b.clicks(), 1);
         if grants {
@@ -430,7 +430,7 @@ async fn a_refusal_shown_by_steam_is_told_at_once() {
         }
         let refused = action(ActionReason::StoreRefused);
         assert_eq!(b.state(&offer), refused);
-        // Avant l'ajout, puis une fois après.
+        // Before the claim, then once after.
         assert_eq!(b.steam.count(Call::Owns), 2);
         assert_eq!(b.shell.notices().len(), 1);
 

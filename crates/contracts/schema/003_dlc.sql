@@ -1,11 +1,11 @@
--- Schéma v3 : DLC de Steam. SQLite ne modifie pas une contrainte : la table est refaite, lignes
--- comprises. `razzia-core` coupe les clés étrangères le temps de la migration, puis les vérifie :
--- sinon, supprimer l'ancienne table effacerait aussi ses sources.
+-- Schema v3: Steam DLC. SQLite cannot alter a constraint, so the table is rebuilt with its rows.
+-- `razzia-core` turns foreign keys off during the migration, then checks them: otherwise, dropping
+-- the old table would also delete its sources.
 
 CREATE TABLE offer_v3 (
   account_id     TEXT NOT NULL,
   offer_id       TEXT NOT NULL,
-  -- +1 quand une offre expirée revient plus tard.
+  -- +1 when an expired offer comes back later.
   cycle          INTEGER NOT NULL DEFAULT 1 CHECK (cycle >= 1),
   store          TEXT NOT NULL CHECK (store IN ('epic', 'gog', 'steam')),
   kind           TEXT NOT NULL CHECK (kind IN ('game', 'mystery', 'dlc')),
@@ -24,7 +24,7 @@ CREATE TABLE offer_v3 (
   detected_at    TEXT NOT NULL,
   updated_at     TEXT NOT NULL,
   acquired_at    TEXT,
-  -- Jeu de base d'un DLC, si la boutique le nomme.
+  -- Base game of a DLC, if the store names it.
   base_ref       TEXT,
   base_title     TEXT,
   base_free      INTEGER CHECK (base_free IN (0, 1)),
@@ -33,7 +33,7 @@ CREATE TABLE offer_v3 (
   CHECK ((state IN ('action_required', 'failed')) = (reason IS NOT NULL)),
   CHECK ((state = 'acquired') = (acquired_at IS NOT NULL)),
   CHECK (kind <> 'mystery' OR state IN ('detected', 'expired')),
-  -- Aucun DLC chez Epic ni GOG : il ne pourrait donc jamais y être ajouté.
+  -- No DLC at Epic or GOG, so none can ever be added there.
   CHECK (kind <> 'dlc' OR store = 'steam'),
   CHECK ((base_ref IS NULL) = (base_title IS NULL)),
   CHECK (base_ref IS NULL OR kind = 'dlc'),

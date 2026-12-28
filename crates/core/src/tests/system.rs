@@ -1,4 +1,4 @@
-//! Planification, pause, réseau, veille, réglages et comptes.
+//! Scheduling, pause, network, sleep, settings and accounts.
 
 use super::bench::*;
 use crate::{Clock, Engine};
@@ -20,7 +20,7 @@ async fn two_simultaneous_checks_click_once() {
     let engine = b.engine.clone();
     let (first, second) = tokio::join!(engine.check_now(), engine.check_now());
     assert_eq!((first, second), (Ok(()), Err(ApiError::Busy)));
-    // La boucle démarrée tient déjà sa place : une seconde rend la main aussitôt.
+    // The started loop already holds its place: a second one returns at once.
     tokio::task::yield_now().await;
     b.engine.run().await;
     minutes(3).await;
@@ -52,7 +52,7 @@ async fn a_window_open_on_the_store_defers_its_offers() {
     assert_eq!(b.clicks(), 1);
 }
 
-/// Imite une fenêtre utilisateur laissée ouverte.
+/// Imitates a user window left open.
 fn hold_window(engine: &Engine) -> impl Drop + '_ {
     struct Held<'a>(&'a Engine, Option<tokio::sync::MutexGuard<'a, ()>>);
     impl Drop for Held<'_> {
@@ -76,13 +76,13 @@ async fn waking_up_catches_up_a_missed_check() {
     b.first_check().await;
     assert_eq!(b.searches(), 1);
 
-    // Veille courte : rien à rattraper.
+    // Short sleep: nothing to catch up on.
     b.clock.jump(TimeDelta::minutes(50));
     b.engine.signal(SystemSignal::Resumed).await;
     minutes(1).await;
     assert_eq!(b.searches(), 1);
 
-    // Plus d'une heure depuis le dernier contrôle, loin des six heures de l'intervalle.
+    // More than an hour since the last check, far from the six hours of the interval.
     b.clock.jump(TimeDelta::minutes(10));
     let offer = b.offer(StoreId::Epic, "a");
     b.publish([offer.clone()]);
@@ -117,11 +117,7 @@ async fn an_idle_engine_only_wakes_for_its_deadlines() {
     let b = World::new().start();
     b.first_check().await;
     minutes(24 * 60).await;
-    assert_eq!(
-        b.searches(),
-        5,
-        "un au démarrage, puis toutes les six heures"
-    );
+    assert_eq!(b.searches(), 5, "one at startup, then every six hours");
 }
 
 #[tokio::test(start_paused = true)]
@@ -136,7 +132,7 @@ async fn a_failing_source_backs_off_without_burning_retries() {
     assert_eq!(b.snapshot().await.failing_stores, [StoreId::Epic]);
     assert_eq!(b.epic.fake.calls(), []);
     minutes(60).await;
-    // 0:30, puis +5, +10, +20 minutes ; le suivant tombe à +40.
+    // 0:30, then +5, +10, +20 minutes; the next one falls at +40.
     assert_eq!(b.searches(), 4);
     b.sources_fail(vec![]);
     minutes(20).await;
@@ -191,7 +187,7 @@ async fn losing_the_network_during_a_claim_cancels_it_before_the_click() {
     let b = world.start();
     b.epic.reached().await;
     b.engine.signal(SystemSignal::NetworkDown).await;
-    // Le connecteur bloqué est abandonné par le délai de sécurité.
+    // The stuck connector is abandoned by the safety timeout.
     minutes(10).await;
     assert_eq!(b.state(&offer), state(OfferState::Confirmed));
     b.epic.hang_at(None);
@@ -219,7 +215,7 @@ async fn a_pause_stops_the_click_and_everything_else() {
     );
     assert_eq!(b.searches(), 1);
 
-    // Un contrôle demandé à la main actualise, sans rien ajouter.
+    // A check requested by hand refreshes, without adding anything.
     b.engine.check_now().await.unwrap();
     minutes(3).await;
     assert_eq!(b.searches(), 2);
@@ -330,7 +326,7 @@ async fn a_login_starts_a_full_check_at_once() {
     let new = b.offer(StoreId::Epic, "b");
     b.publish([known.clone(), new.clone()]);
     b.engine.login(StoreId::Epic).await.unwrap();
-    // Deux ajouts, chacun suivi d'une première relecture à 5 s.
+    // Two claims, each followed by a first reading at 5 s.
     tokio::time::sleep(std::time::Duration::from_secs(11)).await;
     assert_eq!(b.searches(), 2);
     for offer in [&known, &new] {
@@ -360,10 +356,10 @@ async fn a_login_refused_by_the_provider_is_reported() {
 
 #[tokio::test(start_paused = true)]
 async fn a_declared_game_counts_as_recovered() {
-    // Mode notification, compte connecté.
+    // Notify mode, connected account.
     let world = World::new();
     let steam = world.offer(StoreId::Steam, "42");
-    // Mode automatique, compte jamais connecté.
+    // Automatic mode, account never connected.
     let epic = world.offer(StoreId::Epic, "a");
     world.publish([steam.clone(), epic.clone()]);
     world
@@ -378,7 +374,7 @@ async fn a_declared_game_counts_as_recovered() {
         dates.push(b.clock.now().timestamp_millis());
         b.engine.mark_owned(offer.id.clone()).await.unwrap();
         minutes(1).await;
-        // La seconde fois ne change ni la date, ni l'état à rendre.
+        // The second time changes neither the date nor the state to restore.
         b.engine.mark_owned(offer.id.clone()).await.unwrap();
         assert_eq!(b.state(offer), state(OfferState::AlreadyOwned));
     }
@@ -409,7 +405,7 @@ async fn a_connected_automatic_store_refuses_a_declaration() {
     b.epic.reached().await;
     let during = b.engine.mark_owned(offer.id.clone()).await;
     assert_eq!(during, Err(ApiError::Busy));
-    // Le délai de sécurité abandonne la tentative bloquée.
+    // The safety timeout abandons the stuck attempt.
     minutes(20).await;
     let before = b.state(&offer);
     assert_eq!(before, failed(FailureReason::Internal));
@@ -418,7 +414,7 @@ async fn a_connected_automatic_store_refuses_a_declaration() {
     assert_eq!(b.state(&offer), before);
 }
 
-/// La boutique le disait déjà possédé : ni compté, ni annulable, même si l'utilisateur le déclare.
+/// The store already said it was owned: neither counted nor undoable, even if the user declares it.
 #[tokio::test(start_paused = true)]
 async fn a_game_owned_before_us_never_counts() {
     let world = World::new();
@@ -463,7 +459,7 @@ async fn undoing_a_declaration_gives_the_offer_back_without_a_word() {
         .await;
     assert_eq!(unknown, Err(ApiError::UnknownOffer));
 
-    // Déclarée avant même d'avoir été annoncée.
+    // Declared before it was even announced.
     let world = World::new();
     let offer = world.offer(StoreId::Steam, "42");
     let db = crate::Db::open_in_memory().unwrap();
@@ -484,7 +480,7 @@ async fn undoing_a_declaration_gives_the_offer_back_without_a_word() {
     assert_eq!(b.shell.notices(), []);
 }
 
-/// L'état rendu garde sa raison. Une offre déjà cliquée n'est toujours pas recliquée.
+/// The restored state keeps its reason. An offer already clicked is still not clicked again.
 #[tokio::test(start_paused = true)]
 async fn undoing_never_allows_a_second_click() {
     let (world, offer) = one_epic_offer();
@@ -507,7 +503,7 @@ async fn undoing_never_allows_a_second_click() {
 
 #[tokio::test(start_paused = true)]
 async fn only_a_live_declaration_can_be_undone() {
-    // Un ajout vérifié.
+    // A verified claim.
     let (world, offer) = one_epic_offer();
     let b = world.start();
     b.first_check().await;
@@ -515,7 +511,7 @@ async fn only_a_live_declaration_can_be_undone() {
     assert_eq!(refused, Err(ApiError::Internal));
     assert_eq!(b.state(&offer), state(OfferState::Acquired));
 
-    // Une offre finie : elle reste dans l'historique.
+    // An ended offer: it stays in the history.
     let world = World::new();
     let offer = world.offer(StoreId::Steam, "42");
     world.publish([offer.clone()]);
@@ -528,7 +524,7 @@ async fn only_a_live_declaration_can_be_undone() {
     assert_eq!(refused, Err(ApiError::Internal));
     assert_eq!(b.acquired().await, std::slice::from_ref(&offer.id));
 
-    // Pendant un contrôle de la boutique.
+    // During a check of the store.
     let world = World::new();
     let offer = world.offer(StoreId::Steam, "42");
     world.publish([offer.clone()]);
@@ -544,7 +540,7 @@ async fn only_a_live_declaration_can_be_undone() {
     assert_eq!(busy, Err(ApiError::Busy));
 }
 
-/// Le prix d'origine noté à la déclaration ne bouge plus.
+/// The original price recorded at the declaration no longer moves.
 #[tokio::test(start_paused = true)]
 async fn a_declared_game_keeps_its_price() {
     let world = World::new();

@@ -1,4 +1,4 @@
-//! Offres à bout de tentatives : nouvelle version, ou demande de l'utilisateur.
+//! Offers out of retries: new version, or request from the user.
 
 use super::bench::*;
 use crate::db::Next;
@@ -25,7 +25,7 @@ fn launch(world: World, file: &TempDb) -> Bench {
     }
 }
 
-/// Une offre Epic que le connecteur lit mal, jusqu'à la dernière tentative automatique.
+/// An Epic offer the connector misreads, up to the last automatic attempt.
 async fn exhausted(file: &TempDb) -> (Bench, Offer) {
     let world = World::new();
     let offer = world.offer(StoreId::Epic, "a");
@@ -44,7 +44,7 @@ async fn exhausted(file: &TempDb) -> (Bench, Offer) {
     (b, offer)
 }
 
-/// Arrête l'application, modifie le monde, puis la relance sur la même base.
+/// Stops the application, changes the world, then restarts it on the same database.
 async fn relaunch(b: Bench, file: &TempDb, edit: impl FnOnce(&mut World)) -> Bench {
     let Bench {
         mut world,
@@ -99,7 +99,7 @@ fn a_new_version_gives_the_usual_number_of_tries_once() {
                 b.next_check().await;
             }
             assert_eq!(b.epic.count(Call::Claim), 8);
-            // Relancer la même version ne redonne rien.
+            // Restarting the same version gives nothing back.
             let b = relaunch(b, file, |_| ()).await;
             b.first_check().await;
             assert_eq!(b.epic.count(Call::Claim), 8);
@@ -136,7 +136,7 @@ fn resets(b: &Bench) -> i64 {
         .unwrap()
 }
 
-/// Offre cliquée au premier cycle, revenue, puis à bout de tentatives au second.
+/// Offer clicked in the first cycle, returned, then out of retries in the second.
 async fn clicked_then_exhausted(file: &TempDb) -> (Bench, Offer) {
     let world = World::new();
     world.publish([world.offer(StoreId::Epic, "a")]);
@@ -234,7 +234,7 @@ fn a_base_without_a_version_counts_as_a_new_one() {
         "a_base_without_a_version_counts_as_a_new_one",
         async |file| {
             let (b, offer) = exhausted(file).await;
-            // Base écrite avant que la version soit notée.
+            // Database written before the version was recorded.
             b.engine
                 .db
                 .conn()

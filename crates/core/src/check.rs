@@ -1,4 +1,4 @@
-//! Un contrôle : reprise, recherche, puis chaque offre jusqu'à sa conclusion.
+//! A check: recovery, search, then each offer up to its conclusion.
 
 use crate::{
     db::{Attempt, DbError, Next, StoredOffer, code},
@@ -14,16 +14,16 @@ use std::{
     time::Duration,
 };
 
-/// Une offre en échec est retentée trois fois au plus, à raison d'une par contrôle. Au-delà, un
-/// contrôle manuel la retente une fois, et une nouvelle version remet le compte à zéro.
+/// A failed offer is retried three times at most, once per check. After that, a manual check
+/// retries it once, and a new version resets the count.
 const MAX_RETRIES: i64 = 3;
-/// Sans date de fin, une offre est finie après autant d'absences de suite dans la recherche.
+/// Without an end date, an offer is over after this many absences in a row from the search.
 const MISSING_REPORTS: i64 = 2;
-/// Filet de sécurité : un connecteur bloqué ne doit pas figer l'application. Les fenêtres
-/// ouvertes pour l'utilisateur n'ont pas de limite.
+/// Safety net: a stuck connector must not freeze the application. Windows opened for the user have
+/// no limit.
 const STORE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
-/// Secondes entre deux relectures, soit 5 s, 15 s, 45 s, 2 min et 5 min après le clic : GOG a mis
-/// environ une minute à lister un jeu dont la commande existait déjà.
+/// Seconds between two readings, that is 5 s, 15 s, 45 s, 2 min and 5 min after the click: GOG took
+/// about a minute to list a game whose order already existed.
 const POSSESSION_DELAYS: [u64; 5] = [5, 10, 30, 75, 180];
 
 type Result<T, E = DbError> = std::result::Result<T, E>;
@@ -33,25 +33,24 @@ pub(crate) async fn bounded<T>(
 ) -> Result<T, StoreError> {
     tokio::time::timeout(STORE_TIMEOUT, call)
         .await
-        .unwrap_or(Err(StoreError::Internal("délai dépassé")))
+        .unwrap_or(Err(StoreError::Internal("timed out")))
 }
 
-/// Ce qu'un contrôle accumule.
+/// What a check accumulates.
 #[derive(Default)]
 struct Outcome {
     failing: BTreeSet<StoreId>,
     available: Vec<OfferId>,
 }
 
-/// Passage chez une boutique. La session n'est lue qu'une fois, et seulement si une offre
-/// en a besoin.
+/// Visit to a store. The session is read only once, and only if an offer needs it.
 struct Visit<'a> {
     slot: &'a Slot,
     store: StoreId,
     mode: StoreMode,
-    /// Les échecs ne sont retentés qu'aux contrôles complets, pas aux reprises rapprochées.
+    /// Failures are retried only by full checks, not by close retries.
     retry_failed: bool,
-    /// Demandé par l'utilisateur.
+    /// Requested by the user.
     manual: bool,
     session: Option<Session>,
 }
@@ -72,13 +71,13 @@ enum Step {
 
 impl Engine {
     pub(crate) async fn check(&self, job: Job) {
-        // Une mise à jour vient de commencer : le contrôle attendra.
+        // An update just started: the check will wait.
         let Some(targets) = self.start(job) else {
             return;
         };
         self.publish();
         let mut out = Outcome::default();
-        // Coupé en route, par un arrêt brutal aussi, il sera refait au prochain démarrage.
+        // If interrupted, even by a crash, it will be done again at the next startup.
         if job == Job::Full {
             self.note_full(None);
         }
@@ -87,12 +86,12 @@ impl Engine {
         let complete = match result {
             Ok(complete) => complete,
             Err(e) => {
-                tracing::error!("contrôle interrompu : {e}");
+                tracing::error!("check interrupted: {e}");
                 true
             }
         };
         if let Err(e) = self.tell(&out.available) {
-            tracing::error!("notifications perdues : {e}");
+            tracing::error!("notifications lost: {e}");
         }
         self.finish(job, targets, out.failing, complete);
         if broken {
@@ -101,7 +100,7 @@ impl Engine {
         self.publish();
     }
 
-    /// `None` si une mise à jour a pris la place.
+    /// `None` if an update took its place.
     fn start(&self, job: Job) -> Option<BTreeSet<StoreId>> {
         let now = self.clock.now();
         let mut s = self.state();
@@ -109,7 +108,7 @@ impl Engine {
             return None;
         }
         s.running = Some(Running {
-            // Seul un contrôle complet répond à la demande : sinon elle reste en attente.
+            // Only a full check answers the request: otherwise it stays pending.
             manual: job == Job::Full && std::mem::take(&mut s.manual),
         });
         Some(match job {
@@ -126,10 +125,10 @@ impl Engine {
         })
     }
 
-    /// Ce que le prochain démarrage saura du dernier contrôle complet.
+    /// What the next startup will know about the last full check.
     pub(crate) fn note_full(&self, at: Option<DateTime<Utc>>) {
         if let Err(e) = self.db.set_last_full(at) {
-            tracing::error!("contrôle complet non noté : {e}");
+            tracing::error!("full check not recorded: {e}");
         }
     }
 
@@ -144,7 +143,7 @@ impl Engine {
         let mut s = self.state();
         (s.running, s.claiming) = (None, false);
         if !complete {
-            // Coupé par une pause ou le réseau : à refaire dès que possible.
+            // Interrupted by a pause or the network: to be done again as soon as possible.
             match job {
                 Job::Full => s.full = true,
                 Job::Retry => s.retry_at = Some(now),
@@ -166,8 +165,8 @@ impl Engine {
         } else if s.failing.is_empty() {
             (s.failures, s.retry_at) = (0, None);
         }
-        // Une reprise réussie refait la recherche et les boutiques en panne : elle complète le
-        // contrôle complet qui avait échoué.
+        // A successful retry repeats the search and the failing stores: it completes the full check
+        // that had failed.
         if !failed && job != Job::Known {
             s.sheets_left = SHEETS_PER_CHECK;
             let last = s.last_full.filter(|_| !s.full);
@@ -176,7 +175,7 @@ impl Engine {
         }
     }
 
-    /// Faux si le contrôle a été coupé avant la fin.
+    /// False if the check was interrupted before the end.
     async fn work(&self, job: Job, targets: &BTreeSet<StoreId>, out: &mut Outcome) -> Result<bool> {
         if !self.recover().await? {
             return Ok(false);
@@ -216,10 +215,10 @@ impl Engine {
         Ok(true)
     }
 
-    // --- Recherche ---
+    // --- Search ---
 
-    /// Enregistre ce que la recherche a trouvé. Renvoie les boutiques injoignables, dont les
-    /// offres attendront : un réseau coupé ne doit pas user leurs nouvelles tentatives.
+    /// Records what the search found. Returns the unreachable stores, whose offers will wait: a
+    /// network cut must not use up their retries.
     fn absorb(
         &self,
         report: DiscoveryReport,
@@ -242,7 +241,7 @@ impl Engine {
         }
         let mut seen = HashSet::new();
         for offer in &report.offers {
-            // L'identifiant porte le dédoublonnage : une offre incohérente est ignorée.
+            // The identifier carries the deduplication: an inconsistent offer is ignored.
             if !enabled.contains(&offer.store)
                 || offer.id != OfferId::new(offer.store, &offer.product_ref)
                 || (offer.kind == OfferKind::Dlc && !offer.store.offers_dlc())
@@ -250,7 +249,7 @@ impl Engine {
                 continue;
             }
             seen.insert(&offer.id);
-            // Un DLC non voulu reste inconnu. Déjà en base, il est tenu à jour, mais caché.
+            // An unwanted DLC stays unknown. If already stored, it is kept up to date, but hidden.
             if self.wants(offer) || self.db.offer(&offer.id)?.is_some() {
                 self.db.record_discovered(offer, now)?;
             }
@@ -264,8 +263,8 @@ impl Engine {
                     offer.sources.contains(&f.source)
                 }
             });
-            // Une offre datée et en cours reste : `confirm` tranchera. Les autres n'ont plus
-            // rien pour les retenir.
+            // A dated offer that is still running stays: `confirm` will decide. Nothing holds the
+            // others anymore.
             let loose = offer.kind == OfferKind::Mystery
                 || offer.ends_at.is_none()
                 || offer.starts_at.is_some_and(|s| s > now);
@@ -279,21 +278,21 @@ impl Engine {
             }
             if offer.ends_at.is_none() {
                 self.db
-                    .warn(code::MISSING, Some(&offer.id), "absente", now)?;
+                    .warn(code::MISSING, Some(&offer.id), "missing", now)?;
                 if !self.gone(&known)? {
                     continue;
                 }
             }
-            // Après un clic, `recheck` relit d'abord la possession.
+            // After a click, `recheck` reads ownership again first.
             if !known.clicked {
                 self.db
-                    .transition(&offer.id, Next::Expired, Some("disparue"), now)?;
+                    .transition(&offer.id, Next::Expired, Some("gone"), now)?;
             }
         }
         Ok(unreachable)
     }
 
-    /// Offre sans date de fin que la recherche ne trouve plus.
+    /// Offer without an end date that the search no longer finds.
     fn gone(&self, known: &StoredOffer) -> Result<bool> {
         Ok(
             known.offer.ends_at.is_none()
@@ -301,16 +300,16 @@ impl Engine {
         )
     }
 
-    // --- Boutique ---
+    // --- Store ---
 
-    /// Faux si le contrôle a été coupé.
+    /// False if the check was interrupted.
     async fn visit(&self, job: Job, store: StoreId, out: &mut Outcome) -> Result<bool> {
         let Some(slot) = self.stores.get(&store) else {
             return Ok(true);
         };
         let _lock = match slot.lock.try_lock() {
             Ok(lock) => lock,
-            // Sa fenêtre peut rester ouverte longtemps : repasser à sa fermeture.
+            // Its window may stay open for a long time: come back when it closes.
             Err(_) if self.defer(store) => return Ok(true),
             Err(_) => slot.lock.lock().await,
         };
@@ -356,7 +355,7 @@ impl Engine {
     ) -> Result<Step> {
         let now = self.clock.now();
         let id = known.offer.id.clone();
-        // DLC que l'utilisateur ne veut plus. Un clic déjà fait reste suivi jusqu'à sa preuve.
+        // DLC the user no longer wants. A click already made is followed until its proof.
         if !self.wants(&known.offer) && !known.clicked {
             if ended(&known.offer, now) && known.state.can_become(OfferState::Expired) {
                 self.db.transition(&id, Next::Expired, None, now)?;
@@ -367,8 +366,8 @@ impl Engine {
             return self.last_look(visit, &known).await;
         }
         match known.state {
-            // `already_owned` aussi : un clic non prouvé, puis déclaré par l'utilisateur, a pu
-            // activer le marketing.
+            // `already_owned` too: an unproven click, then declared by the user, may have enabled
+            // the marketing.
             OfferState::Acquired | OfferState::AlreadyOwned => {
                 return self.retry_settle(visit, &known).await;
             }
@@ -397,7 +396,7 @@ impl Engine {
 
         let account = &self.account;
         let confirmation = match bounded(self.discovery.confirm(&known.offer, now)).await {
-            // Une webview par inspection : à la première détection, puis juste avant l'ajout.
+            // One webview per inspection: at the first detection, then just before the claim.
             Ok(Confirmation::NeedsStorePage) => {
                 let session = self.session(visit).await?;
                 let claimable = visit.mode == StoreMode::Auto && self.may_claim(&known.offer);
@@ -415,7 +414,7 @@ impl Engine {
                         {
                             self.require_action(&known, reason)?;
                         }
-                        // Jamais lue : elle attend la connexion, annoncée pour la boutique.
+                        // Never read: it waits for the login, announced for the store.
                         return Ok(Step::Next);
                     }
                 }
@@ -434,7 +433,7 @@ impl Engine {
             }
             Ok(Confirmation::Confirmed(_) | Confirmation::NeedsStorePage) => {
                 let next = Next::Failed(FailureReason::StoreChanged);
-                let detail = Some("confirmation incohérente");
+                let detail = Some("inconsistent confirmation");
                 self.db.transition(&id, next, detail, now)?;
                 return Ok(Step::Next);
             }
@@ -496,7 +495,7 @@ impl Engine {
             || (visit.manual && !self.db.ever_clicked(&known.offer.id)?))
     }
 
-    /// Offre confirmée que razzia n'ajoutera pas lui-même : demander ou signaler.
+    /// Confirmed offer that razzia will not add by itself: ask or tell.
     fn without_claim(
         &self,
         visit: &Visit<'_>,
@@ -512,7 +511,7 @@ impl Engine {
                 self.require_action(offer, ActionReason::SessionExpired)
             }
             (StoreMode::Auto, Session::Blocked(reason)) => self.require_action(offer, reason),
-            // Mode notification, ou compte jamais connecté : signaler suffit.
+            // Notify mode, or an account never connected: telling is enough.
             _ => {
                 out.available.push(offer.offer.id.clone());
                 Ok(())
@@ -551,8 +550,8 @@ impl Engine {
         Ok(session)
     }
 
-    /// La boutique dit « non connecté ». Vrai si le compte l'était : la session a expiré.
-    /// Une seule notification par expiration, quel que soit le nombre d'offres touchées.
+    /// The store says "not connected". True if the account was: the session has expired. A single
+    /// notification per expiry, whatever the number of offers affected.
     pub(crate) fn disconnected(&self, store: StoreId) -> Result<bool> {
         let before = self.db.account(store)?.map(|(state, _)| state);
         let expired = matches!(
@@ -590,7 +589,7 @@ impl Engine {
                 }
             }
             StoreError::Action(reason) => {
-                // En mode notification, l'utilisateur n'attend rien de razzia sur cette page.
+                // In notify mode, the user expects nothing from razzia on this page.
                 if visit.mode == StoreMode::Auto {
                     self.require_action(offer, reason)?;
                 }
@@ -610,7 +609,7 @@ impl Engine {
         let changed = self
             .db
             .transition(id, Next::Action(reason), None, self.clock.now())?;
-        // L'expiration de session est annoncée une fois pour toute la boutique.
+        // The session expiry is announced once for the whole store.
         if changed && reason != ActionReason::SessionExpired {
             self.notify_action(offer.offer.store, Some(&offer.offer), reason);
         }
@@ -627,9 +626,9 @@ impl Engine {
         }
     }
 
-    /// Action en attente : l'utilisateur a pu terminer lui-même. Jamais de nouvel ajout ici.
-    /// Offre écartée par l'utilisateur : rien jusqu'à sa fin. Si un ajout a pu aboutir, sa
-    /// possession est alors lue une dernière fois, sans rien annoncer.
+    /// Pending action: the user may have finished by themselves. Never a new claim here. Offer
+    /// dismissed by the user: nothing until it ends. If a claim may have succeeded, its ownership
+    /// is then read one last time, without any announcement.
     async fn last_look(&self, visit: &mut Visit<'_>, known: &StoredOffer) -> Result<Step> {
         let id = &known.offer.id;
         let over = ended(&known.offer, self.clock.now()) || self.gone(known)?;
@@ -670,7 +669,7 @@ impl Engine {
         let over = ended(&known.offer, now) || self.gone(known)?;
         match owned {
             Some(Ownership::Owned) => self.acquired(visit.slot, known).await?,
-            // Après un clic, seule une réponse claire de la boutique permet d'abandonner.
+            // After a click, only a clear answer from the store allows giving up.
             Some(Ownership::NotOwned) if over => {
                 self.db
                     .transition(&known.offer.id, Next::Expired, None, now)?;
@@ -684,7 +683,7 @@ impl Engine {
         Ok(Step::Next)
     }
 
-    /// Possession relue hors tentative, après un geste de l'utilisateur ou un clic ancien.
+    /// Ownership read again outside an attempt, after a user's action or an old click.
     pub(crate) async fn acquired(&self, slot: &Slot, known: &StoredOffer) -> Result<()> {
         let settled = match known.unsettled {
             Some(attempt) => self.settle(slot, attempt).await?,
@@ -699,7 +698,7 @@ impl Engine {
         Ok(())
     }
 
-    // --- Tentative ---
+    // --- Attempt ---
 
     async fn claim(&self, visit: &mut Visit<'_>, offer: &StoredOffer) -> Result<()> {
         let attempt = self.db.begin_attempt(&offer.offer.id, self.clock.now())?;
@@ -728,17 +727,17 @@ impl Engine {
         let store = &visit.slot.store;
         let result = bounded(store.claim(&self.account, &offer.offer, &guard)).await;
 
-        // La base fait foi, pas la réponse du connecteur : elle peut se perdre après le clic.
+        // The database is the authority, not the connector's answer: that one may be lost after the
+        // click.
         let recorded = self.db.attempt(attempt)?;
         if recorded.clicked || result == Ok(ClaimOutcome::Clicked) {
             if !recorded.clicked {
-                let detail = "clic annoncé sans permis";
+                let detail = "click reported without a permit";
                 let id = Some(&offer.offer.id);
                 self.db
                     .warn("click_without_permit", id, detail, self.clock.now())?;
             }
-            // La boutique attend un geste de l'utilisateur, ou refuse : le dire vaut mieux que
-            // patienter.
+            // The store waits for the user, or refuses: better to say so than to keep waiting.
             let waiting = match result {
                 Err(StoreError::Action(
                     r @ (ActionReason::Captcha
@@ -792,8 +791,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Après un clic : relire la possession, remettre en état, conclure. Ne clique jamais.
-    /// Faux si un arrêt survient : la tentative reste ouverte et sera reprise au démarrage.
+    /// After a click: read ownership again, restore the state, conclude. Never clicks. False if a
+    /// shutdown happens: the attempt stays open and will be resumed at startup.
     async fn conclude(
         &self,
         slot: &Slot,
@@ -806,7 +805,7 @@ impl Engine {
         let Some(owned) = self.prove(slot, offer, reads).await? else {
             return Ok(false);
         };
-        // Même sans preuve : le clic a pu activer le marketing.
+        // Even without proof: the click may have enabled the marketing.
         let settled = self
             .run_settle(slot, &attempt.offer_id, &attempt.recovery)
             .await?;
@@ -827,7 +826,7 @@ impl Engine {
         Ok(true)
     }
 
-    /// `None` si un arrêt survient avant la réponse.
+    /// `None` if a shutdown happens before the answer.
     async fn prove(&self, slot: &Slot, offer: &Offer, reads: usize) -> Result<Option<bool>> {
         let mut stop = self.stop.subscribe();
         for &delay in &POSSESSION_DELAYS[..reads] {
@@ -860,7 +859,7 @@ impl Engine {
         }
     }
 
-    /// Rejoue `settle` pour une tentative close.
+    /// Replays `settle` for a closed attempt.
     pub(crate) async fn settle(&self, slot: &Slot, attempt: i64) -> Result<bool> {
         let attempt = self.db.attempt(attempt)?;
         let done = self
@@ -889,9 +888,9 @@ impl Engine {
         Ok(Step::Next)
     }
 
-    // --- Reprise ---
+    // --- Recovery ---
 
-    /// Conclut une tentative laissée ouverte par un arrêt brutal. Faux si un arrêt survient.
+    /// Concludes an attempt left open by a crash. False if a shutdown happens.
     async fn recover(&self) -> Result<bool> {
         let Some(open) = self.db.open_attempt()? else {
             return Ok(true);
@@ -913,8 +912,8 @@ impl Engine {
         Ok(resumed)
     }
 
-    /// `slot` absent : boutique désactivée ou occupée. Conclure sans la contacter, le contrôle
-    /// suivant relira la possession.
+    /// No `slot`: store disabled or busy. Conclude without contacting it, the next check will read
+    /// ownership again.
     pub(crate) async fn resume(
         &self,
         slot: Option<&Slot>,
@@ -939,7 +938,7 @@ impl Engine {
 
     // --- Notifications ---
 
-    /// Une annonce groupée par sorte et par contrôle.
+    /// One grouped announcement per kind and per check.
     fn tell(&self, available: &[OfferId]) -> Result<()> {
         let now = self.clock.now();
         let offers = self.db.take_available(available, now)?;
@@ -958,7 +957,7 @@ pub(crate) fn ended(offer: &Offer, now: DateTime<Utc>) -> bool {
     offer.ends_at.is_some_and(|e| e <= now)
 }
 
-/// GamerPower n'est qu'un signal : sa panne n'est pas celle d'une boutique.
+/// GamerPower is only a hint: its failure is not that of a store.
 fn store_of(source: SourceId) -> Option<StoreId> {
     match source {
         SourceId::EpicFeed => Some(StoreId::Epic),
@@ -979,7 +978,7 @@ fn failure_of(error: &StoreError) -> FailureReason {
     }
 }
 
-/// Les messages de `StoreError` sont des constantes : aucun contenu de page.
+/// The messages of `StoreError` are constants: no page content.
 fn describe(store: StoreId, error: &StoreError) -> String {
-    format!("{} : {error}", store.as_str())
+    format!("{}: {error}", store.as_str())
 }

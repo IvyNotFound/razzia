@@ -1,4 +1,4 @@
-//! Mode réduit : la base reste telle quelle, et seule la mise à jour marche.
+//! Reduced mode: the database stays as it is, and only the update works.
 
 use super::{
     bench::{Recorder, minutes},
@@ -18,13 +18,13 @@ fn rescue(updater: Option<Arc<FakeUpdater>>) -> (Arc<Rescue>, Arc<Recorder>) {
     (rescue, shell)
 }
 
-/// Du fichier abîmé à l'installation : ses octets ne changent jamais.
+/// From the damaged file to the installation: its bytes never change.
 #[tokio::test(start_paused = true)]
 async fn an_unreadable_base_still_gets_its_update() {
     let dir = std::env::temp_dir().join(format!("razzia-core-{}-rescue", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("razzia.db");
-    let bytes = b"ceci n'est plus une base".repeat(400);
+    let bytes = b"this is no longer a database".repeat(400);
     fs::write(&path, &bytes).unwrap();
     let error = ApiError::from(Db::open(&path).err().unwrap());
     assert_eq!(error, ApiError::Storage);
@@ -35,7 +35,7 @@ async fn an_unreadable_base_still_gets_its_update() {
     assert_eq!(shell.notices(), [told("2.0.0")]);
     minutes(3 * 24 * 60).await;
     assert_eq!((updater.count("find"), shell.notices().len()), (4, 1));
-    assert_eq!(updater.count("download"), 0, "jamais sans demande");
+    assert_eq!(updater.count("download"), 0, "never without a request");
     assert_eq!(rescue.install_update().await, Err(ApiError::Internal));
     assert_eq!(updater.count("install"), 1);
 
@@ -70,18 +70,18 @@ async fn every_other_command_gives_the_reason() {
 async fn one_operation_at_a_time_and_clear_failures() {
     let updater = FakeUpdater::new("2.0.0");
     let (r, _shell) = rescue(Some(updater.clone()));
-    // Rien de trouvé encore.
+    // Nothing found yet.
     assert_eq!(r.install_update().await, Err(ApiError::Internal));
     assert_eq!(updater.count("download"), 0);
     assert_eq!(r.search_update().await, Ok(Some("2.0.0".into())));
-    // Une panne n'efface pas la version trouvée.
+    // A failure does not erase the version found.
     updater.finds(Err(UpdateError::Network));
     assert_eq!(r.search_update().await, Err(ApiError::Offline));
     *updater.download.lock().unwrap() = Err(UpdateError::Refused);
     assert_eq!(r.install_update().await, Err(ApiError::UpdateRefused));
     assert_eq!(updater.count("install"), 0);
 
-    // L'utilisateur quitte pendant le téléchargement.
+    // The user quits during the download.
     *updater.download.lock().unwrap() = Ok(());
     updater.slow(60);
     let (installed, ()) = tokio::join!(r.install_update(), async {

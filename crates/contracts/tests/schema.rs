@@ -1,4 +1,4 @@
-//! Les garanties portées par la base elle-même.
+//! The guarantees carried by the database itself.
 #![allow(clippy::unwrap_used)]
 use rusqlite::{Connection, params};
 

@@ -1,4 +1,4 @@
-//! Faux connecteurs : aucun réseau, aucun compte. **Seul le leader modifie ce crate.**
+//! Fake connectors: no network, no account. **Only the leader changes this crate.**
 
 mod api;
 pub mod details;
