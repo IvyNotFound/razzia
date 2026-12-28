@@ -683,12 +683,14 @@ impl Engine {
                 self.db
                     .warn("click_without_permit", id, detail, self.clock.now())?;
             }
-            // La boutique attend un geste de l'utilisateur : le dire vaut mieux que patienter.
+            // La boutique attend un geste de l'utilisateur, ou refuse : le dire vaut mieux que
+            // patienter.
             let waiting = match result {
                 Err(StoreError::Action(
                     r @ (ActionReason::Captcha
                     | ActionReason::TwoFactor
-                    | ActionReason::AcceptTerms),
+                    | ActionReason::AcceptTerms
+                    | ActionReason::StoreRefused),
                 )) => Some(r),
                 _ => None,
             };

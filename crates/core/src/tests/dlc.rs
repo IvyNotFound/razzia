@@ -409,3 +409,40 @@ fn older_settings_leave_dlc_out() {
     let old: Settings = serde_json::from_value(old).unwrap();
     assert!(!old.include_dlc);
 }
+
+/// Steam affiche un refus après le clic : une seule relecture, puis le motif exact. Jamais de second
+/// clic, et une possession prouvée l'emporte, tout de suite comme plus tard.
+#[tokio::test(start_paused = true)]
+async fn a_refusal_shown_by_steam_is_told_at_once() {
+    for grants in [false, true] {
+        let (world, offer) = world();
+        world.steam.fake.edit(|s| {
+            s.click_grants = grants;
+            s.after_click = Some(StoreError::Action(ActionReason::StoreRefused));
+        });
+        let b = world.start_with(auto);
+        // Bien avant les cinq minutes de relectures d'un clic sans réponse.
+        tokio::time::sleep(Duration::from_secs(45)).await;
+        assert_eq!(b.clicks(), 1);
+        if grants {
+            assert_eq!(b.state(&offer), state(OfferState::Acquired));
+            continue;
+        }
+        let refused = action(ActionReason::StoreRefused);
+        assert_eq!(b.state(&offer), refused);
+        // Avant l'ajout, puis une fois après.
+        assert_eq!(b.steam.count(Call::Owns), 2);
+        assert_eq!(b.shell.notices().len(), 1);
+
+        b.engine.check_now().await.unwrap();
+        b.next_check().await;
+        assert_eq!((b.state(&offer), b.clicks()), (refused, 1));
+        assert_eq!(b.shell.notices().len(), 1);
+        b.steam.fake.edit(|s| {
+            s.owned.insert("4242".into());
+        });
+        b.next_check().await;
+        assert_eq!(b.state(&offer), state(OfferState::Acquired));
+        assert_eq!(b.clicks(), 1);
+    }
+}
