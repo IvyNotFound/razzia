@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_THAI} "เพิ่มหรือติดตั้งส่วนประกอบใหม่"
 LangString alreadyInstalled ${LANG_THAI} "ติดตั้งไว้แล้ว"
 LangString alreadyInstalledLong ${LANG_THAI} "ติดตั้ง ${PRODUCTNAME} ${VERSION} ไว้แล้ว เลือกการดำเนินการที่ต้องการ แล้วคลิก ต่อไป เพื่อทำต่อ"

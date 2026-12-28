@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_SLOVAK} "Pridať alebo preinštalovať súčasti"
 LangString alreadyInstalled ${LANG_SLOVAK} "Už je nainštalované"
 LangString alreadyInstalledLong ${LANG_SLOVAK} "${PRODUCTNAME} ${VERSION} je už nainštalovaná. Vyberte požadovanú operáciu a pokračujte kliknutím na Ďalej."

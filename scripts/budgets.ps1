@@ -1,18 +1,18 @@
-# Cycle de vie et budgets du build release, dans un dossier de données jetable.
-# Échoue si une cible n'est pas tenue ou si l'application ne se comporte pas comme prévu.
+# Life cycle and budgets of the release build, in a disposable data folder.
+# Fails if a target is missed or if the application does not behave as expected.
 param(
   [string]$Exe = "$PSScriptRoot/../target/release/razzia.exe",
-  [int]$SecondesCpu = 30,
-  [string]$Rapport,
-  # Machine de CI, lente et partagée : les durées d'ouverture sont affichées sans être jugées.
-  [switch]$SansDurees,
-  # Ouvre des fenêtres : hors CI, seulement si la personne devant l'écran est d'accord.
-  [switch]$Accord,
-  # Copie ici la base et les sessions créées par le contrôle, pour l'essai de l'installateur.
-  [string]$Garder
+  [int]$CpuSeconds = 30,
+  [string]$Report,
+  # CI machine, slow and shared: opening times are shown but not judged.
+  [switch]$NoTimings,
+  # Opens windows: outside CI, only if the person at the screen agrees.
+  [switch]$Consent,
+  # Copies here the database and sessions created by the check, for the installer test.
+  [string]$Keep
 )
 $ErrorActionPreference = 'Stop'
-if (-not $env:GITHUB_ACTIONS -and -not $Accord) { throw "Ce script ouvre des fenêtres à l'écran. Demander d'abord, puis relancer avec -Accord." }
+if (-not $env:GITHUB_ACTIONS -and -not $Consent) { throw 'This script opens windows on the screen. Ask first, then run again with -Consent.' }
 
 Add-Type -Namespace Rz -Name Win -MemberDefinition @'
 public delegate bool Visit(IntPtr hwnd, IntPtr state);
@@ -31,7 +31,7 @@ public static System.Collections.Generic.List<IntPtr> Of(int process) {
 [DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
 [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
 public static ulong Cycles(IntPtr process) { ulong c; if (!QueryProcessCycleTime(process, out c)) throw new System.ComponentModel.Win32Exception(); return c; }
-// Cycles par milliseconde de calcul : le meilleur de dix essais, les autres ont été interrompus.
+// Cycles per millisecond of computing: the best of ten tries, the others were interrupted.
 public static double Rate() {
   double best = 0;
   for (int i = 0; i < 10; i++) {
@@ -45,15 +45,15 @@ public static void Send(IntPtr hwnd, uint msg, int w) { IntPtr r; SendMessageTim
 '@
 
 $data = Join-Path ([IO.Path]::GetTempPath()) "razzia-budgets-$PID"
-$log = "$data/journaux/razzia.log"
+$log = "$data/logs/razzia.log"
 $env:RAZZIA_DATA_DIR = $data
-$echecs = [Collections.Generic.List[string]]::new()
-$lignes = [Collections.Generic.List[object]]::new()
+$failures = [Collections.Generic.List[string]]::new()
+$rows = [Collections.Generic.List[object]]::new()
 
-function Wait-For([string]$Quoi, [int]$Secondes, [scriptblock]$Condition) {
+function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Condition) {
   $t = [Diagnostics.Stopwatch]::StartNew()
   while (-not (& $Condition)) {
-    if ($t.Elapsed.TotalSeconds -gt $Secondes) { throw "délai dépassé : $Quoi" }
+    if ($t.Elapsed.TotalSeconds -gt $Seconds) { throw "timed out: $What" }
     Start-Sleep -Milliseconds 100
   }
   [math]::Round($t.Elapsed.TotalSeconds, 1)
@@ -64,131 +64,131 @@ function Get-WebView2 {
   for ($i = 0; $i -lt $ids.Count; $i++) { $ids += @($all | Where-Object ParentProcessId -EQ $ids[$i] | ForEach-Object ProcessId) }
   $ids.Count - 1
 }
-# La boucle de Tauri possède une fenêtre technique « visible » et sans titre : la fermer tuerait l'application.
+# Tauri's event loop owns a technical window, "visible" and without a title: closing it would kill the application.
 function Get-Visible { @([Rz.Win]::Of($app.Id) | Where-Object { [Rz.Win]::IsWindowVisible($_) -and [Rz.Win]::Title($_) -eq 'razzia' }) }
-function Get-Ready { @(Select-String -Path $log -Pattern 'fenêtre prête ms=(\d+)' -Encoding utf8 -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.Matches[0].Groups[1].Value }) }
-function Add-Mesure([string]$Nom, $Valeur, $Cible, [string]$Unite) {
-  $ok = $null -eq $Cible -or $Valeur -le $Cible
-  if (-not $ok) { $echecs.Add("$Nom : $Valeur $Unite, cible $Cible") }
-  $lignes.Add([pscustomobject]@{ Mesure = $Nom; Valeur = "$Valeur $Unite"; Cible = $(if ($null -eq $Cible) { '-' } else { "<= $Cible $Unite" }); Tenu = $ok })
+function Get-Ready { @(Select-String -Path $log -Pattern 'window ready ms=(\d+)' -Encoding utf8 -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.Matches[0].Groups[1].Value }) }
+function Add-Measure([string]$Name, $Value, $Target, [string]$Unit) {
+  $ok = $null -eq $Target -or $Value -le $Target
+  if (-not $ok) { $failures.Add("${Name}: $Value $Unit, target $Target") }
+  $rows.Add([pscustomobject]@{ Measure = $Name; Value = "$Value $Unit"; Target = $(if ($null -eq $Target) { '-' } else { "<= $Target $Unit" }); Met = $ok })
 }
 function Get-Phases {
-  @(Select-String -Path $log -Pattern '^(\S+) .*état phase=(\w+)' -Encoding utf8 -ErrorAction SilentlyContinue |
-    ForEach-Object { [pscustomobject]@{ A = [datetime]$_.Matches[0].Groups[1].Value; Phase = $_.Matches[0].Groups[2].Value } })
+  @(Select-String -Path $log -Pattern '^(\S+) .*state phase=(\w+)' -Encoding utf8 -ErrorAction SilentlyContinue |
+    ForEach-Object { [pscustomobject]@{ At = [datetime]$_.Matches[0].Groups[1].Value; Phase = $_.Matches[0].Groups[2].Value } })
 }
-# Mémoire privée de l'application et de ses WebView2, sans compter deux fois les pages partagées.
-function Get-Arbre {
+# Private memory of the application and its WebView2, without counting shared pages twice.
+function Get-Tree {
   $all = Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" -Property ProcessId, ParentProcessId
   $ids = @($app.Id)
   for ($i = 0; $i -lt $ids.Count; $i++) { $ids += @($all | Where-Object ParentProcessId -EQ $ids[$i] | ForEach-Object ProcessId) }
   $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Property IDProcess, WorkingSetPrivate | Where-Object { $ids -contains $_.IDProcess }
-  [pscustomobject]@{ WebView2 = $ids.Count - 1; Mo = [math]::Round(($perf | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB) }
+  [pscustomobject]@{ WebView2 = $ids.Count - 1; MB = [math]::Round(($perf | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB) }
 }
-# Temps CPU de l'application, en ms. Compté en cycles : le compteur habituel avance par pas de 15,6 ms,
-# la moitié de la cible.
-function Get-Cpu { [Rz.Win]::Cycles($app.Handle) / $cadence }
-function Add-Memoire([string]$Moment, $Cible) {
+# CPU time of the application, in ms. Counted in cycles: the usual counter moves in steps of 15.6 ms, half
+# the target.
+function Get-Cpu { [Rz.Win]::Cycles($app.Handle) / $rate }
+function Add-Memory([string]$When, $Target) {
   $app.Refresh()
-  $prive = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess = $($app.Id)").WorkingSetPrivate
-  Add-Mesure "Mémoire $Moment, working set" ([math]::Round($app.WorkingSet64 / 1MB, 1)) $Cible 'Mo'
-  Add-Mesure "Mémoire $Moment, dont privée" ([math]::Round($prive / 1MB, 1)) $null 'Mo'
+  $private = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess = $($app.Id)").WorkingSetPrivate
+  Add-Measure "Memory $When, working set" ([math]::Round($app.WorkingSet64 / 1MB, 1)) $Target 'MB'
+  Add-Measure "Memory $When, private part" ([math]::Round($private / 1MB, 1)) $null 'MB'
 }
 
-$cadence = [Rz.Win]::Rate()
+$rate = [Rz.Win]::Rate()
 $app = Start-Process -FilePath $Exe -ArgumentList '--hidden' -PassThru
 try {
-  $null = Wait-For 'journal' 15 { Test-Path $log }
+  $null = Wait-For 'log' 15 { Test-Path $log }
   Start-Sleep -Seconds 4
-  & "$PSScriptRoot/garde-essai.ps1" -Journal $log
-  Add-Mesure 'Fenêtres visibles au démarrage' (Get-Visible).Count 0 ''
-  Add-Mesure 'Processus WebView2 au démarrage' (Get-WebView2) 0 ''
-  Add-Memoire 'avant toute ouverture' 30
+  & "$PSScriptRoot/guard-trial.ps1" -Log $log
+  Add-Measure 'Visible windows at startup' (Get-Visible).Count 0 ''
+  Add-Measure 'WebView2 processes at startup' (Get-WebView2) 0 ''
+  Add-Memory 'before any opening' 30
 
-  foreach ($essai in 1..3) {
-    # Une seconde exécution, comme un double-clic de l'utilisateur.
+  foreach ($try in 1..3) {
+    # A second run, like a double click by the user.
     $second = Start-Process -FilePath $Exe -PassThru
-    $null = Wait-For 'seconde instance terminée' 10 { $second.HasExited }
-    $null = Wait-For 'fenêtre prête' 20 { (Get-Ready).Count -ge $essai }
-    if ($essai -eq 1) { Add-Mesure 'Processus WebView2, fenêtre ouverte' (Get-WebView2) $null '' }
-    if ((Get-Visible).Count -ne 1) { $echecs.Add("ouverture $essai : $((Get-Visible).Count) fenêtre visible") }
+    $null = Wait-For 'second instance finished' 10 { $second.HasExited }
+    $null = Wait-For 'window ready' 20 { (Get-Ready).Count -ge $try }
+    if ($try -eq 1) { Add-Measure 'WebView2 processes, window open' (Get-WebView2) $null '' }
+    if ((Get-Visible).Count -ne 1) { $failures.Add("opening ${try}: $((Get-Visible).Count) visible window") }
     foreach ($h in Get-Visible) { [Rz.Win]::Send($h, 0x10, 0) } # WM_CLOSE
-    if ($essai -eq 2) { continue } # rouvrir aussitôt, pendant que l'ancienne fenêtre disparaît
-    $fin = Wait-For 'fin de WebView2' 30 { (Get-WebView2) -eq 0 }
+    if ($try -eq 2) { continue } # reopen at once, while the old window disappears
+    $end = Wait-For 'end of WebView2' 30 { (Get-WebView2) -eq 0 }
   }
-  $temps = Get-Ready
-  $max = if ($SansDurees) { $null } else { 500 }
-  Add-Mesure 'Ouverture à froid' $temps[0] $max 'ms'
-  Add-Mesure 'Ouverture ensuite' $temps[1] $max 'ms'
-  Add-Mesure 'Réouverture immédiate' $temps[2] $null 'ms'
-  Add-Mesure 'Arrêt de WebView2 après fermeture' $fin $null 's'
-  Add-Mesure 'Fenêtres visibles après fermeture' (Get-Visible).Count 0 ''
+  $times = Get-Ready
+  $max = if ($NoTimings) { $null } else { 500 }
+  Add-Measure 'Cold opening' $times[0] $max 'ms'
+  Add-Measure 'Later opening' $times[1] $max 'ms'
+  Add-Measure 'Immediate reopening' $times[2] $null 'ms'
+  Add-Measure 'WebView2 stop after closing' $end $null 's'
+  Add-Measure 'Visible windows after closing' (Get-Visible).Count 0 ''
 
-  # Le premier contrôle part 30 s après le démarrage et ouvre des pages de boutique cachées. C'est le
-  # seul de l'exécution. Le repos commence quand il est fini, et tient alors les cibles sans excuse.
-  $null = Wait-For 'début du premier contrôle' 90 { (Get-Phases).Phase -contains 'Checking' }
-  $pic = 0; $picMo = 0; $limite = [Diagnostics.Stopwatch]::StartNew()
+  # The first check starts 30 s after startup and opens hidden store pages. It is the only one of the
+  # run. Rest begins when it is over, and must then meet the targets without excuse.
+  $null = Wait-For 'start of the first check' 90 { (Get-Phases).Phase -contains 'Checking' }
+  $peak = 0; $peakMB = 0; $limit = [Diagnostics.Stopwatch]::StartNew()
   do {
-    $arbre = Get-Arbre
-    $pic = [math]::Max($pic, $arbre.WebView2); $picMo = [math]::Max($picMo, $arbre.Mo)
-    if ($limite.Elapsed.TotalMinutes -gt 7) { throw 'le premier contrôle ne se termine pas' }
+    $tree = Get-Tree
+    $peak = [math]::Max($peak, $tree.WebView2); $peakMB = [math]::Max($peakMB, $tree.MB)
+    if ($limit.Elapsed.TotalMinutes -gt 7) { throw 'the first check does not finish' }
     Start-Sleep -Milliseconds 300
   } until ((Get-Phases)[-1].Phase -eq 'Idle')
   $phases = Get-Phases
-  $debut = ($phases | Where-Object Phase -EQ 'Checking')[0].A
-  Add-Mesure 'Durée du contrôle' ([math]::Round(($phases[-1].A - $debut).TotalSeconds, 1)) $null 's'
-  Add-Mesure 'Pic pendant le contrôle, WebView2' $pic $null ''
-  Add-Mesure 'Pic pendant le contrôle, mémoire privée totale' $picMo $null 'Mo'
-  # Un processus qui resterait est un défaut du moteur, pas de la mesure : elle échoue alors ici.
-  Add-Mesure 'Arrêt de WebView2 après le contrôle' (Wait-For 'fin de WebView2 après le contrôle' 30 { (Get-WebView2) -eq 0 }) $null 's'
+  $start = ($phases | Where-Object Phase -EQ 'Checking')[0].At
+  Add-Measure 'Check duration' ([math]::Round(($phases[-1].At - $start).TotalSeconds, 1)) $null 's'
+  Add-Measure 'Peak during the check, WebView2' $peak $null ''
+  Add-Measure 'Peak during the check, total private memory' $peakMB $null 'MB'
+  # A process that stays is a defect of the engine, not of the measure: it then fails here.
+  Add-Measure 'WebView2 stop after the check' (Wait-For 'end of WebView2 after the check' 30 { (Get-WebView2) -eq 0 }) $null 's'
 
-  # Après un contrôle, le moteur lit encore quelques fiches de jeu, une toutes les cinq secondes. Le
-  # repos commence quand plus rien ne bouge pendant douze secondes. Un réveil régulier plus fréquent
-  # empêcherait ce calme, donc échouerait ici.
-  $suite = [Diagnostics.Stopwatch]::StartNew(); $calme = 0; $debutCpu = Get-Cpu; $avant = $debutCpu
-  while ($calme -lt 12) {
-    if ($suite.Elapsed.TotalMinutes -gt 5) { throw "l'application ne se repose jamais" }
+  # After a check, the engine still reads a few game pages, one every five seconds. Rest begins when
+  # nothing moves for twelve seconds. A more frequent regular wake-up would prevent that calm, so it
+  # would fail here.
+  $after = [Diagnostics.Stopwatch]::StartNew(); $calm = 0; $startCpu = Get-Cpu; $before = $startCpu
+  while ($calm -lt 12) {
+    if ($after.Elapsed.TotalMinutes -gt 5) { throw 'the application never rests' }
     Start-Sleep -Seconds 1
     $cpu = Get-Cpu
-    $calme = if ($cpu - $avant -gt 0.5) { 0 } else { $calme + 1 }
-    $avant = $cpu
+    $calm = if ($cpu - $before -gt 0.5) { 0 } else { $calm + 1 }
+    $before = $cpu
   }
-  Add-Mesure 'Fin du travail après le contrôle' ([math]::Round($suite.Elapsed.TotalSeconds - 12)) $null 's'
-  Add-Mesure 'CPU de ce travail' ([math]::Round($avant - $debutCpu, 1)) $null 'ms'
+  Add-Measure 'End of the work after the check' ([math]::Round($after.Elapsed.TotalSeconds - 12)) $null 's'
+  Add-Measure 'CPU of this work' ([math]::Round($before - $startCpu, 1)) $null 'ms'
 
-  $debutCpu = Get-Cpu; $avant = $debutCpu; $reveils = 0
-  for ($i = 0; $i -lt $SecondesCpu; $i++) {
+  $startCpu = Get-Cpu; $before = $startCpu; $wakes = 0
+  for ($i = 0; $i -lt $CpuSeconds; $i++) {
     Start-Sleep -Seconds 1
     $cpu = Get-Cpu
-    if ($cpu -gt $avant) { $reveils++ }
-    $avant = $cpu
+    if ($cpu -gt $before) { $wakes++ }
+    $before = $cpu
   }
-  Add-Mesure "CPU au repos sur $SecondesCpu s" ([math]::Round($avant - $debutCpu, 2)) $SecondesCpu 'ms'
-  Add-Mesure 'Secondes où il a travaillé' $reveils $null "sur $SecondesCpu"
-  Add-Mesure 'Processus WebView2 au repos' (Get-WebView2) 0 ''
-  Add-Memoire 'au repos, fenêtre fermée' 30
+  Add-Measure "CPU at rest over $CpuSeconds s" ([math]::Round($before - $startCpu, 2)) $CpuSeconds 'ms'
+  Add-Measure 'Seconds with some work' $wakes $null "out of $CpuSeconds"
+  Add-Measure 'WebView2 processes at rest' (Get-WebView2) 0 ''
+  Add-Memory 'at rest, window closed' 30
 
-  $controles = @(Get-Phases | Where-Object Phase -EQ 'Checking').Count
-  Add-Mesure 'Contrôles pendant la mesure' $controles 1 ''
+  $checks = @(Get-Phases | Where-Object Phase -EQ 'Checking').Count
+  Add-Measure 'Checks during the measure' $checks 1 ''
 
-  # Fin de session Windows simulée : mêmes messages, envoyés à cette seule application.
-  $fenetres = [Rz.Win]::Of($app.Id)
-  foreach ($h in $fenetres) { [Rz.Win]::Send($h, 0x11, 0) } # WM_QUERYENDSESSION
-  foreach ($h in $fenetres) { [Rz.Win]::Send($h, 0x16, 1) } # WM_ENDSESSION
-  $null = Wait-For 'arrêt en fin de session' 8 { $app.HasExited }
-  if (-not (Select-String -Path $log -Pattern 'arrêt clean=true' -Encoding utf8 -Quiet)) { $echecs.Add('core non prévenu en fin de session') }
+  # Simulated end of the Windows session: same messages, sent to this application only.
+  $windows = [Rz.Win]::Of($app.Id)
+  foreach ($h in $windows) { [Rz.Win]::Send($h, 0x11, 0) } # WM_QUERYENDSESSION
+  foreach ($h in $windows) { [Rz.Win]::Send($h, 0x16, 1) } # WM_ENDSESSION
+  $null = Wait-For 'stop at the end of the session' 8 { $app.HasExited }
+  if (-not (Select-String -Path $log -Pattern 'stopped clean=true' -Encoding utf8 -Quiet)) { $failures.Add('core not told about the end of the session') }
 
-  # Le programme livré ajoute les jeux lui-même : prouver qu'il n'en a pas eu l'occasion ici.
-  & "$PSScriptRoot/garde-essai.ps1" -Base "$data/razzia.db"
-  if (Select-String -Path $log -Pattern 'cadre de la fenêtre' -Encoding utf8 -Quiet) { $echecs.Add('cadre de la fenêtre refusé par Windows') }
+  # The shipped program adds games by itself: prove that it had no chance to do so here.
+  & "$PSScriptRoot/guard-trial.ps1" -Database "$data/razzia.db"
+  if (Select-String -Path $log -Pattern 'window frame' -Encoding utf8 -Quiet) { $failures.Add('window frame refused by Windows') }
 
-  if ($Garder) {
-    $null = New-Item $Garder -ItemType Directory -Force
-    Copy-Item "$data/razzia.db*", "$data/sessions" $Garder -Recurse -ErrorAction SilentlyContinue
+  if ($Keep) {
+    $null = New-Item $Keep -ItemType Directory -Force
+    Copy-Item "$data/razzia.db*", "$data/sessions" $Keep -Recurse -ErrorAction SilentlyContinue
   }
 
   $setup = Get-ChildItem "$(Split-Path $Exe)/bundle/nsis/*-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($setup) { Add-Mesure 'Installateur' ([math]::Round($setup.Length / 1MB, 2)) 15 'Mo' }
-  Add-Mesure 'Exécutable' ([math]::Round((Get-Item $Exe).Length / 1MB, 2)) $null 'Mo'
+  if ($setup) { Add-Measure 'Installer' ([math]::Round($setup.Length / 1MB, 2)) 15 'MB' }
+  Add-Measure 'Program' ([math]::Round((Get-Item $Exe).Length / 1MB, 2)) $null 'MB'
 }
 finally {
   if (-not $app.HasExited) { Stop-Process -Id $app.Id }
@@ -197,7 +197,7 @@ finally {
   Start-Sleep -Milliseconds 500
   Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 }
-$table = $lignes | Format-Table -AutoSize | Out-String -Width 160
+$table = $rows | Format-Table -AutoSize | Out-String -Width 160
 $table
-if ($Rapport) { Set-Content -Path $Rapport -Value $table -Encoding utf8 }
-if ($echecs.Count) { $echecs | ForEach-Object { Write-Output "ÉCHEC : $_" }; exit 1 }
+if ($Report) { Set-Content -Path $Report -Value $table -Encoding utf8 }
+if ($failures.Count) { $failures | ForEach-Object { Write-Output "FAILED: $_" }; exit 1 }

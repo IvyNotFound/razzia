@@ -1,19 +1,19 @@
-//! Démarrage avec Windows, pour l'utilisateur courant et sans droits administrateur.
+//! Start with Windows, for the current user and without administrator rights.
 
 use crate::win32::registry;
 use std::path::Path;
 use windows::core::Result;
 
-/// Passé par Windows à l'ouverture de session.
+/// Passed by Windows when the session opens.
 pub const ARG: &str = "--hidden";
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// Où le Gestionnaire des tâches note qu'un programme est désactivé.
+/// Where Task Manager records that a program is disabled.
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-/// Nom attendu par le désinstallateur de Tauri.
+/// Name expected by Tauri's uninstaller.
 const NAME: &str = "razzia";
 
-/// Posé par l'installateur, donc absent d'un build de développement.
+/// Left by the installer, so absent from a development build.
 pub fn is_installed() -> bool {
     std::env::current_exe().is_ok_and(|exe| exe.with_file_name("uninstall.exe").exists())
 }
@@ -22,14 +22,14 @@ pub fn set(enabled: bool) {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
-    // Un build de développement ne doit jamais s'inscrire au démarrage.
+    // A development build must never register itself at startup.
     if !is_installed() {
-        tracing::info!(enabled, "démarrage avec Windows ignoré : non installé");
+        tracing::info!(enabled, "start with Windows skipped: not installed");
         return;
     }
     match apply(RUN, APPROVED, &exe, enabled) {
-        Ok(()) => tracing::info!(enabled, "démarrage avec Windows"),
-        Err(error) => tracing::error!(%error, "démarrage avec Windows"),
+        Ok(()) => tracing::info!(enabled, "start with Windows"),
+        Err(error) => tracing::error!(%error, "start with Windows"),
     }
 }
 
@@ -41,7 +41,7 @@ fn apply(run: &str, approved: &str, exe: &Path, enabled: bool) -> Result<()> {
     let command = format!("\"{}\" {ARG}", exe.display());
     match registry::string(run, NAME) {
         Some(current) if current == command => Ok(()),
-        // Chemin changé. Une désactivation faite dans le Gestionnaire des tâches est respectée.
+        // The path changed. A choice made in Task Manager is respected.
         Some(_) => registry::set_string(run, NAME, &command),
         None => {
             registry::delete(approved, NAME)?;
@@ -54,19 +54,19 @@ fn apply(run: &str, approved: &str, exe: &Path, enabled: bool) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// Clés d'essai : les vraies clés de démarrage ne sont jamais touchées.
+    /// Test keys: the real startup keys are never touched.
     #[test]
     fn enabling_is_reversible_and_respects_task_manager() {
         let root = format!(r"Software\razzia-test-{}", std::process::id());
         let (run, approved) = (format!(r"{root}\Run"), format!(r"{root}\Approved"));
-        let exe = Path::new(r"C:\Chez Zoé\razzia\razzia.exe");
-        let command = r#""C:\Chez Zoé\razzia\razzia.exe" --hidden"#;
+        let exe = Path::new(r"C:\Zoé's PC\razzia\razzia.exe");
+        let command = r#""C:\Zoé's PC\razzia\razzia.exe" --hidden"#;
 
         apply(&run, &approved, exe, true).unwrap();
         assert_eq!(registry::string(&run, NAME).as_deref(), Some(command));
 
-        // Désactivé dans le Gestionnaire des tâches, puis un réglage quelconque est enregistré.
-        registry::set_string(&approved, NAME, "désactivé").unwrap();
+        // Disabled in Task Manager, then some setting is saved.
+        registry::set_string(&approved, NAME, "disabled").unwrap();
         apply(&run, &approved, Path::new(r"D:\ailleurs\razzia.exe"), true).unwrap();
         assert!(
             registry::string(&run, NAME)
@@ -75,7 +75,7 @@ mod tests {
         );
         assert!(registry::string(&approved, NAME).is_some());
 
-        // Coupé puis remis depuis l'application : la désactivation est levée.
+        // Turned off then on again from the application: the block is lifted.
         apply(&run, &approved, exe, false).unwrap();
         apply(&run, &approved, exe, false).unwrap();
         assert_eq!(registry::string(&run, NAME), None);

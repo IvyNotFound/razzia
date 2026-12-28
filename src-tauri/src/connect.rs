@@ -1,4 +1,4 @@
-//! Relie l'enveloppe au moteur, à la recherche et aux boutiques.
+//! Connects the shell to the engine, the discovery and the stores.
 
 use crate::{paths, update, win32};
 use razzia_contracts::{
@@ -18,9 +18,9 @@ pub fn connect(app: &AppHandle, shell: Arc<dyn Shell>) -> Arc<dyn AppApi> {
             engine
         }
         Err(e) => {
-            // La fenêtre s'ouvre quand même, et l'interface explique la panne.
+            // The window still opens, and the interface explains the failure.
             tracing::error!("moteur indisponible : {e}");
-            // Une mise à jour peut apporter la correction : elle seule marche encore.
+            // An update may bring the fix: it is the only thing that still works.
             let rescue = Arc::new(Rescue::new(e, updater, shell));
             let running = rescue.clone();
             tauri::async_runtime::spawn(async move { running.run().await });
@@ -40,7 +40,7 @@ fn engine(
     let discovery = razzia_discovery::HttpDiscovery::new().map_err(|_| ApiError::Internal)?;
     let stores = razzia_stores::all(app, data.join("sessions"));
     let mut config = Config::new(env!("CARGO_PKG_VERSION"));
-    // Le réglage de l'utilisateur passe avant ; sans langue connue, le moteur prend l'anglais.
+    // The user's setting comes first; without a known language, the engine uses English.
     config.language = win32::ui_languages().into_iter().next().unwrap_or_default();
     config.updater = updater;
     let engine = Engine::new(db, Arc::new(discovery), stores, shell, config)?;

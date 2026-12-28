@@ -35,7 +35,7 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "IvyNotFound",
-    "shortDescription": "Récupère les jeux devenus gratuits à conserver",
+    "shortDescription": "Claims games that become free to keep",
     "icon": ["icons/icon.ico"],
     "useLocalToolsDir": true,
     "windows": {
@@ -76,16 +76,16 @@
           "Hebrew"
         ],
         "customLanguageFiles": {
-          "Czech": "installer/langues/Czech.nsh",
-          "Slovak": "installer/langues/Slovak.nsh",
-          "Danish": "installer/langues/Danish.nsh",
-          "Finnish": "installer/langues/Finnish.nsh",
-          "Hungarian": "installer/langues/Hungarian.nsh",
-          "Romanian": "installer/langues/Romanian.nsh",
-          "Greek": "installer/langues/Greek.nsh",
-          "Thai": "installer/langues/Thai.nsh",
-          "Hindi": "installer/langues/Hindi.nsh",
-          "Indonesian": "installer/langues/Indonesian.nsh"
+          "Czech": "installer/languages/Czech.nsh",
+          "Slovak": "installer/languages/Slovak.nsh",
+          "Danish": "installer/languages/Danish.nsh",
+          "Finnish": "installer/languages/Finnish.nsh",
+          "Hungarian": "installer/languages/Hungarian.nsh",
+          "Romanian": "installer/languages/Romanian.nsh",
+          "Greek": "installer/languages/Greek.nsh",
+          "Thai": "installer/languages/Thai.nsh",
+          "Hindi": "installer/languages/Hindi.nsh",
+          "Indonesian": "installer/languages/Indonesian.nsh"
         },
         "installerIcon": "icons/icon.ico",
         "installerHooks": "installer/hooks.nsh"

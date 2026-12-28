@@ -3,26 +3,25 @@ use std::{
     path::PathBuf,
 };
 
-/// Même dossier que l'identifiant dans `tauri.conf.json` : c'est celui que le désinstallateur
-/// propose d'effacer.
-/// Nom affiché. Le programme, ses dossiers et ses clés gardent « razzia ».
+/// Displayed name. The program, its folders and its keys keep "razzia".
 pub const NAME: &str = "Razzia";
+/// Same folder as the identifier in `tauri.conf.json`: the one the uninstaller offers to delete.
 pub const IDENTIFIER: &str = "io.github.ivynotfound.razzia";
 
-/// Base, sessions, journaux et cache de l'interface. `RAZZIA_DATA_DIR` sert aux mesures et aux
-/// essais, pour ne jamais toucher aux vraies données.
+/// Database, sessions, logs and interface cache. `RAZZIA_DATA_DIR` is for measures and tests, so that
+/// they never touch the real data.
 pub fn data_dir() -> PathBuf {
     std::env::var_os("RAZZIA_DATA_DIR").map_or_else(
         || {
-            let local = std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA absent");
+            let local = std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA is missing");
             PathBuf::from(local).join(IDENTIFIER)
         },
         PathBuf::from,
     )
 }
 
-/// Distingue l'application installée d'un essai lancé dans un autre dossier de données : les deux
-/// peuvent tourner ensemble sans se répondre.
+/// Tells the installed application from a test started in another data folder: both can run together
+/// without answering each other.
 pub fn instance_name() -> String {
     let Some(dir) = std::env::var_os("RAZZIA_DATA_DIR") else {
         return IDENTIFIER.into();
@@ -33,10 +32,10 @@ pub fn instance_name() -> String {
 }
 
 pub fn logs_dir() -> PathBuf {
-    data_dir().join("journaux")
+    data_dir().join("logs")
 }
 
-/// Cache WebView2 de la fenêtre locale, séparé des sessions des boutiques.
+/// WebView2 cache of the local window, apart from the store sessions.
 pub fn interface_dir() -> PathBuf {
     data_dir().join("interface")
 }

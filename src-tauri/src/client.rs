@@ -1,5 +1,5 @@
-//! Logiciels des boutiques : présents ou non, et ouverts sur la fiche d'un jeu. Jamais pour lancer ni
-//! installer quoi que ce soit.
+//! Store clients: installed or not, and opened on a game's page. Never to launch or install
+//! anything.
 
 use crate::win32::{self, registry};
 use razzia_contracts::{offer::StoreId, product::ProductRef};
@@ -13,15 +13,15 @@ fn scheme(store: StoreId) -> &'static str {
     }
 }
 
-/// Logiciels trouvés à la dernière lecture. `None` : jamais lu.
+/// Clients found by the last read. `None`: never read.
 static KNOWN: Mutex<Option<Vec<StoreId>>> = Mutex::new(None);
 
-/// Relit le registre, à l'ouverture de la fenêtre. Rien ne le surveille entre-temps.
+/// Reads the registry again when the window opens. Nothing watches it in between.
 pub fn refresh() {
     *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(find());
 }
 
-/// Réponse gardée en mémoire : `core` la demande à chaque instantané.
+/// Kept in memory: `core` asks for it at every snapshot.
 pub fn installed(store: StoreId) -> bool {
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
     known.get_or_insert_with(find).contains(&store)
@@ -33,7 +33,7 @@ fn find() -> Vec<StoreId> {
     found
 }
 
-/// Le protocole est déclaré et son programme existe : une désinstallation laisse parfois la clé.
+/// The protocol is declared and its program exists: an uninstall sometimes leaves the key behind.
 fn registered(scheme: &str) -> bool {
     registry::class(scheme, "URL Protocol").is_some()
         && registry::class(&format!(r"{scheme}\shell\open\command"), "")
@@ -41,12 +41,12 @@ fn registered(scheme: &str) -> bool {
             .is_some_and(|program| program.is_file())
 }
 
-/// Le programme d'une commande `"C:\…\a.exe" "%1"`, ou `C:\…\a.exe %1` sans guillemets.
+/// The program of a command such as `"C:\…\a.exe" "%1"`, or `C:\…\a.exe %1` without quotes.
 fn program(command: &str) -> Option<PathBuf> {
     let command = command.trim_start();
     let path = match command.strip_prefix('"') {
         Some(quoted) => quoted.split_once('"')?.0,
-        // Le chemin peut contenir des espaces : il s'arrête au premier « .exe ».
+        // The path may contain spaces: it stops at the first ".exe".
         None => {
             let end = command.to_ascii_lowercase().find(".exe")? + ".exe".len();
             &command[..end]
@@ -56,27 +56,27 @@ fn program(command: &str) -> Option<PathBuf> {
     path.is_absolute().then_some(path)
 }
 
-/// Faux si le logiciel n'est pas là ou n'a pas pu être appelé : à l'appelant d'ouvrir la page web.
+/// False if the client is missing or could not be called: the caller then opens the web page.
 pub fn open(product: &ProductRef) -> bool {
     let store = product.store();
     let Some(address) = address(store, product.as_str()) else {
-        tracing::warn!(store = store.as_str(), "référence refusée");
+        tracing::warn!(store = store.as_str(), "reference refused");
         return false;
     };
-    // Relu maintenant : le logiciel a pu partir depuis l'ouverture de la fenêtre.
+    // Read again now: the client may have gone since the window opened.
     let opened = registered(scheme(store)) && win32::open_url(&address);
-    tracing::info!(store = store.as_str(), opened, "logiciel de la boutique");
+    tracing::info!(store = store.as_str(), opened, "store client");
     opened
 }
 
-/// Seules adresses confiées à un logiciel de boutique. La référence est la seule partie variable, et
-/// revérifiée ici, au plus près de Windows.
+/// The only addresses handed to a store client. The reference is the only variable part, and it is
+/// checked again here, right before Windows gets it.
 ///
-/// - Steam : `steam://store/<appid>`, que le client utilise dans sa propre interface. Vaut aussi pour
-///   un jeu déjà possédé.
-/// - Epic : `store/p/<slug>`. L'ancienne forme `store/product/<slug>` retombe sur l'accueil.
-/// - GOG : `openGameView/gog_<id>`, la clé de jeu que Galaxy attend. Pour un jeu pas encore possédé,
-///   le résultat n'est documenté nulle part.
+/// - Steam: `steam://store/<appid>`, which the client uses in its own interface. Also works for a
+///   game already owned.
+/// - Epic: `store/p/<slug>`. The older `store/product/<slug>` falls back to the home page.
+/// - GOG: `openGameView/gog_<id>`, the game key Galaxy expects. The result for a game not owned yet
+///   is not documented anywhere.
 fn address(store: StoreId, product_ref: &str) -> Option<String> {
     match store {
         StoreId::Steam if is_number(product_ref) => Some(format!("steam://store/{product_ref}")),
@@ -124,7 +124,7 @@ mod tests {
         }
     }
 
-    /// Rien ne sort du modèle : ni autre commande, ni paramètre, ni autre adresse.
+    /// Nothing escapes the template: no other command, parameter or address.
     #[test]
     fn a_doubtful_reference_opens_nothing() {
         let long = "1".repeat(201);
@@ -144,7 +144,7 @@ mod tests {
             "a.b",
             "steam://run/440",
             "https://example.com",
-            "jeu:1",
+            "game:1",
             "-silent",
             "é",
             "４４０",
@@ -175,7 +175,7 @@ mod tests {
                 r"C:\Program Files\Epic Games\Launcher.EXE %1",
                 Some(r"C:\Program Files\Epic Games\Launcher.EXE"),
             ),
-            (r#""C:\sans fin"#, None),
+            (r#""C:\no end"#, None),
             (r#""steam.exe" "%1""#, None),
             ("", None),
             ("rundll32 x.dll", None),
@@ -190,16 +190,16 @@ mod tests {
         println!("{first:?}");
         refresh();
         assert_eq!(StoreId::ALL.map(installed), first);
-        assert!(!registered("razzia-protocole-inconnu"));
+        assert!(!registered("razzia-unknown-protocol"));
     }
 
-    /// Déclare un faux protocole : machine jetable seulement.
+    /// Declares a fake protocol: disposable machine only.
     #[test]
     fn a_leftover_key_is_not_an_installation() {
         if std::env::var_os("GITHUB_ACTIONS").is_none() {
-            return println!("ignoré hors CI : écrit dans le registre");
+            return println!("skipped outside CI: writes to the registry");
         }
-        let scheme = format!("razzia-essai-{}", std::process::id());
+        let scheme = format!("razzia-test-{}", std::process::id());
         let key = format!(r"Software\Classes\{scheme}");
         let command = format!(r"{key}\shell\open\command");
         let exe = std::env::current_exe().unwrap();

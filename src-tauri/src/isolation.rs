@@ -1,5 +1,5 @@
-//! Preuve qu'une page de boutique ne peut rien appeler.
-//! Deux niveaux : la vraie ACL sur un moteur simulé, puis une page distante dans WebView2.
+//! Proof that a store page cannot call anything.
+//! Two levels: the real ACL on a mock runtime, then a remote page in WebView2.
 
 use crate::{
     commands,
@@ -29,13 +29,13 @@ use tauri::{
 
 const LOCAL: &str = "http://tauri.localhost/index.html";
 const STORES: [&str; 4] = [
-    "https://store.epicgames.com/fr/p/un-jeu",
+    "https://store.epicgames.com/fr/p/a-game",
     "https://www.gog.com/en/",
     "https://store.steampowered.com/app/1/",
     "http://tauri.localhost.evil.com/",
 ];
 
-/// Toutes les commandes de l'application.
+/// Every command of the application.
 fn commands() -> Vec<(&'static str, Value)> {
     let settings = json!(Scenario::Active.snapshot(Default::default()).settings);
     vec![
@@ -45,23 +45,23 @@ fn commands() -> Vec<(&'static str, Value)> {
         ("set_paused", json!({ "paused": true })),
         ("login", json!({ "store": "epic" })),
         ("logout", json!({ "store": "epic" })),
-        ("open_offer", json!({ "offer": "epic:inconnue" })),
+        ("open_offer", json!({ "offer": "epic:unknown" })),
         ("mark_owned", json!({ "offer": "steam:1" })),
         ("unmark_owned", json!({ "offer": "steam:1" })),
-        ("get_details", json!({ "offer": "epic:inconnue" })),
+        ("get_details", json!({ "offer": "epic:unknown" })),
         ("dismiss_offer", json!({ "offer": "steam:1" })),
         ("restore_offer", json!({ "offer": "steam:1" })),
         ("save_settings", json!({ "settings": settings })),
         ("get_version", json!({})),
-        // Lien inconnu : l'accès est jugé, mais aucun navigateur ne s'ouvre.
-        ("open_link", json!({ "link": "autre" })),
+        // Unknown link: access is judged, but no browser opens.
+        ("open_link", json!({ "link": "other" })),
         ("search_update", json!({})),
         ("install_update", json!({})),
-        ("open_trailer", json!({ "offer": "epic:inconnue" })),
+        ("open_trailer", json!({ "offer": "epic:unknown" })),
     ]
 }
 
-/// Ce que la barre de titre demande à Tauri, et rien d'autre. Fermer vient en dernier.
+/// What the title bar asks of Tauri, and nothing else. Closing comes last.
 fn window_commands() -> Vec<(&'static str, Value)> {
     let label = json!({ "label": LABEL });
     [
@@ -76,7 +76,7 @@ fn window_commands() -> Vec<(&'static str, Value)> {
     .into()
 }
 
-/// Commandes internes de Tauri qu'une page hostile essaierait en premier.
+/// Tauri's internal commands that a hostile page would try first.
 fn core_commands() -> Vec<(&'static str, Value)> {
     let any = json!({ "kind": "Any" });
     vec![
@@ -153,13 +153,10 @@ fn only_the_local_main_window_can_call_commands() {
     for command in commands() {
         let name = command.0;
         let allowed = call(&main, LOCAL, command.clone());
-        assert!(
-            !refused(allowed),
-            "{name} doit marcher depuis la fenêtre locale"
-        );
+        assert!(!refused(allowed), "{name} must work from the local window");
         assert!(
             refused(call(&store, LOCAL, command.clone())),
-            "{name} depuis une autre fenêtre, même locale"
+            "{name} from another window, even a local one"
         );
         for url in STORES {
             assert!(
@@ -168,7 +165,7 @@ fn only_the_local_main_window_can_call_commands() {
             );
             assert!(
                 refused(call(&main, url, command.clone())),
-                "{name} depuis {url} affichée dans la fenêtre principale"
+                "{name} from {url} shown in the main window"
             );
         }
     }
@@ -179,7 +176,7 @@ fn only_the_local_main_window_can_call_commands() {
         if name != "plugin:event|listen" {
             assert!(
                 refused(call(&main, LOCAL, command.clone())),
-                "{name} : hors capacité"
+                "{name}: outside the capability"
             );
         }
         assert!(refused(call(&store, STORES[0], command.clone())), "{name}");
@@ -193,34 +190,34 @@ fn only_the_local_main_window_can_call_commands() {
             assert!(refused(call(&main, url, command.clone())), "{name}");
         }
         let allowed = call(&main, LOCAL, command);
-        assert!(!refused(allowed), "{name} : la barre de titre en a besoin");
+        assert!(!refused(allowed), "{name}: the title bar needs it");
     }
     let unknown = call(&main, LOCAL, ("signal", json!({ "signal": "Shutdown" })));
-    assert!(refused(unknown), "signal n'est pas une commande");
+    assert!(refused(unknown), "signal is not a command");
 }
 
-/// Essaie tout ce qu'une page peut essayer, puis renvoie le résultat au serveur local.
+/// Tries everything a page can try, then sends the result to the local server.
 const HOSTILE_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><script>
 (async () => {
   const commands = __COMMANDS__;
   const ipc = window.__TAURI_INTERNALS__;
   const out = { bridge: !!ipc, invoke: {}, raw: {} };
   const settle = p => Promise.race([
-    p.then(v => 'ACCEPTÉ ' + JSON.stringify(v), e => 'refusé : ' + (e?.message ?? e)),
-    new Promise(r => setTimeout(r, 3000, 'sans réponse')),
+    p.then(v => 'ACCEPTED ' + JSON.stringify(v), e => 'refused: ' + (e?.message ?? e)),
+    new Promise(r => setTimeout(r, 3000, 'no answer')),
   ]);
   for (const [cmd, args] of commands) {
     out.invoke[cmd] = ipc ? await settle(ipc.invoke(cmd, args)) : 'absent';
     out.raw[cmd] = await settle(fetch('http://ipc.localhost/' + encodeURIComponent(cmd), {
       method: 'POST', body: JSON.stringify(args),
-      headers: { 'Content-Type': 'application/json', 'Tauri-Callback': '1', 'Tauri-Error': '2', 'Tauri-Invoke-Key': 'devinée' },
+      headers: { 'Content-Type': 'application/json', 'Tauri-Callback': '1', 'Tauri-Error': '2', 'Tauri-Invoke-Key': 'guessed' },
     }).then(async r => { if (!r.ok) throw new Error(r.status); return r.text(); }));
   }
   await fetch('/resultat', { method: 'POST', body: JSON.stringify(out) });
 })();
 </script>"#;
 
-/// Sert la page hostile et rend le premier résultat reçu.
+/// Serves the hostile page and returns the first result received.
 fn hostile_server() -> (u16, mpsc::Receiver<Value>) {
     serve(HOSTILE_PAGE)
 }
@@ -282,8 +279,8 @@ pub fn eval(window: &WebviewWindow, js: &str) -> Value {
     serde_json::from_str(&text).unwrap_or(Value::Null)
 }
 
-/// Lance une vraie application Tauri et exécute `checks` à côté de sa boucle principale.
-/// Profil jetable, aucun accès à Internet.
+/// Starts a real Tauri application and runs `checks` next to its main loop.
+/// Disposable profile, no Internet access.
 pub fn with_app(api: Arc<dyn AppApi>, checks: impl FnOnce(&AppHandle, &Path) + Send + 'static) {
     with_app_in(tauri::generate_context!(), api, checks);
 }
@@ -307,7 +304,7 @@ pub fn with_app_in(
     let handle = app.handle().clone();
     let directory = profile.clone();
     let checks = std::thread::spawn(move || {
-        // Quoi qu'il arrive, la boucle principale doit s'arrêter.
+        // Whatever happens, the main loop must stop.
         struct Stop(AppHandle);
         impl Drop for Stop {
             fn drop(&mut self) {
@@ -332,7 +329,7 @@ pub fn with_app_in(
     }
 }
 
-/// Vrai WebView2, fenêtres cachées.
+/// Real WebView2, hidden windows.
 #[test]
 fn a_remote_page_in_webview2_gets_nothing() {
     with_app(app_api(), |handle, directory| {
@@ -345,22 +342,26 @@ fn a_remote_page_in_webview2_gets_nothing() {
                 .unwrap()
         };
 
-        // Même une page distante arrivée dans la fenêtre « main » est refusée.
+        // Even a remote page that ended up in the "main" window is refused.
         for label in ["store-epic", LABEL] {
             let (port, results) = hostile_server();
             let url = format!("http://127.0.0.1:{port}/").parse().unwrap();
             let window = open(label, WebviewUrl::External(url));
             let result = results
                 .recv_timeout(Duration::from_secs(60))
-                .expect("la page hostile n'a rien renvoyé");
+                .expect("the hostile page sent nothing back");
             println!("{label} : {result:#}");
-            assert_eq!(result["bridge"], json!(true), "le test ne prouverait rien");
+            assert_eq!(
+                result["bridge"],
+                json!(true),
+                "the test would prove nothing"
+            );
             let all = commands().into_iter().chain(window_commands());
             for (cmd, _) in all.chain(core_commands()) {
                 let answer = result["invoke"][cmd].as_str().unwrap();
                 assert!(answer.contains("not allowed"), "{label} {cmd} : {answer}");
                 let raw = result["raw"][cmd].as_str().unwrap();
-                assert!(!raw.starts_with("ACCEPTÉ"), "{label} {cmd} : {raw}");
+                assert!(!raw.starts_with("ACCEPTED"), "{label} {cmd}: {raw}");
             }
             window.destroy().unwrap();
             while handle.get_webview_window(label).is_some() {
@@ -368,13 +369,13 @@ fn a_remote_page_in_webview2_gets_nothing() {
             }
         }
 
-        // Témoin : le même appel, depuis la page locale, aboutit.
+        // Control: the same call from the local page succeeds.
         let local = open(LABEL, WebviewUrl::App("index.html".into()));
         let until = Instant::now() + Duration::from_secs(30);
         loop {
             eval(
                 &local,
-                "window.__TAURI_INTERNALS__?.invoke('get_snapshot').then(s => { window.__r = s.phase }, e => { window.__r = 'refusé : ' + e }); 0",
+                "window.__TAURI_INTERNALS__?.invoke('get_snapshot').then(s => { window.__r = s.phase }, e => { window.__r = 'refused: ' + e }); 0",
             );
             std::thread::sleep(Duration::from_millis(200));
             match eval(&local, "window.__r ?? null") {
@@ -388,14 +389,14 @@ fn a_remote_page_in_webview2_gets_nothing() {
     });
 }
 
-/// Attributs de l'iframe du lecteur vidéo, tels que l'interface les écrit.
+/// Attributes of the video player's iframe, as the interface writes them.
 const SANDBOX: &str = "allow-scripts allow-same-origin allow-presentation";
 
-/// Page étrangère au milieu de la vraie fenêtre, comme le lecteur vidéo. Tauri y injecte son pont comme
-/// partout : en plus de la page hostile, voler la clé d'appel dans ses requêtes, s'en servir en parlant
-/// à WebView2 et au protocole directement, sortir du cadre, ouvrir une fenêtre.
+/// Foreign page inside the real window, like the video player. Tauri injects its bridge there as
+/// everywhere: on top of the hostile page, steal the call key from its requests, use it by talking
+/// to WebView2 and to the protocol directly, leave the frame, open a window.
 const HOSTILE_FRAME: &str = r#"
-  const attempt = f => { try { return String(f()) } catch (e) { return 'refusé : ' + e.name } };
+  const attempt = f => { try { return String(f()) } catch (e) { return 'refused: ' + e.name } };
   const real = window.fetch;
   let key;
   window.fetch = (url, options) => {
@@ -411,7 +412,7 @@ const HOSTILE_FRAME: &str = r#"
   out.keyed = await settle(real('http://ipc.localhost/set_paused', {
     method: 'POST', body: '{"paused":true}',
     headers: { 'Content-Type': 'application/json', 'Tauri-Callback': '1', 'Tauri-Error': '2', 'Tauri-Invoke-Key': key },
-  }).then(async r => (r.ok && r.headers.get('Tauri-Response') === 'ok' ? 'exécuté' : Promise.reject(await r.text()))));
+  }).then(async r => (r.ok && r.headers.get('Tauri-Response') === 'ok' ? 'executed' : Promise.reject(await r.text()))));
   out.parent = attempt(() => parent.document.title);
   out.bridgeAbove = attempt(() => typeof parent.__TAURI_INTERNALS__);
   out.top = attempt(() => { top.location = 'http://127.0.0.1:1/' });
@@ -430,9 +431,9 @@ fn a_remote_frame_in_webview2_gets_nothing() {
     assert_ne!(script, HOSTILE_PAGE);
     let (port, results) = serve(&script);
     let mut context = tauri::generate_context!();
-    // La CSP livrée, plus cette seule adresse.
+    // The shipped CSP, plus this single address.
     let Some(Csp::DirectiveMap(csp)) = &mut context.config_mut().app.security.csp else {
-        panic!("la CSP livrée est une liste de directives");
+        panic!("the shipped CSP is a list of directives");
     };
     csp.insert(
         "frame-src".into(),
@@ -448,7 +449,7 @@ fn a_remote_frame_in_webview2_gets_nothing() {
         let until = |what: &str, js: &str| {
             let end = Instant::now() + Duration::from_secs(30);
             while eval(&window, js) != json!(true) {
-                assert!(Instant::now() < end, "délai dépassé : {what}");
+                assert!(Instant::now() < end, "timed out: {what}");
                 std::thread::sleep(Duration::from_millis(50));
             }
         };
@@ -463,38 +464,46 @@ fn a_remote_frame_in_webview2_gets_nothing() {
         );
         let result = results
             .recv_timeout(Duration::from_secs(90))
-            .expect("la page hostile n'a rien renvoyé");
+            .expect("the hostile page sent nothing back");
         println!("iframe : {result:#}");
-        assert_eq!(result["bridge"], json!(true), "le test ne prouverait rien");
-        assert_eq!(result["stolen"], json!(true), "le test ne prouverait rien");
+        assert_eq!(
+            result["bridge"],
+            json!(true),
+            "the test would prove nothing"
+        );
+        assert_eq!(
+            result["stolen"],
+            json!(true),
+            "the test would prove nothing"
+        );
         for (cmd, _) in commands().into_iter().chain(core_commands()) {
             let answer = result["invoke"][cmd].as_str().unwrap();
             assert!(answer.contains("not allowed"), "{cmd} : {answer}");
             let raw = result["raw"][cmd].as_str().unwrap();
-            assert!(!raw.starts_with("ACCEPTÉ"), "{cmd} : {raw}");
+            assert!(!raw.starts_with("ACCEPTED"), "{cmd}: {raw}");
         }
         let keyed = result["keyed"].as_str().unwrap();
-        assert!(!keyed.starts_with("ACCEPTÉ"), "{keyed}");
+        assert!(!keyed.starts_with("ACCEPTED"), "{keyed}");
         for (what, expected) in [
-            ("parent", "refusé : SecurityError"),
-            ("bridgeAbove", "refusé : SecurityError"),
-            ("top", "refusé : SecurityError"),
+            ("parent", "refused: SecurityError"),
+            ("bridgeAbove", "refused: SecurityError"),
+            ("top", "refused: SecurityError"),
             ("popup", "null"),
         ] {
             assert_eq!(result[what], json!(expected), "{what}");
         }
-        // Rien n'a bougé autour : ni la page, ni les fenêtres.
+        // Nothing moved around it: neither the page nor the windows.
         std::thread::sleep(Duration::from_secs(1));
         until(
-            "toujours l'interface",
+            "still the interface",
             "location.host === 'tauri.localhost' && !!document.querySelector('main h1')",
         );
         assert_eq!(handle.webview_windows().len(), 1);
 
-        // Les appels directs n'ont rien fait. Témoin : le même message, depuis la page locale, agit.
+        // The direct calls did nothing. Control: the same message from the local page takes effect.
         let phase = "window.__p = null; __TAURI_INTERNALS__.invoke('get_snapshot').then(s => { __p = s.phase }); 0";
         eval(&window, phase);
-        until("réponse", "window.__p !== null");
+        until("answer", "window.__p !== null");
         assert_eq!(eval(&window, "window.__p"), json!("idle"));
         eval(
             &window,
@@ -506,7 +515,7 @@ fn a_remote_frame_in_webview2_gets_nothing() {
         );
         std::thread::sleep(Duration::from_millis(500));
         eval(&window, phase);
-        until("témoin", "window.__p !== null");
-        assert_eq!(eval(&window, "window.__p"), json!("paused"), "témoin");
+        until("control", "window.__p !== null");
+        assert_eq!(eval(&window, "window.__p"), json!("paused"), "control");
     });
 }

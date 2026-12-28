@@ -1,7 +1,7 @@
 name: CI
 
-# Les branches de travail ne lancent rien d'elles-mêmes : leurs contrôles passent en local. Pour un
-# essai qui demande la CI : gh workflow run ci.yml --ref <branche>, et -f job=mise-a-jour pour ce seul job.
+# Work branches start nothing by themselves: their checks run locally. For a test that needs CI:
+# gh workflow run ci.yml --ref <branch>, with -f job=update for that job only.
 on:
   push:
     branches: [main, release]
@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: Job à lancer
+        description: Job to run
         type: choice
-        options: [tout, mise-a-jour]
-        default: tout
+        options: [all, update]
+        default: all
 
 permissions:
   contents: read
@@ -28,8 +28,8 @@ env:
 
 jobs:
   secrets:
-    name: Secrets et workflow
-    if: inputs.job != 'mise-a-jour'
+    name: Secrets and workflow
+    if: inputs.job != 'update'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -37,34 +37,34 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Installer gitleaks et actionlint
+      - name: Install gitleaks and actionlint
         run: |
-          mkdir -p "$RUNNER_TEMP/outils"
-          cd "$RUNNER_TEMP/outils"
+          mkdir -p "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP/tools"
           curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           curl -sSfL -o actionlint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-          sha256sum -c - <<'SOMMES'
+          sha256sum -c - <<'SUMS'
           551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz
           8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tgz
-          SOMMES
+          SUMS
           tar xzf gitleaks.tgz gitleaks
           tar xzf actionlint.tgz actionlint
-      - name: Secrets dans tout l'historique
-        run: '"$RUNNER_TEMP/outils/gitleaks" git --no-banner --redact --verbose .'
-      - name: Fichiers de session ou de base
+      - name: Secrets in the whole history
+        run: '"$RUNNER_TEMP/tools/gitleaks" git --no-banner --redact --verbose .'
+      - name: Session or database files
         run: |
           if git ls-files | grep -Ei '(^|/)(EBWebView|profiles|sessions)/|\.(sqlite3?|db|har|log|pem|pfx|key)$|(^|/)\.env'; then
-            echo "::error::Fichier interdit dans git"
+            echo "::error::Forbidden file in git"
             exit 1
           fi
       - name: Workflows
-        run: '"$RUNNER_TEMP/outils/actionlint"'
+        run: '"$RUNNER_TEMP/tools/actionlint"'
 
-  # À part : une interface en retard sur le contrat ne cache pas l'état du reste.
+  # Apart: an interface that lags behind the contract does not hide the state of the rest.
   interface:
     name: Interface
-    if: inputs.job != 'mise-a-jour'
-    # Edge dessine la barre de titre pour les tests.
+    if: inputs.job != 'update'
+    # Edge draws the title bar for the tests.
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Types et tests
+      - name: Types and tests
         working-directory: ui
         shell: bash
         run: |
@@ -82,15 +82,15 @@ jobs:
           npm run check
           npm run test
 
-  verifications:
+  checks:
     name: Format, clippy, tests
-    if: inputs.job != 'mise-a-jour'
+    if: inputs.job != 'update'
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Tout l'historique : une clé privée retirée depuis y serait encore.
+          # The whole history: a private key removed since then would still be there.
           fetch-depth: 0
           persist-credentials: false
       - name: Rust
@@ -99,12 +99,12 @@ jobs:
           rustup default $env:RUST_TOOLCHAIN
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Un cache par branche pèse jusqu'à 1 Go.
+          # One cache per branch takes up to 1 GB.
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # Avant Rust : Tauri embarque le résultat du build de l'interface.
+      # Before Rust: Tauri embeds the output of the interface build.
       - name: Interface
         working-directory: ui
         shell: bash
@@ -117,34 +117,34 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
-      # Une version publiée sans clé ne pourrait jamais se mettre à jour. `publier.ps1` part de main.
-      - name: Clé publique de mise à jour
+      # A version published without a key could never update. `publish.ps1` starts from main.
+      - name: Public update key
         if: github.ref == 'refs/heads/main'
         run: |
-          $cle = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
-          if (-not $cle) { throw 'pubkey est vide dans tauri.conf.json' }
-          $texte = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($cle)).Trim() -split "`n"
-          if ([Convert]::FromBase64String($texte[1]).Length -ne 42) { throw 'pubkey illisible' }
-      # La version livrée ajoute les jeux elle-même : aucun compte ne doit exister ici. Le programme
-      # livré est vérifié plus loin.
-      - name: Politique de clic et comptes
+          $key = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
+          if (-not $key) { throw 'pubkey is empty in tauri.conf.json' }
+          $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($key)).Trim() -split "`n"
+          if ([Convert]::FromBase64String($text[1]).Length -ne 42) { throw 'unreadable pubkey' }
+      # The shipped version adds games by itself: no account may exist here. The shipped program is
+      # checked further down.
+      - name: Click policy and accounts
         run: |
           Push-Location scripts; npm ci --no-audit --no-fund; Pop-Location
-          ./scripts/garde-essai.ps1 -Sources
-          ./scripts/garde-essai.ps1 -Preuves
-      # Les tests viennent de régénérer les types et les états fictifs.
-      - name: Contrat TypeScript à jour
+          ./scripts/guard-trial.ps1 -Sources
+          ./scripts/guard-trial.ps1 -Proofs
+      # The tests have just regenerated the types and the fake states.
+      - name: TypeScript contract up to date
         shell: bash
         run: |
           if [ -n "$(git status --porcelain -- ui/src/contract)" ]; then
             git --no-pager diff -- ui/src/contract
-            echo "::error::Lancer cargo test -p razzia-contracts -p razzia-fakes puis committer ui/src/contract"
+            echo "::error::Run cargo test -p razzia-contracts -p razzia-fakes, then commit ui/src/contract"
             exit 1
           fi
 
-  installateur:
-    name: Installateur et budgets
-    if: inputs.job != 'mise-a-jour'
+  installer:
+    name: Installer and budgets
+    if: inputs.job != 'update'
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -157,42 +157,42 @@ jobs:
           rustup default $env:RUST_TOOLCHAIN
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Un cache par branche pèse jusqu'à 1 Go.
+          # One cache per branch takes up to 1 GB.
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Construire
-        run: ./scripts/installateur.ps1
-      - name: Cycle de vie et budgets
-        run: ./scripts/budgets.ps1 -SansDurees -Garder "$env:RUNNER_TEMP\donnees"
-      - name: Fenêtre, à la souris et au clavier
-        run: ./scripts/essai-fenetre.ps1 -Donnees "$env:RUNNER_TEMP\donnees" -Captures "$env:RUNNER_TEMP\captures"
+      - name: Build
+        run: ./scripts/build-installer.ps1
+      - name: Life cycle and budgets
+        run: ./scripts/budgets.ps1 -NoTimings -Keep "$env:RUNNER_TEMP\data"
+      - name: Window, with the mouse and the keyboard
+        run: ./scripts/test-window.ps1 -DataFolder "$env:RUNNER_TEMP\data" -Screenshots "$env:RUNNER_TEMP\screenshots"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: captures
-          path: ${{ runner.temp }}/captures
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
           if-no-files-found: ignore
           retention-days: 2
-      # Machine jetable : c'est ici que l'installation est essayée pour de vrai.
-      - name: Installer, lancer, désinstaller
-        run: ./scripts/essai-installateur.ps1 -Installateur (Get-Item target/release/bundle/nsis/*-setup.exe).FullName -Donnees "$env:RUNNER_TEMP\donnees"
+      # Disposable machine: this is where the installation is tried for real.
+      - name: Install, start, uninstall
+        run: ./scripts/test-installer.ps1 -Installer (Get-Item target/release/bundle/nsis/*-setup.exe).FullName -DataFolder "$env:RUNNER_TEMP\data"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: installateur
+          name: installer
           path: target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 2
 
-  mise-a-jour:
-    name: Mise à jour
+  update:
+    name: Update
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # La 0.1.9 y est aussi construite.
+          # 0.1.9 is built here too.
           fetch-depth: 0
           persist-credentials: false
       - name: Rust
@@ -201,11 +201,11 @@ jobs:
           rustup default $env:RUST_TOOLCHAIN
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Un cache par branche pèse jusqu'à 1 Go.
+          # One cache per branch takes up to 1 GB.
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # Trois builds : la 0.1.9, la version actuelle, puis la suivante, signée par une clé jetable.
-      - name: D'une version à la suivante
-        run: ./scripts/essai-maj.ps1
+      # Three builds: 0.1.9, the current version, then the next one, signed by a disposable key.
+      - name: From one version to the next
+        run: ./scripts/test-update.ps1

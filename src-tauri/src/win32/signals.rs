@@ -1,5 +1,5 @@
-//! Ce que Windows nous dit, sans jamais l'interroger : apparence, veille, réseau, seconde instance.
-//! La fin de session passe par `RunEvent::Exit`, que Tauri émet sur `WM_ENDSESSION`.
+//! What Windows tells us, without ever asking: appearance, sleep, network, second instance.
+//! The end of the session goes through `RunEvent::Exit`, which Tauri emits on `WM_ENDSESSION`.
 
 use crate::{
     events::{self, Event},
@@ -28,20 +28,20 @@ use windows::{
     core::{HSTRING, PCWSTR, Result},
 };
 
-/// Classe de la fenêtre cachée, par laquelle une seconde instance trouve la première.
+/// Class of the hidden window, which a second instance uses to find the first one.
 pub fn class_name() -> HSTRING {
-    format!("{}.signaux", paths::instance_name()).into()
+    format!("{}.signals", paths::instance_name()).into()
 }
 
-/// Envoyé par une seconde instance.
+/// Sent by a second instance.
 pub const OPEN: u32 = WM_APP + 1;
 
-/// À appeler sur le fil principal : la boucle de Tauri distribue les messages de la fenêtre.
+/// To be called on the main thread: Tauri's loop dispatches the window's messages.
 pub fn start() -> Result<()> {
     let class = class_name();
-    // SAFETY: `class` vit pendant les deux appels, les trois fonctions rappelées ont la signature attendue et
-    // n'utilisent aucun contexte, et `resume` n'est jamais libéré. Les autres pointeurs sont locaux
-    // et ne servent que pendant l'appel.
+    // SAFETY: `class` lives during both calls, the three callbacks have the expected signature and
+    // use no context, and `resume` is never freed. The other pointers are local and only used during
+    // the call.
     unsafe {
         let module = GetModuleHandleW(None)?;
         RegisterClassW(&WNDCLASSW {
@@ -50,7 +50,7 @@ pub fn start() -> Result<()> {
             lpszClassName: PCWSTR(class.as_ptr()),
             ..Default::default()
         });
-        // Jamais affichée. Une fenêtre « message seulement » ne recevrait pas les diffusions.
+        // Never shown. A message-only window would not receive broadcasts.
         CreateWindowExW(
             WS_EX_TOOLWINDOW,
             &class,
@@ -66,7 +66,7 @@ pub fn start() -> Result<()> {
             None,
         )?;
 
-        // Abonnements gardés jusqu'à la fin du processus : Windows les libère.
+        // Subscriptions kept until the end of the process: Windows frees them.
         let resume = Box::leak(Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
             Callback: Some(on_power),
             Context: std::ptr::null_mut(),
@@ -92,14 +92,14 @@ unsafe extern "system" fn on_message(
     match message {
         OPEN => events::open(None),
         WM_SETTINGCHANGE | WM_DISPLAYCHANGE => events::send(Event::Appearance),
-        // SAFETY: paramètres reçus de Windows, rendus tels quels.
+        // SAFETY: parameters received from Windows, passed on unchanged.
         _ => return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
     LRESULT(0)
 }
 
 unsafe extern "system" fn on_power(_: *const c_void, kind: u32, _: *const c_void) -> u32 {
-    // Émis une fois à chaque réveil, que l'utilisateur soit là ou non.
+    // Sent once at each wake-up, whether the user is there or not.
     if kind == PBT_APMRESUMEAUTOMATIC {
         events::send(Event::Resumed);
     }
@@ -117,8 +117,8 @@ unsafe extern "system" fn on_network(_: *const c_void, hint: NL_NETWORK_CONNECTI
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
     None,
-    /// Réseau local ou portail captif. Aussi annoncé à tort quand un filtre DNS bloque le
-    /// test d'accès de Windows : sans preuve du contraire, on laisse sa chance au réseau.
+    /// Local network or captive portal. Also wrongly announced when a DNS filter blocks Windows'
+    /// access test: without proof of the contrary, the network gets its chance.
     Partial,
     Internet,
 }
@@ -145,11 +145,11 @@ mod tests {
         for (previous, level, expected) in [
             (Option::None, Internet, Some(NetworkUp)),
             (Option::None, None, Some(NetworkDown)),
-            // Filtre DNS : Windows n'annonce jamais « Internet », l'application marche quand même.
+            // DNS filter: Windows never announces "Internet", the application works anyway.
             (Option::None, Partial, Some(NetworkUp)),
             (Some(None), Partial, Some(NetworkUp)),
             (Some(Internet), Partial, Some(NetworkDown)),
-            // La box a redémarré, puis l'accès revient : nouveau signal.
+            // The router restarted, then access comes back: new signal.
             (Some(Partial), Internet, Some(NetworkUp)),
             (Some(Partial), None, Some(NetworkDown)),
             (Some(None), Internet, Some(NetworkUp)),
@@ -165,7 +165,7 @@ mod tests {
         }
     }
 
-    /// Seul test qui prend la file globale. Le vrai abonnement réseau de Windows y participe.
+    /// The only test that takes the global queue. The real network subscription of Windows takes part.
     #[test]
     fn windows_callbacks_reach_the_queue() {
         let mut events = events::channel();
@@ -173,7 +173,7 @@ mod tests {
         let network = std::iter::repeat_with(|| events.blocking_recv())
             .find(|e| matches!(e, Some(Event::Network(_))));
         assert!(network.is_some());
-        // SAFETY: `on_power` ignore ses pointeurs.
+        // SAFETY: `on_power` ignores its pointers.
         unsafe { on_power(std::ptr::null(), PBT_APMRESUMEAUTOMATIC, std::ptr::null()) };
         let event = events.blocking_recv();
         assert!(matches!(event, Some(Event::Resumed)), "{event:?}");

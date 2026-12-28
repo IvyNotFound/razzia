@@ -1,5 +1,5 @@
-//! Journaux : un mégaoctet au plus, seulement nos crates, sans URL complète ni jeton.
-//! Le masquage est un filet de sécurité : le premier devoir reste de ne pas journaliser.
+//! Logs: one megabyte at most, our crates only, without full URLs or tokens.
+//! Masking is a safety net: the first duty is still not to log.
 
 use crate::paths;
 use std::{
@@ -12,19 +12,38 @@ use std::{
 use tracing_subscriber::{Layer, filter::filter_fn, layer::SubscriberExt, util::SubscriberInitExt};
 
 const MAX_BYTES: u64 = 512 * 1024;
-/// Au-delà, une suite qui contient un chiffre ou une majuscule est tenue pour un jeton. Un UUID ou
-/// une référence de jeu peut y passer : mieux vaut un journal moins précis.
+/// Beyond this, a run that contains a digit or a capital letter counts as a token. A UUID or a game
+/// reference may be masked too: a less precise log is better.
 const MAX_TOKEN: usize = 16;
 const DELIMITERS: [char; 3] = ['=', ':', '&'];
 
+/// Name of the log folder up to 1.0.1.
+const OLD_DIR: &str = "journaux";
+
+/// Renames the old folder, so that its logs are kept and still removed with the others. If the new one
+/// already exists, the old one is only a leftover.
+fn take_over_old(new: &Path) {
+    let old = new.with_file_name(OLD_DIR);
+    if !old.is_dir() {
+        return;
+    }
+    // A failure costs nothing: the next start tries again.
+    let _ = if new.exists() {
+        fs::remove_dir_all(old)
+    } else {
+        fs::rename(old, new)
+    };
+}
+
 pub fn init() {
+    take_over_old(&paths::logs_dir());
     let Ok(file) = RotatingFile::open(paths::logs_dir(), MAX_BYTES) else {
         return;
     };
     let layer = tracing_subscriber::fmt::layer()
         .with_ansi(false)
         .with_writer(Mutex::new(file))
-        // Les bibliothèques journalisent des URL et des en-têtes : on ne garde que nos crates.
+        // Libraries log URLs and headers: only our crates are kept.
         .with_filter(filter_fn(|m| {
             *m.level() <= tracing::Level::INFO && m.target().starts_with("razzia")
         }));
@@ -32,12 +51,12 @@ pub fn init() {
 
     std::panic::set_hook(Box::new(|panic| {
         let place = panic.location().map_or_else(String::new, |l| {
-            // Le chemin complet contiendrait le nom de session Windows du poste de build.
+            // The full path would contain the Windows user name of the build machine.
             let file = Path::new(l.file()).file_name().unwrap_or_default();
             format!("{}:{}", file.display(), l.line())
         });
-        let message = panic.payload_as_str().unwrap_or("sans message");
-        tracing::error!(place, message, "panique");
+        let message = panic.payload_as_str().unwrap_or("no message");
+        tracing::error!(place, message, "panic");
     }));
 }
 
@@ -69,7 +88,7 @@ impl RotatingFile {
     }
 }
 
-/// `tracing-subscriber` écrit chaque événement en un seul appel.
+/// `tracing-subscriber` writes each event in a single call.
 impl Write for RotatingFile {
     fn write(&mut self, event: &[u8]) -> io::Result<usize> {
         let line = redact(&String::from_utf8_lossy(event));
@@ -88,7 +107,7 @@ impl Write for RotatingFile {
     }
 }
 
-/// URL réduites au domaine, adresses électroniques et longues suites opaques masquées.
+/// URLs cut down to the domain, email addresses and long opaque runs masked.
 fn redact(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     for part in line.split_inclusive(|c: char| c.is_whitespace() || "\"'<>()[]{},;".contains(c)) {
@@ -112,13 +131,13 @@ fn redact_word(word: &str, out: &mut String) {
         return;
     }
     if word.contains('@') {
-        out.push_str("[masqué]");
+        out.push_str("[masked]");
         return;
     }
     for piece in word.split_inclusive(DELIMITERS) {
         let opaque = piece.contains(|c: char| c.is_ascii_digit() || c.is_uppercase());
         if opaque && piece.trim_end_matches(DELIMITERS).len() > MAX_TOKEN {
-            out.push_str("[masqué]");
+            out.push_str("[masked]");
         } else {
             out.push_str(piece);
         }
@@ -133,33 +152,33 @@ mod tests {
     fn nothing_sensitive_survives() {
         for (line, expected) in [
             (
-                "page url=https://moi:secret@store.epicgames.com/id/login?code=abc#t suite",
-                "page url=https://store.epicgames.com/… suite",
+                "page url=https://me:secret@store.epicgames.com/id/login?code=abc#t next",
+                "page url=https://store.epicgames.com/… next",
             ),
             (
                 "Url(\"https://www.gog.com?token=abc\"), ok",
                 "Url(\"https://www.gog.com/…\"), ok",
             ),
-            ("compte jean@exemple.fr vu", "compte [masqué] vu"),
+            ("account jane@example.com seen", "account [masked] seen"),
             (
-                "cookie=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0 fin",
-                "cookie=[masqué] fin",
+                "cookie=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0 end",
+                "cookie=[masked] end",
             ),
             (
-                "INFO razzia::window: fenêtre prête ms=278 store=Epic",
-                "INFO razzia::window: fenêtre prête ms=278 store=Epic",
+                "INFO razzia::window: window ready ms=278 store=Epic",
+                "INFO razzia::window: window ready ms=278 store=Epic",
             ),
             (
-                "offre epic:les-jardins-de-brume confirmée",
-                "offre epic:les-jardins-de-brume confirmée",
+                "offer epic:the-misty-gardens confirmed",
+                "offer epic:the-misty-gardens confirmed",
             ),
             (
                 "sid=0123456789abcdef0123456789abcdef id=b34ac5a8-4d5a-5e8e-0000-123456789abc",
-                "sid=[masqué] id=[masqué]",
+                "sid=[masked] id=[masked]",
             ),
             (
-                "2026-12-27T19:40:26.388628Z ERROR razzia: panique place=\"engine.rs:120\"",
-                "2026-12-27T19:40:26.388628Z ERROR razzia: panique place=\"engine.rs:120\"",
+                "2026-12-27T19:40:26.388628Z ERROR razzia: panic place=\"engine.rs:120\"",
+                "2026-12-27T19:40:26.388628Z ERROR razzia: panic place=\"engine.rs:120\"",
             ),
         ] {
             assert_eq!(redact(line), expected);
@@ -167,18 +186,38 @@ mod tests {
     }
 
     #[test]
+    fn the_old_folder_is_taken_over() {
+        let data = std::env::temp_dir().join(format!("razzia-old-logs-{}", std::process::id()));
+        let (old, new) = (data.join(OLD_DIR), data.join("logs"));
+        take_over_old(&new);
+        assert!(!new.exists());
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("razzia.log"), "kept").unwrap();
+        take_over_old(&new);
+        assert!(!old.exists());
+        assert_eq!(fs::read_to_string(new.join("razzia.log")).unwrap(), "kept");
+        // Both: the current logs win.
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("razzia.log"), "leftover").unwrap();
+        take_over_old(&new);
+        assert!(!old.exists());
+        assert_eq!(fs::read_to_string(new.join("razzia.log")).unwrap(), "kept");
+        fs::remove_dir_all(data).unwrap();
+    }
+
+    #[test]
     fn size_is_bounded() {
-        let dir = std::env::temp_dir().join(format!("razzia-journaux-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("razzia-logs-{}", std::process::id()));
         let mut log = RotatingFile::open(dir.clone(), 1000).unwrap();
         for i in 0..200 {
-            log.write_all(format!("ligne {i} sans rien de particulier\n").as_bytes())
+            log.write_all(format!("line {i} with nothing special\n").as_bytes())
                 .unwrap();
         }
         let files: Vec<_> = fs::read_dir(&dir).unwrap().map(|f| f.unwrap()).collect();
         assert_eq!(files.len(), 2);
         assert!(files.iter().all(|f| f.metadata().unwrap().len() <= 1000));
         let last = fs::read_to_string(dir.join("razzia.log")).unwrap();
-        assert!(last.contains("ligne 199"));
+        assert!(last.contains("line 199"));
         drop(log);
         fs::remove_dir_all(dir).unwrap();
     }

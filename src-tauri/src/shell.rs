@@ -7,7 +7,7 @@ use razzia_contracts::{
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 
-/// Ce que `core` peut demander à Windows. Aucune méthode n'attend le fil principal.
+/// What `core` can ask of Windows. No method waits for the main thread.
 pub struct WindowsShell {
     app: AppHandle,
     phase: Mutex<Option<Phase>>,
@@ -24,18 +24,18 @@ impl WindowsShell {
 
 impl Shell for WindowsShell {
     fn snapshot_changed(&self, snapshot: &AppSnapshot) {
-        // Le journal montre ainsi quand un contrôle commence et finit. Les budgets s'en servent.
+        // Shows in the log when a check starts and ends. The budget script relies on it.
         let phase = Some(snapshot.phase);
         if std::mem::replace(
             &mut *self.phase.lock().unwrap_or_else(|e| e.into_inner()),
             phase,
         ) != phase
         {
-            tracing::info!(phase = ?snapshot.phase, "état");
+            tracing::info!(phase = ?snapshot.phase, "state");
         }
-        // Adressé à la fenêtre locale : les pages des boutiques ne le reçoivent pas.
+        // Sent to the local window only: store pages do not receive it.
         if let Err(error) = self.app.emit_to(window::LABEL, SNAPSHOT_EVENT, snapshot) {
-            tracing::warn!(%error, "événement snapshot");
+            tracing::warn!(%error, "snapshot event");
         }
         tray::update(&self.app, snapshot);
     }

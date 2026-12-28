@@ -1,17 +1,17 @@
-// Composants tiers livrés avec Razzia, et leurs licences, textes compris.
-//   node licences.mjs <fichier de sortie>
-// Rust : ce qui est vraiment lié dans l'exécutable, sans les outils de test ni de construction.
-// npm : ce que l'interface embarque. Échoue si une licence manque ou n'est pas dans la liste.
+// Third-party components shipped with Razzia, and their licenses, texts included.
+//   node licenses.mjs <output file>
+// Rust: what is really linked into the program, without test or build tools.
+// npm: what the interface embeds. Fails if a license is missing or is not in the list.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-// Aucune n'oblige à publier Razzia sous une autre licence. MPL-2.0 ne porte que sur ses propres fichiers.
+// None requires Razzia itself to use another license. MPL-2.0 only covers its own files.
 const ALLOWED = new Set(["MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "0BSD", "CC0-1.0", "Unlicense", "Unicode-3.0", "MPL-2.0"]);
 
-/** Vrai si l'expression SPDX peut être satisfaite avec les licences permises. */
+/** True if the SPDX expression can be satisfied with the allowed licenses. */
 function allowed(expression) {
   const words = expression.replaceAll("/", " OR ").match(/[()]|[^\s()]+/g) ?? [];
   let at = 0;
@@ -43,7 +43,7 @@ const texts = (folder) =>
       try {
         return [readFileSync(join(folder, name), "utf8").replaceAll("\r\n", "\n").trim()];
       } catch {
-        return []; // dossier
+        return []; // folder
       }
     });
 
@@ -76,23 +76,23 @@ function npm() {
     });
 }
 
-// Livrés à l'intérieur d'un composant ci-dessous, ou avec l'installateur.
+// Shipped inside one of the components, or with the installer.
 const EMBEDDED = [
-  ["SQLite", "domaine public", "https://www.sqlite.org/copyright.html"],
-  ["Microsoft Edge WebView2 Loader", "licence du SDK WebView2", "https://www.nuget.org/packages/Microsoft.Web.WebView2"],
-  ["NSIS (installateur)", "zlib/libpng", "https://nsis.sourceforge.io/License"],
-  ["nsis_tauri_utils (installateur)", "MIT OR Apache-2.0", "https://github.com/tauri-apps/nsis-tauri-utils"],
+  ["SQLite", "public domain", "https://www.sqlite.org/copyright.html"],
+  ["Microsoft Edge WebView2 Loader", "WebView2 SDK license", "https://www.nuget.org/packages/Microsoft.Web.WebView2"],
+  ["NSIS (installer)", "zlib/libpng", "https://nsis.sourceforge.io/License"],
+  ["nsis_tauri_utils (installer)", "MIT OR Apache-2.0", "https://github.com/tauri-apps/nsis-tauri-utils"],
 ];
 
 const sections = [["Rust", rust()], ["npm", npm()]];
 const bad = sections.flatMap(([, list]) => list).filter((p) => !p.license || !allowed(p.license));
 if (bad.length) {
-  console.error(`licence absente ou non prévue : ${bad.map((p) => `${p.name} (${p.license})`).join(", ")}`);
+  console.error(`missing or unexpected license: ${bad.map((p) => `${p.name} (${p.license})`).join(", ")}`);
   process.exit(1);
 }
 
-const out = ["Razzia: third-party components and their licences", "Razzia : composants tiers et leurs licences", ""];
-const known = new Map(); // texte -> noms
+const out = ["Razzia: third-party components and their licenses", ""];
+const known = new Map(); // text -> names
 for (const [title, list] of sections) {
   list.sort((a, b) => a.name.localeCompare(b.name, "en") || a.version.localeCompare(b.version, "en"));
   out.push(`== ${title} (${list.length})`, "");
@@ -102,7 +102,7 @@ for (const [title, list] of sections) {
   }
   out.push("");
 }
-out.push(`== Embedded / Embarqués (${EMBEDDED.length})`, "", ...EMBEDDED.map((e) => e.join(" | ")), "");
+out.push(`== Embedded (${EMBEDDED.length})`, "", ...EMBEDDED.map((e) => e.join(" | ")), "");
 for (const [text, names] of known) out.push("=".repeat(78), names.join(", "), "-".repeat(78), text, "");
 writeFileSync(process.argv[2], out.join("\n"));
-console.log(`ok : ${sections.map(([title, list]) => `${list.length} composants ${title}`).join(", ")}, ${known.size} textes de licence`);
+console.log(`ok: ${sections.map(([title, list]) => `${list.length} ${title} components`).join(", ")}, ${known.size} license texts`);

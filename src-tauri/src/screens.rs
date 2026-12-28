@@ -1,5 +1,5 @@
-//! Parcourt la vraie interface dans WebView2, sous la CSP livrée, avec `FakeApi`.
-//! Fenêtre cachée : `cargo test` n'affiche jamais rien.
+//! Walks through the real interface in WebView2, under the shipped CSP, with `FakeApi`.
+//! Hidden window: `cargo test` never shows anything.
 
 use crate::{
     isolation::{eval, with_app},
@@ -16,7 +16,7 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-/// L'événement `snapshot` seulement : ni notification ni démarrage automatique.
+/// The `snapshot` event only: no notification, no start with Windows.
 #[derive(Default)]
 struct EventsOnly(OnceLock<AppHandle>);
 
@@ -30,17 +30,17 @@ impl Shell for EventsOnly {
     fn set_autostart(&self, _: bool) {}
 }
 
-/// Tout ce qui ne doit jamais arriver : page bloquée par la CSP, exception, promesse rejetée.
+/// Everything that must never happen: page blocked by the CSP, exception, rejected promise.
 const WATCH: &str = "window.__bad = [];
     addEventListener('securitypolicyviolation', e => __bad.push('CSP ' + e.violatedDirective + ' ' + e.blockedURI));
-    addEventListener('error', e => __bad.push('erreur ' + e.message));
+    addEventListener('error', e => __bad.push('error ' + e.message));
     addEventListener('unhandledrejection', e => __bad.push('promesse ' + e.reason));";
 
 struct Page(WebviewWindow);
 
 impl Page {
     fn open(app: &AppHandle, profile: &Path) -> Self {
-        // La même que la vraie, cachée.
+        // Same as the real one, hidden.
         let window = window::local(app, "index.html".into())
             .visible(false)
             .focused(false)
@@ -51,7 +51,7 @@ impl Page {
         let page = Self(window);
         frame::paint_border(page.0.hwnd().unwrap()).unwrap();
         frame::watch_bar(&page.0).unwrap();
-        page.until("premier écran", "!!document.querySelector('main h1')");
+        page.until("first screen", "!!document.querySelector('main h1')");
         page
     }
 
@@ -62,12 +62,12 @@ impl Page {
     fn until(&self, what: &str, condition: &str) {
         let end = Instant::now() + Duration::from_secs(30);
         while self.js(condition) != json!(true) {
-            assert!(Instant::now() < end, "délai dépassé : {what}");
+            assert!(Instant::now() < end, "timed out: {what}");
             std::thread::sleep(Duration::from_millis(50));
         }
     }
 
-    /// Titre présent, images chargées, rien de bloqué ni d'échoué.
+    /// Title present, images loaded, nothing blocked or failed.
     fn check(&self, name: &str) {
         let loaded = "[...document.images].every(i => i.complete)";
         self.until(&format!("{name}, images"), loaded);
@@ -86,7 +86,7 @@ impl Page {
         assert_eq!(state["bad"], json!([]), "{name}");
     }
 
-    /// Le même appel que l'interface. Rend « ok » ou le code d'erreur.
+    /// Same call as the interface. Returns "ok" or the error code.
     fn invoke(&self, command: &str, args: Value) -> Value {
         self.js(&format!(
             "window.__answer = null; __TAURI_INTERNALS__.invoke('{command}', {args})
@@ -107,7 +107,7 @@ fn french(snapshot: &AppSnapshot) -> Settings {
 fn visit(scenario: Scenario, walk: impl FnOnce(Page) + Send + 'static) {
     let shell = Arc::new(EventsOnly::default());
     let api: Arc<dyn AppApi> = Arc::new(FakeApi::new(scenario, Some(shell.clone())));
-    // Les titres attendus sont en français, quelle que soit la langue de la machine.
+    // The expected titles are in French, whatever the language of the machine.
     let settings = french(&scenario.snapshot(Default::default()));
     tauri::async_runtime::block_on(api.save_settings(settings)).unwrap();
     with_app(api, move |app, profile| {
@@ -130,22 +130,22 @@ fn every_screen_works_in_webview2() {
 fn walk_tutorial(page: Page) {
     for step in 1..=7 {
         page.until(
-            "étape du tutoriel",
+            "tutorial step",
             &format!("document.querySelector('header p').textContent.trim() === '{step} sur 7'"),
         );
         page.check(&format!("tutoriel {step}"));
-        // « Plus tard » plutôt que « Se connecter ».
+        // "Later" rather than "Sign in".
         page.js("(document.querySelector('.buttons .quiet') ?? document.querySelector('.buttons .go')).click(); 0");
     }
-    page.until("fin du tutoriel", "!document.querySelector('.tour')");
-    page.check("accueil après le tutoriel");
+    page.until("end of the tutorial", "!document.querySelector('.tour')");
+    page.check("home after the tutorial");
 }
 
 fn walk_active(page: Page) {
     page.check("accueil");
     let snapshot = Scenario::Active.snapshot(Default::default());
     let settings = french(&snapshot);
-    // Mêmes adresses que les notifications.
+    // Same addresses as the notifications.
     for (hash, title) in [
         ("#/historique", "économisés"),
         ("#/comptes", "Comptes"),
@@ -160,11 +160,11 @@ fn walk_active(page: Page) {
         page.check(hash);
     }
 
-    // L'interface n'a pas fait cet appel : si l'écran change, l'événement est bien arrivé.
+    // The interface did not make this call: if the screen changes, the event did arrive.
     let paused = "document.body.textContent.includes('En pause')";
     assert_eq!(page.js(paused), json!(false));
     assert_eq!(page.invoke("set_paused", json!({ "paused": true })), "ok");
-    page.until("événement snapshot", paused);
+    page.until("snapshot event", paused);
     page.invoke("set_paused", json!({ "paused": false }));
 
     let steam = snapshot
@@ -187,15 +187,15 @@ fn walk_active(page: Page) {
         ("mark_owned", json!({ "offer": steam.id }), "ok"),
         (
             "open_offer",
-            json!({ "offer": "epic:inconnue" }),
+            json!({ "offer": "epic:unknown" }),
             "unknown_offer",
         ),
     ] {
         assert_eq!(page.invoke(command, args), answer, "{command}");
     }
-    page.check("accueil après les commandes");
+    page.check("home after the commands");
 
-    // Sans l'afficher : réduire ou agrandir ne se vérifie qu'en CI (`essai-fenetre.ps1`).
+    // Without showing it: minimizing or maximizing is only checked in CI (`test-window.ps1`).
     let bar = page.js("[...document.querySelectorAll('.bar button')].map(b => b.ariaLabel)");
     assert_eq!(bar, json!(["Réduire", "Agrandir", "Fermer"]));
     assert_eq!(
@@ -204,19 +204,19 @@ fn walk_active(page: Page) {
     );
 
     page.js("fetch('https://example.com').catch(() => {}); 0");
-    page.until("blocage par la CSP", "window.__bad.length > 0");
+    page.until("blocked by the CSP", "window.__bad.length > 0");
     let blocked = page.js("window.__bad[0]");
     assert!(
         blocked.as_str().unwrap().starts_with("CSP connect-src"),
         "{blocked}"
     );
 
-    // Le bouton de l'interface détruit la fenêtre, pas l'application.
+    // The interface's button destroys the window, not the application.
     let app = page.0.app_handle().clone();
     page.js("document.querySelector('.bar button:last-child').click(); 0");
     let end = Instant::now() + Duration::from_secs(10);
     while app.get_webview_window(LABEL).is_some() {
-        assert!(Instant::now() < end, "fenêtre encore là après « Fermer »");
+        assert!(Instant::now() < end, "window still there after Close");
         std::thread::sleep(Duration::from_millis(20));
     }
 }

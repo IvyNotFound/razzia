@@ -1,4 +1,4 @@
-; Textes de l'installateur que Tauri n'a pas dans cette langue.
+; Installer texts that Tauri does not have in this language.
 LangString addOrReinstall ${LANG_DANISH} "Tilføj/geninstaller komponenter"
 LangString alreadyInstalled ${LANG_DANISH} "Allerede installeret"
 LangString alreadyInstalledLong ${LANG_DANISH} "${PRODUCTNAME} ${VERSION} er allerede installeret. Vælg den handling, du vil udføre, og klik på Næste for at fortsætte."

@@ -1,5 +1,5 @@
-//! Mise à jour depuis les releases GitHub, par le module officiel de Tauri. L'adresse et la clé
-//! publique sont dans `tauri.conf.json`, donc dans l'exécutable. Rien ici ne décide quand : `core`.
+//! Update from the GitHub releases, through Tauri's official plugin. The address and the public key
+//! are in `tauri.conf.json`, so inside the program. Nothing here decides when: `core` does.
 
 use crate::{autostart, toast, window};
 use async_trait::async_trait;
@@ -15,12 +15,12 @@ use std::{
 use tauri::{AppHandle, Manager, Runtime, plugin::TauriPlugin};
 use tauri_plugin_updater::{Config, Error, Update, UpdaterBuilder, UpdaterExt};
 
-/// Un `latest.json` pèse moins d'un kilo-octet.
+/// A `latest.json` weighs less than a kilobyte.
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(20);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-/// Silence maximal du serveur : un gros fichier sur une ligne lente n'est pas une coupure.
+/// Longest silence from the server: a large file on a slow line is not a cut.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
-/// L'installateur pèse environ 4 Mo.
+/// The installer weighs about 4 MB.
 const MAX_PACKAGE: usize = 50 * 1024 * 1024;
 const MAX_MANIFEST: usize = 64 * 1024;
 
@@ -31,13 +31,13 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R, Config> {
 pub struct GithubUpdater<R: Runtime> {
     app: AppHandle<R>,
     found: Mutex<Option<Update>>,
-    /// Vérifiée, prête à installer.
+    /// Verified, ready to install.
     ready: Mutex<Option<(Update, Vec<u8>)>>,
 }
 
-/// `None` : ce programme ne cherche jamais de mise à jour. Un build d'essai, parce qu'elle le
-/// remplacerait ; un programme non installé, parce qu'elle s'installerait ailleurs ; un build sans clé
-/// publique, parce qu'il ne pourrait rien vérifier.
+/// `None`: this program never looks for an update. A trial build, because the update would replace
+/// it; a program that was not installed, because it would be installed elsewhere; a build without a
+/// public key, because it could not verify anything.
 pub fn updater<R: Runtime>(app: &AppHandle<R>) -> Option<GithubUpdater<R>> {
     let installed = autostart::is_installed();
     let config = app.config().plugins.0.get("updater")?;
@@ -66,19 +66,19 @@ impl<R: Runtime> GithubUpdater<R> {
         let Some((update, package)) = lock(&self.ready).take() else {
             return Err(Error::ReleaseNotFound);
         };
-        // Regardé au dernier moment : l'utilisateur a pu fermer la fenêtre pendant le téléchargement.
+        // Looked at as late as possible: the user may have closed the window during the download.
         let visible = self.app.get_webview_window(window::LABEL).is_some();
         let app = self.app.clone();
         let updater = self
             .builder()
             .installer_args(restart_args(visible))
             .on_before_exit(move || {
-                tracing::info!("arrêt pour mise à jour");
+                tracing::info!("stopping for an update");
                 toast::clear();
                 app.cleanup_before_exit();
             })
             .build()?;
-        // Le même paquet, avec ces arguments. La signature est revérifiée par `install`.
+        // The same package, with these arguments. `install` verifies the signature again.
         let update = updater
             .restore_update(update.raw_json)?
             .ok_or(Error::ReleaseNotFound)?;
@@ -86,8 +86,8 @@ impl<R: Runtime> GithubUpdater<R> {
     }
 }
 
-/// `/R` relance razzia après l'installation. Tauri reprendrait sinon les arguments du lancement
-/// actuel, qui ne disent rien de la fenêtre.
+/// `/R` starts Razzia again after the installation. Tauri would otherwise reuse the arguments of the
+/// current run, which say nothing about the window.
 fn restart_args(visible: bool) -> Vec<OsString> {
     let args: &[&str] = if visible {
         &["/R"]
@@ -100,32 +100,32 @@ fn restart_args(visible: bool) -> Vec<OsString> {
 #[async_trait]
 impl<R: Runtime> Updater for GithubUpdater<R> {
     async fn find(&self) -> Result<Option<String>, UpdateError> {
-        // Pas `updater.check` : il répond pareil quand il n'y a aucune release et quand GitHub est en
-        // panne.
+        // Not `updater.check`: it gives the same answer when there is no release and when GitHub is
+        // down.
         let endpoint = &self.app.config().plugins.0["updater"]["endpoints"][0];
         let endpoint = endpoint.as_str().ok_or(UpdateError::Internal)?;
         let manifest = tokio::time::timeout(SEARCH_TIMEOUT, fetch(endpoint, MAX_MANIFEST));
         let manifest = match manifest.await.unwrap_or(Err(FetchError::Network)) {
             Ok(manifest) => manifest,
             Err(FetchError::Missing) => {
-                tracing::info!("recherche de mise à jour : aucune release");
+                tracing::info!("update search: no release");
                 *lock(&self.found) = None;
                 return Ok(None);
             }
             Err(e) => return Err(e.into()),
         };
-        // Même lecture que le module : cible, comparaison des versions, version signée exigée.
+        // Read as the plugin does: target, version comparison, signed version required.
         let found = serde_json::from_slice(&manifest)
             .map_err(Error::from)
             .and_then(|manifest| self.builder().build()?.restore_update(manifest))
             .map_err(|e| classify("recherche", &e))?;
         let version = found.as_ref().map(|update| update.version.clone());
-        // Affiché dans une notification et dans la fenêtre avant toute vérification de signature.
+        // Shown in a notification and in the window before any signature is verified.
         if version.as_deref().is_some_and(|v| !is_plain(v)) {
-            tracing::warn!("mise à jour ignorée : numéro de version inattendu");
+            tracing::warn!("update ignored: unexpected version number");
             return Err(UpdateError::Internal);
         }
-        tracing::info!(version, "recherche de mise à jour");
+        tracing::info!(version, "update search");
         *lock(&self.found) = found;
         Ok(version)
     }
@@ -134,27 +134,27 @@ impl<R: Runtime> Updater for GithubUpdater<R> {
         let Some(update) = lock(&self.found).clone() else {
             return Err(UpdateError::Internal);
         };
-        tracing::info!(version = update.version, "téléchargement de la mise à jour");
-        // Pas `update.download` : il garderait en mémoire tout ce que le serveur envoie.
+        tracing::info!(version = update.version, "downloading the update");
+        // Not `update.download`: it would keep everything the server sends in memory.
         let package = fetch(update.download_url.as_str(), MAX_PACKAGE).await?;
-        // Signature et version signée.
+        // Signature and signed version.
         let checked = update.verify(&package);
-        checked.map_err(|e| classify("vérification", &e))?;
-        tracing::info!(octets = package.len(), "mise à jour vérifiée");
+        checked.map_err(|e| classify("verification", &e))?;
+        tracing::info!(bytes = package.len(), "update verified");
         *lock(&self.ready) = Some((update, package));
         Ok(())
     }
 
     fn install(&self) -> UpdateError {
         match self.start() {
-            // Le module arrête le processus : jamais atteint.
+            // The plugin ends the process: never reached.
             Ok(()) => UpdateError::Internal,
             Err(e) => classify("installation", &e),
         }
     }
 }
 
-/// « 1.2.3 » : trois nombres courts, rien d'autre.
+/// "1.2.3": three short numbers, nothing else.
 fn is_plain(version: &str) -> bool {
     let number =
         |part: &str| (1..=4).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit());
@@ -172,18 +172,18 @@ enum FetchError {
 impl From<FetchError> for UpdateError {
     fn from(e: FetchError) -> Self {
         match e {
-            // Un fichier annoncé mais absent : la release est incomplète.
+            // A file that is announced but missing: the release is incomplete.
             FetchError::Network | FetchError::Missing => UpdateError::Network,
             FetchError::TooBig => UpdateError::Refused,
         }
     }
 }
 
-/// Lit au plus `max` octets : au-delà, abandonne sans attendre la fin. L'en-tête de taille peut
-/// mentir, seul le compte de ce qui arrive décide.
+/// Reads at most `max` bytes: beyond that, gives up without waiting for the end. The size header can
+/// lie, only the count of what arrives decides.
 async fn fetch(url: &str, max: usize) -> Result<Vec<u8>, FetchError> {
     let failed = |_| {
-        tracing::warn!("mise à jour : releases injoignables");
+        tracing::warn!("update: releases unreachable");
         FetchError::Network
     };
     let client = reqwest::Client::builder()
@@ -198,13 +198,13 @@ async fn fetch(url: &str, max: usize) -> Result<Vec<u8>, FetchError> {
         return Err(FetchError::Missing);
     }
     if !status.is_success() {
-        tracing::warn!(status = status.as_u16(), "mise à jour : GitHub en erreur");
+        tracing::warn!(status = status.as_u16(), "update: GitHub error");
         return Err(FetchError::Network);
     }
     let mut package = Vec::new();
     while let Some(chunk) = answer.chunk().await.map_err(failed)? {
         if package.len() + chunk.len() > max {
-            tracing::warn!("mise à jour refusée : fichier trop gros");
+            tracing::warn!("update refused: file too large");
             return Err(FetchError::TooBig);
         }
         package.extend_from_slice(&chunk);
@@ -221,8 +221,8 @@ fn classify(step: &str, error: &Error) -> UpdateError {
         | Error::MissingSignedVersion => UpdateError::Refused,
         _ => UpdateError::Internal,
     };
-    // Sans le détail de l'erreur : il contient des adresses.
-    tracing::warn!(?kind, "mise à jour, {step}");
+    // Without the details of the error: they contain addresses.
+    tracing::warn!(?kind, "update, {step}");
     kind
 }
 
@@ -249,15 +249,15 @@ mod tests {
         test::{MockRuntime, mock_builder},
     };
 
-    /// Clé jetable : sa partie privée n'a jamais été gardée.
-    const KEY: &str = include_str!("../tests/mise-a-jour/cle.pub");
-    const PACKAGE: &[u8] = include_bytes!("../tests/mise-a-jour/paquet.bin");
-    const SIGNED_9: &str = include_str!("../tests/mise-a-jour/9.9.9.sig");
-    const SIGNED_OLD: &str = include_str!("../tests/mise-a-jour/0.0.1.sig");
-    const UNVERSIONED: &str = include_str!("../tests/mise-a-jour/sans-version.sig");
-    const OTHER_KEY: &str = include_str!("../tests/mise-a-jour/autre-cle.sig");
+    /// Disposable key: its private half was never kept.
+    const KEY: &str = include_str!("../tests/update/key.pub");
+    const PACKAGE: &[u8] = include_bytes!("../tests/update/package.bin");
+    const SIGNED_9: &str = include_str!("../tests/update/9.9.9.sig");
+    const SIGNED_OLD: &str = include_str!("../tests/update/0.0.1.sig");
+    const UNVERSIONED: &str = include_str!("../tests/update/no-version.sig");
+    const OTHER_KEY: &str = include_str!("../tests/update/other-key.sig");
 
-    /// Réponses brutes, dans l'ordre des requêtes. `{port}` est remplacé dans la première.
+    /// Raw answers, in the order of the requests.
     fn serve(answers: Vec<Vec<u8>>) -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -289,7 +289,7 @@ mod tests {
 
     fn context<R: Runtime>(mut context: tauri::Context<R>, port: u16) -> tauri::Context<R> {
         let shipped = context.config_mut().plugins.0.get_mut("updater").unwrap();
-        // Seuls changent la clé, l'adresse et le chiffrement : le reste est la configuration livrée.
+        // Only the key, the address and the encryption change: the rest is the shipped configuration.
         shipped["pubkey"] = json!(KEY);
         shipped["endpoints"] = json!([format!("http://127.0.0.1:{port}/latest.json")]);
         shipped["dangerousInsecureTransportProtocol"] = json!(true);
@@ -329,21 +329,21 @@ mod tests {
         let mut altered = PACKAGE.to_vec();
         altered[3] ^= 1;
         for (name, version, signature, answer) in [
-            ("autre clé", "9.9.9", OTHER_KEY, good()),
-            ("aucune signature", "9.9.9", "", good()),
+            ("other key", "9.9.9", OTHER_KEY, good()),
+            ("no signature", "9.9.9", "", good()),
             ("signature illisible", "9.9.9", "%%%", good()),
-            ("sans version signée", "9.9.9", UNVERSIONED, good()),
-            // Un vrai paquet plus ancien, annoncé sous un numéro plus récent.
-            ("version maquillée", "9.9.9", SIGNED_OLD, good()),
+            ("no signed version", "9.9.9", UNVERSIONED, good()),
+            // A genuine older package, announced under a newer number.
+            ("disguised version", "9.9.9", SIGNED_OLD, good()),
             (
-                "paquet modifié",
+                "modified package",
                 "9.9.9",
                 SIGNED_9,
                 http("200 OK", altered.len(), &altered),
             ),
-            // Servi comme s'il était complet.
+            // Served as if it were complete.
             (
-                "fichier tronqué",
+                "truncated file",
                 "9.9.9",
                 SIGNED_9,
                 http("200 OK", 20, &PACKAGE[..20]),
@@ -357,9 +357,9 @@ mod tests {
     #[test]
     fn a_cut_or_a_missing_file_is_a_network_error() {
         for (name, answer) in [
-            ("coupure", http("200 OK", PACKAGE.len(), &PACKAGE[..20])),
-            ("fichier absent", http("404 Not Found", 0, b"")),
-            ("rien", vec![]),
+            ("cut", http("200 OK", PACKAGE.len(), &PACKAGE[..20])),
+            ("missing file", http("404 Not Found", 0, b"")),
+            ("nothing", vec![]),
         ] {
             let result = download("9.9.9", SIGNED_9, answer);
             assert_eq!(result, Err(UpdateError::Network), "{name}");
@@ -391,24 +391,20 @@ mod tests {
             "99.0",
             "99.0.0.1",
             "99.0.0-beta",
-            "99.0.0+gratuit-sur-example.com",
+            "99.0.0+free-on-example.com",
             "99..0",
             "99999.0.0",
             "٩٩.0.0",
         ] {
             assert!(!is_plain(version), "{version}");
         }
-        for version in [
-            "99.0.0-beta.1",
-            "99.0.0+gratuit-sur-example.com",
-            "99999.0.0",
-        ] {
+        for version in ["99.0.0-beta.1", "99.0.0+free-on-example.com", "99999.0.0"] {
             let result = find(manifest(version, SIGNED_9, 1));
             assert_eq!(result, Err(UpdateError::Internal), "{version}");
         }
     }
 
-    /// Ni la taille annoncée ni son absence ne trompent la limite.
+    /// Neither the announced size nor its absence fools the limit.
     #[test]
     fn an_oversized_package_is_dropped() {
         let get = |answer: Vec<u8>, max| {
@@ -423,7 +419,7 @@ mod tests {
         for answer in [
             unannounced,
             http("200 OK", 1000, &body),
-            // Annonce énorme, jamais envoyée en entier : la limite tombe avant la coupure.
+            // Huge announcement, never fully sent: the limit applies before the cut.
             http("200 OK", 1 << 40, &body),
         ] {
             assert_eq!(get(answer, 999), Err(FetchError::TooBig));
@@ -438,11 +434,11 @@ mod tests {
     #[test]
     fn github_down_is_never_up_to_date() {
         for (name, answer) in [
-            ("panne", http("503 Service Unavailable", 0, b"")),
-            ("refus", http("403 Forbidden", 0, b"")),
-            ("trop de demandes", http("429 Too Many Requests", 0, b"")),
-            ("coupure", http("200 OK", 500, b"{\"version\":")),
-            ("rien", vec![]),
+            ("outage", http("503 Service Unavailable", 0, b"")),
+            ("refusal", http("403 Forbidden", 0, b"")),
+            ("too many requests", http("429 Too Many Requests", 0, b"")),
+            ("cut", http("200 OK", 500, b"{\"version\":")),
+            ("nothing", vec![]),
         ] {
             assert_eq!(find(answer), Err(UpdateError::Network), "{name}");
         }
@@ -475,14 +471,14 @@ mod tests {
         assert_eq!(restart_args(false), ["/R", "/ARGS", "--hidden"]);
     }
 
-    /// Ce qui part dans l'exécutable livré.
+    /// What goes into the shipped program.
     #[test]
     fn the_shipped_settings_are_strict() {
         let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let mut updater = config["plugins"]["updater"].clone();
         let key = updater["pubkey"].take();
         assert!(key.is_string());
-        assert_ne!(key, KEY, "clé des tests");
+        assert_ne!(key, KEY, "test key");
         assert_eq!(
             updater,
             json!({
@@ -502,7 +498,7 @@ mod tests {
         fn set_autostart(&self, _: bool) {}
     }
 
-    /// Le vrai module, sauf l'installation. L'application existe après le moteur : il est posé ensuite.
+    /// The real plugin, except the installation. The application exists after the engine: it is set later.
     #[derive(Default)]
     struct NeverInstalls {
         real: OnceLock<GithubUpdater<tauri::Wry>>,
@@ -524,7 +520,7 @@ mod tests {
         }
     }
 
-    /// De bout en bout, fenêtre cachée : vrai bouton, vrai moteur, vrai téléchargement.
+    /// End to end, hidden window: real button, real engine, real download.
     #[test]
     fn the_button_downloads_and_installs_in_webview2() {
         let package = serve(vec![http("200 OK", PACKAGE.len(), PACKAGE)]);
@@ -563,11 +559,11 @@ mod tests {
             let click = "(b => { b?.click(); return !!b })([...document.querySelectorAll('button')]
                 .find(b => b.textContent.trim() === 'Update'))";
             while eval(&window, click) != json!(true) {
-                assert!(Instant::now() < end, "bouton « Update » absent");
+                assert!(Instant::now() < end, "no \"Update\" button");
                 std::thread::sleep(Duration::from_millis(50));
             }
             while lock(&updater.installed).is_none() {
-                assert!(Instant::now() < end, "rien n'a été installé");
+                assert!(Instant::now() < end, "nothing was installed");
                 std::thread::sleep(Duration::from_millis(50));
             }
             assert_eq!(lock(&updater.installed).as_deref(), Some(PACKAGE));

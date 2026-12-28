@@ -2,7 +2,7 @@
 target/
 node_modules/
 dist/
-# secrets, sessions et données locales : jamais dans git
+# secrets, sessions and local data: never in git
 .env*
 *.key
 *.sqlite*
