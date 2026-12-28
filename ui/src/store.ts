@@ -1,5 +1,5 @@
 import { computed, reactive, shallowReactive, shallowRef, watch } from "vue";
-import { type Api, toApiError } from "./api";
+import { type Api, type Link, toApiError } from "./api";
 import { followFocus } from "./lib/focus";
 import { canLogin, needsUser, opensInClient } from "./lib/text";
 import type { ApiError, AppSnapshot, GameDetails, History, Settings } from "./contract/contract";
@@ -10,12 +10,16 @@ export const history = shallowRef<History | null>(null);
 export const details = shallowReactive(new Map<string, GameDetails | ApiError>());
 export const app = reactive({
   now: 0,
+  /** Version de razzia, masquée tant qu'on ne la connaît pas. */
+  version: "",
   loadError: null as ApiError | null,
   historyError: null as ApiError | null,
   /** Dernière commande refusée, affichée en haut de l'écran. */
   problem: null as ApiError | "unchanged" | "unseen" | null,
   /** Tutoriel rouvert depuis les réglages. */
   tour: false,
+  /** La dernière recherche demandée n'a rien trouvé de plus récent. */
+  latest: false,
   /** Offres ouvertes dans le logiciel de leur boutique : razzia ne verra pas la suite. */
   visited: new Set<string>(),
   /** Commandes en cours : `check`, `pause`, `login:epic`, `open:<offre>`. */
@@ -28,7 +32,7 @@ export function connect(source: Api): () => void {
   api = source;
   snapshot.value = null;
   history.value = null;
-  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false });
+  Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false, version: "", latest: false });
   app.pending.clear();
   app.visited.clear();
   details.clear();
@@ -42,6 +46,7 @@ export function connect(source: Api): () => void {
   };
   void source.onSnapshot(live).catch(() => (app.loadError ??= "internal"));
   void load();
+  void source.getVersion().then((version) => api === source && (app.version = version)).catch(() => {});
   const timer = setInterval(() => (app.now = api.now()), 30_000);
   return () => clearInterval(timer);
 }
@@ -141,4 +146,10 @@ const declare = (offer: string, command: (offer: string) => Promise<void>) =>
   });
 export const markOwned = (offer: string) => declare(offer, (id) => api.markOwned(id));
 export const unmarkOwned = (offer: string) => declare(offer, (id) => api.unmarkOwned(id));
+export const searchUpdate = () => {
+  app.latest = false;
+  return run("update:search", async () => void (app.latest = (await api.searchUpdate()) === null));
+};
+export const installUpdate = () => run("update:install", () => api.installUpdate());
+export const openLink = (link: Link) => run(`link:${link}`, () => api.openLink(link));
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));
