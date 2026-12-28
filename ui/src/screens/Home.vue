@@ -6,12 +6,18 @@ import { consentFirst } from "../lib/consent";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
 import { statePose } from "../lib/mascot";
+import { filters, isActive, keep } from "../lib/filter";
 import { act, waiting } from "../lib/task";
-import { canDeclare, canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
+import { canRetry, expiredStores, failureText, modeOf, needsLogin, needsUser, noAccount, statusText, STORE_IDS, storeList, STORES, taskText, titleOf } from "../lib/text";
 import { moment, remaining } from "../lib/time";
+import DlcNote from "../parts/DlcNote.vue";
+import NoMatch from "../parts/NoMatch.vue";
+import OwnedButton from "../parts/OwnedButton.vue";
+import UndoButton from "../parts/UndoButton.vue";
 import Scene from "../parts/Scene.vue";
+import FilterBar from "../parts/FilterBar.vue";
 import GameLink from "../parts/GameLink.vue";
-import { app, markOwned } from "../store";
+import { app } from "../store";
 
 const props = defineProps<{ snapshot: AppSnapshot }>();
 
@@ -29,6 +35,8 @@ const failed = computed(() => props.snapshot.current.filter((o) => o.state === "
 const shelf = computed(() =>
   props.snapshot.current.filter((o) => o.state !== "failed" && !needsUser(o, props.snapshot)),
 );
+// Un filtre ne touche que les jeux tranquilles : ni ce qui attend une action, ni un échec.
+const shown = computed(() => keep(shelf.value, filters.accueil));
 const empty = computed(() => {
   const { current, upcoming, phase, last_check_at: last, failing_stores: failing, settings } = props.snapshot;
   if (current.length + upcoming.length > 0) return null;
@@ -84,16 +92,17 @@ const notices = computed(() => {
     </ul>
 
     <section v-if="first" :key="first.id" class="focus card" :data-game="first.id" aria-labelledby="todo">
-      <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" whole />
+      <Cover :id="first.id" class="art" :url="first.cover_url" :kind="first.kind" :store="first.store" whole />
       <div>
         <p class="dim name"><GameLink :id="first.id" :title="titleOf(first)" :kind="first.kind" /></p>
+        <DlcNote :item="first" />
         <h2 id="todo" class="screen-title">{{ taskText(first, snapshot).what }}</h2>
         <p class="todo">{{ taskText(first, snapshot).todo }}</p>
         <button class="go" type="button" :aria-disabled="waiting(first, snapshot)" @click="act(first, snapshot)">
           <template v-if="waiting(first, snapshot)">{{ t("button.window_open") }}</template>
-          <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first, snapshot)" name="open" /></template>
+          <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first.store, first, snapshot)" name="open" /></template>
         </button>
-        <button v-if="canDeclare(first, snapshot)" class="plain" type="button" @click="markOwned(first.id)">{{ t("button.owned") }}</button>
+        <OwnedButton :offer="first" :snapshot="snapshot" />
         <p v-if="!hasDeadline(first)" class="dim">{{ t("home.kept") }}</p>
         <p v-else-if="first.ends_at && ended(first)" class="dim">{{ t("home.ended_at", { when: moment(first.ends_at, app.now) }) }}</p>
         <p v-else-if="first.ends_at" class="dim">
@@ -110,10 +119,9 @@ const notices = computed(() => {
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div class="text">
             <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
+            <DlcNote :item="offer" />
             <p class="dim small">{{ taskText(offer, snapshot).what }}</p>
-            <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
-              {{ t("button.owned") }}<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
-            </button>
+            <OwnedButton :offer="offer" :snapshot="snapshot" row />
           </div>
           <span v-if="hasDeadline(offer)" class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button class="quiet" type="button" :aria-disabled="waiting(offer, snapshot)" @click="act(offer, snapshot)">
@@ -131,11 +139,10 @@ const notices = computed(() => {
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div v-if="offer.failure" class="text">
             <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
+            <DlcNote :item="offer" />
             <p class="small prose">{{ t("sentence", { text: failureText(offer.failure, offer.store).what }) }}</p>
             <p class="dim small prose">{{ failureText(offer.failure, offer.store).todo }}</p>
-            <button v-if="canDeclare(offer, snapshot)" class="plain own small" type="button" @click="markOwned(offer.id)">
-              {{ t("button.owned") }}<span class="sr">{{ ` : ${titleOf(offer)}` }}</span>
-            </button>
+            <OwnedButton :offer="offer" :snapshot="snapshot" row />
           </div>
           <span class="left dim">{{ remaining(offer.ends_at, app.now) }}</span>
           <button
@@ -153,16 +160,22 @@ const notices = computed(() => {
     </section>
 
     <section v-if="shelf.length" class="shelf">
-      <h2 class="section-title">{{ t("home.current") }}</h2>
-      <ul :style="{ '--n': shelf.length }">
-        <li v-for="offer in shelf" :key="offer.id" class="card" :data-game="offer.id">
-          <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" whole />
-          <h3 class="item-title" :title="titleOf(offer)"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
-          <p class="dim small">
-            {{ STORES[offer.store] }} · {{ ended(offer) ? t("offer.ended") : offer.ends_at ? t("offer.left", { left: remaining(offer.ends_at, app.now) ?? "" }) : t("offer.end_unknown") }}
+      <div class="top">
+        <h2 class="section-title">{{ t("home.current") }}</h2>
+        <FilterBar :games="shelf" :filter="filters.accueil" />
+      </div>
+      <NoMatch v-if="shown.length === 0" place="ile" />
+      <!-- Filtrée, la grille garde ses colonnes : les cartes ne changent pas de taille. -->
+      <ul v-else :style="{ '--n': isActive(filters.accueil) ? shelf.length : shown.length }" :class="{ steady: isActive(filters.accueil) }">
+        <li v-for="offer in shown" :key="offer.id" class="card" :data-game="offer.id">
+          <Cover :id="offer.id" :url="offer.cover_url" :kind="offer.kind" :store="offer.store" whole />
+          <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" :store="STORES[offer.store]" /></h3>
+          <DlcNote :item="offer" />
+          <p class="dim small starts">
+            {{ ended(offer) ? t("offer.ended") : offer.ends_at ? t("offer.left", { left: remaining(offer.ends_at, app.now) ?? "" }) : t("offer.end_unknown") }}
           </p>
           <p class="mark small" :class="statusText(offer, snapshot).icon">
-            <Icon :name="statusText(offer, snapshot).icon" />{{ statusText(offer, snapshot).text }}
+            <Icon :name="statusText(offer, snapshot).icon" />{{ statusText(offer, snapshot).text }}<UndoButton :offer="offer" />
           </p>
         </li>
       </ul>
@@ -175,6 +188,7 @@ const notices = computed(() => {
           <Cover :id="offer.id" class="thumb" :url="offer.cover_url" :kind="offer.kind" />
           <div class="text">
             <h3 class="item-title"><GameLink :id="offer.id" :title="titleOf(offer)" :kind="offer.kind" /></h3>
+            <DlcNote :item="offer" />
             <p class="dim small">
               {{ STORES[offer.store] }} · {{ offer.starts_at ? t("offer.starts", { when: moment(offer.starts_at, app.now) }) : t("offer.start_unknown") }}
             </p>
@@ -210,7 +224,6 @@ const notices = computed(() => {
 .focus h2 { margin: 0.35rem 0 0.7rem; }
 .todo { max-width: 44ch; font-size: 1.07rem; text-wrap: pretty; }
 .go { margin-block: 1.4rem 1rem; margin-inline-end: 0.5rem; }
-.own { margin-block-start: 0.1rem; margin-inline-start: -0.4rem; padding: 0.15rem 0.4rem; text-decoration: underline; text-underline-offset: 0.2em; }
 
 .rows li { display: flex; align-items: center; gap: 1rem; padding: 0.42rem 0; }
 .thumb { width: 2.9rem; border-radius: 6px; }
@@ -221,6 +234,9 @@ const notices = computed(() => {
 .failed li { padding: 0.7rem 0; }
 
 .shelf ul { display: grid; max-width: calc(var(--n) * clamp(14.5rem, 17vw, 22rem)); grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1.6rem clamp(1rem, 1.6vw, 2rem); }
+.shelf .steady { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; margin-bottom: 0.8rem; }
+.top h2 { margin: 0; }
 .shelf h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 0.8rem; font-size: 1.14rem; }
 .mark { display: flex; align-items: baseline; gap: 0.45rem; margin-top: 0.45rem; }
 .mark .icon { position: relative; top: 0.17em; }

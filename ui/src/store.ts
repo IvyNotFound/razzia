@@ -1,7 +1,7 @@
 import { computed, reactive, shallowReactive, shallowRef, watch } from "vue";
 import { type Api, toApiError } from "./api";
 import { followFocus } from "./lib/focus";
-import { canLogin, needsUser } from "./lib/text";
+import { canLogin, needsUser, opensInClient } from "./lib/text";
 import type { ApiError, AppSnapshot, GameDetails, History, Settings } from "./contract/contract";
 
 export const snapshot = shallowRef<AppSnapshot | null>(null);
@@ -16,6 +16,8 @@ export const app = reactive({
   problem: null as ApiError | "unchanged" | "unseen" | null,
   /** Tutoriel rouvert depuis les réglages. */
   tour: false,
+  /** Offres ouvertes dans le logiciel de leur boutique : razzia ne verra pas la suite. */
+  visited: new Set<string>(),
   /** Commandes en cours : `check`, `pause`, `login:epic`, `open:<offre>`. */
   pending: new Set<string>(),
 });
@@ -28,11 +30,14 @@ export function connect(source: Api): () => void {
   history.value = null;
   Object.assign(app, { now: api.now(), loadError: null, historyError: null, problem: null, tour: false });
   app.pending.clear();
+  app.visited.clear();
   details.clear();
   const live = (next: AppSnapshot): void => {
     if (api !== source) return;
     app.now = api.now();
     app.loadError = null;
+    // Un état identique annonce une nouveauté de l'historique, comme des genres trouvés.
+    if (JSON.stringify(next) === JSON.stringify(snapshot.value)) void loadHistory();
     snapshot.value = next;
   };
   void source.onSnapshot(live).catch(() => (app.loadError ??= "internal"));
@@ -117,12 +122,23 @@ export const openOffer = (id: string) =>
   run(`open:${id}`, async () => {
     const find = (from: AppSnapshot | null) => from?.current.find((offer) => offer.id === id);
     const before = find(snapshot.value);
+    const elsewhere = before && snapshot.value && opensInClient({ ...before, offer: before }, snapshot.value);
     await api.openOffer(id);
+    // Le logiciel de la boutique rend la main aussitôt : rien n'a pu changer encore.
+    if (elsewhere) return void app.visited.add(id);
     const after = find(await api.getSnapshot());
     // Fenêtre refermée sans effet visible : le dire plutôt que de laisser l'écran inchangé.
     // Rien à dire si razzia n'attendait rien de cette visite.
     const expected = before && snapshot.value && (before.failure !== null || needsUser(before, snapshot.value));
-    if (expected && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store) ? "unchanged" : "unseen";
+    if (expected && after && before.state === after.state && before.action === after.action) app.problem = canLogin(before.store, snapshot.value!.settings) ? "unchanged" : "unseen";
   });
-export const markOwned = (offer: string) => run(`own:${offer}`, () => api.markOwned(offer));
+/** Un jeu déclaré entre dans l'historique, et en sort si l'on revient dessus. */
+const declare = (offer: string, command: (offer: string) => Promise<void>) =>
+  run(`own:${offer}`, async () => {
+    await command(offer);
+    app.visited.delete(offer);
+    await loadHistory();
+  });
+export const markOwned = (offer: string) => declare(offer, (id) => api.markOwned(id));
+export const unmarkOwned = (offer: string) => declare(offer, (id) => api.unmarkOwned(id));
 export const saveSettings = (settings: Settings) => run("settings", () => api.saveSettings(settings));

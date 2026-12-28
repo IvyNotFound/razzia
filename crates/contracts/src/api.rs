@@ -147,6 +147,8 @@ pub struct OfferView {
     /// Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
     pub genre_codes: Vec<Genre>,
     pub state: OfferState,
+    /// Ajouté d'après l'utilisateur, sans preuve : seul cas que `unmark_owned` annule.
+    pub declared: bool,
     /// Renseigné si et seulement si `state` vaut `action_required`.
     pub action: Option<ActionReason>,
     /// Renseigné si et seulement si `state` vaut `failed`.
@@ -206,7 +208,10 @@ pub struct HistoryItem {
     pub base_game: Option<BaseGame>,
     pub cover_url: Option<String>,
     pub original_price: Option<Money>,
+    /// Date de la preuve, ou de la déclaration.
     pub acquired_at: DateTime<Utc>,
+    /// Déclaré par l'utilisateur, et non vérifié par razzia.
+    pub declared: bool,
     /// Pour filtrer. Vide tant que la fiche du jeu n'est pas connue, ou sans genre reconnu.
     pub genre_codes: Vec<Genre>,
 }
@@ -264,10 +269,17 @@ pub trait AppApi: Send + Sync {
     /// main aussitôt, sans rien relire. Une offre à terminer chez Epic, GOG ou Steam en mode `Auto`
     /// reste toujours dans la fenêtre de razzia.
     async fn open_offer(&self, offer: OfferId) -> Result<(), ApiError>;
-    /// « Je l'ai ajouté » : déclaré par l'utilisateur, donc `already_owned`, hors historique et
-    /// économies. Seulement en mode `Notify` ou sans compte connecté, sinon `Internal` ; `Busy`
-    /// pendant une tentative ou un contrôle de cette boutique.
+    /// « Je l'ai ajouté » : déclaré par l'utilisateur. L'offre devient `already_owned` avec
+    /// `declared`, et compte dans l'historique et les économies. Seulement en mode `Notify` ou sans
+    /// compte connecté, sinon `Internal` ; `Busy` pendant une tentative ou un contrôle de cette
+    /// boutique. Sans effet sur un jeu que la boutique dit déjà possédé.
     async fn mark_owned(&self, offer: OfferId) -> Result<(), ApiError>;
+    /// Annule « Je l'ai ajouté » : l'offre retrouve son état d'avant et quitte l'historique, sans
+    /// nouvelle notification. `Internal` si l'offre n'est pas `declared` ou si elle est finie ;
+    /// `Busy` comme `mark_owned`.
+    async fn unmark_owned(&self, _offer: OfferId) -> Result<(), ApiError> {
+        Err(ApiError::Internal)
+    }
     /// Fiche d'un jeu connu, offre en cours ou historique. Lue en base, sinon demandée une fois.
     async fn get_details(&self, _offer: OfferId) -> Result<GameDetails, ApiError> {
         Err(ApiError::Internal)

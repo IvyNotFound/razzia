@@ -3,7 +3,7 @@
 use crate::{
     db::{Attempt, DbError, Next, StoredOffer, code},
     details::SHEETS_PER_CHECK,
-    engine::{Engine, Running, Slot},
+    engine::{Engine, Running, Slot, wanted},
     guard::Guard,
     schedule::{Job, backoff},
 };
@@ -215,11 +215,16 @@ impl Engine {
         let mut seen = HashSet::new();
         for offer in &report.offers {
             // L'identifiant porte le dédoublonnage : une offre incohérente est ignorée.
-            if enabled.contains(&offer.store)
-                && offer.id == OfferId::new(offer.store, &offer.product_ref)
+            if !enabled.contains(&offer.store)
+                || offer.id != OfferId::new(offer.store, &offer.product_ref)
+                || (offer.kind == OfferKind::Dlc && !offer.store.offers_dlc())
             {
+                continue;
+            }
+            seen.insert(&offer.id);
+            // Un DLC non voulu reste inconnu. Déjà en base, il est tenu à jour, mais caché.
+            if self.wants(offer) || self.db.offer(&offer.id)?.is_some() {
                 self.db.record_discovered(offer, now)?;
-                seen.insert(&offer.id);
             }
         }
         for known in self.db.offers()? {
@@ -323,6 +328,13 @@ impl Engine {
     ) -> Result<Step> {
         let now = self.clock.now();
         let id = known.offer.id.clone();
+        // DLC que l'utilisateur ne veut plus. Un clic déjà fait reste suivi jusqu'à sa preuve.
+        if !self.wants(&known.offer) && !known.clicked {
+            if ended(&known.offer, now) && known.state.can_become(OfferState::Expired) {
+                self.db.transition(&id, Next::Expired, None, now)?;
+            }
+            return Ok(Step::Next);
+        }
         match known.state {
             // `already_owned` aussi : un clic non prouvé, puis déclaré par l'utilisateur, a pu
             // activer le marketing.
@@ -357,7 +369,7 @@ impl Engine {
             // Une webview par inspection : à la première détection, puis juste avant l'ajout.
             Ok(Confirmation::NeedsStorePage) => {
                 let session = self.session(visit).await?;
-                let claimable = visit.mode == StoreMode::Auto && self.may_claim(visit.store);
+                let claimable = visit.mode == StoreMode::Auto && self.may_claim(&known.offer);
                 match session {
                     Session::Down => return Ok(Step::StoreDown),
                     Session::On if claimable || known.state != OfferState::Confirmed => {
@@ -384,7 +396,8 @@ impl Engine {
             Ok(Confirmation::Confirmed(offer))
                 if offer.id == id
                     && offer.store == visit.store
-                    && offer.kind == OfferKind::Game =>
+                    && (offer.kind == OfferKind::Game
+                        || (offer.kind == OfferKind::Dlc && offer.store.offers_dlc())) =>
             {
                 self.db.record_confirmed(&offer, now)?;
             }
@@ -430,7 +443,7 @@ impl Engine {
 
         if visit.mode != StoreMode::Auto || session != Session::On {
             self.without_claim(visit, &offer, session, out)?;
-        } else if self.may_claim(visit.store) {
+        } else if self.may_claim(&offer.offer) {
             if offer.clicked {
                 self.require_action(&offer, ActionReason::CheckPossession)?;
             } else {
@@ -438,6 +451,10 @@ impl Engine {
             }
         }
         Ok(Step::Next)
+    }
+
+    fn wants(&self, offer: &Offer) -> bool {
+        wanted(&self.state().settings, offer)
     }
 
     fn may_retry(&self, visit: &Visit<'_>, known: &StoredOffer) -> Result<bool> {
@@ -638,7 +655,7 @@ impl Engine {
         offer: &StoredOffer,
         attempt: i64,
     ) -> Result<()> {
-        let allowed = || self.may_claim(visit.store);
+        let allowed = || self.may_claim(&offer.offer);
         let guard = Guard {
             db: &self.db,
             clock: &*self.clock,

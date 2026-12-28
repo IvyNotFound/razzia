@@ -12,6 +12,7 @@ import LanguagePicker from "../parts/LanguagePicker.vue";
 import ModePicker from "../parts/ModePicker.vue";
 import Problem from "../parts/Problem.vue";
 import Scene from "../parts/Scene.vue";
+import SteamOptions from "../parts/SteamOptions.vue";
 import Simulation from "../parts/Simulation.vue";
 import Tray from "../parts/Tray.vue";
 import { app, checkNow, login } from "../store";
@@ -31,6 +32,7 @@ const step = computed(() => STEPS[index.value] ?? "bienvenue");
 
 const main = ref<HTMLElement>();
 async function go(to: number): Promise<void> {
+  if (step.value === "steam") settleSteam();
   index.value = to;
   if (!replay) localStorage.setItem(KEY, String(to));
   app.problem = null;
@@ -41,7 +43,23 @@ async function go(to: number): Promise<void> {
 
 const { draft, save } = useSettings(() => props.snapshot);
 
+/** Boutique à connecter à cette étape. Steam seulement si l'ajout automatique a été accepté. */
+const linking = computed((): StoreId | null => {
+  if (step.value === "gog" || step.value === "epic") return step.value;
+  return step.value === "steam" && draft.value.modes.steam === "auto" ? "steam" : null;
+});
+// Sans connexion, l'ajout automatique choisi ici ne tient pas : Steam revient à son réglage d'avant.
+const before = props.snapshot.settings.modes.steam;
+const reverted = ref(false);
+function settleSteam(): boolean {
+  if (before === "auto" || draft.value.modes.steam !== "auto" || connected("steam") || busy("steam")) return false;
+  draft.value.modes.steam = before === "off" ? "off" : "notify";
+  void save();
+  return true;
+}
+
 async function leave(search: boolean): Promise<void> {
+  settleSteam();
   if (!replay) {
     draft.value.onboarding_done = true;
     if (!(await save())) return;
@@ -61,7 +79,7 @@ const scene = computed(() => {
     principe: null,
     gog: connected("gog") ? ["refuse_pub", t("tour.gog.say_done")] : ["cache_yeux", t("tour.gog.say")],
     epic: connected("epic") ? ["pret", t("tour.epic.say_done")] : ["connecte", t("tour.epic.say")],
-    steam: ["previent", t("tour.steam.say")],
+    steam: draft.value.modes.steam !== "auto" ? ["previent", t("tour.steam.say")] : connected("steam") ? ["pret", t("tour.epic.say_done")] : ["cache_yeux", t("tour.gog.say")],
     horloge: ["horloge", t("tour.tray.say")],
     pret: ["pret", t("tour.ready.say")],
   };
@@ -75,9 +93,14 @@ const failures = reactive<Partial<Record<StoreId, ApiError>>>({});
 async function connect(store: StoreId): Promise<void> {
   if (busy(store)) return;
   delete failures[store];
+  reverted.value = false;
   if (await login(store)) return;
   if (app.problem && app.problem !== "unchanged" && app.problem !== "unseen") failures[store] = app.problem;
   app.problem = null;
+  if (store === "steam" && failures.steam === "closed_by_user") {
+    delete failures.steam;
+    reverted.value = settleSteam();
+  }
 }
 function failureOf(store: StoreId): { what: string; todo: string } | null {
   const error = failures[store];
@@ -91,7 +114,7 @@ const joined = (store: StoreId): string => t(`tour.login.done.${modeOf(draft.val
 function recap(store: StoreId): string {
   const mode = modeOf(props.snapshot.settings, store);
   if (mode === "off") return t("mode.off");
-  if (store === "steam") return t("tour.ready.steam");
+  if (store === "steam" && mode === "notify") return t("tour.ready.steam");
   return connected(store) ? `${t("accounts.connected")} · ${t(`mode.${mode}`)}` : t("tour.ready.missing");
 }
 </script>
@@ -138,24 +161,25 @@ function recap(store: StoreId): string {
             <p class="pitch">{{ t("tour.how.promise") }}</p>
           </template>
 
-          <template v-else-if="step === 'gog' || step === 'epic'">
+          <template v-else-if="linking">
             <h1 id="step-title" class="lead-title">
-              {{ t(connected(step) ? "tour.login.done" : "tour.login.title", { store: STORES[step] }) }}
+              {{ t(connected(linking) ? "tour.login.done" : "tour.login.title", { store: STORES[linking] }) }}
             </h1>
-            <p v-if="connected(step)" class="pitch good"><Icon name="check" />{{ joined(step) }}</p>
+            <p v-if="connected(linking)" class="pitch good"><Icon name="check" />{{ joined(linking) }}</p>
             <template v-else>
-              <p class="pitch">{{ t("tour.login.text", { store: STORES[step] }) }}</p>
+              <p class="pitch">{{ t("tour.login.text", { store: STORES[linking] }) }}</p>
               <p class="promise">{{ t("tour.login.promise") }}</p>
             </template>
             <p v-if="step === 'gog'" class="dim prose">{{ t("tour.gog.note") }}</p>
-            <template v-else>
+            <template v-else-if="step === 'epic'">
               <EpicConsent class="prose" />
               <ModePicker v-model="draft.modes.epic" store="epic" aria-describedby="epic-consent" @update:model-value="save" />
             </template>
+            <div v-else class="steam-options"><SteamOptions :draft="draft" @save="save" /></div>
             <div class="live" role="status">
-              <p v-if="busy(step)"><Icon name="spin" />{{ t("tour.login.waiting", { store: STORES[step] }) }}</p>
-              <p v-else-if="failureOf(step)" class="prose">
-                <Icon name="alert" /><span><strong>{{ t("sentence", { text: failureOf(step)?.what ?? "" }) }}</strong> {{ failureOf(step)?.todo }}</span>
+              <p v-if="busy(linking)"><Icon name="spin" />{{ t("tour.login.waiting", { store: STORES[linking] }) }}</p>
+              <p v-else-if="failureOf(linking)" class="prose">
+                <Icon name="alert" /><span><strong>{{ t("sentence", { text: failureOf(linking)?.what ?? "" }) }}</strong> {{ failureOf(linking)?.todo }}</span>
               </p>
             </div>
           </template>
@@ -164,6 +188,8 @@ function recap(store: StoreId): string {
             <h1 id="step-title" class="lead-title">{{ t("tour.steam.title") }}</h1>
             <p class="pitch">{{ t("tour.steam.text") }}</p>
             <p class="dim prose">{{ t("tour.steam.note") }}</p>
+            <div class="steam-options"><SteamOptions :draft="draft" @save="save" /></div>
+            <div class="live" role="status"><p v-if="reverted">{{ t("tour.steam.cancelled", { notify: t("mode.notify") }) }}</p></div>
           </template>
 
           <template v-else-if="step === 'horloge'">
@@ -190,17 +216,17 @@ function recap(store: StoreId): string {
             <dl>
               <div v-for="store in ORDER" :key="store">
                 <dt>{{ STORES[store] }}</dt>
-                <dd><Icon v-if="store === 'steam' || connected(store)" name="check" />{{ recap(store) }}</dd>
+                <dd><Icon v-if="connected(store) || (store === 'steam' && snapshot.settings.modes.steam === 'notify')" name="check" />{{ recap(store) }}</dd>
               </div>
             </dl>
             <p class="dim prose">{{ t("tour.ready.note") }}</p>
           </template>
 
           <div class="buttons">
-            <template v-if="(step === 'gog' || step === 'epic') && !connected(step)">
-              <button class="go" type="button" :aria-disabled="busy(step)" @click="connect(step)">
-                <template v-if="busy(step)">{{ t("button.window_open") }}</template>
-                <template v-else>{{ t(failureOf(step) ? "button.retry" : "button.login") }}<Icon name="open" /></template>
+            <template v-if="linking && !connected(linking)">
+              <button class="go" type="button" :aria-disabled="busy(linking)" @click="connect(linking)">
+                <template v-if="busy(linking)">{{ t("button.window_open") }}</template>
+                <template v-else>{{ t(failureOf(linking) ? "button.retry" : "button.login") }}<Icon name="open" /></template>
               </button>
               <button class="quiet" type="button" @click="go(index + 1)">{{ t("tour.later") }}</button>
             </template>
@@ -265,6 +291,7 @@ ol .mascot { width: 100%; max-width: 13rem; height: auto; margin-bottom: 0.7rem;
 ol h2 { font-size: 1.2rem; }
 ol p { margin-top: 0.25rem; text-wrap: pretty; }
 
+.steam-options { max-width: 34rem; margin-top: 1.1rem; }
 .choices { max-width: 30rem; margin-top: 1.3rem; }
 .choices li { display: flex; align-items: center; gap: 1rem; min-height: 3rem; border-top: 1px solid var(--line); }
 .choices li:last-child { border-bottom: 1px solid var(--line); }

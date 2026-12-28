@@ -2,7 +2,7 @@
 import type { StoreId, StoreMode } from "../contract/contract";
 import { t } from "../i18n";
 import Icon from "../lib/Icon.vue";
-import { modesFor, STORES } from "../lib/text";
+import { MODES, STORES } from "../lib/text";
 
 const model = defineModel<StoreMode>({ required: true });
 defineProps<{ store: StoreId }>();
@@ -11,7 +11,7 @@ defineProps<{ store: StoreId }>();
 <template>
   <fieldset class="modes">
     <legend class="sr">{{ t("mode.label", { store: STORES[store] }) }}</legend>
-    <label v-for="value in modesFor(store)" :key="value" :class="{ on: model === value }">
+    <label v-for="value in MODES" :key="value" :class="{ on: model === value }">
       <input v-model="model" class="sr" type="radio" :name="`mode-${store}`" :value="value" />
       <Icon v-if="model === value" name="check" />{{ t(`mode.${value}`) }}
     </label>

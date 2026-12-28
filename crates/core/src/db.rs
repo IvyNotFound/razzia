@@ -1,5 +1,5 @@
 //! Base SQLite. Chaque écriture est une transaction, chaque transition passe par
-//! [`OfferState::can_become`].
+//! [`OfferState::can_become`], sauf l'annulation d'une déclaration.
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use razzia_contracts::{
@@ -25,6 +25,8 @@ use std::{
 const MIGRATIONS: &[&str] = &[
     SCHEMA_V1,
     include_str!("../../contracts/schema/002_game_details.sql"),
+    include_str!("../../contracts/schema/003_dlc.sql"),
+    include_str!("../../contracts/schema/004_declared.sql"),
 ];
 const JOURNAL_DAYS: i64 = 90;
 
@@ -90,6 +92,8 @@ pub(crate) struct StoredOffer {
     pub action: Option<ActionReason>,
     pub failure: Option<FailureReason>,
     pub detected_at: DateTime<Utc>,
+    /// L'utilisateur dit l'avoir ajouté.
+    pub declared: bool,
     /// Un clic final est enregistré pour le cycle en cours : ne plus jamais cliquer.
     pub clicked: bool,
     /// Tentative cliquée et close dont `settle` n'a pas abouti.
@@ -136,7 +140,7 @@ pub(crate) mod code {
 
 const OFFER_COLUMNS: &str = "o.offer_id, o.store, o.kind, o.title, o.product_ref, o.claim_ref,
     o.page_url, o.cover_url, o.price_minor, o.price_currency, o.starts_at, o.ends_at, o.state,
-    o.reason, o.detected_at,
+    o.reason, o.detected_at, o.declared_at IS NOT NULL AS declared, o.base_ref, o.base_title, o.base_free,
     EXISTS (SELECT 1 FROM attempt a WHERE a.account_id = o.account_id AND a.offer_id = o.offer_id
             AND a.cycle = o.cycle AND a.click_committed_at IS NOT NULL) AS clicked,
     (SELECT a.attempt_id FROM attempt a WHERE a.account_id = o.account_id
@@ -160,7 +164,6 @@ impl Db {
         conn.busy_timeout(Duration::from_secs(2))?;
         // Un second processus ne peut pas ouvrir la base : pas d'ajout en double.
         conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
-        conn.pragma_update(None, "foreign_keys", true)?;
         // En WAL, seul FULL garantit que l'écriture d'un clic survit à une coupure de courant.
         conn.pragma_update(None, "synchronous", "FULL")?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
@@ -185,13 +188,19 @@ impl Db {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         if version < latest {
             // Tout ou rien, numéro de version compris : un échec ou une coupure rend la base d'avant.
+            // Refaire une table exige de couper les clés étrangères, ce qu'une transaction interdit.
+            conn.pragma_update(None, "foreign_keys", false)?;
             let tx = conn.transaction_with_behavior(TransactionBehavior::Exclusive)?;
             for migration in &migrations[version as usize..] {
                 tx.execute_batch(migration)?;
             }
+            if tx.prepare("PRAGMA foreign_key_check")?.exists([])? {
+                return Err(DbError::Unreadable);
+            }
             tx.pragma_update(None, "user_version", latest)?;
             tx.commit()?;
         }
+        conn.pragma_update(None, "foreign_keys", true)?;
         Ok(Self {
             conn: Mutex::new(conn),
             account: AccountId::default(),
@@ -393,19 +402,26 @@ impl Db {
     fn update_fields(&self, tx: &Transaction, o: &Offer, now: DateTime<Utc>) -> Result<()> {
         let mut stmt = tx.prepare_cached(
             "UPDATE offer SET
-               kind = CASE WHEN state IN ('detected', 'expired') THEN :kind ELSE kind END,
+               -- Un DLC le reste : au moindre doute, la règle la plus stricte.
+               kind = CASE WHEN kind = 'dlc' THEN kind
+                           WHEN state IN ('detected', 'expired') THEN :kind
+                           WHEN :kind = 'dlc' AND state <> 'claiming' THEN :kind ELSE kind END,
                title = :title, page_url = :page_url,
                claim_ref = coalesce(:claim_ref, claim_ref),
                cover_url = coalesce(:cover_url, cover_url),
-               price_currency = CASE WHEN :minor IS NULL OR (state = 'acquired' AND price_minor IS NOT NULL)
+               price_currency = CASE WHEN :minor IS NULL OR ((state = 'acquired' OR declared_at IS NOT NULL) AND price_minor IS NOT NULL)
                                      THEN price_currency ELSE :currency END,
-               price_minor = CASE WHEN :minor IS NULL OR (state = 'acquired' AND price_minor IS NOT NULL)
+               price_minor = CASE WHEN :minor IS NULL OR ((state = 'acquired' OR declared_at IS NOT NULL) AND price_minor IS NOT NULL)
                                   THEN price_minor ELSE :minor END,
                starts_at = coalesce(:starts_at, starts_at),
                ends_at = coalesce(:ends_at, ends_at),
+               base_ref = coalesce(:base_ref, base_ref),
+               base_title = coalesce(:base_title, base_title),
+               base_free = CASE WHEN :base_ref IS NULL THEN base_free ELSE :base_free END,
                updated_at = :now
              WHERE account_id = :account AND offer_id = :id",
         )?;
+        let base = o.base_game.as_ref().filter(|_| o.kind == OfferKind::Dlc);
         let changed = stmt.execute(named_params! {
             ":kind": text(o.kind)?,
             ":title": o.title,
@@ -416,6 +432,9 @@ impl Db {
             ":currency": o.original_price.as_ref().map(|p| &p.currency),
             ":starts_at": o.starts_at.map(date),
             ":ends_at": o.ends_at.map(date),
+            ":base_ref": base.map(|b| &b.product_ref),
+            ":base_title": base.map(|b| &b.title),
+            ":base_free": base.and_then(|b| b.is_free),
             ":now": date(now),
             ":account": self.account.0,
             ":id": o.id.0,
@@ -436,6 +455,43 @@ impl Db {
         now: DateTime<Utc>,
     ) -> Result<bool> {
         self.write(|tx| self.change(tx, id, next, detail, now))
+    }
+
+    /// « Je l'ai ajouté ». Garde l'état d'avant pour pouvoir le rendre.
+    pub(crate) fn declare(&self, id: &OfferId, now: DateTime<Utc>) -> Result<()> {
+        self.write(|tx| {
+            let (from, reason) = self.state(tx, id)?;
+            self.change(tx, id, Next::AlreadyOwned, Some("declared"), now)?;
+            tx.execute(
+                "UPDATE offer SET declared_at = ?3, declared_from = ?4, declared_reason = ?5
+                 WHERE account_id = ?1 AND offer_id = ?2",
+                params![self.account.0, id.0, date(now), text(from)?, reason],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Annule une déclaration, seul retour possible depuis `already_owned` : rien n'avait été
+    /// vérifié. Faux si l'offre n'est pas déclarée ou si elle est finie. Un clic déjà enregistré
+    /// l'est toujours, donc l'offre n'est jamais recliquée.
+    pub(crate) fn undeclare(&self, id: &OfferId, now: DateTime<Utc>) -> Result<bool> {
+        self.write(|tx| {
+            let undone = tx.execute(
+                "UPDATE offer SET state = coalesce(declared_from, 'confirmed'),
+                   reason = declared_reason, updated_at = ?3,
+                   declared_at = NULL, declared_from = NULL, declared_reason = NULL
+                 WHERE account_id = ?1 AND offer_id = ?2 AND state = 'already_owned'
+                   AND declared_at IS NOT NULL AND (ends_at IS NULL OR ends_at > ?3)",
+                params![self.account.0, id.0, date(now)],
+            )?;
+            if undone == 0 {
+                return Ok(false);
+            }
+            self.log(tx, now, "info", "offer_undeclared", Some(id), None)?;
+            // L'utilisateur la connaît : ne pas la lui annoncer, même si ce n'était pas encore fait.
+            self.log(tx, now, "info", code::TOLD_AVAILABLE, Some(id), None)?;
+            Ok(true)
+        })
     }
 
     /// L'utilisateur a terminé lui-même sur la page : le passage par `action_required` est la
@@ -516,7 +572,7 @@ impl Db {
             let inserted = tx.execute(
                 "INSERT INTO attempt (account_id, offer_id, cycle, started_at)
                  SELECT o.account_id, o.offer_id, o.cycle, ?3 FROM offer o
-                 WHERE o.account_id = ?1 AND o.offer_id = ?2 AND o.kind = 'game'
+                 WHERE o.account_id = ?1 AND o.offer_id = ?2 AND o.kind <> 'mystery'
                    AND NOT EXISTS (SELECT 1 FROM attempt a WHERE a.account_id = o.account_id
                      AND a.offer_id = o.offer_id AND a.cycle = o.cycle
                      AND a.click_committed_at IS NOT NULL)",
@@ -561,7 +617,7 @@ impl Db {
                  WHERE attempt_id = ?1 AND finished_at IS NULL AND click_committed_at IS NULL
                    AND EXISTS (SELECT 1 FROM offer o WHERE o.account_id = attempt.account_id
                      AND o.offer_id = attempt.offer_id AND o.cycle = attempt.cycle
-                     AND o.state = 'claiming' AND o.kind = 'game')",
+                     AND o.state = 'claiming' AND o.kind <> 'mystery')",
                 params![attempt, proof, date(now)],
             )?;
             if updated != 1 {
@@ -952,9 +1008,12 @@ impl Db {
     pub(crate) fn history(&self) -> Result<Vec<HistoryItem>> {
         let conn = self.conn();
         let mut stmt = conn.prepare_cached(
-            "SELECT offer_id, store, title, cover_url, price_minor, price_currency, acquired_at
-             FROM offer WHERE account_id = ?1 AND state = 'acquired'
-             ORDER BY acquired_at DESC, offer_id",
+            "SELECT offer_id, store, title, cover_url, price_minor, price_currency,
+               coalesce(acquired_at, declared_at) AS at,
+               kind, base_ref, base_title, base_free, declared_at IS NOT NULL
+             FROM offer
+             WHERE account_id = ?1 AND (state = 'acquired' OR declared_at IS NOT NULL)
+             ORDER BY at DESC, offer_id",
         )?;
         let mut rows = stmt.query([&self.account.0])?;
         let mut out = vec![];
@@ -967,8 +1026,9 @@ impl Db {
                 original_price: money(r.get(4)?, r.get(5)?),
                 acquired_at: parse_date(r.get(6)?)?,
                 genre_codes: vec![],
-                kind: OfferKind::Game,
-                base_game: None,
+                declared: r.get(11)?,
+                kind: parse(r.get(7)?)?,
+                base_game: base_game(r)?,
             });
         }
         Ok(out)
@@ -993,6 +1053,7 @@ fn read_offer(r: &Row) -> Result<StoredOffer> {
         },
         state,
         detected_at: parse_date(r.get("detected_at")?)?,
+        declared: r.get("declared")?,
         clicked: r.get("clicked")?,
         unsettled: r.get("unsettled")?,
         offer: Offer {
@@ -1007,7 +1068,7 @@ fn read_offer(r: &Row) -> Result<StoredOffer> {
             original_price: money(r.get("price_minor")?, r.get("price_currency")?),
             starts_at: opt_date("starts_at")?,
             ends_at: opt_date("ends_at")?,
-            base_game: None,
+            base_game: base_game(r)?,
             sources: sources
                 .iter()
                 .flat_map(|s| s.split(','))
@@ -1015,6 +1076,18 @@ fn read_offer(r: &Row) -> Result<StoredOffer> {
                 .collect::<Result<_>>()?,
         },
     })
+}
+
+fn base_game(r: &Row) -> Result<Option<BaseGame>> {
+    let known: (Option<String>, Option<String>) = (r.get("base_ref")?, r.get("base_title")?);
+    let (Some(product_ref), Some(title)) = known else {
+        return Ok(None);
+    };
+    Ok(Some(BaseGame {
+        product_ref,
+        title,
+        is_free: r.get("base_free")?,
+    }))
 }
 
 fn money(minor: Option<u32>, currency: Option<String>) -> Option<Money> {

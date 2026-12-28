@@ -25,7 +25,7 @@ const LANGUAGE_POLLS: u32 = 8;
 
 /// Langue dont dépendent les textes lus par un connecteur.
 pub(crate) struct Language {
-    pub code: &'static str,
+    pub codes: &'static [&'static str],
     /// Rend toutes les langues que la page annonce.
     pub js: &'static str,
     /// Erreur rendue si la page reste dans une autre langue.
@@ -37,7 +37,7 @@ impl Language {
     pub fn is_spoken(&self, langs: &[String]) -> bool {
         let same = |lang: &String| {
             let code = lang.split(['-', '_']).next().unwrap_or_default();
-            code.eq_ignore_ascii_case(self.code)
+            self.codes.iter().any(|c| code.eq_ignore_ascii_case(c))
         };
         !langs.is_empty() && langs.iter().all(same)
     }
@@ -167,6 +167,10 @@ pub(crate) trait Browser: Send + Sync {
         view: View,
     ) -> Result<Box<dyn Page>, StoreError>;
 
+    /// Le compte a déjà servi sur cet ordinateur. Sinon, personne n'y est connecté.
+    /// Erreur si le disque ne permet pas de le dire.
+    fn knows(&self, site: &'static Site, account: &AccountId) -> Result<bool, StoreError>;
+
     /// Efface le profil du disque. Sans effet s'il n'existe pas.
     async fn erase(&self, site: &'static Site, account: &AccountId) -> Result<(), StoreError>;
 }
@@ -189,6 +193,17 @@ pub(crate) trait Page: Send + Sync {
 /// Preuve que le clic final a eu lieu. Obtenue seulement par [`Tab::final_click`].
 #[derive(Debug)]
 pub(crate) struct Clicked(());
+
+/// Sort d'un geste évalué une seule fois.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Gesture {
+    Done,
+    /// La page l'a refusé, ou n'était pas en état de le recevoir : rien n'a été cliqué.
+    Refused,
+    /// Aucune réponse à temps. Le script a pu cliquer, ou le fera encore : ne jamais recommencer,
+    /// et relire le résultat ailleurs.
+    Unanswered,
+}
 
 pub(crate) struct Tab {
     page: Box<dyn Page>,
@@ -445,11 +460,11 @@ impl Tab {
         self.goto(again).await?;
         let langs = self.langs(language).await?;
         if let Err(e) = language.require(&langs) {
-            tracing::warn!(attendue = language.code, "{}", language.what);
+            tracing::warn!(attendue = ?language.codes, "{}", language.what);
             return Err(e);
         }
         tracing::info!(
-            langue = language.code,
+            langue = ?language.codes,
             "page redemandée dans la langue attendue"
         );
         Ok(true)
@@ -535,15 +550,28 @@ impl Tab {
     }
 
     /// Accepte un texte déjà reconnu, dans le prolongement du clic autorisé. Évalué une fois.
-    pub async fn accept(&self, _: &Clicked, args: Value, body: &str) -> Result<bool, StoreError> {
-        self.act(args, body).await
+    pub async fn accept(
+        &self,
+        _: &Clicked,
+        args: Value,
+        body: &str,
+    ) -> Result<Gesture, StoreError> {
+        match self.act(args, body).await {
+            // Comme pour `after` : une panne ne dit rien de l'ajout déjà demandé.
+            Err(e) if !matches!(e, StoreError::Action(_)) => Ok(Gesture::Refused),
+            out => out,
+        }
     }
 
-    /// Geste sans rapport avec un ajout, évalué une seule fois. Vrai s'il a eu lieu.
-    pub async fn act(&self, args: Value, body: &str) -> Result<bool, StoreError> {
-        Ok(matches!(
-            self.look(&args, body).await?,
-            Seen::Value(Value::Bool(true))
-        ))
+    /// Geste sans rapport avec un ajout, évalué une seule fois.
+    pub async fn act(&self, args: Value, body: &str) -> Result<Gesture, StoreError> {
+        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        if raw.is_null() {
+            return Ok(Gesture::Unanswered);
+        }
+        Ok(match interpret(self.site, raw)? {
+            Seen::Value(Value::Bool(true)) => Gesture::Done,
+            _ => Gesture::Refused,
+        })
     }
 }

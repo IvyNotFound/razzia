@@ -76,6 +76,15 @@ impl Engine {
         Ok(window)
     }
 
+    /// Une tentative tient ce verrou du début à la fin. Une boutique peut ne pas avoir de
+    /// connecteur : aucune tentative n'y est possible.
+    fn reserve(&self, store: StoreId) -> Result<Option<MutexGuard<'_, ()>>, ApiError> {
+        match self.stores.get(&store) {
+            Some(slot) => Ok(Some(slot.lock.try_lock().map_err(|_| ApiError::Busy)?)),
+            None => Ok(None),
+        }
+    }
+
     fn require_network(&self) -> Result<(), ApiError> {
         if self.state().online {
             Ok(())
@@ -110,15 +119,17 @@ impl Engine {
     }
 
     /// Vrai si le logiciel de la boutique montre le jeu. Seulement quand razzia n'a rien à relire
-    /// après la visite, ou chez Steam, où l'utilisateur ajoute le jeu lui-même.
+    /// après la visite, ou chez Steam hors mode automatique, où l'utilisateur ajoute le
+    /// jeu lui-même.
     fn shown_in_client(&self, known: &StoredOffer) -> bool {
         let offer = &known.offer;
         let owned = matches!(known.state, OfferState::Acquired | OfferState::AlreadyOwned)
             && !marketing_left(known);
         let upcoming = offer.starts_at.is_some_and(|at| at > self.clock.now());
+        let by_hand = offer.store == StoreId::Steam && self.mode(StoreId::Steam) != StoreMode::Auto;
         if self.state().settings.open_in != OpenIn::Client
             || offer.kind == OfferKind::Mystery
-            || !(owned || upcoming || offer.store == StoreId::Steam)
+            || !(owned || upcoming || by_hand)
             || !self.shell.client_installed(offer.store)
         {
             return false;
@@ -283,12 +294,7 @@ impl AppApi for Engine {
     async fn mark_owned(&self, offer: OfferId) -> Result<(), ApiError> {
         let load = || self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer);
         let store = load()?.offer.store;
-        // Une tentative tient ce verrou du début à la fin. Une boutique peut ne pas avoir de
-        // connecteur : aucune tentative n'y est possible.
-        let _lock = match self.stores.get(&store) {
-            Some(slot) => Some(slot.lock.try_lock().map_err(|_| ApiError::Busy)?),
-            None => None,
-        };
+        let _lock = self.reserve(store)?;
         let known = load()?;
         let connected = self
             .db
@@ -305,9 +311,17 @@ impl AppApi for Engine {
             }
             _ => {}
         }
-        let now = self.clock.now();
-        self.db
-            .transition(&offer, Next::AlreadyOwned, Some("declared"), now)?;
+        self.db.declare(&offer, self.clock.now())?;
+        self.publish();
+        Ok(())
+    }
+
+    async fn unmark_owned(&self, offer: OfferId) -> Result<(), ApiError> {
+        let known = self.db.offer(&offer)?.ok_or(ApiError::UnknownOffer)?;
+        let _lock = self.reserve(known.offer.store)?;
+        if !self.db.undeclare(&offer, self.clock.now())? {
+            return Err(ApiError::Internal);
+        }
         self.publish();
         Ok(())
     }
@@ -327,6 +341,7 @@ impl AppApi for Engine {
         {
             let mut s = self.state();
             if s.settings.modes != settings.modes
+                || s.settings.include_dlc != settings.include_dlc
                 || s.settings.onboarding_done != settings.onboarding_done
             {
                 s.full = true;

@@ -23,10 +23,12 @@ pub enum Scenario {
     Offline,
     /// Titres longs, sans jaquette, beaucoup d'offres.
     Crowded,
+    /// DLC inclus : à ajouter soi-même, sans jeu de base connu, et un déjà acquis.
+    Dlc,
 }
 
 impl Scenario {
-    pub const ALL: [(&'static str, Scenario); 10] = [
+    pub const ALL: [(&'static str, Scenario); 11] = [
         ("onboarding", Scenario::Onboarding),
         ("empty", Scenario::Empty),
         ("active", Scenario::Active),
@@ -37,6 +39,7 @@ impl Scenario {
         ("paused", Scenario::Paused),
         ("offline", Scenario::Offline),
         ("crowded", Scenario::Crowded),
+        ("dlc", Scenario::Dlc),
     ];
 
     pub fn snapshot(self, now: DateTime<Utc>) -> AppSnapshot {
@@ -167,6 +170,32 @@ impl Scenario {
                 s.failing_stores = vec![StoreId::Gog];
                 s.accounts[1].state = AccountState::Unknown;
             }
+            Scenario::Dlc => {
+                s.settings.include_dlc = true;
+                s.current = vec![
+                    OfferView {
+                        kind: OfferKind::Dlc,
+                        base_game: base_game(),
+                        ..live(
+                            StoreId::Steam,
+                            "Turbo Taupe : Galeries perdues",
+                            65,
+                            OfferState::Confirmed,
+                        )
+                    },
+                    OfferView {
+                        kind: OfferKind::Dlc,
+                        declared: true,
+                        ..live(
+                            StoreId::Steam,
+                            "Pack de costumes",
+                            65,
+                            OfferState::AlreadyOwned,
+                        )
+                    },
+                    live(StoreId::Gog, "Memento Quest", 41, OfferState::Acquired),
+                ];
+            }
             Scenario::Crowded => {
                 let long = "Les Chroniques interminables de la Forteresse oubliée : Édition définitive du vingtième anniversaire";
                 s.current = (0..14)
@@ -203,7 +232,7 @@ impl Scenario {
             (StoreId::Gog, "Le Phare", 999),
             (StoreId::Epic, "Cap sur Orion", 2499),
         ];
-        let items: Vec<_> = (0i64..)
+        let mut items: Vec<_> = (0i64..)
             .zip(games)
             .map(|(i, (store, title, minor))| HistoryItem {
                 id: OfferId::new(store, &slug(title)),
@@ -215,12 +244,52 @@ impl Scenario {
                 cover_url: None,
                 original_price: Some(eur(minor)),
                 acquired_at: now - TimeDelta::days(7 * i),
+                declared: false,
             })
             .collect();
-        History {
-            items,
-            saved: vec![eur(games.iter().map(|g| g.2).sum())],
+        if self == Scenario::Dlc {
+            items[1] = HistoryItem {
+                id: OfferId::new(StoreId::Steam, "taupe-hiver"),
+                store: StoreId::Steam,
+                kind: OfferKind::Dlc,
+                title: "Turbo Taupe : Hiver".into(),
+                base_game: base_game(),
+                ..items[1].clone()
+            };
         }
+        // Ceux que l'utilisateur a déclarés, du plus récent au plus ancien.
+        let snapshot = self.snapshot(now);
+        let mine = snapshot.current.iter().filter(|o| o.declared);
+        items.splice(0..0, mine.map(|o| declared(o, now)));
+        History {
+            saved: saved(&items),
+            items,
+        }
+    }
+}
+
+/// Entrée d'historique d'un jeu déclaré.
+pub(crate) fn declared(o: &OfferView, at: DateTime<Utc>) -> HistoryItem {
+    HistoryItem {
+        id: o.id.clone(),
+        store: o.store,
+        kind: o.kind,
+        title: o.title.clone(),
+        base_game: o.base_game.clone(),
+        cover_url: o.cover_url.clone(),
+        original_price: o.original_price.clone(),
+        acquired_at: at,
+        declared: true,
+        genre_codes: o.genre_codes.clone(),
+    }
+}
+
+/// Toutes les données fictives sont en euros.
+pub(crate) fn saved(items: &[HistoryItem]) -> Vec<Money> {
+    let total = items.iter().filter_map(|i| i.original_price.as_ref());
+    match total.map(|p| p.minor).sum() {
+        0 => vec![],
+        minor => vec![eur(minor)],
     }
 }
 
@@ -256,6 +325,7 @@ fn view(
         starts_at: Some(now - TimeDelta::hours(2)),
         ends_at: Some(now + TimeDelta::hours(hours)),
         state,
+        declared: false,
         action: None,
         failure: None,
     }
@@ -274,6 +344,23 @@ fn mystery(now: DateTime<Utc>, hours: i64) -> OfferView {
             0,
             OfferState::Detected,
         )
+    }
+}
+
+fn base_game() -> Option<BaseGame> {
+    Some(BaseGame {
+        product_ref: "440".into(),
+        title: "Turbo Taupe".into(),
+        is_free: Some(false),
+    })
+}
+
+/// DLC Steam confirmable, en cours pendant 24 h.
+pub fn dlc(product_ref: &str) -> Offer {
+    Offer {
+        kind: OfferKind::Dlc,
+        base_game: base_game(),
+        ..offer(StoreId::Steam, product_ref)
     }
 }
 

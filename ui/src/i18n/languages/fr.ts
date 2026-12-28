@@ -32,6 +32,7 @@ export default {
   "button.relogin": "Se reconnecter",
   "button.logout": "Se déconnecter",
   "button.open": "Ouvrir {store}",
+  "button.open_client": "Ouvrir dans {store}",
   "button.verify": "Vérifier",
   "button.owned": "Je l’ai ajouté",
   "button.window_open": "Fenêtre ouverte",
@@ -45,6 +46,10 @@ export default {
   // Juridique : ce que razzia déclare à Epic à la place de l'utilisateur. `{notify}` : nom du mode « Notification seule ».
   "epic.consent":
     "En mode automatique, razzia confirme pour vous que vous avez plus de 18\u00a0ans, accepte le contrat de licence d’Epic et la renonciation au droit de rétractation, uniquement pour des jeux à 0\u00a0€. Sinon, choisissez «\u00a0{notify}\u00a0».",
+
+  // Juridique : avant d'activer l'ajout automatique sur Steam
+  "steam.warning.text": "Les conditions de Steam interdisent l’ajout automatique. Votre compte pourrait être restreint, et razzia ne peut pas vous garantir le contraire.",
+  "steam.warning.accept": "Activer malgré tout",
 
   // Simulation
   "simulation.title": "Simulation",
@@ -67,6 +72,7 @@ export default {
   "state.failures": { one: "Un jeu n’a pas été ajouté", other: "{n} jeux n’ont pas été ajoutés" },
   "state.relogin": "{store} est à reconnecter",
   "state.relogins": { one: "{n} boutique à reconnecter", other: "{n} boutiques à reconnecter" },
+  "state.unlinked": "{store} n’est pas connecté",
   "state.no_account": "Aucune boutique connectée",
   "check.next": "Prochain contrôle\u00a0: {when}",
   "check.last": "Dernier contrôle\u00a0: {when}",
@@ -89,6 +95,7 @@ export default {
   "home.current": "En cours",
   "home.upcoming": "À venir",
   "home.mystery": "Jeu mystère",
+  "dlc.of": "DLC de {game}",
   "home.kept": "Le jeu reste sur votre compte.",
   "home.ended_at": "Offre terminée\u00a0: {when}",
   "home.ends_at": "Encore {left}, jusqu’à {when}",
@@ -139,6 +146,9 @@ export default {
   // Ce que l'utilisateur doit faire : ce qui s'est passé (titre, sans point), puis quoi faire
   "task.manual.what": "Gratuit sur {store}, à vous de l’ajouter",
   "task.manual.todo": "Ouvrez la page et ajoutez-le à votre compte.",
+  "task.client.what": "À récupérer dans {store}",
+  "task.client.todo": "Ouvrez {store} et ajoutez-le à votre bibliothèque.",
+  "task.client.reminder": "C’est fait dans {store} ? Cliquez sur « {owned} ».",
   "task.no_account.what": "{store} n’est pas connecté, ce jeu ne sera pas ajouté",
   "task.no_account.todo": "Connectez-vous pour que razzia l’ajoute, ou désactivez {store} dans les réglages.",
   "action.session_expired.what": "{store} a fermé votre session",
@@ -205,10 +215,35 @@ export default {
   "history.empty.todo": "Chaque jeu que razzia ajoute à votre compte s’inscrit ici, avec sa date et le prix que vous n’avez pas payé.",
   "history.count": { one: "Un jeu récupéré", other: "{n} jeux récupérés" },
 
+  // Filtres, au-dessus des jaquettes : très court. `{n}` jeux montrés sur `{total}`
+  "filter.label": "Filtrer les jeux",
+  "filter.clear": "Tout afficher",
+  "filter.none.what": "Aucun jeu avec ces filtres",
+  "filter.none.todo": "Essayez un autre choix, ou affichez tout.",
+  "history.filtered": "Avec ces filtres : {n} sur {total}",
+  "genre.action": "Action",
+  "genre.adventure": "Aventure",
+  "genre.rpg": "Jeu de rôle",
+  "genre.strategy": "Stratégie",
+  "genre.simulation": "Simulation",
+  "genre.puzzle": "Réflexion",
+  "genre.platformer": "Plateforme",
+  "genre.shooter": "Tir",
+  "genre.racing": "Course",
+  "genre.sports": "Sport",
+  "genre.horror": "Horreur",
+  "genre.casual": "Détente",
+  "genre.narrative": "Récit",
+  "genre.fighting": "Combat",
+  "genre.other": "Autre",
+  "genre.none": "Sans genre",
+
   // Fiche d'un jeu
   "game.open": "Ouvrir sur {store}",
   "game.price": "Prix habituel\u00a0: {amount}",
   "game.about": "À propos du jeu",
+  "game.more": "Lire la suite",
+  "game.less": "Réduire",
   "game.developer": "Développeur",
   "game.publisher": "Éditeur",
   "game.genres": "Genres",
@@ -254,6 +289,13 @@ export default {
   "settings.language.windows": "Celle de Windows ({language})",
   "settings.stores": "Boutiques",
   "settings.steam": "Vous ajoutez les jeux vous-même.",
+  "settings.dlc.auto": "En mode automatique, razzia les ajoute aussi.",
+  "settings.open_in": "Ouvrir les jeux dans",
+  "settings.open_in.note": "Sauf quand razzia doit vérifier l’ajout.",
+  "settings.open_in.client": "Le logiciel, s’il est installé",
+  "settings.open_in.web": "La page web",
+  "settings.dlc": "Inclure les DLC",
+  "settings.dlc.note": "Utile en général si vous avez le jeu.",
   "settings.checks": "Contrôles",
   "settings.interval": "Fréquence des contrôles",
   "settings.interval.minutes": { one: "Toutes les minutes", other: "Toutes les {n} minutes" },
@@ -267,6 +309,7 @@ export default {
   "settings.about.text": "razzia ajoute à vos comptes les jeux payants devenus gratuits à conserver. Il n’achète jamais rien.",
   // `{link}` : lien vers GamerPower.com
   "settings.about.source": "Une partie des offres est signalée par {link}.",
+  "settings.about.brands": "Les noms et logos des boutiques appartiennent à leurs propriétaires. razzia n’est affilié à aucune d’elles.",
   "settings.tour": "Revoir le tutoriel",
 
   // Tutoriel. « say » : bulles du raton laveur, familières et très courtes
@@ -309,8 +352,9 @@ export default {
   // Juridique : règles de Steam
   "tour.steam.say": "Je sonne, vous cliquez.",
   "tour.steam.title": "Steam, c’est vous qui cliquez",
-  "tour.steam.text": "Quand un jeu est offert sur Steam, razzia vous prévient. Vous l’ajoutez vous-même sur la page du jeu.",
-  "tour.steam.note": "Steam interdit l’ajout automatique, il n’y a donc rien à connecter.",
+  "tour.steam.text": "Quand un jeu est offert sur Steam, razzia vous prévient. Vous l’ajoutez vous-même dans Steam.",
+  "tour.steam.note": "Steam interdit l’ajout automatique. razzia peut le faire si vous le décidez, à vos risques.",
+  "tour.steam.cancelled": "Steam n’est pas connecté\u00a0: il reste en «\u00a0{notify}\u00a0».",
   "tour.tray.say": "Je suis juste là, en bas.",
   "tour.tray.title": "Il dort près de l’horloge",
   "tour.tray.text": "Fermez la fenêtre, razzia continue. Pour le retrouver, cliquez sur la petite flèche à côté de l’horloge, en bas de l’écran.",

@@ -50,6 +50,10 @@ pub(crate) struct World {
     marked: bool,
     pub user_closes: bool,
     pub google_refused: bool,
+    /// Aucun profil sur le disque.
+    pub unknown: bool,
+    /// Dossier des profils illisible.
+    pub unreadable: bool,
 }
 
 pub(crate) type Shared = Arc<Mutex<World>>;
@@ -101,6 +105,14 @@ impl Browser for FakeBrowser {
             world: self.0.clone(),
             host: site.host,
         }))
+    }
+
+    fn knows(&self, _: &'static Site, _: &AccountId) -> Result<bool, StoreError> {
+        let world = self.0.lock().unwrap();
+        if world.unreadable {
+            return Err(StoreError::Internal("dossier du profil illisible"));
+        }
+        Ok(!world.unknown)
     }
 
     async fn erase(&self, _: &'static Site, _: &AccountId) -> Result<(), StoreError> {
@@ -281,5 +293,6 @@ pub(crate) fn offer(store: StoreId, product_ref: &str) -> Offer {
         starts_at: None,
         ends_at: Some(later()),
         sources: vec![],
+        base_game: None,
     }
 }

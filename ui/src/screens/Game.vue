@@ -5,12 +5,17 @@ import { language, languageName, t } from "../i18n";
 import { matchLanguage } from "../i18n/list";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
-import { act, waiting } from "../lib/task";
-import { apiErrorText, canDeclare, canRetry, failureText, money, needsUser, statusText, STORES, taskText, titleOf } from "../lib/text";
+import { followFocus } from "../lib/focus";
+import { act, visit, waiting } from "../lib/task";
+import { apiErrorText, canRetry, failureText, money, needsUser, opensInClient, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { dayOnly, fullDate, moment, remaining } from "../lib/time";
+import DlcNote from "../parts/DlcNote.vue";
+import OwnedButton from "../parts/OwnedButton.vue";
 import Problem from "../parts/Problem.vue";
+import UndoButton from "../parts/UndoButton.vue";
+import Story from "../parts/Story.vue";
 import { closeGame } from "../router";
-import { app, details, history, loadDetails, markOwned, openOffer } from "../store";
+import { app, details, history, loadDetails, loadHistory } from "../store";
 
 const props = defineProps<{ id: string; snapshot: AppSnapshot }>();
 
@@ -32,8 +37,12 @@ const busy = computed(() => (offer.value ? waiting(offer.value, props.snapshot) 
 function open(): void {
   if (busy.value) return;
   if (task.value && offer.value) act(offer.value, props.snapshot);
-  else void openOffer(props.id);
+  else if (known.value) visit(props.id, known.value.store, inClient.value, props.snapshot);
 }
+
+const inClient = computed(
+  () => known.value !== undefined && opensInClient({ store: known.value.store, kind: known.value.kind, offer: offer.value, upcoming: upcoming.value !== undefined }, props.snapshot),
+);
 
 /** L'état du jeu en une ligne. */
 const status = computed(() => {
@@ -71,10 +80,10 @@ const error = computed(() => {
   if (typeof found !== "string") return null;
   return found === "offline" ? apiErrorText(found) : { what: t("game.error"), todo: "" };
 });
-const paragraphs = computed(() => (sheet.value?.description ?? "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean));
+const story = computed(() => sheet.value?.description?.trim() ?? "");
 const foreign = computed(() => {
   const tag = sheet.value?.language;
-  return tag && paragraphs.value.length > 0 && matchLanguage(tag) !== language() ? languageName(tag) : null;
+  return tag && story.value && matchLanguage(tag) !== language() ? languageName(tag) : null;
 });
 const facts = computed(() => {
   const s = sheet.value;
@@ -93,6 +102,23 @@ const broken = ref(new Set<string>());
 const shots = computed(() => (sheet.value?.screenshots ?? []).filter((url) => !broken.value.has(url)));
 const backdrop = computed(() => shots.value[0] ?? null);
 const ready = ref<string | null>(null);
+// La colonne de droite suit la lecture, sauf si elle dépasse la fenêtre : on n'en verrait jamais le bas.
+const side = ref<HTMLElement>();
+const fits = ref(false);
+const measure = (): void => void (fits.value = (side.value?.offsetHeight ?? Infinity) < innerHeight - 90);
+let watcher: ResizeObserver | undefined;
+watch(side, (element) => {
+  watcher?.disconnect();
+  if (!element) return;
+  watcher = new ResizeObserver(measure);
+  watcher.observe(element);
+  measure();
+});
+onMounted(() => addEventListener("resize", measure));
+onUnmounted(() => {
+  removeEventListener("resize", measure);
+  watcher?.disconnect();
+});
 
 // Capture agrandie
 const viewer = ref<HTMLDialogElement>();
@@ -128,75 +154,76 @@ onUnmounted(() => removeEventListener("keydown", leave));
   <button class="quiet back" type="button" @click="closeGame"><Icon name="back" />{{ t("tour.back") }}</button>
   <Problem />
 
-  <section v-if="!known" class="missing" :aria-busy="!history">
-    <template v-if="history">
-      <h1 class="screen-title">{{ apiErrorText("unknown_offer").what }}</h1>
-      <p class="prose dim">{{ apiErrorText("unknown_offer").todo }}</p>
+  <section v-if="!known" class="missing" :aria-busy="!history && !app.historyError">
+    <template v-if="history || app.historyError">
+      <h1 class="screen-title">{{ apiErrorText(history ? "unknown_offer" : app.historyError!).what }}</h1>
+      <p class="prose dim">{{ apiErrorText(history ? "unknown_offer" : app.historyError!).todo }}</p>
+      <button v-if="!history" class="quiet retry" type="button" @click="followFocus(loadHistory)">{{ t("button.retry") }}</button>
     </template>
+    <h1 v-else class="sr">{{ t("game.loading") }}</h1>
   </section>
 
   <template v-else>
     <header>
-      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" />
+      <Cover :id="id" class="jacket" :url="known.cover_url" :kind="offer?.kind ?? 'game'" :store="known.store" />
       <div>
         <h1 class="lead-title">{{ title }}</h1>
-        <p class="line">{{ STORES[known.store] }}<template v-if="when"> · {{ when }}</template></p>
-        <p v-if="status" class="mark" :class="status.icon"><Icon :name="status.icon" />{{ status.text }}</p>
+        <DlcNote class="dlc" :item="known" />
+        <p class="line starts" :class="{ sr: !when }">{{ when }}<span class="sr">{{ ` ${STORES[known.store]}` }}</span></p>
+        <p v-if="status" class="mark" :class="status.icon"><Icon :name="status.icon" />{{ status.text }}<UndoButton v-if="offer" :offer="offer" /></p>
         <p v-if="price" class="price">{{ price }}</p>
         <p v-if="task" class="need"><strong>{{ t("sentence", { text: task.what }) }}</strong> {{ task.todo }}</p>
         <p v-else-if="failure" class="need"><strong>{{ t("sentence", { text: failure.what }) }}</strong> {{ failure.todo }}</p>
         <div class="buttons">
           <button :class="task || (offer && canRetry(offer)) ? 'go' : 'quiet'" type="button" :aria-disabled="busy" @click="open">
             <template v-if="busy">{{ t("button.window_open") }}</template>
-            <template v-else>{{ task?.button ?? t("game.open", { store: STORES[known.store] }) }}<Icon name="open" /></template>
+            <template v-else>{{ task?.button ?? t(inClient ? "button.open_client" : "game.open", { store: STORES[known.store] }) }}<Icon name="open" /></template>
           </button>
-          <button v-if="offer && !upcoming && canDeclare(offer, snapshot)" class="plain" type="button" @click="markOwned(offer.id)">{{ t("button.owned") }}</button>
+          <OwnedButton v-if="offer && !upcoming" :offer="offer" :snapshot="snapshot" />
         </div>
       </div>
     </header>
 
-    <div v-if="!sheet && !error" class="body" aria-busy="true">
+    <!-- Mêmes places que le contenu attendu : son arrivée ne déplace rien de visible. -->
+    <div v-if="!sheet && !error" class="body split-view" aria-busy="true">
       <p class="sr" role="status">{{ t("game.loading") }}</p>
-      <div class="ghosts" aria-hidden="true"><i v-for="n in 6" :key="n" /></div>
-      <div class="ghosts facts" aria-hidden="true"><i v-for="n in 4" :key="n" /></div>
+      <div class="side-view ghosts" aria-hidden="true">
+        <dl><div v-for="n in 4" :key="n"><i /><i /></div></dl>
+        <ul class="shots" :style="{ '--rest': 5 }"><li v-for="n in 6" :key="n"><i /></li></ul>
+      </div>
+      <div class="ghosts lines" aria-hidden="true"><i v-for="n in 9" :key="n" /></div>
     </div>
 
     <div v-else-if="error" class="note" role="alert">
       <Icon name="alert" />
       <p>{{ t("sentence", { text: error.what }) }} {{ error.todo }}</p>
-      <button class="quiet" type="button" @click="loadDetails(id)">{{ t("button.retry") }}</button>
+      <button class="quiet" type="button" @click="followFocus(() => loadDetails(id))">{{ t("button.retry") }}</button>
     </div>
 
-    <p v-else-if="sheet && paragraphs.length + facts.length + shots.length === 0" class="dim">{{ t("game.nothing") }}</p>
+    <p v-else-if="sheet && !story && facts.length + shots.length === 0" class="dim">{{ t("game.nothing") }}</p>
 
-    <template v-else-if="sheet">
-      <div class="body">
-        <section v-if="paragraphs.length" aria-labelledby="about">
-          <h2 id="about" class="section-title">{{ t("game.about") }}</h2>
-          <!-- Texte venu de la boutique : toujours affiché tel quel, jamais lu comme du HTML. -->
-          <div class="story" :lang="sheet.language ?? undefined">
-            <p v-for="(text, i) in paragraphs" :key="i" dir="auto">{{ text }}</p>
-          </div>
-          <p v-if="foreign" class="dim small">{{ t("game.language", { language: foreign }) }}</p>
-        </section>
+    <div v-else-if="sheet" class="body" :class="{ 'split-view': shots.length && story }">
+      <div v-if="facts.length || shots.length" ref="side" class="side-view" :class="{ follows: fits }">
         <dl v-if="facts.length">
           <div v-for="[name, value] in facts" :key="name">
             <dt class="dim small">{{ name }}</dt>
             <dd>{{ value }}</dd>
           </div>
         </dl>
-      </div>
-      <section v-if="shots.length" aria-labelledby="shots">
-        <h2 id="shots" class="section-title">{{ t("game.screenshots") }}</h2>
-        <ul class="shots">
+        <ul v-if="shots.length" class="shots" :style="{ '--rest': Math.max(3, shots.length - 1) }" :aria-label="t('game.screenshots')">
           <li v-for="(url, i) in shots" :key="url">
             <button type="button" :aria-label="t('game.screenshot', { n: i + 1, total: shots.length })" @click="enlarge(i)">
-              <img :src="url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="broken.add(url)" />
+              <img :src="url" alt="" decoding="async" referrerpolicy="no-referrer" @error="broken.add(url)" />
             </button>
           </li>
         </ul>
+      </div>
+      <section v-if="story" class="text" aria-labelledby="about">
+        <h2 id="about" class="section-title">{{ t("game.about") }}</h2>
+        <Story :key="story" :text="story" :language="sheet.language" />
+        <p v-if="foreign" class="dim small foreign">{{ t("game.language", { language: foreign }) }}</p>
       </section>
-    </template>
+    </div>
   </template>
 
   <dialog ref="viewer" :aria-label="t('game.screenshots')" @close="at = null" @keydown="turnByKey" @click.self="viewer?.close()">
@@ -219,8 +246,12 @@ onUnmounted(() => removeEventListener("keydown", leave));
 .sky { position: absolute; inset: 0 0 auto; z-index: -1; height: clamp(22rem, 62vh, 46rem); overflow: hidden; mask-image: linear-gradient(#000 25%, transparent); }
 .sky img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .blur { opacity: 0.3; scale: 1.2; filter: blur(36px); }
-.view { opacity: 0; transition: opacity 0.35s; }
-.view.ready { opacity: 0.34; }
+/* Doux : ni pixels d'une petite image, ni texte d'une capture derrière le titre. */
+.view { scale: 1.05; filter: blur(9px); opacity: 0; transition: opacity 0.35s; }
+.view.ready { opacity: 0.3; } /* une image blanche laisse encore 4,5 de contraste au texte */
+.blur { transition: opacity 0.35s; }
+.sky:has(.ready) .blur { opacity: 0; }
+.retry { margin-top: 1.2rem; }
 
 .back { align-self: flex-start; background: rgb(43 45 48 / 0.82); }
 .back .icon:dir(rtl), .next .icon { scale: -1 1; }
@@ -229,7 +260,9 @@ onUnmounted(() => removeEventListener("keydown", leave));
 header { display: grid; grid-template-columns: clamp(9.5rem, min(17vw, 34vh), 21rem) minmax(0, 1fr); gap: clamp(1.5rem, 2.6vw, 3.4rem); align-items: end; }
 .jacket { view-transition-name: jaquette; box-shadow: 0 1rem 2.6rem rgb(0 0 0 / 0.5); }
 header h1 { overflow-wrap: anywhere; }
-.line { margin-top: 0.6rem; }
+.line, .dlc { margin-top: 0.6rem; }
+.dlc { color: var(--text); } /* sur une image */
+.dlc + .line { margin-top: 0.3rem; }
 .mark { display: flex; align-items: baseline; gap: 0.45rem; margin-top: 0.3rem; }
 .mark .icon { position: relative; top: 0.17em; }
 .mark.check .icon, .mark.spin .icon { color: var(--accent); }
@@ -239,34 +272,52 @@ strong { font-weight: 600; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.2rem; }
 .buttons .quiet { background: var(--lift-2); }
 
-.body { display: grid; gap: 1.6rem clamp(2rem, 4vw, 5rem); }
-.story { max-width: 70ch; font-size: 1.05rem; line-height: 1.6; }
-.story p { white-space: pre-line; text-wrap: pretty; overflow-wrap: break-word; }
-.story p + p, .story + p { margin-top: 0.9em; }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem 1.6rem; align-content: start; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+/* Petite fenêtre : informations, captures, puis le texte. Grande : le texte à gauche, le reste à droite. */
+.body { display: grid; gap: 1.8rem; }
+.text, .lines { max-width: 61ch; } /* 65 à 75 signes par ligne */
+.foreign { margin-top: 0.9rem; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.9rem 1.6rem; }
 dd { overflow-wrap: anywhere; }
+.side-view { display: grid; gap: 1.4rem; align-content: start; }
 
-.ghosts i { display: block; height: 0.9rem; margin-bottom: 0.8rem; border-radius: 6px; background: var(--cover-0); }
-.ghosts { max-width: 46rem; animation: appear 0.2s 0.25s ease-out backwards; }
-.ghosts i:last-child { width: 58%; }
+/* La place de chaque image est réservée avant son arrivée. */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
+.shots button, .shots i { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); }
+.shots button { cursor: zoom-in; }
+.shots img { display: block; width: 100%; height: 100%; object-fit: contain; transition: scale 0.2s; } /* entière, même si elle n'est pas en 16:9 */
+.shots button:hover img { scale: 1.03; }
+
+.ghosts { animation: appear 0.2s 0.25s ease-out backwards; }
+.lines i, .ghosts dl i { display: block; height: 0.9rem; margin-bottom: 0.8rem; border-radius: 6px; background: var(--cover-0); }
+.lines i:last-child, .ghosts dl i:first-child { width: 58%; }
+.ghosts dl i { height: 0.8rem; margin-bottom: 0.55rem; }
 @keyframes appear { from { opacity: 0; } }
+
+@media (min-width: 1280px) {
+  .split-view { grid-template-columns: minmax(0, 61ch) minmax(0, 1fr); gap: clamp(2rem, 3.2vw, 4.5rem); }
+  .split-view > .side-view { grid-column: 2; grid-row: 1; align-self: start; }
+  .split-view > .text, .split-view > .lines { grid-column: 1; grid-row: 1; }
+  .split-view dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .follows { position: sticky; top: 1.4rem; }
+  /* Une grande capture, les autres en vignettes sur une seule ligne. */
+  .split-view .shots { grid-template-columns: repeat(var(--rest), 1fr); }
+  .split-view .shots li:first-child { grid-column: 1 / -1; }
+}
 
 .note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
 .note p { flex: 0 1 auto; max-width: 56ch; }
-
-.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(11rem, 15vw, 19rem), 1fr)); gap: 0.9rem; }
-.shots button { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--cover-0); cursor: zoom-in; }
-.shots img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; transition: scale 0.2s; }
-.shots button:hover img { scale: 1.03; }
 
 dialog { width: min(96vw, 150vh); max-width: none; max-height: none; padding: 0; border: 0; background: none; color: var(--text); }
 dialog::backdrop { background: rgb(10 11 12 / 0.9); }
 dialog img { display: block; width: 100%; max-height: calc(92vh - 5rem); object-fit: contain; border-radius: 10px; cursor: zoom-out; }
 .turn { display: flex; align-items: center; justify-content: center; gap: 0.8rem; margin-top: 0.9rem; }
 .turn p { min-width: 5rem; text-align: center; font-variant-numeric: tabular-nums; }
-
-@media (min-width: 1200px) {
-  .body { grid-template-columns: minmax(0, 70ch) minmax(14rem, 22rem); }
-  dl { grid-template-columns: 1fr; padding: 0.2rem 0 0; border: 0; }
+@media (min-width: 2200px) {
+  .split-view dl { grid-template-columns: repeat(4, auto); justify-content: space-between; }
+}
+/* Écran très large : la page s'arrête avant le bord, l'image s'efface au lieu d'être coupée net. */
+@media (min-width: 2660px) {
+  .sky { mask-image: linear-gradient(#000 25%, transparent), linear-gradient(to right, #000 60%, transparent); mask-composite: intersect; }
+  .sky:dir(rtl) { mask-image: linear-gradient(#000 25%, transparent), linear-gradient(to left, #000 60%, transparent); }
 }
 </style>

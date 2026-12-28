@@ -2,13 +2,13 @@
 import type { OfferKind } from "../contract/contract";
 import { gameHref } from "../router";
 
-/** Le titre d'un jeu. Son lien couvre toute la carte (`.card`) ; les boutons de la carte passent au-dessus. */
-defineProps<{ id: string; title: string; kind?: OfferKind }>();
+/** Le titre d'un jeu. `store` : la boutique, quand seul son logo la montre. Son lien couvre toute la carte (`.card`) ; les boutons de la carte passent au-dessus. */
+defineProps<{ id: string; title: string; kind?: OfferKind; store?: string }>();
 </script>
 
 <template>
   <template v-if="kind === 'mystery'">{{ title }}</template>
-  <a v-else :href="gameHref(id)">{{ title }}</a>
+  <a v-else :href="gameHref(id)" :title="store && `${title} · ${store}`">{{ title }}<span v-if="store" class="sr">{{ `, ${store}` }}</span></a>
 </template>
 
 <style scoped>

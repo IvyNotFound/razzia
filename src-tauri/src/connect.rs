@@ -70,6 +70,9 @@ mod broken {
         async fn mark_owned(&self, _: OfferId) -> Result<(), ApiError> {
             Err(self.0)
         }
+        async fn unmark_owned(&self, _: OfferId) -> Result<(), ApiError> {
+            Err(self.0)
+        }
         async fn get_details(&self, _: OfferId) -> Result<GameDetails, ApiError> {
             Err(self.0)
         }

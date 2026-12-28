@@ -1,11 +1,11 @@
-//! Lecture et écriture dans `HKEY_CURRENT_USER`, jamais ailleurs.
+//! Lecture et écriture dans `HKEY_CURRENT_USER`. Les protocoles déclarés sont seulement lus.
 
 use windows::{
     Win32::{
         Foundation::ERROR_FILE_NOT_FOUND,
         System::Registry::{
-            HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteKeyValueW,
-            RegGetValueW, RegSetKeyValueW,
+            HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+            RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
         },
     },
     core::{HSTRING, Result},
@@ -30,11 +30,20 @@ pub fn dword(key: &str, name: &str) -> Option<u32> {
 }
 
 pub fn string(key: &str, name: &str) -> Option<String> {
+    read_string(HKEY_CURRENT_USER, key, name)
+}
+
+/// Déclaration d'un protocole ou d'un type de fichier, pour l'utilisateur ou pour la machine.
+pub fn class(key: &str, name: &str) -> Option<String> {
+    read_string(HKEY_CLASSES_ROOT, key, name)
+}
+
+fn read_string(root: HKEY, key: &str, name: &str) -> Option<String> {
     let (key, name) = (HSTRING::from(key), HSTRING::from(name));
     // SAFETY: Windows écrit au plus `size` octets, et le tampon en contient au moins autant.
     let read = |buffer: Option<*mut u16>, size: &mut u32| unsafe {
         RegGetValueW(
-            HKEY_CURRENT_USER,
+            root,
             &key,
             &name,
             RRF_RT_REG_SZ,

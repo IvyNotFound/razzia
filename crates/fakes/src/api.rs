@@ -1,4 +1,7 @@
-use crate::{details, scenario::Scenario};
+use crate::{
+    details, lock,
+    scenario::{self, Scenario},
+};
 use async_trait::async_trait;
 use chrono::{TimeDelta, Utc};
 use razzia_contracts::{api::*, offer::*};
@@ -7,7 +10,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 /// `AppApi` en mémoire, pour l'interface et la lane `system`.
 pub struct FakeApi {
     snapshot: Mutex<AppSnapshot>,
-    history: History,
+    history: Mutex<History>,
+    /// État d'avant « Je l'ai ajouté ».
+    declared: Mutex<Vec<OfferView>>,
     shell: Option<Arc<dyn Shell>>,
 }
 
@@ -16,7 +21,8 @@ impl FakeApi {
         let now = Utc::now();
         Self {
             snapshot: Mutex::new(scenario.snapshot(now)),
-            history: scenario.history(now),
+            history: Mutex::new(scenario.history(now)),
+            declared: Mutex::default(),
             shell,
         }
     }
@@ -44,7 +50,7 @@ impl AppApi for FakeApi {
     }
 
     async fn get_history(&self) -> Result<History, ApiError> {
-        Ok(self.history.clone())
+        Ok(lock(&self.history).clone())
     }
 
     async fn check_now(&self) -> Result<(), ApiError> {
@@ -83,7 +89,7 @@ impl AppApi for FakeApi {
             (current, upcoming)
         };
         if !current {
-            let known = only_shown || self.history.items.iter().any(|i| i.id == offer);
+            let known = only_shown || lock(&self.history).items.iter().any(|i| i.id == offer);
             return if known {
                 Ok(())
             } else {
@@ -118,15 +124,47 @@ impl AppApi for FakeApi {
             }
         }
         self.change(|s| {
-            for o in s
-                .current
-                .iter_mut()
-                .filter(|o| o.id == offer && o.state != OfferState::Acquired)
-            {
+            let owned =
+                |o: &OfferView| matches!(o.state, OfferState::Acquired | OfferState::AlreadyOwned);
+            let mut current = s.current.iter_mut();
+            if let Some(o) = current.find(|o| o.id == offer && !owned(o)) {
+                lock(&self.declared).push(o.clone());
                 (o.state, o.action, o.failure) = (OfferState::AlreadyOwned, None, None);
+                o.declared = true;
+                let mut history = lock(&self.history);
+                history.items.insert(0, scenario::declared(o, Utc::now()));
+                history.saved = scenario::saved(&history.items);
             }
         });
         Ok(())
+    }
+
+    async fn unmark_owned(&self, offer: OfferId) -> Result<(), ApiError> {
+        let mut found = Err(ApiError::UnknownOffer);
+        self.change(|s| {
+            let Some(o) = s.current.iter_mut().find(|o| o.id == offer) else {
+                return;
+            };
+            if !o.declared {
+                found = Err(ApiError::Internal);
+                return;
+            }
+            let mut before = lock(&self.declared);
+            let known = before.iter().position(|b| b.id == offer);
+            *o = match known {
+                Some(i) => before.remove(i),
+                None => OfferView {
+                    state: OfferState::Confirmed,
+                    declared: false,
+                    ..o.clone()
+                },
+            };
+            let mut history = lock(&self.history);
+            history.items.retain(|i| i.id != offer);
+            history.saved = scenario::saved(&history.items);
+            found = Ok(());
+        });
+        found
     }
 
     /// Voir [`details::CASES`] : le jeu choisit la fiche.
@@ -136,7 +174,7 @@ impl AppApi for FakeApi {
             let offers = s.current.iter().chain(&s.upcoming);
             offers
                 .map(|o| (&o.id, &o.title))
-                .chain(self.history.items.iter().map(|i| (&i.id, &i.title)))
+                .chain(lock(&self.history).items.iter().map(|i| (&i.id, &i.title)))
                 .find(|(id, _)| **id == offer)
                 .map(|(_, title)| title.clone())
                 .ok_or(ApiError::UnknownOffer)?
@@ -202,5 +240,24 @@ mod tests {
         }
         let unknown = api.get_details(OfferId("epic:inconnue".into())).await;
         assert_eq!(unknown, Err(ApiError::UnknownOffer));
+    }
+
+    #[tokio::test]
+    async fn a_declaration_counts_until_it_is_undone() {
+        let api = FakeApi::new(Scenario::ActionRequired, None);
+        let before = (api.get_snapshot().await, api.get_history().await);
+        let id = OfferId("steam:turbo-taupe".into());
+        api.change(|s| s.accounts[2].state = AccountState::Disconnected);
+        let expired = api.get_snapshot().await;
+        assert_eq!(api.unmark_owned(id.clone()).await, Err(ApiError::Internal));
+        api.mark_owned(id.clone()).await.unwrap();
+        let history = api.get_history().await.unwrap();
+        assert!(history.items[0].id == id && history.items[0].declared);
+        assert_eq!(history.saved[0].minor, 5497 + 1999);
+        api.unmark_owned(id).await.unwrap();
+        assert_eq!(
+            (api.get_snapshot().await, api.get_history().await),
+            (expired, before.1)
+        );
     }
 }

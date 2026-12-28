@@ -18,5 +18,7 @@ async function recover(from: HTMLElement, around: Element | null): Promise<void>
   for (let i = 0; i < 10 && from.isConnected; i++) await new Promise((done) => setTimeout(done, 50));
   if (from.isConnected || document.activeElement !== document.body) return;
   const near = around?.isConnected ? around.querySelector<HTMLElement>("button:not([aria-disabled='true'])") : null;
-  (near ?? document.querySelector<HTMLElement>("main .go") ?? document.querySelector<HTMLElement>("main"))?.focus();
+  // Sous une fiche ouverte, la liste reste dans la page, masquée.
+  const main = [...document.querySelectorAll<HTMLElement>("main")].find((m) => m.style.display !== "none");
+  (near ?? main?.querySelector<HTMLElement>(".go") ?? main)?.focus();
 }
