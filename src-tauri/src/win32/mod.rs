@@ -3,18 +3,15 @@
 #![allow(unsafe_code)]
 #![warn(clippy::undocumented_unsafe_blocks)]
 
+pub mod frame;
 pub mod instance;
 pub mod registry;
 pub mod signals;
 
 use windows::{
     Win32::{
-        Foundation::{COLORREF, HWND},
+        Foundation::COLORREF,
         Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME},
-        Graphics::Dwm::{
-            DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWINDOWATTRIBUTE,
-            DwmSetWindowAttribute,
-        },
         System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize},
         UI::{
             HiDpi::{GetDpiForSystem, GetDpiForWindow, GetSystemMetricsForDpi},
@@ -22,7 +19,7 @@ use windows::{
             WindowsAndMessaging::{FindWindowW, SM_CXSMICON, SW_SHOWNORMAL},
         },
     },
-    core::{HSTRING, PWSTR, Result, w},
+    core::{HSTRING, PWSTR, w},
 };
 
 /// Ouvre une adresse dans le navigateur. L'appelant l'a déjà validée.
@@ -43,27 +40,6 @@ pub fn open_url(url: &str) {
 /// Couleur RVB, dans l'ordre inverse attendu par Windows.
 const fn color(r: u8, g: u8, b: u8) -> COLORREF {
     COLORREF(r as u32 | (g as u32) << 8 | (b as u32) << 16)
-}
-
-/// Cadre aux couleurs de l'interface : barre `--side`, liseré et titre `--accent`. Le cadre reste
-/// celui de Windows, avec l'ancrage et les raccourcis. Refusé avant Windows 11.
-pub fn paint_frame(window: HWND) -> Result<()> {
-    let accent = color(0x62, 0xd2, 0xa8);
-    let paint = |attribute: DWMWINDOWATTRIBUTE, value: COLORREF| {
-        // SAFETY: ces trois attributs attendent un `COLORREF`. `value` vit pendant l'appel, Windows
-        // la copie, et la taille annoncée est la sienne. Un `hwnd` périmé rend une erreur.
-        unsafe {
-            DwmSetWindowAttribute(
-                window,
-                attribute,
-                (&raw const value).cast(),
-                size_of::<COLORREF>() as u32,
-            )
-        }
-    };
-    paint(DWMWA_CAPTION_COLOR, color(0x16, 0x17, 0x18))?;
-    paint(DWMWA_BORDER_COLOR, accent)?;
-    paint(DWMWA_TEXT_COLOR, accent)
 }
 
 /// Langues d'affichage de Windows, préférée d'abord, en étiquettes BCP 47.

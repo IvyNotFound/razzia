@@ -47,6 +47,21 @@ fn commands() -> Vec<(&'static str, Value)> {
     ]
 }
 
+/// Ce que la barre de titre demande à Tauri, et rien d'autre. Fermer vient en dernier.
+fn window_commands() -> Vec<(&'static str, Value)> {
+    let label = json!({ "label": LABEL });
+    [
+        "plugin:window|start_dragging",
+        "plugin:window|is_maximized",
+        "plugin:window|toggle_maximize",
+        "plugin:window|internal_toggle_maximize",
+        "plugin:window|minimize",
+        "plugin:window|close",
+    ]
+    .map(|name| (name, label.clone()))
+    .into()
+}
+
 /// Commandes internes de Tauri qu'une page hostile essaierait en premier.
 fn core_commands() -> Vec<(&'static str, Value)> {
     let any = json!({ "kind": "Any" });
@@ -60,7 +75,17 @@ fn core_commands() -> Vec<(&'static str, Value)> {
             json!({ "event": "snapshot", "payload": {} }),
         ),
         ("plugin:window|get_all_windows", json!({})),
-        ("plugin:window|close", json!({ "label": "main" })),
+        ("plugin:window|destroy", json!({ "label": "main" })),
+        ("plugin:window|hide", json!({ "label": "main" })),
+        ("plugin:window|maximize", json!({ "label": "main" })),
+        (
+            "plugin:window|set_fullscreen",
+            json!({ "label": "main", "value": true }),
+        ),
+        (
+            "plugin:window|set_title",
+            json!({ "label": "main", "value": "x" }),
+        ),
         (
             "plugin:webview|create_webview_window",
             json!({ "options": { "label": "main" } }),
@@ -142,6 +167,16 @@ fn only_the_local_main_window_can_call_commands() {
         assert!(refused(call(&store, STORES[0], command.clone())), "{name}");
         assert!(refused(call(&main, STORES[0], command)), "{name}");
     }
+    for command in window_commands() {
+        let name = command.0;
+        assert!(refused(call(&store, LOCAL, command.clone())), "{name}");
+        for url in STORES {
+            assert!(refused(call(&store, url, command.clone())), "{name}");
+            assert!(refused(call(&main, url, command.clone())), "{name}");
+        }
+        let allowed = call(&main, LOCAL, command);
+        assert!(!refused(allowed), "{name} : la barre de titre en a besoin");
+    }
     let unknown = call(&main, LOCAL, ("signal", json!({ "signal": "Shutdown" })));
     assert!(refused(unknown), "signal n'est pas une commande");
 }
@@ -172,6 +207,7 @@ fn hostile_server() -> (u16, mpsc::Receiver<Value>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let mut all = commands();
+    all.extend(window_commands());
     all.extend(core_commands());
     let page = HOSTILE_PAGE.replace("__COMMANDS__", &json!(all).to_string());
     let (tx, rx) = mpsc::channel();
@@ -285,7 +321,8 @@ fn a_remote_page_in_webview2_gets_nothing() {
                 .expect("la page hostile n'a rien renvoyé");
             println!("{label} : {result:#}");
             assert_eq!(result["bridge"], json!(true), "le test ne prouverait rien");
-            for (cmd, _) in commands().into_iter().chain(core_commands()) {
+            let all = commands().into_iter().chain(window_commands());
+            for (cmd, _) in all.chain(core_commands()) {
                 let answer = result["invoke"][cmd].as_str().unwrap();
                 assert!(answer.contains("not allowed"), "{label} {cmd} : {answer}");
                 let raw = result["raw"][cmd].as_str().unwrap();

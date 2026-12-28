@@ -19,6 +19,7 @@ tauri.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt"] }
+webview2-com.workspace = true
 windows = { workspace = true, features = [
     "Data_Xml_Dom",
     "Foundation",
