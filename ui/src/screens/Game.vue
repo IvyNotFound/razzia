@@ -12,7 +12,6 @@ import { dayAndTime, dayOnly, fullDate, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
 import HideButton from "../parts/HideButton.vue";
 import OwnedButton from "../parts/OwnedButton.vue";
-import Problem from "../parts/Problem.vue";
 import UndoButton from "../parts/UndoButton.vue";
 import Story from "../parts/Story.vue";
 import TrailerPlayer from "../parts/TrailerPlayer.vue";
@@ -166,7 +165,6 @@ onUnmounted(() => removeEventListener("keydown", leave));
   </div>
 
   <button class="quiet back" type="button" @click="closeGame"><Icon name="back" />{{ t("tour.back") }}</button>
-  <Problem />
 
   <section v-if="!known" class="missing" :aria-busy="!history && !app.historyError">
     <template v-if="history || app.historyError">

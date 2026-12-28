@@ -5,7 +5,6 @@ import { followFocus } from "../lib/focus";
 import { apiErrorText } from "../lib/text";
 import Scene from "../parts/Scene.vue";
 import Icon from "../lib/Icon.vue";
-import Problem from "../parts/Problem.vue";
 import { app, findRescue, installUpdate, load } from "../store";
 
 const error = computed(() => app.loadError && apiErrorText(app.loadError));
@@ -18,7 +17,6 @@ const running = computed(() => app.pending.has("update:install"));
   <div class="split">
     <div class="side" />
     <main v-if="error" class="stage" tabindex="-1">
-      <Problem />
       <div>
         <Scene class="big" place="ile" pose="desole" />
         <div role="alert">
@@ -27,7 +25,7 @@ const running = computed(() => app.pending.has("update:install"));
         </div>
         <p class="news" role="status">
           <template v-if="version">{{ t(running ? "update.downloading" : "update.available", { version }) }}</template>
-          <template v-else-if="app.rescue === 'offline'">{{ t("sentence", { text: t("error.offline.what") }) }}</template>
+          <template v-else-if="app.rescue === 'offline'">{{ t("sentence", { text: t("error.github.what") }) }}</template>
         </p>
         <div class="buttons">
           <button v-if="version" class="go" type="button" :aria-disabled="running" @click="running || installUpdate()">

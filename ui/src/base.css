@@ -11,7 +11,8 @@
   --bar: 34px; /* barre de titre */
   --panel: clamp(16.5rem, 21vw, 28rem); /* volet gauche */
   --panel-pad: clamp(1.4rem, 1.6vw, 2.4rem);
-  --page: calc(100vh - var(--bar));
+  --band: 0px; /* bandeau d'erreur, mesuré quand il est là */
+  --page: calc(100vh - var(--bar) - var(--band));
   --on-accent: #06231a;
   --cover-0: #2a2c2f;
   --cover-1: #383b3f;

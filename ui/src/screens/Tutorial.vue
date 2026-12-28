@@ -10,7 +10,6 @@ import Mascot from "../parts/Mascot.vue";
 import EpicConsent from "../parts/EpicConsent.vue";
 import LanguagePicker from "../parts/LanguagePicker.vue";
 import ModePicker from "../parts/ModePicker.vue";
-import Problem from "../parts/Problem.vue";
 import Scene from "../parts/Scene.vue";
 import SteamOptions from "../parts/SteamOptions.vue";
 import Simulation from "../parts/Simulation.vue";
@@ -95,7 +94,7 @@ async function connect(store: StoreId): Promise<void> {
   delete failures[store];
   reverted.value = false;
   if (await login(store)) return;
-  if (app.problem && app.problem !== "unchanged" && app.problem !== "unseen") failures[store] = app.problem;
+  if (app.problem && app.problem !== "unchanged" && app.problem !== "unseen" && app.problem !== "github") failures[store] = app.problem;
   app.problem = null;
   if (store === "steam" && failures.steam === "closed_by_user") {
     delete failures.steam;
@@ -130,7 +129,6 @@ function recap(store: StoreId): string {
     </header>
 
     <main ref="main" tabindex="-1" aria-labelledby="step-title">
-      <Problem />
       <div :key="step" class="step" :class="[step, { pictured: scene }]">
         <div v-if="scene" class="scene">
           <p class="bubble">{{ scene.says }}</p>
