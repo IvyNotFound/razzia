@@ -1,5 +1,9 @@
-use crate::{autostart, toast, tray, window};
-use razzia_contracts::api::{AppSnapshot, Notice, Phase, SNAPSHOT_EVENT, Shell};
+use crate::{autostart, client, toast, tray, window};
+use razzia_contracts::{
+    api::{AppSnapshot, Notice, Phase, SNAPSHOT_EVENT, Shell},
+    offer::StoreId,
+    product::ProductRef,
+};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 
@@ -44,5 +48,13 @@ impl Shell for WindowsShell {
 
     fn set_autostart(&self, enabled: bool) {
         autostart::set(enabled);
+    }
+
+    fn client_installed(&self, store: StoreId) -> bool {
+        client::installed(store)
+    }
+
+    fn open_client(&self, product: &ProductRef) -> bool {
+        client::open(product)
     }
 }

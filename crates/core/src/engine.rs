@@ -234,14 +234,16 @@ impl Engine {
     }
 
     /// Conditions d'un ajout hors preuve de gratuité. Relu par le garde juste avant le clic.
-    pub(crate) fn may_claim(&self, store: StoreId) -> bool {
+    pub(crate) fn may_claim(&self, offer: &Offer) -> bool {
         let s = self.state();
         !self.stopping()
+            && offer.kind != OfferKind::Mystery
+            && wanted(&s.settings, offer)
             && s.online
             && !s.paused
             // Avant la fin du premier lancement, l'utilisateur n'a pas encore choisi ses modes.
             && s.settings.onboarding_done
-            && s.settings.modes.get(store) == StoreMode::Auto
+            && s.settings.modes.get(offer.store) == StoreMode::Auto
     }
 
     fn plan(&self, now: DateTime<Utc>, offers: &[StoredOffer]) -> Plan {
@@ -259,10 +261,7 @@ impl Engine {
             retry_at: s.retry_at,
             starts: offers
                 .iter()
-                .filter(|o| {
-                    o.state != OfferState::Expired
-                        && s.settings.modes.get(o.offer.store) != StoreMode::Off
-                })
+                .filter(|o| o.state != OfferState::Expired && wanted(&s.settings, &o.offer))
                 .filter_map(|o| o.offer.starts_at)
                 .collect(),
         }
@@ -284,7 +283,7 @@ impl Engine {
         let next_check_at = self.plan(now, &offers).next().map(|(at, _)| at);
 
         let s = self.state();
-        let shown = |o: &&StoredOffer| s.settings.modes.get(o.offer.store) != StoreMode::Off;
+        let shown = |o: &&StoredOffer| wanted(&s.settings, &o.offer);
         let shown_view = |o: &StoredOffer| view(o, self.shelf.genres(&o.offer.id));
         let upcoming = |o: &StoredOffer| o.offer.starts_at.is_some_and(|at| at > now);
         let mut current: Vec<_> = offers
@@ -350,6 +349,12 @@ impl Engine {
     }
 }
 
+/// L'utilisateur veut voir cette offre : boutique active, et DLC seulement s'il les a inclus.
+pub(crate) fn wanted(settings: &Settings, offer: &Offer) -> bool {
+    let dlc = settings.include_dlc && offer.store.offers_dlc();
+    settings.modes.get(offer.store) != StoreMode::Off && (offer.kind != OfferKind::Dlc || dlc)
+}
+
 /// Reste affichée après la fin de l'offre : possession ou marketing encore à régler.
 fn outlives_its_offer(o: &StoredOffer) -> bool {
     (o.state == OfferState::ActionRequired && o.clicked) || marketing_left(o)
@@ -376,6 +381,7 @@ fn view(o: &StoredOffer, genre_codes: Vec<Genre>) -> OfferView {
         store: offer.store,
         kind: offer.kind,
         title: offer.title.clone(),
+        base_game: offer.base_game.clone(),
         cover_url: offer.cover_url.clone(),
         original_price: offer.original_price.clone(),
         starts_at: offer.starts_at,

@@ -5,24 +5,26 @@
 //! Ces services ne sont pas documentés : une forme inattendue est une panne, jamais une offre.
 
 use crate::{
-    Found,
+    Found, PAUSE,
     http::{Fetch, FetchError, get_json},
     normalize,
 };
 use chrono::{DateTime, Utc};
 use razzia_contracts::{
-    offer::{FailureReason, Offer, OfferId, OfferKind, SourceId, StoreId},
+    offer::{BaseGame, FailureReason, Offer, OfferId, OfferKind, SourceId, StoreId},
     store::{Confirmation, StoreError},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use url::Url;
 
 /// Au-delà, le filtre a sans doute été ignoré : Steam répond alors avec tout son catalogue.
 const MAX_RESULTS: u32 = 100;
 const MAX_APPS: usize = 30;
-/// `type` d'un jeu. Un DLC vaut 4.
+/// `type` d'un jeu et d'un DLC. Démo, bande-son (11) et logiciel (6) ont le leur.
 const GAME: u32 = 0;
+const DLC: u32 = 4;
 const VISIBLE: u32 = 1;
 
 pub(crate) fn service_url(method: &str, mut input: Value, data: Value) -> String {
@@ -98,8 +100,18 @@ struct Item {
     r#type: u32,
     name: String,
     assets: Option<Assets>,
+    related_items: Option<Related>,
+    /// Absents quand ils sont faux. `is_free` seul ne dit rien : il est vrai aussi pour un jeu
+    /// payant marqué `is_free_temporarily`.
+    is_free: Option<bool>,
+    is_free_temporarily: Option<bool>,
     #[serde(default)]
     purchase_options: Vec<PurchaseOption>,
+}
+
+#[derive(Deserialize)]
+struct Related {
+    parent_appid: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -137,9 +149,11 @@ impl Item {
     fn evaluate(&self, now: DateTime<Utc>) -> Result<Offer, FailureReason> {
         let changed = FailureReason::StoreChanged;
         let kept = FailureReason::NotFreeToKeep;
-        if self.r#type != GAME {
-            return Err(kept);
-        }
+        let kind = match self.r#type {
+            GAME => OfferKind::Game,
+            DLC => OfferKind::Dlc,
+            _ => return Err(kept),
+        };
         if self
             .purchase_options
             .iter()
@@ -175,10 +189,11 @@ impl Item {
         }
         let package = option.packageid.filter(|id| *id > 0).ok_or(changed)?;
         let app_id = self.appid.to_string();
+        let base_game = (kind == OfferKind::Dlc).then(|| self.parent()).flatten();
         Ok(Offer {
             id: OfferId::new(StoreId::Steam, &app_id),
             store: StoreId::Steam,
-            kind: OfferKind::Game,
+            kind,
             title: normalize::title(&self.name).ok_or(changed)?,
             claim_ref: Some(package.to_string()),
             page_url: normalize::page_url(StoreId::Steam, &app_id),
@@ -188,7 +203,34 @@ impl Item {
             starts_at: None,
             ends_at: Some(ends_at),
             sources: vec![SourceId::SteamSearch],
+            base_game,
         })
+    }
+
+    /// Jeu de base, connu par son seul `appid` : [`with_base_games`] lit le reste.
+    fn parent(&self) -> Option<BaseGame> {
+        let app_id = self.related_items.as_ref()?.parent_appid?;
+        (app_id > 0 && app_id != self.appid).then(|| BaseGame {
+            product_ref: app_id.to_string(),
+            title: String::new(),
+            is_free: None,
+        })
+    }
+
+    /// Un free-to-play peut vendre un paquet de bienvenue : son indicateur passe avant ses prix.
+    fn is_free_game(&self) -> Option<bool> {
+        let temporary = self.is_free_temporarily == Some(true);
+        if self.is_free == Some(true) && !temporary {
+            return Some(true);
+        }
+        let sold = self.purchase_options.iter().any(|o| {
+            let price = o
+                .original_price_in_cents
+                .as_ref()
+                .unwrap_or(&o.final_price_in_cents);
+            o.packageid.is_some() && price.parse::<u32>().is_ok_and(|p| p > 0)
+        });
+        sold.then_some(false)
     }
 
     fn cover(&self) -> Option<String> {
@@ -240,6 +282,57 @@ fn evaluate_all(values: Vec<Value>, now: DateTime<Utc>) -> Listed {
     listed
 }
 
+/// Complète les DLC avec leur jeu de base, en une requête. Jeu retiré de la vente ou non nommé :
+/// `None`. Une panne est signalée, et les jeux restent.
+async fn with_base_games(http: &dyn Fetch, mut found: Found) -> Found {
+    let mut wanted: Vec<String> = found
+        .offers
+        .iter()
+        .filter_map(|o| o.base_game.as_ref())
+        .map(|base| base.product_ref.clone())
+        .collect();
+    wanted.sort_unstable();
+    wanted.dedup();
+    let mut bases: HashMap<String, BaseGame> = HashMap::new();
+    for app_ids in wanted.chunks(MAX_APPS) {
+        tokio::time::sleep(PAUSE).await;
+        let values = match items(http, app_ids).await {
+            Ok(values) => values,
+            Err(e) => {
+                found.fail(e.into());
+                break;
+            }
+        };
+        for value in values {
+            match read(value) {
+                Ok(Some(item)) if item.r#type == GAME => {
+                    if let Some(title) = normalize::title(&item.name) {
+                        let app_id = item.appid.to_string();
+                        let base = BaseGame {
+                            product_ref: app_id.clone(),
+                            title,
+                            is_free: item.is_free_game(),
+                        };
+                        bases.insert(app_id, base);
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => found.fail(e.into()),
+            }
+        }
+    }
+    let failed = found.failure.is_some();
+    found.offers.retain_mut(|offer| {
+        let Some(base) = offer.base_game.take() else {
+            return true;
+        };
+        offer.base_game = bases.get(&base.product_ref).cloned();
+        // Panne : le DLC attend la prochaine recherche plutôt que de perdre son jeu de base.
+        offer.base_game.is_some() || !failed
+    });
+    found
+}
+
 pub(crate) async fn search(http: &dyn Fetch, now: DateTime<Utc>) -> Listed {
     let failed = |e| Listed {
         found: Found::failed(e),
@@ -257,7 +350,11 @@ pub(crate) async fn search(http: &dyn Fetch, now: DateTime<Utc>) -> Listed {
     if total > MAX_RESULTS || (total > 0 && store_items.is_empty()) {
         return failed(FetchError::Changed("recherche Steam"));
     }
-    evaluate_all(store_items, now)
+    let Listed { found, app_ids } = evaluate_all(store_items, now);
+    Listed {
+        found: with_base_games(http, found).await,
+        app_ids,
+    }
 }
 
 async fn items(http: &dyn Fetch, app_ids: &[String]) -> Result<Vec<Value>, FetchError> {
@@ -276,7 +373,7 @@ pub(crate) async fn check(http: &dyn Fetch, app_ids: &[String], now: DateTime<Ut
         Err(e) => return Found::failed(e),
     };
     found.offers.retain(|o| app_ids.contains(&o.product_ref));
-    found
+    with_base_games(http, found).await
 }
 
 pub(crate) async fn confirm(
@@ -302,7 +399,20 @@ pub(crate) async fn confirm(
         return Ok(Confirmation::Rejected(FailureReason::Unavailable));
     };
     match item.evaluate(now) {
-        Ok(fresh) => Ok(Confirmation::Confirmed(Box::new(fresh))),
+        Ok(fresh) => {
+            let found = Found {
+                offers: vec![fresh],
+                failure: None,
+            };
+            let mut found = with_base_games(http, found).await;
+            match (found.offers.pop(), found.failure) {
+                (Some(fresh), _) => Ok(Confirmation::Confirmed(Box::new(fresh))),
+                (None, Some(FailureReason::Network | FailureReason::Unavailable)) => {
+                    Err(StoreError::Network)
+                }
+                (None, _) => Err(changed),
+            }
+        }
         Err(FailureReason::StoreChanged) => Err(changed),
         Err(reason) => Ok(Confirmation::Rejected(reason)),
     }

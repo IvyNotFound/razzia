@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use razzia_contracts::{
     api::GameDetails,
-    offer::{FailureReason, Genre, Offer, OfferId, OfferKind, SourceId, StoreId},
+    offer::{BaseGame, FailureReason, Genre, Offer, OfferId, OfferKind, SourceId, StoreId},
     store::{Confirmation, Discovery, DiscoveryReport, SourceFailure, StoreError},
 };
 use serde_json::{Value, json};
@@ -24,10 +24,13 @@ const GOG_PAGE: &str = include_str!("../tests/fixtures/gog_page.json");
 const GOG_GIVEAWAY: &str = include_str!("../tests/fixtures/gog_giveaway.json");
 const STEAM_SEARCH: &str = include_str!("../tests/fixtures/steam_search.json");
 const STEAM_ITEMS: &str = include_str!("../tests/fixtures/steam_items.json");
+const STEAM_PARENTS: &str = include_str!("../tests/fixtures/steam_parents.json");
 const EPIC_PRODUCTS: &str = include_str!("../tests/fixtures/epic_products.json");
 const GAMERPOWER: &str = include_str!("../tests/fixtures/gamerpower.json");
 
 const GOG_SECTION: &str = "5fc1d634-cb15-4288-a390-3d4da7d981b6";
+/// Jeux de base des trois DLC, dans l'ordre de la requête.
+const PARENTS: [&str; 3] = ["24010", "2424420", "4678800"];
 const MONUMENT: &str = "monument-valley-3-e8f642";
 
 fn now() -> DateTime<Utc> {
@@ -74,6 +77,7 @@ impl FakeWeb {
             .text(gog::PAGE_URL, GOG_PAGE)
             .text(&gog::section_url(GOG_SECTION), GOG_GIVEAWAY)
             .text(&steam::search_url(), STEAM_SEARCH)
+            .text(&steam::items_url(&PARENTS), STEAM_PARENTS)
             .text(&all_signals(), GAMERPOWER)
             .link(
                 "monument-valley-3-epic-games-giveaway",
@@ -231,17 +235,20 @@ fn with_signal(target: &str, edit: impl FnOnce(&mut Value)) -> Arc<FakeWeb> {
 // --- Journée réelle -----------------------------------------------------------------------
 
 #[tokio::test(start_paused = true)]
-async fn recorded_day_gives_only_games_to_keep() {
+async fn recorded_day_gives_only_products_to_keep() {
     let web = FakeWeb::recorded();
     let report = discover(&web).await;
     assert_eq!(report.failures, vec![]);
-    // Ni Train Simulator Classic, ni les trois DLC, ni la clé, ni la bêta, ni le jeu mobile.
+    // Ni Train Simulator Classic, ni la clé, ni la bêta, ni le jeu mobile.
     assert_eq!(
         ids(&report),
         [
             "epic:monument-valley-3-e8f642",
             "epic:holidaysale-mysterygame13-2026",
             "gog:1207659803",
+            "steam:222621",
+            "steam:4680240",
+            "steam:5557680",
             "epic:together-after-dark-fa0ce0",
         ]
     );
@@ -705,7 +712,10 @@ async fn steam_keeps_only_paid_games_explicitly_free_to_keep() {
     for item in [
         renumbered(1),
         renumbered(2),
-        steam_gift(|d| d["type"] = json!(4)), // DLC
+        // Démo, logiciel, bande-son.
+        steam_gift(|d| d["type"] = json!(1)),
+        steam_gift(|d| d["type"] = json!(6)),
+        steam_gift(|d| d["type"] = json!(11)),
         steam_gift(|d| d["purchase_options"] = json!([])),
         // Week-end gratuit : jouable sans être à garder.
         steam_gift(|d| option(d, "is_free_to_keep", json!(false))),
@@ -818,8 +828,8 @@ async fn steam_signal_is_checked_like_a_search_result() {
     assert_eq!(asked(&web), 1);
 
     // Signalé mais pas à garder : la boutique tranche.
-    let dlc = steam_gift(|d| d["type"] = json!(4));
-    web.json(&details, &steam_items(&[dlc]));
+    let soundtrack = steam_gift(|d| d["type"] = json!(11));
+    web.json(&details, &steam_items(&[soundtrack]));
     assert_eq!(discover(&web).await.offers, vec![]);
 
     // Vu par les deux : une offre, deux sources, aucune requête de plus.
@@ -838,6 +848,129 @@ async fn steam_signal_is_checked_like_a_search_result() {
     web.reply(&steam::search_url(), Err(FetchError::Refused));
     assert_eq!(discover(&web).await.offers, vec![]);
     assert_eq!(asked(&web), 0);
+}
+
+/// Réponse réelle réduite à un jeu de base, puis modifiée.
+fn steam_parent(index: usize, edit: impl FnOnce(&mut Value)) -> Value {
+    let mut item = parse(STEAM_PARENTS)["response"]["store_items"][index].take();
+    edit(&mut item);
+    item
+}
+
+fn with_dlc(parent: Result<Value, FetchError>) -> Arc<FakeWeb> {
+    let web = with_steam(&steam_gift(|d| d["type"] = json!(4)));
+    let reply = parent.map(|p| Reply::Body(steam_items(&[p]).to_string().into()));
+    web.reply(&steam::items_url(&["24010"]), reply);
+    web
+}
+
+#[tokio::test(start_paused = true)]
+async fn steam_dlcs_come_with_their_base_game() {
+    let web = FakeWeb::recorded();
+    let report = discover(&web).await;
+    let base = |id: &str| {
+        let offer = report.offers.iter().find(|o| o.id.0 == id).unwrap();
+        assert_eq!(offer.kind, OfferKind::Dlc);
+        assert!(offer.claim_ref.is_some() && offer.ends_at.is_some());
+        assert!(offer.original_price.is_some());
+        offer.base_game.clone().unwrap()
+    };
+    let paid = |product_ref: &str, title: &str| BaseGame {
+        product_ref: product_ref.into(),
+        title: title.into(),
+        is_free: Some(false),
+    };
+    // Steam le dit « is_free » et « is_free_temporarily » : il est pourtant payant.
+    assert_eq!(
+        base("steam:222621"),
+        paid("24010", "Train Simulator Classic")
+    );
+    assert_eq!(base("steam:4680240"), paid("4678800", "Train Sim World® 7"));
+    assert_eq!(
+        base("steam:5557680"),
+        paid("2424420", "Avatar Legends: The Fighting Game")
+    );
+    let games = report.offers.iter().filter(|o| o.kind != OfferKind::Dlc);
+    assert!(games.into_iter().all(|o| o.base_game.is_none()));
+    // Une seule requête pour les trois jeux de base.
+    let asked = steam::items_url(&PARENTS);
+    assert_eq!(web.calls().iter().filter(|u| **u == asked).count(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn steam_dlcs_are_confirmed_with_their_base_game() {
+    // Team Fortress 2, free-to-play qui vend un paquet.
+    let mut free = steam_item(2);
+    free["id"] = json!(24010);
+    free["appid"] = json!(24010);
+    for (parent, is_free) in [
+        (steam_parent(0, |_| ()), Some(false)),
+        (free, Some(true)),
+        // Ni gratuit, ni en vente.
+        (steam_parent(0, |p| p["purchase_options"] = json!([])), None),
+    ] {
+        let web = with_dlc(Ok(parent));
+        let offer = discover(&web).await.offers.swap_remove(0);
+        assert_eq!(offer.base_game.as_ref().unwrap().is_free, is_free);
+        let Ok(Confirmation::Confirmed(fresh)) = confirm(&web, &offer).await else {
+            panic!("DLC non confirmé");
+        };
+        assert_eq!(*fresh, offer);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_steam_dlc_whose_base_game_is_unknown_stays_an_offer() {
+    // Jeu de base retiré, qui n'est pas un jeu, ou que Steam ne nomme pas.
+    let gone = json!({ "id": 24010, "success": 15, "visible": false });
+    let orphan = steam_gift(|d| {
+        d["type"] = json!(4);
+        drop(d.as_object_mut().unwrap().remove("related_items"));
+    });
+    for web in [
+        with_dlc(Ok(gone)),
+        with_dlc(Ok(steam_parent(0, |p| p["type"] = json!(6)))),
+        with_steam(&orphan),
+    ] {
+        let report = discover(&web).await;
+        assert_eq!(report.failures, []);
+        let offer = &report.offers[0];
+        assert_eq!((offer.kind, &offer.base_game), (OfferKind::Dlc, &None));
+        assert_eq!(
+            confirm(&web, offer).await,
+            Ok(Confirmation::Confirmed(Box::new(offer.clone())))
+        );
+    }
+}
+
+/// Le DLC attend la prochaine recherche ; un jeu trouvé en même temps reste.
+#[tokio::test(start_paused = true)]
+async fn a_failure_on_the_base_game_is_reported() {
+    let mut game = steam_gift(|_| ());
+    game["id"] = json!(77);
+    game["appid"] = json!(77);
+    let dlc = steam_gift(|d| d["type"] = json!(4));
+    let found = steam_found(&[game, dlc]);
+    let offer = discover(&with_dlc(Ok(steam_parent(0, |_| ()))))
+        .await
+        .offers
+        .swap_remove(0);
+    let broken = steam_parent(0, |p| p["name"] = json!(1));
+    for (parent, reason) in [
+        (Err(FetchError::Network), FailureReason::Network),
+        (Ok(broken), FailureReason::StoreChanged),
+    ] {
+        let web = with_dlc(parent);
+        web.json(&steam::search_url(), &found);
+        let report = discover(&web).await;
+        assert_eq!(ids(&report), ["steam:77"]);
+        assert_eq!(report.failures, failure(SourceId::SteamSearch, reason));
+        let answer = confirm(&web, &offer).await;
+        match reason {
+            FailureReason::Network => assert_eq!(answer, Err(StoreError::Network)),
+            _ => assert!(matches!(answer, Err(StoreError::StoreChanged { .. }))),
+        }
+    }
 }
 
 // --- GamerPower ----------------------------------------------------------------------------
@@ -1005,6 +1138,8 @@ async fn confirm_reports_store_errors_and_never_uses_a_cache() {
 
 const EPIC_OFFER: &str = include_str!("../tests/fixtures/details_epic_offer.json");
 const STEAM_TAGS: &str = include_str!("../tests/fixtures/details_steam_tags.json");
+const DLC_FR: &str = include_str!("../tests/fixtures/details_dlc_fr.json");
+const DLC_EN: &str = include_str!("../tests/fixtures/details_dlc_en.json");
 const GOG_FR: &str = include_str!("../tests/fixtures/details_gog_fr.json");
 const GOG_EN: &str = include_str!("../tests/fixtures/details_gog_en.json");
 const STEAM_FR: &str = include_str!("../tests/fixtures/details_steam_fr.json");
@@ -1028,6 +1163,7 @@ fn game(store: StoreId, reference: &str) -> Offer {
         starts_at: None,
         ends_at: None,
         sources: vec![],
+        base_game: None,
     }
 }
 
@@ -1346,4 +1482,24 @@ async fn the_catalog_is_asked_once_and_only_for_unseen_offers() {
         calls,
         [epic_catalog::products_url(&["together-after-dark-fa0ce0"])]
     );
+}
+
+#[tokio::test]
+async fn a_steam_dlc_has_its_own_sheet() {
+    const EXPRESS: &str = "222621";
+    let web = Arc::new(FakeWeb::default());
+    web.text(&details::steam_url(EXPRESS, "french"), DLC_FR)
+        .text(&details::steam_url(EXPRESS, "english"), DLC_EN)
+        .json(
+            &details::steam_tags_url(EXPRESS),
+            &json!({ "response": { "store_items": [{ "id": 222621, "success": 1 }] } }),
+        );
+    let mut offer = game(StoreId::Steam, EXPRESS);
+    offer.kind = OfferKind::Dlc;
+    let sheet = details_of(&web, &offer).await.unwrap();
+    assert_eq!(sheet.title, "The Holiday Express");
+    assert_eq!(sheet.genre_codes, [Genre::Simulation]);
+    assert_eq!(sheet.released.as_deref(), Some("2013-12-04"));
+    assert!(sheet.description.is_some());
+    assert_eq!(sheet.screenshots.len(), 1);
 }

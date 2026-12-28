@@ -33,7 +33,10 @@
             "final_price_in_cents": "699",
             "formatted_final_price": "6,99€"
           }
-        ]
+        ],
+        "related_items": {
+          "parent_appid": 24010
+        }
       },
       {
         "item_type": 0,

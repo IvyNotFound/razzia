@@ -72,3 +72,7 @@ Project status and decisions are in [`docs/STATUS.md`](docs/STATUS.md) (French).
 ## Credits
 
 Giveaway cross-checking by [GamerPower.com](https://www.gamerpower.com/). The mascot was generated with FLUX 3 Image Klein. razzia is not affiliated with Epic Games, GOG or Valve.
+
+## License
+
+[MIT](LICENSE). A free fan-made tool. Store names and logos belong to their owners and are not covered by this license.

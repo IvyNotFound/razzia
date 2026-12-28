@@ -52,6 +52,7 @@ fn offer(store: StoreId, args: &[String]) -> Offer {
         starts_at: None,
         ends_at: None,
         sources: vec![],
+        base_game: None,
     }
 }
 

@@ -33,6 +33,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  page     {}", offer.page_url);
         println!("  jaquette {}", offer.cover_url.as_deref().unwrap_or("?"));
         println!("  ajout    {}", offer.claim_ref.as_deref().unwrap_or("?"));
+        if let Some(base) = &offer.base_game {
+            let price = match base.is_free {
+                Some(true) => "gratuit",
+                Some(false) => "payant",
+                None => "prix inconnu",
+            };
+            println!("  DLC de   {} ({}), {price}", base.title, base.product_ref);
+        }
         println!("  sources  {:?}", offer.sources);
         println!(
             "  période  {} → {}",
@@ -73,6 +81,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             starts_at: None,
             ends_at: None,
             sources: vec![],
+            base_game: None,
         };
         sheet(&discovery, &offer, &language).await;
     }

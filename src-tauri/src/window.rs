@@ -1,7 +1,7 @@
 //! La fenêtre n'existe que quand l'utilisateur la regarde. La fermer la détruit, et WebView2 avec.
 
 use crate::{
-    paths,
+    client, paths,
     win32::{self, frame},
 };
 use std::{
@@ -38,6 +38,7 @@ impl Page {
 /// Jamais depuis le fil principal : y créer une webview en réponse à un message de Windows
 /// bloque l'application.
 pub async fn open(app: &AppHandle, page: Option<Page>, asked: Instant) -> tauri::Result<()> {
+    client::refresh();
     if let Some(window) = app.get_webview_window(LABEL) {
         if reveal(&window, page).is_ok() {
             return Ok(());
@@ -134,7 +135,9 @@ fn open_in_browser(url: &Url) {
         tracing::warn!(host = url.host_str(), "lien externe refusé");
         return;
     }
-    win32::open_url(url.as_str());
+    if !win32::open_url(url.as_str()) {
+        tracing::warn!("navigateur non ouvert");
+    }
 }
 
 #[cfg(test)]

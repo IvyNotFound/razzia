@@ -16,6 +16,11 @@ pub enum StoreId {
 impl StoreId {
     pub const ALL: [StoreId; 3] = [StoreId::Epic, StoreId::Gog, StoreId::Steam];
 
+    /// Seules boutiques dont un DLC est accepté. Ailleurs, `core` l'ignore et la base le refuse.
+    pub fn offers_dlc(self) -> bool {
+        self == StoreId::Steam
+    }
+
     /// Valeur écrite en base et dans les identifiants.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -61,6 +66,21 @@ pub enum OfferKind {
     Game,
     /// Emplacement « Mystery Game » d'Epic : affiché, jamais ajouté.
     Mystery,
+    /// Contenu additionnel, chez Steam seulement ([`StoreId::offers_dlc`]). Ignoré tant que
+    /// `Settings::include_dlc` est faux, et ajouté automatiquement seulement si le mode de la
+    /// boutique est `Auto`.
+    Dlc,
+}
+
+/// Jeu qu'un DLC complète.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "contract.ts")]
+pub struct BaseGame {
+    /// Référence chez la même boutique : `appid` pour Steam.
+    pub product_ref: String,
+    pub title: String,
+    /// `None` : la boutique ne permet pas de trancher.
+    pub is_free: Option<bool>,
 }
 
 /// Genre commun à toutes les boutiques, pour filtrer. Les noms affichés viennent de l'interface.
@@ -116,6 +136,9 @@ pub struct Offer {
     pub starts_at: Option<DateTime<Utc>>,
     pub ends_at: Option<DateTime<Utc>>,
     pub sources: Vec<SourceId>,
+    /// Pour un DLC seulement, si la boutique le nomme.
+    #[serde(default)]
+    pub base_game: Option<BaseGame>,
 }
 
 impl Offer {
