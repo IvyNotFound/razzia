@@ -107,7 +107,7 @@ function Get-Points {
 }
 function Open-Window([int]$Count) {
   if ($Count -gt 1) { Start-Process $Exe -Wait }
-  Wait-For "window $Count opened" { @(Select-String $log -Pattern 'window ready' -Encoding utf8 -ErrorAction SilentlyContinue).Count -ge $Count }
+  Wait-For "window $Count opened" { (Test-Path $log) -and @(Select-String $log -Pattern 'window ready' -Encoding utf8).Count -ge $Count }
   $script:h = $U::Main($app.Id)
   $null = $U::SetForegroundWindow($h)
   Start-Sleep -Milliseconds 1500

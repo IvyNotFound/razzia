@@ -33,7 +33,9 @@ function Set-Version([string]$Version) {
   if ($LASTEXITCODE) { throw 'Cargo.lock not updated' }
   Save-Commit "test: version $Version"
 }
+# `Select-String` stops the script on a missing file, whatever its `-ErrorAction`: the log may not exist yet.
 function Get-Starts([string]$Version) {
+  if (-not (Test-Path $log)) { return 0 }
   @(Select-String $log -Pattern "started version=`"$([regex]::Escape($Version))`"" -Encoding utf8 -ErrorAction SilentlyContinue).Count
 }
 

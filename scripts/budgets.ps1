@@ -108,7 +108,8 @@ try {
     # A second run, like a double click by the user.
     $second = Start-Process -FilePath $Exe -PassThru
     $null = Wait-For 'second instance finished' 10 { $second.HasExited }
-    $null = Wait-For 'window ready' 20 { (Get-Ready).Count -ge $try }
+    try { $null = Wait-For 'window ready' 20 { (Get-Ready).Count -ge $try } }
+    catch { Write-Output "opening ${try}: $((Get-Visible).Count) visible window, $(Get-WebView2) WebView2 processes"; throw }
     if ($try -eq 1) { Add-Measure 'WebView2 processes, window open' (Get-WebView2) $null '' }
     if ((Get-Visible).Count -ne 1) { $failures.Add("opening ${try}: $((Get-Visible).Count) visible window") }
     foreach ($h in Get-Visible) { [Rz.Win]::Send($h, 0x10, 0) } # WM_CLOSE
