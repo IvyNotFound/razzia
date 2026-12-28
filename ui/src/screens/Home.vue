@@ -99,7 +99,7 @@ const notices = computed(() => {
         <p class="todo">{{ taskText(first, snapshot).todo }}</p>
         <button class="go" type="button" :aria-disabled="waiting(first, snapshot)" @click="act(first, snapshot)">
           <template v-if="waiting(first, snapshot)">{{ t("button.window_open") }}</template>
-          <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first, snapshot)" name="open" /></template>
+          <template v-else>{{ taskText(first, snapshot).button }}<Icon v-if="!consentFirst(first.store, first, snapshot)" name="open" /></template>
         </button>
         <OwnedButton :offer="first" :snapshot="snapshot" />
         <p v-if="!hasDeadline(first)" class="dim">{{ t("home.kept") }}</p>

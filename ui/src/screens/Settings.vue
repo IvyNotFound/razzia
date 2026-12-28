@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import type { AppSnapshot } from "../contract/contract";
 import { t } from "../i18n";
+import Icon from "../lib/Icon.vue";
 import { useSettings } from "../lib/settings";
 import { STORE_IDS, STORES } from "../lib/text";
 import EpicConsent from "../parts/EpicConsent.vue";
@@ -33,8 +34,9 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 <template>
   <header>
     <h1 class="screen-title">{{ t("nav.reglages") }}</h1>
-    <p class="dim" role="status">{{ t(`settings.${outcome || "intro"}`) }}</p>
+    <p class="dim">{{ t("settings.intro") }}</p>
   </header>
+  <div class="saved" role="status"><p v-if="outcome"><Icon :name="outcome === 'saved' ? 'check' : 'alert'" />{{ t(`settings.${outcome}`) }}</p></div>
 
   <LanguagePicker v-model="draft.language" class="lone" @update:model-value="save" />
 
@@ -51,8 +53,11 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
         <SteamOptions v-if="store === 'steam'" class="wide" :draft="draft" @save="save" />
       </li>
       <li>
-        <label for="open-in">{{ t("settings.open_in") }}</label>
-        <select id="open-in" v-model="draft.open_in" @change="save">
+        <div>
+          <label for="open-in">{{ t("settings.open_in") }}</label>
+          <p id="open-in-note" class="dim small">{{ t("settings.open_in.note") }}</p>
+        </div>
+        <select id="open-in" aria-describedby="open-in-note" v-model="draft.open_in" @change="save">
           <option v-for="where in ['client', 'web'] as const" :key="where" :value="where">{{ t(`settings.open_in.${where}`) }}</option>
         </select>
       </li>
@@ -103,6 +108,10 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
 header p { margin-top: 0.4rem; }
 section, header { max-width: 50rem; }
 li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.4rem; min-height: 3.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+/* Suit le défilement, sans prendre de place : la réponse se voit où que soit le réglage. */
+.saved { position: sticky; top: 1rem; z-index: 2; align-self: flex-end; height: 0; margin-block: -1rem; }
+.saved p { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border: 1px solid var(--edge); border-radius: 8px; background: var(--side); }
+.saved .icon { color: var(--accent); }
 .wide { flex: 1 0 100%; padding-inline-start: 1.9rem; }
 .store { display: flex; align-items: center; gap: 0.6rem; }
 .brands { margin-top: 0.7rem; }

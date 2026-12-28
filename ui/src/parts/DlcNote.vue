@@ -2,17 +2,14 @@
 import type { BaseGame, OfferKind } from "../contract/contract";
 import { t } from "../i18n";
 
-/** « DLC · Pour <jeu de base> », rien pour un jeu. */
+/** « DLC de <jeu de base> », rien pour un jeu. Un DLC peut se suffire à lui-même : ne pas dire le contraire. */
 defineProps<{ item: { kind: OfferKind; base_game: BaseGame | null } }>();
 </script>
 
 <template>
-  <p v-if="item.kind === 'dlc'" class="dim small">
-    <span class="tag">DLC</span><template v-if="item.base_game">{{ ` ${t("dlc.for", { game: item.base_game.title })}` }}</template>
-  </p>
+  <p v-if="item.kind === 'dlc'" class="dim small">{{ item.base_game ? t("dlc.of", { game: item.base_game.title }) : "DLC" }}</p>
 </template>
 
 <style scoped>
 p { overflow-wrap: anywhere; }
-.tag { padding: 0 0.35em; border: 1px solid var(--edge); border-radius: 4px; font-size: 0.86em; }
 </style>

@@ -702,7 +702,7 @@ test("fiche : le bouton dit où le jeu s'ouvrira vraiment", async () => {
 
 test("DLC : option, mention, jeu de base et filtre", async () => {
   const api = await open("active", { dlc: true });
-  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC Pour Turbo Taupe"))).toHaveLength(1);
+  expect(all(".shelf li").map((li) => li.textContent).filter((words) => words!.includes("DLC de Turbo Taupe"))).toHaveLength(1);
   await go("reglages");
   all("#dlc")[0]!.click();
   await settle();
@@ -738,4 +738,45 @@ test("historique : relu quand un état identique annonce des genres", async () =
   const read = vi.spyOn(api, "getHistory");
   await api.saveSettings(structuredClone(api.snapshot().settings));
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+test("fiche : Epic ne s'ouvre jamais sans la déclaration, quel que soit l'état du jeu", async () => {
+  for (const [scenario, id] of [["failures", "epic:cap-sur-orion"], ["active", "epic:les-jardins-de-brume"]] as const) {
+    localStorage.clear();
+    const api = await open(scenario, { web: true, account: { epic: "disconnected" } });
+    await go(`jeu/${encodeURIComponent(id)}`);
+    await settle();
+    all(".sheet .buttons button")[0]!.click();
+    await settle();
+    expect(api.calls).toEqual([]);
+    expect(location.hash).toBe("#/comptes");
+    dispatchEvent(new Event("hashchange"));
+    await settle();
+    await go("accueil");
+    stop();
+  }
+});
+
+test("« Tout est à jour » nomme la boutique automatique qui n'est pas connectée", async () => {
+  await open("active", { account: { epic: "disconnected" } });
+  expect(all(".side .status")[0]!.textContent).toContain("Epic n’est pas connecté");
+  stop();
+  await open("active", { account: { epic: "disconnected" }, mode: { epic: "notify" } });
+  expect(all(".side .status")[0]!.textContent).not.toContain("Epic n’est pas connecté");
+});
+
+test("fiche : « Réessayer » garde le clavier dans la fiche, historique en erreur compris", async () => {
+  const api = await open("active", { sheet: "internal" });
+  await go("jeu/gog%3Amemento-quest");
+  await settle();
+  api.getDetails = async (id) => ({ id, title: "", description: "Voilà.", language: "fr", developer: null, publisher: null, genres: [], genre_codes: [], released: null, screenshots: [] });
+  await press("Réessayer");
+  await vi.waitFor(() => expect(document.activeElement?.closest(".sheet")).toBeTruthy());
+  await go("accueil");
+  stop();
+  await open("active", { history: "storage" });
+  await go("jeu/epic%3Arien");
+  expect(text()).toContain("Les données de razzia sont illisibles");
+  expect(all(".sheet button").map((b) => b.textContent!.trim())).toContain("Réessayer");
+  await go("accueil");
 });

@@ -5,7 +5,8 @@ import { language, languageName, t } from "../i18n";
 import { matchLanguage } from "../i18n/list";
 import Cover from "../lib/Cover.vue";
 import Icon from "../lib/Icon.vue";
-import { act, waiting } from "../lib/task";
+import { followFocus } from "../lib/focus";
+import { act, visit, waiting } from "../lib/task";
 import { apiErrorText, canRetry, failureText, money, needsUser, opensInClient, statusText, STORES, taskText, titleOf } from "../lib/text";
 import { dayOnly, fullDate, moment, remaining } from "../lib/time";
 import DlcNote from "../parts/DlcNote.vue";
@@ -13,7 +14,7 @@ import OwnedButton from "../parts/OwnedButton.vue";
 import Problem from "../parts/Problem.vue";
 import Story from "../parts/Story.vue";
 import { closeGame } from "../router";
-import { app, details, history, loadDetails, openOffer } from "../store";
+import { app, details, history, loadDetails, loadHistory } from "../store";
 
 const props = defineProps<{ id: string; snapshot: AppSnapshot }>();
 
@@ -35,7 +36,7 @@ const busy = computed(() => (offer.value ? waiting(offer.value, props.snapshot) 
 function open(): void {
   if (busy.value) return;
   if (task.value && offer.value) act(offer.value, props.snapshot);
-  else void openOffer(props.id);
+  else if (known.value) visit(props.id, known.value.store, inClient.value, props.snapshot);
 }
 
 const inClient = computed(
@@ -152,11 +153,13 @@ onUnmounted(() => removeEventListener("keydown", leave));
   <button class="quiet back" type="button" @click="closeGame"><Icon name="back" />{{ t("tour.back") }}</button>
   <Problem />
 
-  <section v-if="!known" class="missing" :aria-busy="!history">
-    <template v-if="history">
-      <h1 class="screen-title">{{ apiErrorText("unknown_offer").what }}</h1>
-      <p class="prose dim">{{ apiErrorText("unknown_offer").todo }}</p>
+  <section v-if="!known" class="missing" :aria-busy="!history && !app.historyError">
+    <template v-if="history || app.historyError">
+      <h1 class="screen-title">{{ apiErrorText(history ? "unknown_offer" : app.historyError!).what }}</h1>
+      <p class="prose dim">{{ apiErrorText(history ? "unknown_offer" : app.historyError!).todo }}</p>
+      <button v-if="!history" class="quiet retry" type="button" @click="followFocus(loadHistory)">{{ t("button.retry") }}</button>
     </template>
+    <h1 v-else class="sr">{{ t("game.loading") }}</h1>
   </section>
 
   <template v-else>
@@ -193,7 +196,7 @@ onUnmounted(() => removeEventListener("keydown", leave));
     <div v-else-if="error" class="note" role="alert">
       <Icon name="alert" />
       <p>{{ t("sentence", { text: error.what }) }} {{ error.todo }}</p>
-      <button class="quiet" type="button" @click="loadDetails(id)">{{ t("button.retry") }}</button>
+      <button class="quiet" type="button" @click="followFocus(() => loadDetails(id))">{{ t("button.retry") }}</button>
     </div>
 
     <p v-else-if="sheet && !story && facts.length + shots.length === 0" class="dim">{{ t("game.nothing") }}</p>
@@ -244,7 +247,10 @@ onUnmounted(() => removeEventListener("keydown", leave));
 .blur { opacity: 0.3; scale: 1.2; filter: blur(36px); }
 /* Doux : ni pixels d'une petite image, ni texte d'une capture derrière le titre. */
 .view { scale: 1.05; filter: blur(9px); opacity: 0; transition: opacity 0.35s; }
-.view.ready { opacity: 0.34; }
+.view.ready { opacity: 0.3; } /* une image blanche laisse encore 4,5 de contraste au texte */
+.blur { transition: opacity 0.35s; }
+.sky:has(.ready) .blur { opacity: 0; }
+.retry { margin-top: 1.2rem; }
 
 .back { align-self: flex-start; background: rgb(43 45 48 / 0.82); }
 .back .icon:dir(rtl), .next .icon { scale: -1 1; }

@@ -94,6 +94,11 @@ label:hover { background: var(--lift); }
 label span:first-of-type { flex: 1; }
 .none { color: var(--dim); }
 input { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
+@media (max-width: 760px) {
+  .filters { position: relative; }
+  .menu { position: static; }
+  fieldset, fieldset:dir(rtl) { inset: calc(100% + 0.4rem) 0 auto; }
+}
 @media (forced-colors: active) {
   .chip[aria-pressed="true"], .chip.on { border: 2px solid Highlight; }
 }

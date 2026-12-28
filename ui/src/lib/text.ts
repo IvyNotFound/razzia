@@ -211,7 +211,10 @@ export function headline(snapshot: AppSnapshot, now: number): { title: string; d
       };
     case "idle": {
       const quiet = last === null ? "state.first" : snapshot.failing_stores.length > 0 ? "state.partial" : "state.fine";
-      return { title: tasks ?? failuresTitle(snapshot) ?? accountsTitle(snapshot) ?? t(quiet), detail: nextCheck(snapshot, now), more: [] };
+      // « Tout est à jour » ne doit pas cacher une boutique où razzia ne peut rien ajouter.
+      const idle = noAccount(snapshot) ? [] : snapshot.accounts.filter((a) => canLogin(a.store) && a.state === "disconnected" && modeOf(snapshot.settings, a.store) === "auto");
+      const more = idle.map((a) => t("state.unlinked", { store: STORES[a.store] }));
+      return { title: tasks ?? failuresTitle(snapshot) ?? accountsTitle(snapshot) ?? t(quiet), detail: nextCheck(snapshot, now), more };
     }
   }
 }
