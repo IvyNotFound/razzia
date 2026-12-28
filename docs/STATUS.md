@@ -40,6 +40,8 @@
 
 ## Next
 
-1. **Windows warning at install time.** SignPath signs open source projects for free. An individual in France cannot use Microsoft's own signing service.
+1. **Windows warning at install time.** SignPath signs open source projects for free: the author applied on 2026-12-28. An individual in France cannot use Microsoft's own signing service.
 2. **Humble Bundle.** Shows the games of the month not redeemed yet and helps activate their keys. The site's old internal API answers 404, so the Library page is read instead. Never touches the subscription, the payment or a paused month. A key is revealed only on click, never logged or stored in clear text. Off by default: Humble forbids automated tools.
-3. **Epic.** Read the store's catalogue filtered at -100 % instead of relying on GamerPower.
+3. **Games included with Amazon Prime.** Same idea as Humble. Feasibility under study: an Amazon account also holds payment methods and orders, so it may stop at "tell me and open the right page".
+4. **Quality filter.** Optional and off by default: skip games under a chosen rating, or of a chosen genre. A game without enough reviews is still added.
+5. **Epic.** Read the store's catalogue filtered at -100 % instead of relying on GamerPower.
