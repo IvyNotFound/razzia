@@ -1,7 +1,7 @@
 //! Fiches fictives. Le jeu demandé choisit le cas : voir [`CASES`].
 
 use razzia_contracts::{
-    api::{ApiError, GameDetails},
+    api::{ApiError, GameDetails, Trailer},
     offer::{Genre, OfferId},
 };
 use std::time::Duration;
@@ -92,6 +92,7 @@ pub fn full(id: &OfferId, title: &str, language: &str) -> GameDetails {
         screenshots: (1..=6)
             .map(|n| format!("/fictif/capture-{n}.jpg"))
             .collect(),
+        trailer: trailer(id),
         ..empty(id, title)
     }
 }
@@ -102,6 +103,7 @@ pub fn partial(id: &OfferId, title: &str) -> GameDetails {
         language: Some("en".into()),
         genres: vec!["Adventure".into()],
         genre_codes: vec![Genre::Adventure],
+        trailer: trailer(id),
         ..empty(id, title)
     }
 }
@@ -118,5 +120,20 @@ pub fn empty(id: &OfferId, title: &str) -> GameDetails {
         genre_codes: vec![],
         released: None,
         screenshots: vec![],
+        trailer: None,
+    }
+}
+
+/// Comme les vraies boutiques : une vidéo chez Steam, un lien chez GOG, rien chez Epic.
+fn trailer(id: &OfferId) -> Option<Trailer> {
+    match id.0.split(':').next() {
+        Some("steam") => Some(Trailer::Stream {
+            url: "/fictif/bande-annonce.m3u8".into(),
+            poster: Some("/fictif/bande-annonce.jpg".into()),
+        }),
+        Some("gog") => Some(Trailer::Youtube {
+            video_id: "fictif-0000".into(),
+        }),
+        _ => None,
     }
 }

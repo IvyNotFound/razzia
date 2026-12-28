@@ -98,6 +98,7 @@ async fn sheet(discovery: &HttpDiscovery, offer: &Offer, language: &str) {
                 d.title, d.language, d.developer, d.publisher, d.released, d.genres
             );
             println!("           codes {:?}", d.genre_codes);
+            println!("           vidéo {:?}", d.trailer);
             println!(
                 "           {} captures, {}",
                 d.screenshots.len(),
