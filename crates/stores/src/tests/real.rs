@@ -1967,7 +1967,8 @@ async fn a_steam_refusal_is_recognised_without_quoting_it() {
     }
     // La page du produit elle-même n'est pas une réponse.
     let tab = lab.tab(publish("/app/9020/", &error("x"))).await;
-    assert_eq!(value(&tab, ANSWER_JS).await, json!(null));
+    let js = format!("return (() => {{ {ANSWER_JS} }})() === null;");
+    assert_eq!(value(&tab, &js).await, json!(true));
     tab.close().await;
     lab.done().await;
 }
