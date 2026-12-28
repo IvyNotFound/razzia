@@ -21,6 +21,8 @@ pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         open_offer,
         mark_owned,
         unmark_owned,
+        dismiss_offer,
+        restore_offer,
         get_details,
         save_settings,
         crate::about::get_version,
@@ -79,6 +81,16 @@ async fn unmark_owned(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
 #[tauri::command]
 async fn get_details(api: Api<'_>, offer: OfferId) -> Result<GameDetails, ApiError> {
     api.get_details(offer).await
+}
+
+#[tauri::command]
+async fn dismiss_offer(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
+    api.dismiss_offer(offer).await
+}
+
+#[tauri::command]
+async fn restore_offer(api: Api<'_>, offer: OfferId) -> Result<(), ApiError> {
+    api.restore_offer(offer).await
 }
 
 #[tauri::command]

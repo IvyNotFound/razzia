@@ -12,6 +12,8 @@ const COMMANDS: &[&str] = &[
     "open_offer",
     "mark_owned",
     "unmark_owned",
+    "dismiss_offer",
+    "restore_offer",
     "get_details",
     "save_settings",
     "get_version",
