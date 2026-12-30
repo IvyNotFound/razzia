@@ -7,7 +7,7 @@
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Clicked, Language, Site, Tab, check_status},
+    tab::{Clicked, Kind, Language, Site, Tab, check_status},
 };
 use async_trait::async_trait;
 use chrono::Utc;
@@ -29,6 +29,13 @@ pub(crate) static SITE: Site = Site {
     allowed: &["steampowered.com", "steamcommunity.com"],
     // This is the cart service: the site calls it without going through `/cart`.
     blocked: &["checkout", "cart", "IAccountCartService"],
+    pages: &[
+        ("store.steampowered.com", "/app/*", Kind::Product),
+        ("store.steampowered.com", "/agecheck/*", Kind::Age),
+        ("store.steampowered.com", "/freelicense/*", Kind::Answer),
+        ("store.steampowered.com", "/login/*", Kind::Login),
+        ("store.steampowered.com", "/", Kind::Home),
+    ],
 };
 
 /// The answer page may still be loading after the click.

@@ -9,7 +9,7 @@ use super::TestGuard;
 use crate::{
     epic, gog,
     shop::{PATIENCE, Shop},
-    tab::{Browser, Site, Tab, View},
+    tab::{Browser, Kind, Site, Tab, View},
     webview::{ALIVE, FAULTS, Fault, Webviews},
 };
 use razzia_contracts::{
@@ -37,9 +37,31 @@ static SITE: Site = Site {
     store: StoreId::Epic,
     name: "Local pages",
     host: "fixture.localhost",
-    allowed: &["fixture.localhost"],
+    allowed: &["fixture.localhost", "accounts.localhost"],
     blocked: &["cart", "checkout"],
+    pages: &[
+        ("fixture.localhost", "/purchase", Kind::Order),
+        (
+            "fixture.localhost",
+            "/id/login/switch-account",
+            Kind::AccountChoice,
+        ),
+        ("fixture.localhost", "/id/login", Kind::Login),
+        ("fixture.localhost", "/back/*", Kind::Home),
+        ("fixture.localhost", "/end/order", Kind::Order),
+        ("fixture.localhost", "/end/choice", Kind::AccountChoice),
+        (
+            "accounts.localhost",
+            "/id/login/switch-account*",
+            Kind::AccountChoice,
+        ),
+        ("accounts.localhost", "/id/login/password", Kind::Login),
+        ("accounts.localhost", "/id/login/start-*", Kind::Login),
+    ],
 };
+
+/// Paths asked for, in order.
+static HITS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 static PAGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
@@ -49,20 +71,23 @@ fn app() -> AppHandle {
     APP.get_or_init(|| {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
+            let serve = |request: tauri::http::Request<Vec<u8>>| {
+                HITS.lock().unwrap().push(request.uri().path().into());
+                let pages = PAGES.lock().unwrap();
+                let exact = request.uri().path_and_query().map_or("", |p| p.as_str());
+                let page = pages
+                    .as_ref()
+                    .and_then(|p| p.get(exact).or_else(|| p.get(request.uri().path())));
+                Response::builder()
+                    .status(if page.is_some() { 200 } else { 404 })
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(page.cloned().unwrap_or_default().into_bytes())
+                    .unwrap()
+            };
             let app = Builder::default()
                 .any_thread()
-                .register_uri_scheme_protocol("fixture", |_, request| {
-                    let pages = PAGES.lock().unwrap();
-                    let exact = request.uri().path_and_query().map_or("", |p| p.as_str());
-                    let page = pages
-                        .as_ref()
-                        .and_then(|p| p.get(exact).or_else(|| p.get(request.uri().path())));
-                    Response::builder()
-                        .status(if page.is_some() { 200 } else { 404 })
-                        .header("Content-Type", "text/html; charset=utf-8")
-                        .body(page.cloned().unwrap_or_default().into_bytes())
-                        .unwrap()
-                })
+                .register_uri_scheme_protocol("fixture", move |_, request| serve(request))
+                .register_uri_scheme_protocol("accounts", move |_, request| serve(request))
                 .build(mock_context(noop_assets()))
                 .unwrap();
             tx.send(app.handle().clone()).unwrap();
@@ -1444,6 +1469,10 @@ struct Path {
 
 /// Returns the outcome, then the clicks and acceptances counted by the page.
 async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
+    walk_as(path, super::epic::epic(&SITE)).await
+}
+
+async fn walk_as(path: Path, epic: epic::Epic) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
     let lab = Lab::new(path.name);
     // References made of letters and digits only, unique per test.
     let id = path.name.replace('-', "");
@@ -1511,7 +1540,7 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
     };
     *guard.offer.lock().unwrap() = Some(game.clone());
     let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
-    let shop = Shop::new(browser, super::epic::epic(&SITE));
+    let shop = Shop::new(browser, epic);
     let out = shop.claim(&lab.account, &game, &guard).await;
 
     let tab = lab.tab(publish("/tally", "x")).await;
@@ -1997,5 +2026,689 @@ async fn a_steam_refusal_is_recognised_without_quoting_it() {
     let js = format!("return (() => {{ {ANSWER_JS} }})() === null;");
     assert_eq!(value(&tab, &js).await, json!(true));
     tab.close().await;
+    lab.done().await;
+}
+
+/// Every way an order page can end in "order button", and what the log says of each. All of them
+/// return the same error.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_order_that_never_gets_ready_is_told_apart() {
+    const BUTTON: &str = "<button>Ajouter à la bibliothèque</button>";
+    const LOCKED: &str = "<button disabled>Ajouter à la bibliothèque</button>";
+    let free = "<p>Jeu</p><p>0,00 €</p>";
+    let cases = [
+        // An agreement to tick keeps the button disabled.
+        (
+            "agreement",
+            format!("{free}<h2>Contrat de licence</h2><label><input type=checkbox> J'ai lu</label>{LOCKED}"),
+            ["button disabled", "\"licence\"", "1 unticked"],
+        ),
+        // An agreement shown instead of the order.
+        (
+            "eula",
+            "<div role=dialog><h2>Contrat de licence utilisateur final</h2><button disabled>Accepter</button></div>".into(),
+            ["button missing", "\"accept\"", "1 dialogs"],
+        ),
+        (
+            "age",
+            "<h1>Saisissez votre date de naissance</h1><select><option>1</select><button disabled>Continuer</button>".into(),
+            ["button missing", "\"age\"", "1 fields"],
+        ),
+        (
+            "label",
+            format!("{free}<button>Passer la commande</button>"),
+            ["button missing", "\"order\"", "1 amounts"],
+        ),
+        (
+            "nested",
+            format!("{free}<div id=h></div><script>h.attachShadow({{mode:'open'}}).innerHTML = '{BUTTON}'</script>"),
+            ["button missing", "\"add to library\"", "0 disabled"],
+        ),
+        (
+            "twice",
+            format!("{free}{BUTTON}{BUTTON}"),
+            ["several buttons", "2 final buttons", " 2 buttons"],
+        ),
+        (
+            "waiting",
+            format!("{free}{LOCKED}"),
+            ["button disabled", "topics []", "0 unticked"],
+        ),
+        (
+            "word",
+            format!("<p>Jeu</p><p>Gratuit</p>{BUTTON}"),
+            ["amount missing", "\"free\"", "0 amounts"],
+        ),
+        (
+            "error",
+            "<p>Une erreur est survenue</p><button>Réessayer</button>".into(),
+            ["button missing", "\"error\"", "\"retry\""],
+        ),
+        (
+            "blank",
+            String::new(),
+            ["button missing", " 0 buttons", "0 short lines"],
+        ),
+        (
+            "restless",
+            format!("{free}{BUTTON}<div id=n></div><script>setInterval(() => n.append(document.createElement('hr'), Object.assign(document.createElement('p'), {{textContent: 'n°' + n.children.length}})), 300)</script>"),
+            ["never settled", "still changing yes", "1 amounts"],
+        ),
+    ];
+    let lab = Lab::new("stalled");
+    let epic = super::epic::epic(&SITE);
+    let (cases, epic, tabs) = (&cases, &epic, &lab);
+    let turn = |from: usize| async move {
+        for (name, body, wanted) in cases.iter().skip(from).step_by(3) {
+            let page = publish(&format!("/stalled-{name}/purchase"), body);
+            let page = tabs.browser.open(&SITE, &tabs.account, page, View::Hidden);
+            let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(3));
+            let out = epic.order(&tab, &order_args("Jeu")).await;
+            let what = "order button";
+            assert_eq!(out, Err(StoreError::StoreChanged { what }), "{name}");
+            let [told] = tab.told().try_into().expect(name);
+            for part in wanted {
+                assert!(told.contains(part), "{name}: {part} not in {told}");
+            }
+            for text in ["J'ai lu", "Jeu", "0,00", "Saisissez", "survenue"] {
+                assert!(!told.contains(text), "{name}: {told}");
+            }
+            tab.close().await;
+        }
+    };
+    tokio::join!(turn(0), turn(1), turn(2));
+    lab.done().await;
+}
+
+/// razzia never stores a password, in a window of its own or in one shown to the user.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_window_saves_passwords() {
+    let lab = Lab::new("passwords");
+    for (view, path) in [
+        (View::Hidden, "/passwords-a"),
+        (View::AsUser, "/passwords-b"),
+    ] {
+        let tab = lab.tab_in(view, publish(path, "x")).await;
+        value(&tab, "return 1;").await;
+        let mut windows = app().webview_windows().into_values();
+        let window = windows
+            .find(|w| w.url().is_ok_and(|u| u.path() == path))
+            .unwrap();
+        let (tx, rx) = mpsc::channel();
+        window
+            .with_webview(move |w| tx.send(crate::filter::saves_passwords(&w)).unwrap())
+            .unwrap();
+        assert_eq!(rx.recv().unwrap(), Ok(false));
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+/// WebView2 forgets a cookie without an expiry date as soon as the last window of the profile is
+/// gone, whereas a dated one survives. A login remembered by such a cookie cannot be renewed later.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cookie_without_a_date_dies_with_the_last_window() {
+    let lab = Lab::new("undated");
+    let page = publish("/undated", "x");
+    let tab = lab.tab(page.clone()).await;
+    let set = "document.cookie = 'undated=1; path=/; secure';
+        document.cookie = 'dated=1; path=/; secure; max-age=28800'; return document.cookie;";
+    let seen = value(&tab, set).await.to_string();
+    assert!(
+        seen.contains("undated=1") && seen.contains("; dated=1"),
+        "{seen}"
+    );
+    // Same flush delay as after a login.
+    wait(6000).await;
+    tab.close().await;
+    // The folder can only be renamed once the browser processes have ended.
+    let (from, to) = (lab.profile(), lab.root.join("moved"));
+    let mut tries = 0;
+    while std::fs::rename(&from, &to).is_err() {
+        tries += 1;
+        assert!(tries < 120, "profile still in use");
+        wait(250).await;
+    }
+    std::fs::rename(&to, &from).unwrap();
+    let tab = lab.tab(page).await;
+    assert_eq!(
+        value(&tab, "return document.cookie;").await,
+        json!("dated=1")
+    );
+    tab.close().await;
+    lab.done().await;
+}
+
+/// The log is attached to public reports: a page full of personal data leaves none of it there,
+/// whatever the store.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_personal_reaches_the_log() {
+    const SECRETS: [&str; 9] = [
+        "dupont",
+        "camille",
+        "203.0.113",
+        "4242",
+        "jeton",
+        "mabanque",
+        "8,99",
+        "secrete",
+        "paris",
+    ];
+    let lab = Lab::new("personal");
+    let body = "<title>Camille Dupont</title><main id=dupont class=camille data-user=dupont>
+        <h1>Bonjour Camille Dupont</h1><p>camille.dupont@mabanque.test</p><p>203.0.113.7</p>
+        <p>Carte 4242 4242</p><p>8,99 €</p><p>erreur pour dupont à Paris</p>
+        <button id=dupont title=Camille aria-label=Dupont>Continuer en tant que Camille Dupont</button>
+        <button>c***@mabanque.test</button><a href='/dupont'>dupont@mabanque.test</a>
+        <input value='camille' name=dupont placeholder='Paris'><input type=password value=secrete>
+        <iframe width=99 height=99 src='/camille/dupont?jeton=secrete'></iframe>
+        <iframe width=99 height=99 src='https://fixture.localhost/id/login/switch-account?user=camille'></iframe>
+        <camille-dupont style='display:block'>12</camille-dupont></main>
+        <script>document.cookie = 'jeton=secrete'; localStorage.jeton = 'secrete'</script>";
+    let epic = super::epic::epic(&SITE);
+    publish("/purchase", body);
+    for path in ["/purchase", "/compte/camille.dupont"] {
+        let page = url(publish(path, body).path());
+        let page = Url::parse_with_params(page.as_str(), [("jeton", "secrete")]).unwrap();
+        let page = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
+        let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(1));
+        assert!(epic.order(&tab, &order_args("Camille")).await.is_err());
+        let gone = tab.read(
+            "landmark",
+            Value::Null,
+            "return document.body.innerText;",
+            |_: &u32| true,
+        );
+        assert!(gone.await.is_err());
+        let told = tab.told();
+        assert_eq!(told.len(), 2);
+        for line in &told {
+            let low = line.to_lowercase();
+            assert!(!SECRETS.iter().any(|s| low.contains(s)), "{line}");
+            assert!(
+                !line.contains('@') && !line.contains('?') && !line.contains('€'),
+                "{line}"
+            );
+            assert!(
+                line.contains("3 account rows") || line.contains("2 account rows"),
+                "{line}"
+            );
+            assert!(
+                line.contains("2 iframes [\"unknown\", \"account choice\"]"),
+                "{line}"
+            );
+        }
+        let place = if path == "/purchase" {
+            "page order, path /purchase,"
+        } else {
+            "page unknown, path other,"
+        };
+        assert!(told[0].contains(place), "{}", told[0]);
+        tab.close().await;
+    }
+    // In front of the user, nothing is explained.
+    let page = lab
+        .browser
+        .open(&SITE, &lab.account, url("/purchase"), View::Hidden);
+    let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(1)).quiet();
+    assert!(epic.order(&tab, &order_args("Camille")).await.is_err());
+    assert_eq!(tab.told(), Vec::<String>::new());
+    tab.close().await;
+    lab.done().await;
+}
+
+/// The account to confirm, in a frame of the order or in its place, is its own reason. Hidden, or
+/// any other login frame, it changes nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_account_to_confirm_is_not_a_changed_store() {
+    use razzia_contracts::offer::ActionReason;
+    let frame = |path: &str, size: u32| {
+        format!("<p>Jeu</p><p>0,00 €</p><iframe width={size} height={size} src='{path}'></iframe>")
+    };
+    let choice = "/id/login/switch-account";
+    let confirm = StoreError::Action(ActionReason::SessionExpired);
+    let what = "order button";
+    let changed = StoreError::StoreChanged { what };
+    publish(
+        choice,
+        "<h1>Bon retour</h1><button>camille@exemple.test</button>",
+    );
+    publish("/id/login", "<h1>Connexion</h1>");
+    let lab = Lab::new("choice");
+    let epic = super::epic::epic(&SITE);
+    for (path, body, wanted) in [
+        ("/choice-a/purchase", frame(choice, 300), &confirm),
+        ("/choice-b/purchase", frame(choice, 1), &changed),
+        ("/choice-c/purchase", frame("/id/login", 300), &changed),
+        (choice, "<h1>Bon retour</h1>".into(), &confirm),
+    ] {
+        let page = lab
+            .browser
+            .open(&SITE, &lab.account, publish(path, &body), View::Hidden);
+        let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(1));
+        let out = epic.order(&tab, &order_args("Jeu")).await;
+        assert_eq!(out.as_ref(), Err(wanted), "{path}: {:?}", tab.told());
+        assert_eq!(tab.told()[0].contains("account choice"), *wanted == confirm);
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+/// A slow page sends its order well after the acceptance: the window is still there, and closes
+/// as soon as the order is over.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_order_sent_late_still_leaves() {
+    let name = "late";
+    let extra = "<script>addEventListener('click', e => { if (e.target.id !== 'ok') return;
+        e.stopImmediatePropagation(); localStorage.accepts = Number(localStorage.accepts ?? 0) + 1;
+        document.body.textContent = '';
+        setTimeout(async () => { await fetch('/sent-late'); document.body.textContent = 'Merci'; }, 12000); }, true)</script>";
+    let path = Path {
+        name,
+        speaks: Speaks::French,
+        extra,
+        waiver_after: Some(500),
+        freeze: 0,
+        dry_run: false,
+    };
+    assert_eq!(walk(path).await, (CLICKED, 1, 1));
+    assert_eq!(hits("/sent-late"), 1);
+}
+
+/// The page at an address of the test's own: its structure is the real one's.
+fn account_page(name: &str) -> &'static epic::AccountPage {
+    let path = format!("/id/login/switch-account-{name}");
+    Box::leak(Box::new(epic::AccountPage {
+        host: "accounts.localhost",
+        path: Box::leak(path.into_boxed_str()),
+    }))
+}
+
+/// Where the click leads, by default: back to the store.
+fn back(name: &str) -> String {
+    format!("location.href='https://fixture.localhost/back/{name}'")
+}
+
+const ID: &str = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+const DIFFERENT: &str = "<button type=button id=use-different-account onclick='location.href=`/wrong`'>Utiliser un autre compte</button>";
+const MANAGE: &str = "<button type=button id=manage-accounts onclick='location.href=`/wrong`'><svg width=9 height=9></svg>Gérer les comptes</button>";
+
+fn account_row(on_click: &str) -> String {
+    format!(
+        "<div role=button tabindex=0 id=account-{ID} onclick=\"{on_click}\"><svg width=20 height=20></svg><div><p>Camille</p><p>camille@exemple.test</p></div></div>"
+    )
+}
+
+/// Structure observed on 2026-12-30, with an invented account. Same order, same nesting, one
+/// frame out of sight, and the page fills in after loading.
+fn accounts(rows: &str, others: &str) -> String {
+    let page = format!(
+        "<iframe width=0 height=0 style='display:none'></iframe>
+         <div role=presentation><div tabindex=0 data-testid=sentinelStart></div>
+         <div role=presentation tabindex=-1><div role=none><div role=main tabindex=-1 data-testid=modal-content>
+         <h1>Choisissez votre compte</h1><ul>{rows}</ul>
+         <div>{DIFFERENT}</div><p>Aide : <a id=need-help-link href=/wrong>nous contacter</a></p><div>{MANAGE}</div>{others}
+         </div></div></div><div tabindex=0 data-testid=sentinelEnd></div></div>"
+    );
+    let page = serde_json::to_string(&page).unwrap();
+    format!(
+        "<script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', {page}), 700)</script>"
+    )
+}
+
+/// An Epic whose account page is known, and the address of that page.
+fn with_accounts(name: &str, body: &str) -> (epic::Epic, Url) {
+    let known = account_page(name);
+    publish(known.path, body);
+    publish(
+        &format!("/back/{name}"),
+        "<script>localStorage.confirmed = 1</script>",
+    );
+    let address = format!("https://accounts.localhost{}", known.path);
+    let epic = epic::Epic {
+        accounts: Some(known),
+        login: Box::leak(address.clone().into_boxed_str()),
+        ..super::epic::epic(&SITE)
+    };
+    (epic, Url::parse(&address).unwrap())
+}
+
+fn hits(path: &str) -> usize {
+    HITS.lock().unwrap().iter().filter(|p| *p == path).count()
+}
+
+/// Anything not recognised exactly: no click at all.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_account_is_only_clicked_alone_on_the_known_page() {
+    let owner = Lab::new("accounts");
+    let lab = &owner;
+    let row = |name: &str| account_row(&back(name));
+    let one = |name: &str, from: &str, to: &str| {
+        let row = row(name);
+        assert!(row.contains(from), "{from}");
+        accounts(&row.replacen(from, to, 1), "")
+    };
+    let with = |name: &str, others: &str| accounts(&row(name), others);
+    let without = |name: &str, part: &str| {
+        // The page is a JSON text inside its script.
+        let part = serde_json::to_string(part).unwrap();
+        let page = accounts(&row(name), "");
+        assert!(page.contains(part.trim_matches('"')), "{part}");
+        page.replacen(part.trim_matches('"'), "", 1)
+    };
+    let twin = |name: &str, id: &str| row(name) + &row(name).replace(ID, id);
+    let cases = [
+        ("one", accounts(&row("one"), ""), true),
+        ("empty", accounts("", ""), false),
+        (
+            "two",
+            accounts(&twin("two", "ffffffffffffffffffffffffffffffff"), ""),
+            false,
+        ),
+        ("same", accounts(&row("same").repeat(2), ""), false),
+        (
+            "unlike",
+            accounts(&(row("unlike") + "<li>autre@exemple.test</li>"), ""),
+            false,
+        ),
+        (
+            "hiding",
+            with("hiding", "<p hidden>autre@exemple.test</p>"),
+            false,
+        ),
+        ("short", one("short", ID, "0a1b2c3d"), false),
+        (
+            "nameless",
+            one("nameless", "camille@exemple.test", "Camille"),
+            false,
+        ),
+        ("role", one("role", "role=button", "role=link"), false),
+        (
+            "disabled",
+            one("disabled", "role=button", "role=button aria-disabled=true"),
+            false,
+        ),
+        (
+            "nested",
+            one("nested", "<p>Camille</p>", "<button>Camille</button>"),
+            false,
+        ),
+        (
+            "title",
+            without("title", "<h1>Choisissez votre compte</h1>"),
+            false,
+        ),
+        ("titles", with("titles", "<h2>Suite</h2>"), false),
+        ("different", without("different", DIFFERENT), false),
+        ("manage", without("manage", MANAGE), false),
+        ("password", with("password", "<input type=password>"), false),
+        ("field", with("field", "<input type=hidden>"), false),
+        (
+            "button",
+            with("button", "<button>Continuer</button>"),
+            false,
+        ),
+        (
+            "frame",
+            with("frame", "<iframe width=99 height=99></iframe>"),
+            false,
+        ),
+        (
+            "shadow",
+            with("shadow", "<div id=h></div>")
+                + "<script>setTimeout(() => h.attachShadow({mode:'open'}), 800)</script>",
+            false,
+        ),
+        (
+            "moving",
+            with("moving", "")
+                + "<script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<a href=x>x</a>'), 1000)</script>",
+            false,
+        ),
+    ];
+    let cases = &cases;
+    let turn = |from: usize| async move {
+        for (name, body, clicked) in cases.iter().skip(from).step_by(4) {
+            let (epic, page) = with_accounts(name, body);
+            let tab = lab.tab(page.clone()).await;
+            assert_eq!(epic.choose_account(&tab).await, Ok(*clicked), "{name}");
+            assert_eq!(epic.has_chosen(), *clicked, "{name}");
+            assert_eq!(
+                hits(&format!("/back/{name}")),
+                usize::from(*clicked),
+                "{name}"
+            );
+            if *clicked {
+                // The same page again: the only click has been used.
+                tab.goto(page).await.unwrap();
+                assert_eq!(epic.choose_account(&tab).await, Ok(false));
+                assert_eq!(hits("/back/one"), 1);
+            }
+            tab.close().await;
+        }
+    };
+    tokio::join!(turn(0), turn(1), turn(2), turn(3));
+    // Without a known page, not even the right one is clicked.
+    let (_, page) = with_accounts("off", &accounts(&row("off"), ""));
+    let tab = lab.tab(page).await;
+    let out = super::epic::epic(&SITE).choose_account(&tab).await;
+    assert_eq!((out, hits("/back/off")), (Ok(false), 0));
+    tab.close().await;
+    owner.done().await;
+}
+
+/// What follows the click: only the store lets the check go on.
+#[tokio::test(flavor = "multi_thread")]
+async fn after_the_account_click_anything_but_the_store_stops() {
+    use razzia_contracts::offer::ActionReason;
+    let lab = Lab::new("after-account");
+    publish("/id/login/password", "<input type=password>");
+    let on_click = |js: &str| accounts(&account_row(js), "");
+    let inside = |html: &str| on_click(&format!("document.body.innerHTML = '{html}'"));
+    let code = Err(StoreError::Action(ActionReason::TwoFactor));
+    for (name, body, wanted) in [
+        ("to-password", inside("<input type=password>"), Ok(false)),
+        (
+            "to-code",
+            inside("<input autocomplete=one-time-code>"),
+            code,
+        ),
+        (
+            "to-login",
+            on_click("location.href='/id/login/password'"),
+            Ok(false),
+        ),
+        ("to-nothing", on_click("void 0"), Ok(false)),
+    ] {
+        let (epic, page) = with_accounts(name, &body);
+        let tab = lab.tab(page).await;
+        assert_eq!(epic.choose_account(&tab).await, wanted, "{name}");
+        assert_eq!(epic.choose_account(&tab).await, wanted, "{name}, again");
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+fn asked_before_order(name: &'static str, until: &str, dry_run: bool) -> (Path, epic::Epic) {
+    let (epic, page) = with_accounts(name, &accounts(&account_row(&back(name)), ""));
+    let extra = format!("<script>if ({until}) location.replace('{page}')</script>");
+    let path = Path {
+        name,
+        speaks: Speaks::French,
+        extra: Box::leak(extra.into_boxed_str()),
+        waiver_after: Some(500),
+        freeze: 0,
+        dry_run,
+    };
+    (path, epic)
+}
+
+/// The account confirmed once, the whole claim is checked again from the product page.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_order_that_asks_for_the_account_starts_again_once() {
+    use razzia_contracts::offer::ActionReason;
+    let (path, epic) = asked_before_order("asked", "!localStorage.confirmed", false);
+    assert_eq!(walk_as(path, epic).await, (CLICKED, 1, 1));
+    assert_eq!(hits("/back/asked"), 1);
+    assert_eq!(hits("/fr/p/game-asked"), 2);
+
+    let (path, epic) = asked_before_order("asked-dry", "!localStorage.confirmed", true);
+    let dry = Ok(ClaimOutcome::Stopped(Refusal::DryRun));
+    assert_eq!(walk_as(path, epic).await, (dry, 0, 0));
+
+    // Epic asks again: no second click, and the order is never reached.
+    let (path, epic) = asked_before_order("asked-twice", "true", false);
+    let expired = Err(StoreError::Action(ActionReason::SessionExpired));
+    assert_eq!(walk_as(path, epic).await, (expired, 0, 0));
+    assert_eq!(hits("/back/asked-twice"), 1);
+}
+
+/// The real login page first shows itself, then leads to the account page.
+fn starting_at_login(name: &str, epic: epic::Epic) -> epic::Epic {
+    let path = format!("/id/login/start-{name}");
+    publish(
+        &path,
+        &format!(
+            "<script>setTimeout(() => location.replace('{}'), 1200)</script>",
+            epic.login
+        ),
+    );
+    epic::Epic {
+        login: Box::leak(format!("https://accounts.localhost{path}").into_boxed_str()),
+        ..epic
+    }
+}
+
+/// Store pages that are only logged in once the account was confirmed.
+const REMEMBERED: &str = "<script>
+        const on = !!localStorage.confirmed;
+        document.write(`<egs-navigation isloggedin=${on}></egs-navigation>`);
+        window.__reactRouterDataRouter = { state: { loaderData: { root: { isAuthenticated: on } } } };</script>";
+
+/// What a check does when the store says "logged out": one hidden click, then the same session is
+/// read again. Refused, it stays logged out and the engine tells the user.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forgotten_session_is_confirmed_then_read_again() {
+    use razzia_contracts::store::SessionStatus::{Connected, Disconnected};
+    publish("/fr/", REMEMBERED);
+    for (name, rows, wanted) in [("renew", 1, Connected), ("renew-two", 2, Disconnected)] {
+        let lab = Lab::new(name);
+        std::fs::create_dir_all(lab.profile()).unwrap();
+        let (epic, _) = with_accounts(name, &accounts(&account_row(&back(name)).repeat(rows), ""));
+        let epic = starting_at_login(name, epic);
+        let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
+        let shop = Shop::new(browser, epic);
+        assert_eq!(shop.session(&lab.account).await, Ok(wanted), "{name}");
+        // The next reading of the same check: nothing more is clicked.
+        assert_eq!(shop.session(&lab.account).await, Ok(wanted), "{name}");
+        assert_eq!(hits(&format!("/back/{name}")), usize::from(rows == 1));
+        lab.done().await;
+    }
+}
+
+/// The end of a claim is told too, whatever the page has become.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_page_after_the_click_is_told_without_its_text() {
+    let lab = Lab::new("after-click");
+    let ends = [
+        (
+            "/end/order",
+            "<h1>Encore une étape</h1><p>Camille</p>",
+            "page order",
+            "security check",
+        ),
+        (
+            "/end/choice",
+            "<h1>Camille</h1>",
+            "page account choice",
+            "topics []",
+        ),
+        (
+            "/end-refused",
+            "<p>Erreur pour Camille</p><script>fetch('/nowhere')</script>",
+            "1 refused",
+            "\"error\"",
+        ),
+        (
+            "/end-busy",
+            "<p>Traitement en cours</p><i role=progressbar style='display:block;width:9px;height:9px'></i>",
+            "1 busy",
+            "processing",
+        ),
+    ];
+    for (path, body, kind, topic) in ends {
+        let tab = lab.tab(publish(path, body)).await;
+        wait(500).await;
+        tab.tell("after the click").await;
+        let [told] = tab.told().try_into().unwrap();
+        assert!(told.starts_with("after the click"), "{told}");
+        assert!(told.contains(kind) && told.contains(topic), "{told}");
+        assert!(!told.to_lowercase().contains("camille"), "{told}");
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+/// The observation gives the structure needed to recognise the page, and nothing about its owner.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_observation_only_gives_the_structure() {
+    let lab = Lab::new("observe");
+    let body = "<title>Camille</title><h1>Welcome back</h1><h2>Camille Dupont</h2>
+        <ul id=account-list><li><button id=account-0123abcd class='card dupont' data-testid=user-row-camille aria-label=Camille onclick='window.clicks = 1'>
+        <img alt=Camille src=x><b>Camille Dupont</b> c***@mabanque.test</button></li></ul>
+        <a href='/dupont?jeton=secrete' role=camille>Autre</a><input type=email value=camille@mabanque.test name=dupont>
+        <script>document.cookie = 'jeton=secrete'</script>";
+    let tab = lab.tab(publish("/observe", body)).await;
+    let seen = crate::observe::structure(&tab).await.unwrap();
+    assert_eq!(seen["controls"][0]["id"], json!("account-x8"));
+    assert_eq!(seen["controls"][0]["test"], json!("user-row-x7"));
+    assert_eq!(seen["controls"][0]["classes"], json!("card-x6"));
+    assert_eq!(seen["controls"][0]["parent"]["tag"], json!("li"));
+    assert_eq!(seen["controls"][0]["address"], json!(true));
+    assert_eq!(seen["headings"][0]["known"], json!(5));
+    assert_eq!(seen["headings"][1]["known"], json!(-1));
+    let printed = format!("{seen}{}", tab.describe().await).to_lowercase();
+    for secret in [
+        "camille", "dupont", "mabanque", "jeton", "secrete", "0123abcd", "@",
+    ] {
+        assert!(!printed.contains(secret), "{secret}: {printed}");
+    }
+    assert_eq!(value(&tab, CLICKS).await, json!(0));
+    tab.close().await;
+    lab.done().await;
+}
+
+#[test]
+fn only_a_login_or_an_order_is_observed() {
+    let epic = epic::Epic::new();
+    let place = |r| epic.observed(r).map(|u| u.path().to_owned());
+    assert_eq!(place(None).unwrap(), "/id/login");
+    assert_eq!(place(Some("aaaa-bbbb")).unwrap(), "/purchase");
+    for wrong in ["", "aaaa", "aaaa-bb/b", "aaaa-bbbb&x=1"] {
+        assert!(place(Some(wrong)).is_err(), "{wrong}");
+    }
+}
+
+/// "Clicked" alone does not say whether the store went to the end.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_click_says_whether_its_end_was_seen() {
+    use crate::tab::End;
+    let lab = Lab::new("ends");
+    let click = "document.body.click(); return true;";
+    for (end, wanted) in [
+        (None, ", end not seen"),
+        (Some(End::Message), ", end seen: message"),
+        (Some(End::Store), ", end seen: back to the store"),
+    ] {
+        let tab = lab.tab(publish("/ends", "x")).await;
+        assert_eq!(tab.end(), "");
+        let permit = FinalClickPermit::after_commit();
+        tab.final_click(Value::Null, click, permit).await.unwrap();
+        if let Some(end) = end {
+            tab.set_end(end);
+        }
+        assert_eq!(tab.end(), wanted);
+        tab.close().await;
+    }
     lab.done().await;
 }

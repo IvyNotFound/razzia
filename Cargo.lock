@@ -2555,6 +2555,7 @@ dependencies = [
  "tauri",
  "tokio",
  "tracing",
+ "tracing-subscriber",
  "url",
  "webview2-com",
  "windows",

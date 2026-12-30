@@ -42,6 +42,11 @@ pub(crate) trait Connector: Send + Sync {
 
     /// `Disconnected` only if the store says so. An unreadable page is an error.
     async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError>;
+    /// Tries once to reopen a session the store still remembers. True if it must be read again.
+    /// Never called in front of the user, who logs in by themselves.
+    async fn renew(&self, _tab: &Tab) -> Result<bool, StoreError> {
+        Ok(false)
+    }
     async fn owns(&self, tab: &Tab, offer: &Offer) -> Result<Ownership, StoreError>;
     async fn inspect(&self, tab: &Tab, offer: &Offer) -> Result<Confirmation, StoreError>;
     async fn claim(
@@ -72,6 +77,15 @@ pub(crate) fn word(owned: &Result<Ownership, StoreError>) -> &'static str {
     }
 }
 
+/// For the log.
+pub(crate) fn session_word(session: &Result<SessionStatus, StoreError>) -> &'static str {
+    match session {
+        Ok(SessionStatus::Connected) => "connected",
+        Ok(SessionStatus::Disconnected) => "disconnected",
+        Err(_) => "unknown",
+    }
+}
+
 pub(crate) struct Shop<C> {
     browser: Arc<dyn Browser>,
     connector: C,
@@ -94,7 +108,26 @@ impl<C: Connector> Shop<C> {
             return Err(StoreError::Internal("address outside the store"));
         }
         let page = self.browser.open(site, account, url, view).await?;
-        Ok(Tab::new(page, site, patience))
+        let tab = Tab::new(page, site, patience);
+        // In front of the user, a page that is not ready yet is the normal state.
+        Ok(if view == View::Visible {
+            tab.quiet()
+        } else {
+            tab
+        })
+    }
+
+    /// Session of an account the store has just called disconnected. Only a captcha or a code is
+    /// worth reporting: any other trouble leaves it disconnected.
+    async fn renewed(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
+        match self.connector.renew(tab).await {
+            Ok(true) => {
+                tab.goto(self.connector.home_url()).await?;
+                self.connector.session(tab).await
+            }
+            Err(e @ StoreError::Action(ActionReason::Captcha | ActionReason::TwoFactor)) => Err(e),
+            _ => Ok(SessionStatus::Disconnected),
+        }
     }
 
     async fn hidden(&self, account: &AccountId, url: Url) -> Result<Tab, StoreError> {
@@ -136,7 +169,16 @@ impl<C: Connector> Store for Shop<C> {
             return Ok(SessionStatus::Disconnected);
         }
         let tab = self.hidden(account, self.connector.home_url()).await?;
-        let out = self.connector.session(&tab).await;
+        let mut out = self.connector.session(&tab).await;
+        if out == Ok(SessionStatus::Disconnected) {
+            out = self.renewed(&tab).await;
+        }
+        // One word: tells how long a login lasted, with no account and no session data.
+        tracing::info!(
+            store = self.id().as_str(),
+            "session: {}",
+            session_word(&out)
+        );
         tab.close().await;
         out
     }
@@ -200,8 +242,13 @@ impl<C: Connector> Store for Shop<C> {
             .hidden(account, self.connector.claim_url(offer)?)
             .await?;
         let out = self.connector.claim(&tab, offer, guard).await;
+        tab.tell_after_click().await;
         // Outcomes and errors are constants: no page content.
-        tracing::info!(store = self.id().as_str(), "claim attempt: {out:?}");
+        tracing::info!(
+            store = self.id().as_str(),
+            "claim attempt: {out:?}{}",
+            tab.end()
+        );
         tab.close().await;
         out
     }

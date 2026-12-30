@@ -9,8 +9,8 @@ use razzia_contracts::{
     store::{FinalClickPermit, StoreError},
 };
 use serde::{Deserialize, de::DeserializeOwned};
-use serde_json::Value;
-use std::time::Duration;
+use serde_json::{Value, json};
+use std::{sync::OnceLock, time::Duration};
 use tokio::time::{Instant, sleep};
 use url::Url;
 
@@ -51,6 +51,45 @@ impl Language {
     }
 }
 
+/// Kind of page, for the log and to tell the user what to do. A closed list: nothing read on the
+/// page is ever logged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Home,
+    Product,
+    Order,
+    /// Answer to a claim.
+    Answer,
+    Settings,
+    Age,
+    /// The store knows the account but wants it confirmed by a click.
+    AccountChoice,
+    Login,
+    Captcha,
+    Code,
+    Error,
+    Unknown,
+}
+
+impl Kind {
+    fn word(self) -> &'static str {
+        match self {
+            Kind::Home => "home",
+            Kind::Product => "product",
+            Kind::Order => "order",
+            Kind::Answer => "claim answer",
+            Kind::Settings => "settings",
+            Kind::Age => "age check",
+            Kind::AccountChoice => "account choice",
+            Kind::Login => "login",
+            Kind::Captcha => "captcha",
+            Kind::Code => "code",
+            Kind::Error => "error",
+            Kind::Unknown => "unknown",
+        }
+    }
+}
+
 /// What a store is allowed to open.
 pub(crate) struct Site {
     pub store: StoreId,
@@ -61,6 +100,9 @@ pub(crate) struct Site {
     pub allowed: &'static [&'static str],
     /// Forbidden path or subdomain segments: cart and payment.
     pub blocked: &'static [&'static str],
+    /// Known pages: host, path (`*` at the end for any continuation) and kind. The first match
+    /// wins. The only paths that may be written in the log.
+    pub pages: &'static [(&'static str, &'static str, Kind)],
 }
 
 /// Decodes `%63` into `c` until nothing changes any more: a server may decode twice.
@@ -103,6 +145,23 @@ pub(crate) fn without_fragment(url: &Url) -> String {
 }
 
 impl Site {
+    /// A page of the store itself, as opposed to its login.
+    pub fn is_store(&self, kind: Kind) -> bool {
+        matches!(kind, Kind::Home | Kind::Product | Kind::Order)
+    }
+
+    /// Kind of a known page, and its path as written in the list above.
+    fn page(&self, at: &str, path: &str) -> (Kind, &'static str) {
+        let known = self.pages.iter().find(|(host, known, _)| {
+            *host == at
+                && match known.strip_suffix('*') {
+                    Some(start) => path.starts_with(start),
+                    None => path == *known,
+                }
+        });
+        known.map_or((Kind::Unknown, "other"), |(_, path, kind)| (*kind, *path))
+    }
+
     fn owns(&self, url: &Url) -> bool {
         let host = host(url);
         self.allowed.iter().any(|domain| {
@@ -190,6 +249,13 @@ pub(crate) trait Page: Send + Sync {
     async fn close(&mut self);
 }
 
+/// Sign that a claim is over on the store's side. Never a proof of ownership.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    Message,
+    Store,
+}
+
 /// Proof that the final click happened. Only obtained from [`Tab::final_click`].
 #[derive(Debug)]
 pub(crate) struct Clicked(());
@@ -209,6 +275,15 @@ pub(crate) struct Tab {
     page: Box<dyn Page>,
     site: &'static Site,
     patience: Duration,
+    /// Failures are not explained in the log.
+    quiet: bool,
+    /// When the final click was attempted.
+    clicked: OnceLock<Instant>,
+    /// How the store showed that the claim was over.
+    ended: OnceLock<End>,
+    /// What the log received.
+    #[cfg(test)]
+    told: std::sync::Mutex<Vec<String>>,
 }
 
 /// Reading common to all pages.
@@ -244,7 +319,7 @@ const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 "#;
 
 /// `ARGS` always comes from `serde_json`: no value can break out of its string.
-fn wrap(site: &Site, args: &Value, body: &str) -> String {
+fn wrap(host: &str, args: &Value, body: &str) -> String {
     format!(
         r#"(() => {{
 const ARGS = {args};
@@ -260,8 +335,7 @@ if (location.origin !== 'https://{host}' || out.interstitial || out.captcha || o
 if (document.readyState === 'loading') return out;
 try {{ out.v = (() => {{ {body} }})() ?? null; }} catch {{}}
 return out;
-}})()"#,
-        host = site.host,
+}})()"#
     )
 }
 
@@ -284,11 +358,193 @@ return true;"#
     )
 }
 
+/// Look at a page that did not become ready. Counts, and names from the closed lists below. The
+/// addresses returned are only compared with [`Site::pages`]: neither they nor any text is logged.
+/// On a host that is not listed there, nothing is read at all.
+pub(crate) const SURVEY_JS: &str = r#"
+const out = {
+    protocol: location.protocol, host: location.host, path: location.pathname,
+    status: performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0,
+    loaded: document.readyState === 'complete',
+};
+if (!ARGS.hosts.includes(location.host)) return out;
+const roots = [document];
+for (const root of roots) for (const e of root.querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
+const every = roots.flatMap(r => [...r.querySelectorAll('*')]);
+const isCookie = e => !!e.closest('[id^="onetrust-"], [id*="cookie" i], [class*="cookie" i]');
+const seen = every.filter(e => shown(e, 4));
+const all = seen.filter(e => e.matches('button, [role=button], input[type=submit]'));
+const controls = all.filter(e => !isCookie(e));
+const frames = every.filter(e => e.localName === 'iframe' && shown(e, 60));
+const LABELS = {
+    'add to library': /ajouter à la bibliothèque|add to library/, 'add to account': /ajouter au compte|add to account/,
+    order: /commande|acheter|payer|place order|buy/, get: /obtenir|^get$/,
+    accept: /accept/, continue: /continue|suivant|^next$/, retry: /réessayer|try again/,
+    'log in': /connecter|connexion|sign in|log in/,
+};
+// Long lines are legal texts: the usual Epic notice names the age and the EULA on every order.
+const lines = (document.body?.innerText ?? '').split('\n').map(l => l.trim().toLowerCase()).filter(l => l && l.length < 120);
+const TOPICS = {
+    age: /date de naissance|vérif\S* (?:de |votre |l['’])+âge|réservé aux adultes|contenu (?:pour adultes|sensible)|date of birth/,
+    licence: /contrat de licence|cluf|license agreement/, 'parental control': /contrôle parental|code (?:pin|parental)|parental control/,
+    'two factors': /deux facteurs|double authentification|two-factor/,
+    region: /(?:région|pays|region|country)(?!\p{L}).*(?:disponible|available)|(?:disponible|available).*(?:région|pays|region|country)(?!\p{L})/u,
+    owned: /déjà|dans la bibliothèque|already/, free: /^(?:gratuit|free)/,
+    error: /erreur|problème|échec|indisponible|error|went wrong/,
+    'security check': /enquête de sécurité|encore une étape|security check|one more step/,
+    processing: /traitement|en cours|patiente|processing/, thanks: /^merci|^thank/,
+};
+const label = e => (text(e) || e.value || '').toLowerCase();
+const named = (list, texts) => Object.keys(list).filter(k => texts.some(t => list[k].test(t)));
+// Controls showing an address, masked or not. A guess, to compare with the real page: an account
+// shown by its name alone is not counted.
+const rows = seen.filter(e => e.matches('button, [role=button], a') && /\S@\S/.test(text(e))).length;
+const calls = performance.getEntriesByType('resource').filter(e => ['fetch', 'xmlhttprequest'].includes(e.initiatorType));
+out.seen = {
+    controls: controls.length,
+    disabled: controls.filter(e => e.disabled || e.getAttribute('aria-disabled') === 'true').length,
+    labels: named(LABELS, controls.map(label)),
+    topics: named(TOPICS, lines),
+    unticked: every.filter(e => e.matches('input[type=checkbox], [role=checkbox]') && !e.checked && e.getAttribute('aria-checked') !== 'true').length,
+    fields: seen.filter(e => e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]), select, [role=combobox]')).length,
+    passwords: seen.filter(e => e.matches('input[type=password]')).length,
+    dialogs: seen.filter(e => e.matches('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]') && !isCookie(e)).length,
+    banner: all.some(isCookie),
+    captcha: frames.some(f => /^https:\/\/[^\/]*(?:hcaptcha\.com|recaptcha\.net|challenges\.cloudflare\.com|arkoselabs\.com)\//.test(f.src) || /\/recaptcha\//.test(f.src)) || (typeof window._cf_chl_opt !== 'undefined' && !document.querySelector('main')),
+    code: seen.some(e => e.matches('input[autocomplete="one-time-code"]')),
+    frames: frames.map(f => { try { const u = new URL(f.src, location.href); return [u.host, u.pathname]; } catch { return ['', '']; } }),
+    busy: seen.filter(e => e.matches('[role=progressbar], [aria-busy=true], progress')).length,
+    // Finished requests only. A status hidden by another site counts as zero, hence as not refused.
+    requests: calls.length, refused: calls.filter(c => c.responseStatus >= 400).length,
+    rows, lines: lines.length,
+};
+return out;"#;
+
+/// Answer of [`SURVEY_JS`].
+#[derive(Debug, Deserialize)]
+struct Survey {
+    protocol: String,
+    host: String,
+    path: String,
+    status: u16,
+    loaded: bool,
+    seen: Option<Shape>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Shape {
+    controls: u32,
+    disabled: u32,
+    labels: Vec<String>,
+    topics: Vec<String>,
+    unticked: u32,
+    fields: u32,
+    passwords: u32,
+    dialogs: u32,
+    banner: bool,
+    captcha: bool,
+    code: bool,
+    frames: Vec<(String, String)>,
+    busy: u32,
+    requests: u32,
+    refused: u32,
+    rows: u32,
+    lines: u32,
+}
+
+impl Survey {
+    fn kind(&self, site: &Site) -> Kind {
+        let shape = self.seen.as_ref();
+        if self.protocol == "chrome-error:" || self.status >= 400 {
+            Kind::Error
+        } else if shape.is_some_and(|s| s.captcha) {
+            Kind::Captcha
+        } else if shape.is_some_and(|s| s.code) {
+            Kind::Code
+        } else {
+            site.page(&self.host, &self.path).0
+        }
+    }
+
+    /// Kinds of the frames on screen.
+    fn frames(&self, site: &Site) -> Vec<Kind> {
+        let shape = self.seen.iter();
+        shape
+            .flat_map(|s| &s.frames)
+            .map(|(host, path)| site.page(host, path).0)
+            .collect()
+    }
+
+    /// For the log: only numbers and words chosen here.
+    fn told(&self, site: &Site) -> String {
+        let yes = |b| if b { "yes" } else { "no" };
+        let mut told = format!(
+            "page {}, path {}, loaded {}",
+            self.kind(site).word(),
+            site.page(&self.host, &self.path).1,
+            yes(self.loaded)
+        );
+        let Some(s) = &self.seen else {
+            return format!("{told}, not a page of the store");
+        };
+        let frames: Vec<&str> = self.frames(site).into_iter().map(Kind::word).collect();
+        told += &format!(
+            ", {} buttons, {} disabled, {} dialogs, {} iframes {frames:?}, {} account rows, {} fields, \
+             {} passwords, {} unticked, cookie banner {}, {} busy, {} requests, {} refused, {} short lines, labels {:?}, topics {:?}",
+            s.controls,
+            s.disabled,
+            s.dialogs,
+            frames.len(),
+            s.rows,
+            s.fields,
+            s.passwords,
+            s.unticked,
+            yes(s.banner),
+            s.busy,
+            s.requests,
+            s.refused,
+            s.lines,
+            s.labels,
+            s.topics,
+        );
+        told
+    }
+}
+
+/// What the successive reads of a page showed.
+struct Watch {
+    start: Instant,
+    last: Option<Value>,
+    reads: u32,
+    changes: u32,
+    /// The last read differed from the one before.
+    moving: bool,
+}
+
+impl Watch {
+    fn new() -> Self {
+        Self {
+            start: Instant::now(),
+            last: None,
+            reads: 0,
+            changes: 0,
+            moving: false,
+        }
+    }
+
+    fn note(&mut self, v: &Value) {
+        self.reads += 1;
+        self.moving = self.last.as_ref().is_some_and(|last| last != v);
+        self.changes += u32::from(self.moving);
+        self.last = Some(v.clone());
+    }
+}
+
 pub(crate) const MARK_JS: &str = "window.__rzOld = true";
 pub(crate) const MARKED_JS: &str = "window.__rzOld === true";
 pub(crate) const POLL_JS: &str = "return window.__rz ?? null;";
 
-fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
+fn interpret(host: &str, raw: Value) -> Result<Seen, StoreError> {
     let Ok(page) = serde_json::from_value::<Envelope>(raw) else {
         return Ok(Seen::Pending(StoreError::Network));
     };
@@ -308,7 +564,7 @@ fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
     if page.protocol != "https:" {
         return Ok(Seen::Pending(StoreError::Network));
     }
-    if page.host != site.host {
+    if page.host != host {
         // A detour through the login page sometimes renews the session without asking anything.
         return Ok(Seen::Pending(StoreError::Action(
             ActionReason::SessionExpired,
@@ -343,12 +599,114 @@ pub(crate) fn check_status(status: u16) -> Result<(), StoreError> {
     }
 }
 
+/// The store wants the account confirmed. The user is asked to log in: the login page is the one
+/// that shows this choice, and no attempt is counted as failed.
+const CONFIRM_ACCOUNT: StoreError = StoreError::Action(ActionReason::SessionExpired);
+
 impl Tab {
     pub fn new(page: Box<dyn Page>, site: &'static Site, patience: Duration) -> Self {
         Self {
             page,
             site,
             patience,
+            quiet: false,
+            clicked: OnceLock::new(),
+            ended: OnceLock::new(),
+            #[cfg(test)]
+            told: Default::default(),
+        }
+    }
+
+    pub fn quiet(self) -> Self {
+        Self {
+            quiet: true,
+            ..self
+        }
+    }
+
+    #[cfg(test)]
+    pub fn told(&self) -> Vec<String> {
+        self.told.lock().unwrap().clone()
+    }
+
+    async fn survey(&self) -> Option<Survey> {
+        let hosts: Vec<&str> = self.site.pages.iter().map(|(host, ..)| *host).collect();
+        let args = json!({ "hosts": hosts });
+        let js = format!("(() => {{\nconst ARGS = {args};\n{TOOLS}{SURVEY_JS}\n}})()");
+        serde_json::from_value(self.page.eval(js).await).ok()
+    }
+
+    /// Writes in the log what the window shows at the end of a claim, before it closes, if the final
+    /// click was attempted. Same rules as [`Tab::explain`]; reads once, never clicks.
+    pub async fn tell_after_click(&self) {
+        if let Some(at) = self.clicked.get() {
+            let when = format!("{} s after the click", at.elapsed().as_secs());
+            self.tell(&when).await;
+        }
+    }
+
+    pub fn set_end(&self, end: End) {
+        let _ = self.ended.set(end);
+    }
+
+    /// For the log, after a final click: a click whose end was seen, or not. Empty without a click.
+    pub fn end(&self) -> &'static str {
+        match (self.clicked.get(), self.ended.get()) {
+            (None, _) => "",
+            (_, Some(End::Message)) => ", end seen: message",
+            (_, Some(End::Store)) => ", end seen: back to the store",
+            (_, None) => ", end not seen",
+        }
+    }
+
+    pub async fn tell(&self, when: &str) {
+        let page = self.survey().await;
+        let page = page.map_or("page not answering".into(), |s| s.told(self.site));
+        tracing::info!(store = self.site.store.as_str(), "{when}: {page}");
+        #[cfg(test)]
+        self.told.lock().unwrap().push(format!("{when}: {page}"));
+    }
+
+    /// Writes in the log why a page did not become ready. Looks at it once, changes nothing.
+    /// Returns the error to report: a page that shows the account choice has not changed, it waits
+    /// for the user.
+    async fn explain(
+        &self,
+        what: &str,
+        watch: &Watch,
+        facts: &str,
+        error: StoreError,
+    ) -> StoreError {
+        if self.quiet {
+            return error;
+        }
+        let page = self.survey().await;
+        let choice = page.as_ref().is_some_and(|s| {
+            s.kind(self.site) == Kind::AccountChoice
+                || s.frames(self.site).contains(&Kind::AccountChoice)
+        });
+        let page = page.map_or("page not answering".into(), |s| s.told(self.site));
+        let word = match error {
+            StoreError::StoreChanged { .. } => "not found",
+            StoreError::Network => "network",
+            StoreError::Action(ActionReason::SessionExpired) => "outside the store",
+            StoreError::Action(_) => "user needed",
+            _ => "other",
+        };
+        let told = format!(
+            "{what} not ready: {word} after {} s, {} reads, {} changes, still changing {}; \
+             {facts}{page}",
+            watch.start.elapsed().as_secs(),
+            watch.reads,
+            watch.changes,
+            if watch.moving { "yes" } else { "no" },
+        );
+        tracing::warn!(store = self.site.store.as_str(), "{told}");
+        #[cfg(test)]
+        self.told.lock().unwrap().push(told);
+        match error {
+            StoreError::StoreChanged { .. } | StoreError::Network if choice => CONFIRM_ACCOUNT,
+            error => error,
         }
     }
 
@@ -381,8 +739,54 @@ impl Tab {
         self.page.close().await;
     }
 
+    async fn look_at(&self, host: &str, args: &Value, body: &str) -> Result<Seen, StoreError> {
+        interpret(host, self.page.eval(wrap(host, args, body)).await)
+    }
+
+    /// Reads a page of another known host once. `None` if it has nothing usable to say.
+    pub async fn glance_at<T: DeserializeOwned>(
+        &self,
+        host: &str,
+        args: &Value,
+        body: &str,
+    ) -> Result<Option<T>, StoreError> {
+        Ok(match self.look_at(host, args, body).await? {
+            Seen::Value(v) => serde_json::from_value(v).ok(),
+            Seen::Pending(_) => None,
+        })
+    }
+
+    /// Known hosts of the store, each once.
+    #[cfg(any(feature = "observe", test))]
+    pub fn hosts(&self) -> Vec<&'static str> {
+        let mut hosts: Vec<_> = self.site.pages.iter().map(|(host, ..)| *host).collect();
+        hosts.sort_unstable();
+        hosts.dedup();
+        hosts
+    }
+
+    /// The page on screen, in the words of the log.
+    #[cfg(any(feature = "observe", test))]
+    pub async fn describe(&self) -> String {
+        let page = self.survey().await;
+        page.map_or("page not answering".into(), |s| s.told(self.site))
+    }
+
+    /// Kind of the page on screen. Error if it is up to the user: captcha, code or password.
+    pub async fn whereabouts(&self) -> Result<Kind, StoreError> {
+        let Some(page) = self.survey().await else {
+            return Ok(Kind::Unknown);
+        };
+        match page.kind(self.site) {
+            Kind::Captcha => Err(StoreError::Action(ActionReason::Captcha)),
+            Kind::Code => Err(StoreError::Action(ActionReason::TwoFactor)),
+            _ if page.seen.is_some_and(|s| s.passwords > 0) => Ok(Kind::Login),
+            kind => Ok(kind),
+        }
+    }
+
     async fn look(&self, args: &Value, body: &str) -> Result<Seen, StoreError> {
-        interpret(self.site, self.page.eval(wrap(self.site, args, body)).await)
+        self.look_at(self.site.host, args, body).await
     }
 
     /// Reads the page again until `ready` is satisfied. `what` names the expected landmark.
@@ -393,9 +797,28 @@ impl Tab {
         body: &str,
         ready: impl Fn(&T) -> bool + Send + Sync,
     ) -> Result<T, StoreError> {
+        let mut watch = Watch::new();
+        match self.wait(what, args, body, &ready, &mut watch).await {
+            Err(e) => Err(self.explain(what, &watch, "", e).await),
+            out => out,
+        }
+    }
+
+    async fn wait<T: DeserializeOwned>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+        ready: &(impl Fn(&T) -> bool + Send + Sync),
+        watch: &mut Watch,
+    ) -> Result<T, StoreError> {
         let until = Instant::now() + self.patience;
         loop {
-            let late = match self.look(&args, body).await? {
+            let seen = self.look(&args, body).await?;
+            if let Seen::Value(v) = &seen {
+                watch.note(v);
+            }
+            let late = match seen {
                 Seen::Value(v) => match serde_json::from_value::<T>(v) {
                     Ok(v) if ready(&v) => return Ok(v),
                     _ => StoreError::StoreChanged { what },
@@ -418,11 +841,48 @@ impl Tab {
         body: &str,
         ready: impl Fn(&T) -> bool + Send + Sync,
     ) -> Result<T, StoreError> {
+        self.settle(what, args, body, ready, |_| String::new())
+            .await
+    }
+
+    /// Like [`Tab::read_steady`]. On failure, `facts` describes the last reading for the log:
+    /// numbers and constant words, never any page text.
+    pub async fn settle<T: DeserializeOwned + PartialEq + Send + Sync>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+        ready: impl Fn(&T) -> bool + Send + Sync,
+        facts: fn(&T) -> String,
+    ) -> Result<T, StoreError> {
+        let mut watch = Watch::new();
+        let error = match self.steady(what, args, body, &ready, &mut watch).await {
+            Err(e) => e,
+            out => return out,
+        };
+        let last = watch.last.clone();
+        let mut told = last
+            .and_then(|v| serde_json::from_value(v).ok())
+            .map_or(String::new(), |last| facts(&last));
+        if !told.is_empty() {
+            told += "; ";
+        }
+        Err(self.explain(what, &watch, &told, error).await)
+    }
+
+    async fn steady<T: DeserializeOwned + PartialEq + Send + Sync>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+        ready: &(impl Fn(&T) -> bool + Send + Sync),
+        watch: &mut Watch,
+    ) -> Result<T, StoreError> {
         let until = Instant::now() + self.patience;
-        let mut last = self.read(what, args.clone(), body, &ready).await?;
+        let mut last = self.wait(what, args.clone(), body, ready, watch).await?;
         loop {
             sleep(STEADY).await;
-            let next = self.read(what, args.clone(), body, &ready).await?;
+            let next = self.wait(what, args.clone(), body, ready, watch).await?;
             if next == last {
                 return Ok(next);
             }
@@ -509,11 +969,12 @@ impl Tab {
         permit: FinalClickPermit,
     ) -> Result<Clicked, StoreError> {
         let _consumed = permit;
-        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        let _ = self.clicked.set(Instant::now());
+        let raw = self.page.eval(wrap(self.site.host, &args, body)).await;
         if raw.is_null() {
             return Ok(Clicked(()));
         }
-        match interpret(self.site, raw)? {
+        match interpret(self.site.host, raw)? {
             Seen::Value(Value::Bool(true)) => Ok(Clicked(())),
             Seen::Pending(e @ StoreError::Action(_)) => Err(e),
             Seen::Value(_) | Seen::Pending(_) => Err(StoreError::StoreChanged {
@@ -529,6 +990,7 @@ impl Tab {
         while Instant::now() < until {
             sleep(POLL).await;
             if self.after::<bool>(clicked, done).await? == Some(true) {
+                self.set_end(End::Message);
                 break;
             }
         }
@@ -566,11 +1028,21 @@ impl Tab {
 
     /// Gesture unrelated to a claim, evaluated only once.
     pub async fn act(&self, args: Value, body: &str) -> Result<Gesture, StoreError> {
-        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        self.act_at(self.site.host, &args, body).await
+    }
+
+    /// Like [`Tab::act`], on another known host of the store.
+    pub async fn act_at(
+        &self,
+        host: &str,
+        args: &Value,
+        body: &str,
+    ) -> Result<Gesture, StoreError> {
+        let raw = self.page.eval(wrap(host, args, body)).await;
         if raw.is_null() {
             return Ok(Gesture::Unanswered);
         }
-        Ok(match interpret(self.site, raw)? {
+        Ok(match interpret(host, raw)? {
             Seen::Value(Value::Bool(true)) => Gesture::Done,
             _ => Gesture::Refused,
         })

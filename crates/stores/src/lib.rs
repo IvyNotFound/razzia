@@ -10,6 +10,8 @@
 mod epic;
 mod filter;
 mod gog;
+#[cfg(any(feature = "observe", test))]
+mod observe;
 mod shop;
 mod steam;
 mod tab;
@@ -17,6 +19,9 @@ mod webview;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(any(feature = "observe", test))]
+pub use observe::{AccountClick, epic_session, observe_epic, try_account_click};
 
 use razzia_contracts::store::Store;
 use std::{path::PathBuf, sync::Arc};

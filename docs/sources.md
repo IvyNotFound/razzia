@@ -123,6 +123,15 @@ Done with the author's agreement, in a single click, after the six checks of the
 
 Trial build limited to this offer, author present. Total `0,00 €` checked, single click, waiver recognized (2 buttons, 1 title, 4 lines) and accepted, ownership read again 9 s after the end of the attempt. No captcha. The four other offers stayed in simulation.
 
+### Account page (observed on 2026-12-30)
+
+- `www.epicgames.com/id/login` may lead to `/id/login/switch-account`, which lists the accounts known by the browser. Observed in the main page, with a session still valid and one account. It is empty at first, then fills in.
+- One row per account: `div[role=button]` inside a `ul`, `id` made of `account-` and 32 characters, one image, the email address. Next to it: a button for another account (never clicked), a help link and a button to manage the accounts. One `h1`, whose text was not recorded.
+- The user clicked the row: back to the store, without a password, a code or a captcha.
+- The author allowed razzia to make this click: a single account, one click, at most once an hour. Anything else on the page: no click, and the user is asked to log in.
+- **Not measured:** the same page after the session has expired (described by the author only), and how long the session then lasts.
+- After « J'accepte », the order page ends up empty (2026-12-30, game added): no known sign tells that the order is over, hence the wait of up to 60 s.
+
 ## GOG: from the banner to the library
 
 ### Proof that it is free, without a total
