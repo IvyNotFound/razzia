@@ -756,6 +756,22 @@ impl Tab {
         })
     }
 
+    /// Known hosts of the store, each once.
+    #[cfg(any(feature = "observe", test))]
+    pub fn hosts(&self) -> Vec<&'static str> {
+        let mut hosts: Vec<_> = self.site.pages.iter().map(|(host, ..)| *host).collect();
+        hosts.sort_unstable();
+        hosts.dedup();
+        hosts
+    }
+
+    /// The page on screen, in the words of the log.
+    #[cfg(any(feature = "observe", test))]
+    pub async fn describe(&self) -> String {
+        let page = self.survey().await;
+        page.map_or("page not answering".into(), |s| s.told(self.site))
+    }
+
     /// Kind of the page on screen. Error if it is up to the user: captcha, code or password.
     pub async fn whereabouts(&self) -> Result<Kind, StoreError> {
         let Some(page) = self.survey().await else {

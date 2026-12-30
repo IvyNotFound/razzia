@@ -920,6 +920,18 @@ impl Epic {
         }
     }
 
+    /// Page to observe: the login, or the order of a reference.
+    #[cfg(any(feature = "observe", test))]
+    pub fn observed(&self, claim_ref: Option<&str>) -> Result<Url, StoreError> {
+        let Some(claim_ref) = claim_ref else {
+            return Ok(url(self.login));
+        };
+        match claim_ref.split_once('-') {
+            Some((sandbox, id)) if is_id(sandbox) && is_id(id) => Ok(self.order_url(claim_ref)),
+            _ => Err(StoreError::Internal("invalid Epic reference")),
+        }
+    }
+
     /// Uses up the only click allowed for a while.
     fn may_choose(&self) -> bool {
         let mut chosen = self.chosen.lock().unwrap_or_else(|e| e.into_inner());

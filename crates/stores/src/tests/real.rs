@@ -2603,6 +2603,46 @@ async fn the_page_after_the_click_is_told_without_its_text() {
     lab.done().await;
 }
 
+/// The observation gives the structure needed to recognise the page, and nothing about its owner.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_observation_only_gives_the_structure() {
+    let lab = Lab::new("observe");
+    let body = "<title>Camille</title><h1>Welcome back</h1><h2>Camille Dupont</h2>
+        <ul id=account-list><li><button id=account-0123abcd class='card dupont' data-testid=user-row-camille aria-label=Camille onclick='window.clicks = 1'>
+        <img alt=Camille src=x><b>Camille Dupont</b> c***@mabanque.test</button></li></ul>
+        <a href='/dupont?jeton=secrete' role=camille>Autre</a><input type=email value=camille@mabanque.test name=dupont>
+        <script>document.cookie = 'jeton=secrete'</script>";
+    let tab = lab.tab(publish("/observe", body)).await;
+    let seen = crate::observe::structure(&tab).await.unwrap();
+    assert_eq!(seen["controls"][0]["id"], json!("account-x8"));
+    assert_eq!(seen["controls"][0]["test"], json!("user-row-x7"));
+    assert_eq!(seen["controls"][0]["classes"], json!("card-x6"));
+    assert_eq!(seen["controls"][0]["parent"]["tag"], json!("li"));
+    assert_eq!(seen["controls"][0]["address"], json!(true));
+    assert_eq!(seen["headings"][0]["known"], json!(5));
+    assert_eq!(seen["headings"][1]["known"], json!(-1));
+    let printed = format!("{seen}{}", tab.describe().await).to_lowercase();
+    for secret in [
+        "camille", "dupont", "mabanque", "jeton", "secrete", "0123abcd", "@",
+    ] {
+        assert!(!printed.contains(secret), "{secret}: {printed}");
+    }
+    assert_eq!(value(&tab, CLICKS).await, json!(0));
+    tab.close().await;
+    lab.done().await;
+}
+
+#[test]
+fn only_a_login_or_an_order_is_observed() {
+    let epic = epic::Epic::new();
+    let place = |r| epic.observed(r).map(|u| u.path().to_owned());
+    assert_eq!(place(None).unwrap(), "/id/login");
+    assert_eq!(place(Some("aaaa-bbbb")).unwrap(), "/purchase");
+    for wrong in ["", "aaaa", "aaaa-bb/b", "aaaa-bbbb&x=1"] {
+        assert!(place(Some(wrong)).is_err(), "{wrong}");
+    }
+}
+
 /// "Clicked" alone does not say whether the store went to the end.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_click_says_whether_its_end_was_seen() {
