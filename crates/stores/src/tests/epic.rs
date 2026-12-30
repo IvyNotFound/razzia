@@ -511,6 +511,21 @@ fn the_window_shape_quotes_nothing() {
     );
 }
 
+/// The page is looked at once more after a click, and only then.
+#[tokio::test(start_paused = true)]
+async fn the_page_is_told_after_a_click_only() {
+    let b = bench();
+    assert_eq!(b.claim(&game()).await, Ok(ClaimOutcome::Clicked));
+    assert_eq!(b.world.lock().unwrap().surveys, 1);
+    assert_eq!(b.count(CLICK_JS), 1);
+
+    let mut b = bench();
+    b.guard.dry_run = true;
+    let dry = Ok(ClaimOutcome::Stopped(Refusal::DryRun));
+    assert_eq!(b.claim(&game()).await, dry);
+    assert_eq!(b.world.lock().unwrap().surveys, 0);
+}
+
 /// Title required on the order page, as it was passed to the script.
 fn expected_title(b: &Bench<Epic>) -> String {
     let world = b.world.lock().unwrap();

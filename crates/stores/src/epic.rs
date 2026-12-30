@@ -969,6 +969,13 @@ impl Epic {
             while Instant::now() < until && !finished(tab, clicked, before).await? {
                 sleep(WAIVER_POLL).await;
             }
+            // Without a known message, only ownership tells whether the order went through.
+            if Instant::now() >= until {
+                tracing::warn!(
+                    "no known Epic message {} s after the acceptance",
+                    AFTER_ACCEPT.as_secs()
+                );
+            }
             return Ok(());
         }
         if let Some(dialog) = waiting {

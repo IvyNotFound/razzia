@@ -41,6 +41,7 @@ pub(crate) struct World {
     pending: Value,
     /// Answer to the survey made after a failure.
     pub survey: Value,
+    pub surveys: usize,
     evals: Vec<String>,
     pub visited: Vec<String>,
     pub open: usize,
@@ -158,6 +159,7 @@ impl Page for FakePage {
         }
         // The survey of a failed page: only the log would use it.
         if js.contains(SURVEY_JS) {
+            world.surveys += 1;
             return world.survey.clone();
         }
         world.evals.push(js.clone());

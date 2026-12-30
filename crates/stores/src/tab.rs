@@ -10,7 +10,7 @@ use razzia_contracts::{
 };
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{sync::OnceLock, time::Duration};
 use tokio::time::{Instant, sleep};
 use url::Url;
 
@@ -265,6 +265,8 @@ pub(crate) struct Tab {
     patience: Duration,
     /// Failures are not explained in the log.
     quiet: bool,
+    /// When the final click was attempted.
+    clicked: OnceLock<Instant>,
     /// What the log received.
     #[cfg(test)]
     told: std::sync::Mutex<Vec<String>>,
@@ -376,12 +378,15 @@ const TOPICS = {
     region: /(?:région|pays|region|country)(?!\p{L}).*(?:disponible|available)|(?:disponible|available).*(?:région|pays|region|country)(?!\p{L})/u,
     owned: /déjà|dans la bibliothèque|already/, free: /^(?:gratuit|free)/,
     error: /erreur|problème|échec|indisponible|error|went wrong/,
+    'security check': /enquête de sécurité|encore une étape|security check|one more step/,
+    processing: /traitement|en cours|patiente|processing/, thanks: /^merci|^thank/,
 };
 const label = e => (text(e) || e.value || '').toLowerCase();
 const named = (list, texts) => Object.keys(list).filter(k => texts.some(t => list[k].test(t)));
 // Controls showing an address, masked or not. A guess, to compare with the real page: an account
 // shown by its name alone is not counted.
 const rows = seen.filter(e => e.matches('button, [role=button], a') && /\S@\S/.test(text(e))).length;
+const calls = performance.getEntriesByType('resource').filter(e => ['fetch', 'xmlhttprequest'].includes(e.initiatorType));
 out.seen = {
     controls: controls.length,
     disabled: controls.filter(e => e.disabled || e.getAttribute('aria-disabled') === 'true').length,
@@ -395,6 +400,9 @@ out.seen = {
     captcha: frames.some(f => /^https:\/\/[^\/]*(?:hcaptcha\.com|recaptcha\.net|challenges\.cloudflare\.com|arkoselabs\.com)\//.test(f.src) || /\/recaptcha\//.test(f.src)) || typeof window._cf_chl_opt !== 'undefined',
     code: seen.some(e => e.matches('input[autocomplete="one-time-code"]')),
     frames: frames.map(f => { try { const u = new URL(f.src, location.href); return [u.host, u.pathname]; } catch { return ['', '']; } }),
+    busy: seen.filter(e => e.matches('[role=progressbar], [aria-busy=true], progress')).length,
+    // Finished requests only. A status hidden by another site counts as zero, hence as not refused.
+    requests: calls.length, refused: calls.filter(c => c.responseStatus >= 400).length,
     rows, lines: lines.length,
 };
 return out;"#;
@@ -424,6 +432,9 @@ struct Shape {
     captcha: bool,
     code: bool,
     frames: Vec<(String, String)>,
+    busy: u32,
+    requests: u32,
+    refused: u32,
     rows: u32,
     lines: u32,
 }
@@ -466,7 +477,7 @@ impl Survey {
         let frames: Vec<&str> = self.frames(site).into_iter().map(Kind::word).collect();
         told += &format!(
             ", {} buttons, {} disabled, {} dialogs, {} iframes {frames:?}, {} account rows, {} fields, \
-             {} passwords, {} unticked, cookie banner {}, {} short lines, labels {:?}, topics {:?}",
+             {} passwords, {} unticked, cookie banner {}, {} busy, {} requests, {} refused, {} short lines, labels {:?}, topics {:?}",
             s.controls,
             s.disabled,
             s.dialogs,
@@ -476,6 +487,9 @@ impl Survey {
             s.passwords,
             s.unticked,
             yes(s.banner),
+            s.busy,
+            s.requests,
+            s.refused,
             s.lines,
             s.labels,
             s.topics,
@@ -583,6 +597,7 @@ impl Tab {
             site,
             patience,
             quiet: false,
+            clicked: OnceLock::new(),
             #[cfg(test)]
             told: Default::default(),
         }
@@ -605,6 +620,23 @@ impl Tab {
         let args = json!({ "hosts": hosts });
         let js = format!("(() => {{\nconst ARGS = {args};\n{TOOLS}{SURVEY_JS}\n}})()");
         serde_json::from_value(self.page.eval(js).await).ok()
+    }
+
+    /// Writes in the log what the window shows at the end of a claim, before it closes, if the final
+    /// click was attempted. Same rules as [`Tab::explain`]; reads once, never clicks.
+    pub async fn tell_after_click(&self) {
+        if let Some(at) = self.clicked.get() {
+            let when = format!("{} s after the click", at.elapsed().as_secs());
+            self.tell(&when).await;
+        }
+    }
+
+    pub async fn tell(&self, when: &str) {
+        let page = self.survey().await;
+        let page = page.map_or("page not answering".into(), |s| s.told(self.site));
+        tracing::info!(store = self.site.store.as_str(), "{when}: {page}");
+        #[cfg(test)]
+        self.told.lock().unwrap().push(format!("{when}: {page}"));
     }
 
     /// Writes in the log why a page did not become ready. Looks at it once, changes nothing.
@@ -645,7 +677,7 @@ impl Tab {
         #[cfg(test)]
         self.told.lock().unwrap().push(told);
         match error {
-            StoreError::StoreChanged { .. } if choice => CONFIRM_ACCOUNT,
+            StoreError::StoreChanged { .. } | StoreError::Network if choice => CONFIRM_ACCOUNT,
             error => error,
         }
     }
@@ -863,6 +895,7 @@ impl Tab {
         permit: FinalClickPermit,
     ) -> Result<Clicked, StoreError> {
         let _consumed = permit;
+        let _ = self.clicked.set(Instant::now());
         let raw = self.page.eval(wrap(self.site, &args, body)).await;
         if raw.is_null() {
             return Ok(Clicked(()));

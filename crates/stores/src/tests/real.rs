@@ -47,8 +47,13 @@ static SITE: Site = Site {
             Kind::AccountChoice,
         ),
         ("fixture.localhost", "/id/login", Kind::Login),
+        ("fixture.localhost", "/end/order", Kind::Order),
+        ("fixture.localhost", "/end/choice", Kind::AccountChoice),
     ],
 };
+
+/// Paths asked for, in order.
+static HITS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 static PAGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
@@ -58,20 +63,22 @@ fn app() -> AppHandle {
     APP.get_or_init(|| {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
+            let serve = |request: tauri::http::Request<Vec<u8>>| {
+                HITS.lock().unwrap().push(request.uri().path().into());
+                let pages = PAGES.lock().unwrap();
+                let exact = request.uri().path_and_query().map_or("", |p| p.as_str());
+                let page = pages
+                    .as_ref()
+                    .and_then(|p| p.get(exact).or_else(|| p.get(request.uri().path())));
+                Response::builder()
+                    .status(if page.is_some() { 200 } else { 404 })
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(page.cloned().unwrap_or_default().into_bytes())
+                    .unwrap()
+            };
             let app = Builder::default()
                 .any_thread()
-                .register_uri_scheme_protocol("fixture", |_, request| {
-                    let pages = PAGES.lock().unwrap();
-                    let exact = request.uri().path_and_query().map_or("", |p| p.as_str());
-                    let page = pages
-                        .as_ref()
-                        .and_then(|p| p.get(exact).or_else(|| p.get(request.uri().path())));
-                    Response::builder()
-                        .status(if page.is_some() { 200 } else { 404 })
-                        .header("Content-Type", "text/html; charset=utf-8")
-                        .body(page.cloned().unwrap_or_default().into_bytes())
-                        .unwrap()
-                })
+                .register_uri_scheme_protocol("fixture", move |_, request| serve(request))
                 .build(mock_context(noop_assets()))
                 .unwrap();
             tx.send(app.handle().clone()).unwrap();
@@ -2077,22 +2084,26 @@ async fn every_order_that_never_gets_ready_is_told_apart() {
     ];
     let lab = Lab::new("stalled");
     let epic = super::epic::epic(&SITE);
-    for (name, body, wanted) in cases {
-        let page = publish(&format!("/stalled-{name}/purchase"), &body);
-        let page = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
-        let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(3));
-        let out = epic.order(&tab, &order_args("Jeu")).await;
-        let what = "order button";
-        assert_eq!(out, Err(StoreError::StoreChanged { what }), "{name}");
-        let [told] = tab.told().try_into().expect(name);
-        for part in wanted {
-            assert!(told.contains(part), "{name}: {part} not in {told}");
+    let (cases, epic, tabs) = (&cases, &epic, &lab);
+    let turn = |from: usize| async move {
+        for (name, body, wanted) in cases.iter().skip(from).step_by(3) {
+            let page = publish(&format!("/stalled-{name}/purchase"), body);
+            let page = tabs.browser.open(&SITE, &tabs.account, page, View::Hidden);
+            let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(3));
+            let out = epic.order(&tab, &order_args("Jeu")).await;
+            let what = "order button";
+            assert_eq!(out, Err(StoreError::StoreChanged { what }), "{name}");
+            let [told] = tab.told().try_into().expect(name);
+            for part in wanted {
+                assert!(told.contains(part), "{name}: {part} not in {told}");
+            }
+            for text in ["J'ai lu", "Jeu", "0,00", "Saisissez", "survenue"] {
+                assert!(!told.contains(text), "{name}: {told}");
+            }
+            tab.close().await;
         }
-        for text in ["J'ai lu", "Jeu", "0,00", "Saisissez", "survenue"] {
-            assert!(!told.contains(text), "{name}: {told}");
-        }
-        tab.close().await;
-    }
+    };
+    tokio::join!(turn(0), turn(1), turn(2));
     lab.done().await;
 }
 
@@ -2265,6 +2276,80 @@ async fn an_account_to_confirm_is_not_a_changed_store() {
         let out = epic.order(&tab, &order_args("Jeu")).await;
         assert_eq!(out.as_ref(), Err(wanted), "{path}: {:?}", tab.told());
         assert_eq!(tab.told()[0].contains("account choice"), *wanted == confirm);
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+/// Known limit: once the waiver is accepted, the window closes after eight seconds without a known
+/// message. What the page had not sent by then is never sent, and the claim still says "clicked".
+#[tokio::test(flavor = "multi_thread")]
+async fn an_order_sent_after_our_wait_is_cut_short() {
+    let late = |name: &'static str, delay: u32| async move {
+        let extra = format!(
+            "<script>addEventListener('click', e => {{ if (e.target.id !== 'ok') return;
+             e.stopImmediatePropagation(); document.body.textContent = '';
+             setTimeout(() => fetch('/sent-{name}'), {delay}); }}, true)</script>"
+        );
+        let path = Path {
+            name,
+            speaks: Speaks::French,
+            extra: Box::leak(extra.into_boxed_str()),
+            waiver_after: Some(500),
+            freeze: 0,
+            dry_run: false,
+        };
+        assert_eq!(walk(path).await, (CLICKED, 1, 0));
+        // Past the time at which the page would have sent it.
+        wait(u64::from(delay)).await;
+        hits(&format!("/sent-{name}"))
+    };
+    let sent = tokio::join!(late("late-early", 2000), late("late-cut", 20_000));
+    assert_eq!(sent, (1, 0));
+}
+
+fn hits(path: &str) -> usize {
+    HITS.lock().unwrap().iter().filter(|p| *p == path).count()
+}
+
+/// The end of a claim is told too, whatever the page has become.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_page_after_the_click_is_told_without_its_text() {
+    let lab = Lab::new("after-click");
+    let ends = [
+        (
+            "/end/order",
+            "<h1>Encore une étape</h1><p>Camille</p>",
+            "page order",
+            "security check",
+        ),
+        (
+            "/end/choice",
+            "<h1>Camille</h1>",
+            "page account choice",
+            "topics []",
+        ),
+        (
+            "/end-refused",
+            "<p>Erreur pour Camille</p><script>fetch('/nowhere')</script>",
+            "1 refused",
+            "\"error\"",
+        ),
+        (
+            "/end-busy",
+            "<p>Traitement en cours</p><i role=progressbar style='display:block;width:9px;height:9px'></i>",
+            "1 busy",
+            "processing",
+        ),
+    ];
+    for (path, body, kind, topic) in ends {
+        let tab = lab.tab(publish(path, body)).await;
+        wait(500).await;
+        tab.tell("after the click").await;
+        let [told] = tab.told().try_into().unwrap();
+        assert!(told.starts_with("after the click"), "{told}");
+        assert!(told.contains(kind) && told.contains(topic), "{told}");
+        assert!(!told.to_lowercase().contains("camille"), "{told}");
         tab.close().await;
     }
     lab.done().await;

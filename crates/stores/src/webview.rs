@@ -33,7 +33,8 @@ use tokio::{
 use url::Url;
 
 const LOAD_TIMEOUT: Duration = Duration::from_secs(45);
-const FILTER_TIMEOUT: Duration = Duration::from_secs(10);
+/// On a PC whose processor is saturated, WebView2 takes more than ten seconds to start.
+const FILTER_TIMEOUT: Duration = Duration::from_secs(30);
 const EVAL_TIMEOUT: Duration = Duration::from_secs(5);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// WebView2 processes keep the profile open for a moment after closing.
