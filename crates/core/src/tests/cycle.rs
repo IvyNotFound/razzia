@@ -149,6 +149,14 @@ async fn an_expired_session_asks_once_then_resumes_after_login() {
     };
     assert_eq!(b.shell.notices(), [asked]);
     assert_eq!(b.epic.count(Call::Claim), 0);
+    // Written once, when it is seen, however many checks follow.
+    let sql = "SELECT count(*), max(detail) FROM journal WHERE code = 'logged_out'";
+    let written: (i64, String) = {
+        let db = b.engine.db.conn();
+        db.query_row(sql, [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+    };
+    assert_eq!(written, (1, "epic".into()));
 
     b.engine.login(StoreId::Epic).await.unwrap();
     minutes(3).await;

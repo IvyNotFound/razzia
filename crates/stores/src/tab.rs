@@ -572,6 +572,10 @@ pub(crate) fn check_status(status: u16) -> Result<(), StoreError> {
     }
 }
 
+/// The store wants the account confirmed. The user is asked to log in: the login page is the one
+/// that shows this choice, and no attempt is counted as failed.
+const CONFIRM_ACCOUNT: StoreError = StoreError::Action(ActionReason::SessionExpired);
+
 impl Tab {
     pub fn new(page: Box<dyn Page>, site: &'static Site, patience: Duration) -> Self {
         Self {
@@ -604,13 +608,25 @@ impl Tab {
     }
 
     /// Writes in the log why a page did not become ready. Looks at it once, changes nothing.
-    async fn explain(&self, what: &str, watch: &Watch, facts: &str, error: &StoreError) {
+    /// Returns the error to report: a page that shows the account choice has not changed, it waits
+    /// for the user.
+    async fn explain(
+        &self,
+        what: &str,
+        watch: &Watch,
+        facts: &str,
+        error: StoreError,
+    ) -> StoreError {
         if self.quiet {
-            return;
+            return error;
         }
         let page = self.survey().await;
+        let choice = page.as_ref().is_some_and(|s| {
+            s.kind(self.site) == Kind::AccountChoice
+                || s.frames(self.site).contains(&Kind::AccountChoice)
+        });
         let page = page.map_or("page not answering".into(), |s| s.told(self.site));
-        let error = match error {
+        let word = match error {
             StoreError::StoreChanged { .. } => "not found",
             StoreError::Network => "network",
             StoreError::Action(ActionReason::SessionExpired) => "outside the store",
@@ -618,7 +634,7 @@ impl Tab {
             _ => "other",
         };
         let told = format!(
-            "{what} not ready: {error} after {} s, {} reads, {} changes, still changing {}; \
+            "{what} not ready: {word} after {} s, {} reads, {} changes, still changing {}; \
              {facts}{page}",
             watch.start.elapsed().as_secs(),
             watch.reads,
@@ -628,6 +644,10 @@ impl Tab {
         tracing::warn!(store = self.site.store.as_str(), "{told}");
         #[cfg(test)]
         self.told.lock().unwrap().push(told);
+        match error {
+            StoreError::StoreChanged { .. } if choice => CONFIRM_ACCOUNT,
+            error => error,
+        }
     }
 
     /// Loads another page. The old one must never be read in its place: it is marked before, and
@@ -672,11 +692,10 @@ impl Tab {
         ready: impl Fn(&T) -> bool + Send + Sync,
     ) -> Result<T, StoreError> {
         let mut watch = Watch::new();
-        let out = self.wait(what, args, body, &ready, &mut watch).await;
-        if let Err(e) = &out {
-            self.explain(what, &watch, "", e).await;
+        match self.wait(what, args, body, &ready, &mut watch).await {
+            Err(e) => Err(self.explain(what, &watch, "", e).await),
+            out => out,
         }
-        out
     }
 
     async fn wait<T: DeserializeOwned>(
@@ -731,18 +750,18 @@ impl Tab {
         facts: fn(&T) -> String,
     ) -> Result<T, StoreError> {
         let mut watch = Watch::new();
-        let out = self.steady(what, args, body, &ready, &mut watch).await;
-        if let Err(e) = &out {
-            let last = watch.last.clone();
-            let mut told = last
-                .and_then(|v| serde_json::from_value(v).ok())
-                .map_or(String::new(), |last| facts(&last));
-            if !told.is_empty() {
-                told += "; ";
-            }
-            self.explain(what, &watch, &told, e).await;
+        let error = match self.steady(what, args, body, &ready, &mut watch).await {
+            Err(e) => e,
+            out => return out,
+        };
+        let last = watch.last.clone();
+        let mut told = last
+            .and_then(|v| serde_json::from_value(v).ok())
+            .map_or(String::new(), |last| facts(&last));
+        if !told.is_empty() {
+            told += "; ";
         }
-        out
+        Err(self.explain(what, &watch, &told, error).await)
     }
 
     async fn steady<T: DeserializeOwned + PartialEq + Send + Sync>(

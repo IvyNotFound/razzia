@@ -2232,3 +2232,40 @@ async fn nothing_personal_reaches_the_log() {
     tab.close().await;
     lab.done().await;
 }
+
+/// The account to confirm, in a frame of the order or in its place, is its own reason. Hidden, or
+/// any other login frame, it changes nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_account_to_confirm_is_not_a_changed_store() {
+    use razzia_contracts::offer::ActionReason;
+    let frame = |path: &str, size: u32| {
+        format!("<p>Jeu</p><p>0,00 €</p><iframe width={size} height={size} src='{path}'></iframe>")
+    };
+    let choice = "/id/login/switch-account";
+    let confirm = StoreError::Action(ActionReason::SessionExpired);
+    let what = "order button";
+    let changed = StoreError::StoreChanged { what };
+    publish(
+        choice,
+        "<h1>Bon retour</h1><button>camille@exemple.test</button>",
+    );
+    publish("/id/login", "<h1>Connexion</h1>");
+    let lab = Lab::new("choice");
+    let epic = super::epic::epic(&SITE);
+    for (path, body, wanted) in [
+        ("/choice-a/purchase", frame(choice, 300), &confirm),
+        ("/choice-b/purchase", frame(choice, 1), &changed),
+        ("/choice-c/purchase", frame("/id/login", 300), &changed),
+        (choice, "<h1>Bon retour</h1>".into(), &confirm),
+    ] {
+        let page = lab
+            .browser
+            .open(&SITE, &lab.account, publish(path, &body), View::Hidden);
+        let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(1));
+        let out = epic.order(&tab, &order_args("Jeu")).await;
+        assert_eq!(out.as_ref(), Err(wanted), "{path}: {:?}", tab.told());
+        assert_eq!(tab.told()[0].contains("account choice"), *wanted == confirm);
+        tab.close().await;
+    }
+    lab.done().await;
+}

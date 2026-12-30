@@ -564,6 +564,10 @@ impl Engine {
             AccountState::Disconnected
         };
         self.db.set_account(store, state, self.clock.now())?;
+        if before == Some(AccountState::Connected) {
+            self.db
+                .info("logged_out", store.as_str(), self.clock.now())?;
+        }
         if before == Some(AccountState::Connected) && self.mode(store) == StoreMode::Auto {
             self.notify_action(store, None, ActionReason::SessionExpired);
         }
