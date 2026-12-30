@@ -21,7 +21,7 @@ use razzia_contracts::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, time::Duration};
+use std::{collections::BTreeMap, sync::Mutex, time::Duration};
 use tokio::time::{Instant, sleep};
 use url::Url;
 
@@ -297,6 +297,42 @@ const order = {
 }
 
 pub(crate) const ORDER_JS: &str = concat!(order!(), "return order;");
+
+/// What stands on an order page that never showed its button. Read once, after the failure, for the
+/// log only: numbers, and names from the closed lists below. No page text ever leaves.
+pub(crate) const STALLED_JS: &str = concat!(
+    cookies!(),
+    r#"
+const roots = [document];
+for (const root of roots) for (const e of root.querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
+const every = roots.flatMap(r => [...r.querySelectorAll('*')]);
+const controls = every.filter(e => e.matches('button, [role=button], input[type=submit]') && shown(e, 4) && !isCookie(e));
+const label = e => (text(e) || e.value || '').toLowerCase();
+const LABELS = {
+    'add to library': /ajouter à la bibliothèque/, order: /commande|acheter|payer/, get: /obtenir/,
+    accept: /accepte/, continue: /continuer|suivant/, retry: /réessayer|try again/,
+    'log in': /connecter|connexion/,
+};
+// Long lines are legal texts: the usual notice names the age and the EULA on every order.
+const lines = (document.body.innerText ?? '').split('\n').map(l => l.trim().toLowerCase()).filter(l => l && l.length < 120);
+const TOPICS = {
+    age: /date de naissance|vérif\S* (?:de |votre |l['’])+âge|réservé aux adultes|contenu (?:pour adultes|sensible)/,
+    licence: /contrat de licence|cluf/, 'parental control': /contrôle parental|code (?:pin|parental)/,
+    'two factors': /deux facteurs|double authentification/, region: /(?:région|pays)(?!\p{L}).*disponible|disponible.*(?:région|pays)(?!\p{L})/u,
+    owned: /déjà|dans la bibliothèque/, free: /^gratuit/, error: /erreur|problème|échec|indisponible/,
+};
+const named = (list, texts) => Object.keys(list).filter(k => texts.some(t => list[k].test(t)));
+return {
+    controls: controls.length,
+    disabled: controls.filter(e => e.disabled || e.getAttribute('aria-disabled') === 'true').length,
+    labels: named(LABELS, controls.map(label)),
+    topics: named(TOPICS, lines),
+    unticked: every.filter(e => e.matches('input[type=checkbox], [role=checkbox]') && !e.checked && e.getAttribute('aria-checked') !== 'true').length,
+    fields: every.filter(e => e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]), select, [role=combobox]') && shown(e, 4)).length,
+    windows: every.filter(e => e.matches('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]') && shown(e, 4) && !isCookie(e)).length,
+    lines: lines.length,
+};"#
+);
 
 /// Diagnostic probe for `examples/probe-epic.js`: the script above, repeated for eight seconds,
 /// with the masked shape of every line. Never clicks.
@@ -642,6 +678,68 @@ impl Order {
     }
 }
 
+/// Everything seen while waiting for the order to settle.
+#[derive(Default)]
+struct Wait {
+    last: Option<Order>,
+    reads: u32,
+    changes: u32,
+    ready: u32,
+}
+
+impl Wait {
+    fn note(&mut self, order: &Order, ready: bool) {
+        self.reads += 1;
+        self.ready += u32::from(ready);
+        if self.last.as_ref() != Some(order) {
+            self.changes += u32::from(self.last.is_some());
+            self.last = Some(order.clone());
+        }
+    }
+
+    /// First condition not met, then the numbers behind it. Never any page text.
+    fn shape(&self) -> String {
+        let Some(order) = &self.last else {
+            return "no usable reading".into();
+        };
+        let cause = match (order.buttons, order.enabled, order.amounts.len()) {
+            (0, ..) => "button missing",
+            (1, false, _) => "button disabled",
+            (1, true, 0) => "no amount alone on its line",
+            (1, true, _) => "page never settled",
+            _ => "several buttons",
+        };
+        format!(
+            "{cause}; {} reads including {} ready, {} changes; {} buttons, {} amounts, {} boxes, \
+             {} to accept, {} notices, {} frames, title {}, unexplained {:?}",
+            self.reads,
+            self.ready,
+            self.changes,
+            order.buttons,
+            order.amounts.len(),
+            order.boxes,
+            order.asks,
+            order.notices.len(),
+            order.frames,
+            if order.titled { "found" } else { "not found" },
+            order.unknown,
+        )
+    }
+}
+
+/// Answer of [`STALLED_JS`].
+#[derive(Debug, Deserialize)]
+struct Stalled {
+    controls: u32,
+    disabled: u32,
+    labels: Vec<String>,
+    topics: Vec<String>,
+    unticked: u32,
+    fields: u32,
+    windows: u32,
+    lines: u32,
+}
+
 #[derive(Deserialize)]
 struct Cookies {
     asked: bool,
@@ -832,14 +930,27 @@ impl Epic {
 
     /// Reading of a settled page, with no cookie banner. The banner may show up late: in that case,
     /// a second and last attempt.
-    async fn order(&self, tab: &Tab, args: &Value) -> Result<Order, StoreError> {
+    pub async fn order(&self, tab: &Tab, args: &Value) -> Result<Order, StoreError> {
         for _ in 0..2 {
             self.clear_cookies(tab).await?;
-            let order: Order = tab
+            let wait = Mutex::new(Wait::default());
+            let read = tab
                 .read_steady("order button", args.clone(), ORDER_JS, |o: &Order| {
-                    o.cookies != 0 || (o.enabled && !o.amounts.is_empty())
+                    let ready = o.cookies != 0 || (o.enabled && !o.amounts.is_empty());
+                    let mut wait = wait.lock().unwrap_or_else(|e| e.into_inner());
+                    wait.note(o, ready);
+                    ready
                 })
-                .await?;
+                .await;
+            let order = match read {
+                Ok(order) => order,
+                Err(e) => {
+                    let wait = wait.into_inner().unwrap_or_else(|e| e.into_inner());
+                    let told = stalled(tab, &wait).await;
+                    tracing::warn!("Epic order not ready: {told}");
+                    return Err(e);
+                }
+            };
             if order.cookies == 0 {
                 return Ok(order);
             }
@@ -927,6 +1038,33 @@ impl Epic {
         Ok(())
     }
 }
+
+/// Why the order never became ready, for the log. Changes nothing and never fails.
+async fn stalled(tab: &Tab, wait: &Wait) -> String {
+    let shape = wait.shape();
+    let Some(page) = tab.glance::<Stalled>(STALLED_JS).await else {
+        return format!("{shape}; page not answering");
+    };
+    let told = format!(
+        "{shape}; page: {} controls including {} disabled, labels {:?}, topics {:?}, {} unticked, \
+         {} fields, {} dialogs, {} short lines",
+        page.controls,
+        page.disabled,
+        page.labels,
+        page.topics,
+        page.unticked,
+        page.fields,
+        page.windows,
+        page.lines,
+    );
+    #[cfg(test)]
+    STALLS.lock().unwrap().push(told.clone());
+    told
+}
+
+/// What the log received.
+#[cfg(test)]
+pub(crate) static STALLS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 async fn finished(tab: &Tab, clicked: &Clicked, before: u32) -> Result<bool, StoreError> {
     let now = tab.after::<u32>(clicked, DONE_JS).await?;

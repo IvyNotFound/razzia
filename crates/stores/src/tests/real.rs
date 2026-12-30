@@ -1999,3 +1999,126 @@ async fn a_steam_refusal_is_recognised_without_quoting_it() {
     tab.close().await;
     lab.done().await;
 }
+
+/// Every way an order page can end in "order button", and what the log says of each. All of them
+/// return the same error.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_order_that_never_gets_ready_is_told_apart() {
+    const BUTTON: &str = "<button>Ajouter à la bibliothèque</button>";
+    const LOCKED: &str = "<button disabled>Ajouter à la bibliothèque</button>";
+    let free = "<p>Jeu</p><p>0,00 €</p>";
+    let cases = [
+        // An agreement to tick keeps the button disabled.
+        (
+            "agreement",
+            format!("{free}<h2>Contrat de licence</h2><label><input type=checkbox> J'ai lu</label>{LOCKED}"),
+            ["button disabled", "licence", "1 unticked"],
+        ),
+        // An agreement shown instead of the order.
+        (
+            "eula",
+            "<div role=dialog><h2>Contrat de licence utilisateur final</h2><button disabled>Accepter</button></div>".into(),
+            ["button missing", "\"accept\"", "1 dialogs"],
+        ),
+        (
+            "age",
+            "<h1>Saisissez votre date de naissance</h1><select><option>1</select><button disabled>Continuer</button>".into(),
+            ["button missing", "\"age\"", "1 fields"],
+        ),
+        (
+            "label",
+            format!("{free}<button>Passer la commande</button>"),
+            ["button missing", "\"order\"", "1 amounts"],
+        ),
+        (
+            "nested",
+            format!("{free}<div id=h></div><script>h.attachShadow({{mode:'open'}}).innerHTML = '{BUTTON}'</script>"),
+            ["button missing", "\"add to library\"", "0 disabled"],
+        ),
+        (
+            "twice",
+            format!("{free}{BUTTON}{BUTTON}"),
+            ["several buttons", "2 buttons", "2 controls"],
+        ),
+        (
+            "waiting",
+            format!("{free}{LOCKED}"),
+            ["button disabled", "topics []", "0 unticked"],
+        ),
+        (
+            "word",
+            format!("<p>Jeu</p><p>Gratuit</p>{BUTTON}"),
+            ["no amount alone", "\"free\"", "0 amounts"],
+        ),
+        (
+            "error",
+            "<p>Une erreur est survenue</p><button>Réessayer</button>".into(),
+            ["button missing", "\"error\"", "\"retry\""],
+        ),
+        (
+            "blank",
+            String::new(),
+            ["button missing", "0 controls", "0 short lines"],
+        ),
+        (
+            "restless",
+            format!("{free}{BUTTON}<div id=n></div><script>setInterval(() => n.append(document.createElement('hr'), Object.assign(document.createElement('p'), {{textContent: 'n°' + n.children.length}})), 300)</script>"),
+            ["page never settled", "1 buttons", "1 amounts"],
+        ),
+    ];
+    let lab = Lab::new("stalled");
+    let epic = super::epic::epic(&SITE);
+    for (name, body, wanted) in cases {
+        let page = publish(&format!("/stalled-{name}/purchase"), &body);
+        let page = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
+        let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(3));
+        epic::STALLS.lock().unwrap().clear();
+        let out = epic.order(&tab, &order_args("Jeu")).await;
+        let what = "order button";
+        assert_eq!(out, Err(StoreError::StoreChanged { what }), "{name}");
+        let told = epic::STALLS.lock().unwrap().pop().expect(name);
+        for part in wanted {
+            assert!(told.contains(part), "{name}: {part} not in {told}");
+        }
+        for text in ["J'ai lu", "Jeu", "0,00", "Saisissez", "survenue"] {
+            assert!(!told.contains(text), "{name}: {told}");
+        }
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+/// WebView2 forgets a cookie without an expiry date as soon as the last window of the profile is
+/// gone, whereas a dated one survives. A login remembered by such a cookie cannot be renewed later.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cookie_without_a_date_dies_with_the_last_window() {
+    let lab = Lab::new("undated");
+    let page = publish("/undated", "x");
+    let tab = lab.tab(page.clone()).await;
+    let set = "document.cookie = 'undated=1; path=/; secure';
+        document.cookie = 'dated=1; path=/; secure; max-age=28800'; return document.cookie;";
+    let seen = value(&tab, set).await.to_string();
+    assert!(
+        seen.contains("undated=1") && seen.contains("; dated=1"),
+        "{seen}"
+    );
+    // Same flush delay as after a login.
+    wait(6000).await;
+    tab.close().await;
+    // The folder can only be renamed once the browser processes have ended.
+    let (from, to) = (lab.profile(), lab.root.join("moved"));
+    let mut tries = 0;
+    while std::fs::rename(&from, &to).is_err() {
+        tries += 1;
+        assert!(tries < 120, "profile still in use");
+        wait(250).await;
+    }
+    std::fs::rename(&to, &from).unwrap();
+    let tab = lab.tab(page).await;
+    assert_eq!(
+        value(&tab, "return document.cookie;").await,
+        json!("dated=1")
+    );
+    tab.close().await;
+    lab.done().await;
+}

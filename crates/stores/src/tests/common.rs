@@ -313,3 +313,14 @@ fn ownership_is_logged_in_one_word() {
     let failed = Err(StoreError::StoreChanged { what: "library" });
     assert_eq!(word(&failed), "unknown");
 }
+
+#[test]
+fn a_session_is_logged_in_one_word() {
+    use crate::shop::session_word;
+    assert_eq!(session_word(&Ok(SessionStatus::Connected)), "connected");
+    assert_eq!(
+        session_word(&Ok(SessionStatus::Disconnected)),
+        "disconnected"
+    );
+    assert_eq!(session_word(&Err(StoreError::Network)), "unknown");
+}

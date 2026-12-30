@@ -105,6 +105,7 @@ fn bench() -> Bench<Epic> {
     b.value(DIALOG_JS, json!({ "dialog": null, "windows": 0 }));
     b.value(ACCEPT_JS, json!(true));
     b.value(DONE_JS, json!(0));
+    b.value(STALLED_JS, json!(null));
     *b.guard.offer.lock().unwrap() = Some(game());
     b
 }

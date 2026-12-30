@@ -72,6 +72,15 @@ pub(crate) fn word(owned: &Result<Ownership, StoreError>) -> &'static str {
     }
 }
 
+/// For the log.
+pub(crate) fn session_word(session: &Result<SessionStatus, StoreError>) -> &'static str {
+    match session {
+        Ok(SessionStatus::Connected) => "connected",
+        Ok(SessionStatus::Disconnected) => "disconnected",
+        Err(_) => "unknown",
+    }
+}
+
 pub(crate) struct Shop<C> {
     browser: Arc<dyn Browser>,
     connector: C,
@@ -137,6 +146,12 @@ impl<C: Connector> Store for Shop<C> {
         }
         let tab = self.hidden(account, self.connector.home_url()).await?;
         let out = self.connector.session(&tab).await;
+        // One word: tells how long a login lasted, with no account and no session data.
+        tracing::info!(
+            store = self.id().as_str(),
+            "session: {}",
+            session_word(&out)
+        );
         tab.close().await;
         out
     }

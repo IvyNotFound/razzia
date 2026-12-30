@@ -433,6 +433,14 @@ impl Tab {
         }
     }
 
+    /// Reads the page once, for the log. `None` if it has nothing usable to say.
+    pub async fn glance<T: DeserializeOwned>(&self, body: &str) -> Option<T> {
+        match self.look(&Value::Null, body).await {
+            Ok(Seen::Value(v)) => serde_json::from_value(v).ok(),
+            _ => None,
+        }
+    }
+
     async fn langs(&self, language: &Language) -> Result<Vec<String>, StoreError> {
         let mut langs = vec![];
         for _ in 0..LANGUAGE_POLLS {
