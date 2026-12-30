@@ -145,6 +145,11 @@ pub(crate) fn without_fragment(url: &Url) -> String {
 }
 
 impl Site {
+    /// A page of the store itself, as opposed to its login.
+    pub fn is_store(&self, kind: Kind) -> bool {
+        matches!(kind, Kind::Home | Kind::Product | Kind::Order)
+    }
+
     /// Kind of a known page, and its path as written in the list above.
     fn page(&self, at: &str, path: &str) -> (Kind, &'static str) {
         let known = self.pages.iter().find(|(host, known, _)| {
@@ -314,7 +319,7 @@ const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 "#;
 
 /// `ARGS` always comes from `serde_json`: no value can break out of its string.
-fn wrap(site: &Site, args: &Value, body: &str) -> String {
+fn wrap(host: &str, args: &Value, body: &str) -> String {
     format!(
         r#"(() => {{
 const ARGS = {args};
@@ -330,8 +335,7 @@ if (location.origin !== 'https://{host}' || out.interstitial || out.captcha || o
 if (document.readyState === 'loading') return out;
 try {{ out.v = (() => {{ {body} }})() ?? null; }} catch {{}}
 return out;
-}})()"#,
-        host = site.host,
+}})()"#
     )
 }
 
@@ -540,7 +544,7 @@ pub(crate) const MARK_JS: &str = "window.__rzOld = true";
 pub(crate) const MARKED_JS: &str = "window.__rzOld === true";
 pub(crate) const POLL_JS: &str = "return window.__rz ?? null;";
 
-fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
+fn interpret(host: &str, raw: Value) -> Result<Seen, StoreError> {
     let Ok(page) = serde_json::from_value::<Envelope>(raw) else {
         return Ok(Seen::Pending(StoreError::Network));
     };
@@ -560,7 +564,7 @@ fn interpret(site: &Site, raw: Value) -> Result<Seen, StoreError> {
     if page.protocol != "https:" {
         return Ok(Seen::Pending(StoreError::Network));
     }
-    if page.host != site.host {
+    if page.host != host {
         // A detour through the login page sometimes renews the session without asking anything.
         return Ok(Seen::Pending(StoreError::Action(
             ActionReason::SessionExpired,
@@ -735,6 +739,23 @@ impl Tab {
         self.page.close().await;
     }
 
+    async fn look_at(&self, host: &str, args: &Value, body: &str) -> Result<Seen, StoreError> {
+        interpret(host, self.page.eval(wrap(host, args, body)).await)
+    }
+
+    /// Reads a page of another known host once. `None` if it has nothing usable to say.
+    pub async fn glance_at<T: DeserializeOwned>(
+        &self,
+        host: &str,
+        args: &Value,
+        body: &str,
+    ) -> Result<Option<T>, StoreError> {
+        Ok(match self.look_at(host, args, body).await? {
+            Seen::Value(v) => serde_json::from_value(v).ok(),
+            Seen::Pending(_) => None,
+        })
+    }
+
     /// Kind of the page on screen. Error if it is up to the user: captcha, code or password.
     pub async fn whereabouts(&self) -> Result<Kind, StoreError> {
         let Some(page) = self.survey().await else {
@@ -749,7 +770,7 @@ impl Tab {
     }
 
     async fn look(&self, args: &Value, body: &str) -> Result<Seen, StoreError> {
-        interpret(self.site, self.page.eval(wrap(self.site, args, body)).await)
+        self.look_at(self.site.host, args, body).await
     }
 
     /// Reads the page again until `ready` is satisfied. `what` names the expected landmark.
@@ -933,11 +954,11 @@ impl Tab {
     ) -> Result<Clicked, StoreError> {
         let _consumed = permit;
         let _ = self.clicked.set(Instant::now());
-        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        let raw = self.page.eval(wrap(self.site.host, &args, body)).await;
         if raw.is_null() {
             return Ok(Clicked(()));
         }
-        match interpret(self.site, raw)? {
+        match interpret(self.site.host, raw)? {
             Seen::Value(Value::Bool(true)) => Ok(Clicked(())),
             Seen::Pending(e @ StoreError::Action(_)) => Err(e),
             Seen::Value(_) | Seen::Pending(_) => Err(StoreError::StoreChanged {
@@ -991,11 +1012,21 @@ impl Tab {
 
     /// Gesture unrelated to a claim, evaluated only once.
     pub async fn act(&self, args: Value, body: &str) -> Result<Gesture, StoreError> {
-        let raw = self.page.eval(wrap(self.site, &args, body)).await;
+        self.act_at(self.site.host, &args, body).await
+    }
+
+    /// Like [`Tab::act`], on another known host of the store.
+    pub async fn act_at(
+        &self,
+        host: &str,
+        args: &Value,
+        body: &str,
+    ) -> Result<Gesture, StoreError> {
+        let raw = self.page.eval(wrap(host, args, body)).await;
         if raw.is_null() {
             return Ok(Gesture::Unanswered);
         }
-        Ok(match interpret(self.site, raw)? {
+        Ok(match interpret(host, raw)? {
             Seen::Value(Value::Bool(true)) => Gesture::Done,
             _ => Gesture::Refused,
         })

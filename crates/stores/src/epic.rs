@@ -21,7 +21,7 @@ use razzia_contracts::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, time::Duration};
+use std::{collections::BTreeMap, sync::Mutex, time::Duration};
 use tokio::time::{Instant, sleep};
 use url::Url;
 
@@ -798,11 +798,115 @@ fn url(raw: &'static str) -> Url {
     Url::parse(raw).expect("constant address")
 }
 
+/// Epic's page that lists the known accounts and waits for a click on one of them.
+///
+/// Everything must match exactly, or nothing is clicked.
+#[derive(Debug)]
+pub(crate) struct AccountPage {
+    pub host: &'static str,
+    pub path: &'static str,
+    /// The only heading of the page, in the languages observed.
+    pub headings: &'static [&'static str],
+    /// CSS selector of an account row, itself the element to click.
+    pub row: &'static str,
+    /// CSS selector of the other controls allowed on the page, never clicked.
+    pub others: &'static str,
+}
+
+/// Not observed yet on the real page, so razzia never clicks there. To be filled only from a
+/// reading made with the user present (`examples/observe.rs`), never from a guess.
+const ACCOUNT_PAGE: Option<&AccountPage> = None;
+
+/// At most one account click in this time, whatever the outcome: more than a whole check, so never
+/// two in the same one.
+const ACCOUNT_PAUSE: Duration = Duration::from_secs(60 * 60);
+
+const ACCOUNT_WAIT: Duration = Duration::from_secs(if cfg!(test) { 6 } else { 20 });
+const ACCOUNT_POLL: Duration = Duration::from_millis(1500);
+
+/// Reading of the account page. Only numbers and booleans leave it.
+macro_rules! accounts {
+    () => {
+        r#"
+const visible = [...document.querySelectorAll('*')].filter(e => shown(e, 4));
+const rows = [...document.querySelectorAll(ARGS.row)];
+const headings = visible.filter(e => e.matches('h1, h2, h3, [role=heading]')).map(text);
+const controls = visible.filter(e => e.matches('a, button, [role=button], [role=link], [role=option], input, select, textarea'));
+const page = {
+    here: window.top === window && location.pathname === ARGS.path,
+    titled: headings.length === 1 && ARGS.headings.includes(headings[0]),
+    rows: rows.length,
+    ready: rows.length === 1 && shown(rows[0], 4) && !rows[0].disabled && rows[0].getAttribute('aria-disabled') !== 'true',
+    fields: document.querySelectorAll('input:not([type=hidden]), select, textarea').length,
+    foreign: controls.filter(e => !rows.some(r => r.contains(e)) && !e.matches(ARGS.others)).length,
+    nested: rows.some(r => r.querySelector('a, button, [role=button], input')),
+    frames: visible.filter(e => e.matches('iframe, frame, object, embed')).length,
+    hidden: [...document.querySelectorAll('*')].some(e => e.shadowRoot),
+};
+"#
+    };
+}
+
+pub(crate) const ACCOUNTS_JS: &str = concat!(accounts!(), "return page;");
+
+pub(crate) const CHOOSE_JS: &str = concat!(
+    accounts!(),
+    r#"
+if (!same(page, ARGS.page) || !page.ready) return false;
+rows[0].click();
+return true;"#
+);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Accounts {
+    here: bool,
+    titled: bool,
+    rows: u32,
+    ready: bool,
+    fields: u32,
+    foreign: u32,
+    nested: bool,
+    frames: u32,
+    hidden: bool,
+}
+
+impl Accounts {
+    /// Exactly one account, and nothing on the page that is not known.
+    fn single(&self) -> bool {
+        self.here
+            && self.titled
+            && self.rows == 1
+            && self.ready
+            && self.fields == 0
+            && self.foreign == 0
+            && !self.nested
+            && self.frames == 0
+            && !self.hidden
+    }
+}
+
+/// An order checked from end to end, which only lacks the permission of the guard.
+struct Ready {
+    order: Order,
+    args: Value,
+    before: u32,
+}
+
+enum Prepared {
+    Stopped(ClaimOutcome),
+    Ready(Box<Ready>),
+}
+
 /// The site is a parameter so that tests can run the whole path on local pages.
 pub(crate) struct Epic {
     pub site: &'static Site,
     /// The only legal notice under which clicking is allowed.
     pub is_notice: fn(&str) -> bool,
+    /// `None`: razzia never clicks on an account.
+    pub accounts: Option<&'static AccountPage>,
+    pub login: &'static str,
+    /// Last account click, successful or not.
+    pub chosen: Mutex<Option<Instant>>,
 }
 
 impl Epic {
@@ -810,7 +914,77 @@ impl Epic {
         Self {
             site: &SITE,
             is_notice: is_epic_order_notice,
+            accounts: ACCOUNT_PAGE,
+            login: LOGIN,
+            chosen: Mutex::default(),
         }
+    }
+
+    /// Uses up the only click allowed for a while.
+    fn may_choose(&self) -> bool {
+        let mut chosen = self.chosen.lock().unwrap_or_else(|e| e.into_inner());
+        let free = chosen.is_none_or(|at| at.elapsed() >= ACCOUNT_PAUSE);
+        if free {
+            *chosen = Some(Instant::now());
+        }
+        free
+    }
+
+    /// Confirms the only account Epic lists, with one click, then waits for the store. True once
+    /// the window is back on the store, which every caller must then read again from the start.
+    ///
+    /// A password, a code, a captcha or any other page stops there: the user takes over. The user
+    /// allowed this single click on 2026-12-30.
+    pub async fn choose_account(&self, tab: &Tab) -> Result<bool, StoreError> {
+        let Some(known) = self.accounts else {
+            return Ok(false);
+        };
+        let mut args = json!({
+            "path": known.path, "headings": known.headings, "row": known.row, "others": known.others,
+        });
+        let mut last: Option<Accounts> = None;
+        let start = Instant::now();
+        // The same page, read twice, before anything is clicked.
+        let page = loop {
+            match tab.whereabouts().await? {
+                Kind::AccountChoice => {}
+                // The visit alone was enough.
+                kind if self.site.is_store(kind) => return Ok(true),
+                Kind::Login => return Ok(false),
+                _ => last = None,
+            }
+            let now = tab.glance_at(known.host, &args, ACCOUNTS_JS).await?;
+            match now {
+                Some(now) if Accounts::single(&now) && last.as_ref() == Some(&now) => break now,
+                now => last = now,
+            }
+            if start.elapsed() >= ACCOUNT_WAIT {
+                tracing::warn!("Epic account page not recognised, nothing clicked: {last:?}");
+                return Ok(false);
+            }
+            sleep(ACCOUNT_POLL).await;
+        };
+        if !self.may_choose() {
+            tracing::warn!("Epic asks for the account again, no second click");
+            return Ok(false);
+        }
+        args["page"] = json!(page);
+        let done = tab.act_at(known.host, &args, CHOOSE_JS).await?;
+        tracing::info!("Epic account confirmed with one click: {done:?}");
+        if done == Gesture::Refused {
+            return Ok(false);
+        }
+        let start = Instant::now();
+        while start.elapsed() < ACCOUNT_WAIT {
+            sleep(ACCOUNT_POLL).await;
+            match tab.whereabouts().await? {
+                kind if self.site.is_store(kind) => return Ok(true),
+                Kind::Login => break,
+                _ => {}
+            }
+        }
+        tracing::warn!("Epic did not come back to the store after the account click");
+        Ok(false)
     }
 
     fn page(&self, path: &str) -> Url {
@@ -1042,7 +1216,7 @@ impl Connector for Epic {
     }
 
     fn login_url(&self) -> Url {
-        url(LOGIN)
+        url(self.login)
     }
 
     fn home_url(&self) -> Url {
@@ -1067,7 +1241,7 @@ impl Connector for Epic {
         reason: Option<ActionReason>,
     ) -> Result<Url, StoreError> {
         match (offer, reason) {
-            (_, Some(ActionReason::SessionExpired)) => Ok(url(LOGIN)),
+            (_, Some(ActionReason::SessionExpired)) => Ok(url(self.login)),
             (Some(offer), _) => self.product_url("", offer),
             (None, _) => Ok(self.page("/")),
         }
@@ -1119,17 +1293,62 @@ impl Connector for Epic {
         })))
     }
 
+    async fn renew(&self, tab: &Tab) -> Result<bool, StoreError> {
+        if self.accounts.is_none() {
+            return Ok(false);
+        }
+        tab.goto(url(self.login)).await?;
+        self.choose_account(tab).await
+    }
+
     async fn claim(
         &self,
         tab: &Tab,
         offer: &Offer,
         guard: &dyn ClaimGuard,
     ) -> Result<ClaimOutcome, StoreError> {
-        let refuse = |reason| Ok(ClaimOutcome::Stopped(Refusal::NotFree(reason)));
+        let mut prepared = self.prepare(tab, offer).await;
+        // Epic may ask for the account before the order. Nothing was submitted to the guard yet,
+        // and everything starts again from the product page.
+        if matches!(
+            prepared,
+            Err(StoreError::Action(ActionReason::SessionExpired))
+        ) && self.choose_account(tab).await?
+        {
+            tab.goto(self.claim_url(offer)?).await?;
+            prepared = self.prepare(tab, offer).await;
+        }
+        let ready = match prepared? {
+            Prepared::Stopped(outcome) => return Ok(outcome),
+            Prepared::Ready(ready) => *ready,
+        };
+        let proof = FreeProof::Total {
+            raw: ready.order.total(),
+        };
+        let permit = match guard.authorize_final_click(&proof).await {
+            Ok(permit) => permit,
+            Err(refusal) => return Ok(ClaimOutcome::Stopped(refusal)),
+        };
+        let mut args = ready.args;
+        args["order"] = json!(ready.order);
+        let clicked = tab.final_click(args, CLICK_JS, permit).await?;
+        self.finish(tab, &clicked, ready.before).await?;
+        Ok(ClaimOutcome::Clicked)
+    }
+}
+
+impl Epic {
+    /// Every check of a claim, up to the guard. Clicks on nothing but the refusal of cookies.
+    async fn prepare(&self, tab: &Tab, offer: &Offer) -> Result<Prepared, StoreError> {
+        let refuse = |reason| {
+            Ok(Prepared::Stopped(ClaimOutcome::Stopped(Refusal::NotFree(
+                reason,
+            ))))
+        };
         require_session(self, tab).await?;
         let product = self.product(tab, offer).await?;
         if !product.missing && product.owned()? {
-            return Ok(ClaimOutcome::AlreadyOwned);
+            return Ok(Prepared::Stopped(ClaimOutcome::AlreadyOwned));
         }
         let gift = match product.gift(Utc::now()) {
             Ok(gift) => gift,
@@ -1200,16 +1419,11 @@ impl Connector for Epic {
             .read("order page", Value::Null, DONE_JS, |_| true)
             .await?;
 
-        let proof = FreeProof::Total { raw: order.total() };
-        let permit = match guard.authorize_final_click(&proof).await {
-            Ok(permit) => permit,
-            Err(refusal) => return Ok(ClaimOutcome::Stopped(refusal)),
-        };
-        let mut args = args;
-        args["order"] = json!(order);
-        let clicked = tab.final_click(args, CLICK_JS, permit).await?;
-        self.finish(tab, &clicked, before).await?;
-        Ok(ClaimOutcome::Clicked)
+        Ok(Prepared::Ready(Box::new(Ready {
+            order,
+            args,
+            before,
+        })))
     }
 }
 

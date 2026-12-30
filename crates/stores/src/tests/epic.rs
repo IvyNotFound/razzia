@@ -17,6 +17,8 @@ pub(super) fn epic(site: &'static Site) -> Epic {
     Epic {
         site,
         is_notice: |text| text == NOTICE,
+        accounts: None,
+        ..Epic::new()
     }
 }
 
@@ -612,6 +614,17 @@ async fn the_page_is_told_after_a_click_only() {
     let dry = Ok(ClaimOutcome::Stopped(Refusal::DryRun));
     assert_eq!(b.claim(&game()).await, dry);
     assert_eq!(b.world.lock().unwrap().surveys, 0);
+}
+
+/// The real page has not been observed: razzia must not click on any account yet.
+#[tokio::test(start_paused = true)]
+async fn no_account_is_clicked_in_the_real_store() {
+    assert!(Epic::new().accounts.is_none());
+    let b = Bench::new(Epic::new());
+    b.value(SESSION_JS, json!({ "nav": "false", "root": false }));
+    let out = b.shop.session(&AccountId::default()).await;
+    assert_eq!(out, Ok(SessionStatus::Disconnected));
+    assert_eq!(b.visited(), ["https://store.epicgames.com/fr/"]);
 }
 
 /// Title required on the order page, as it was passed to the script.

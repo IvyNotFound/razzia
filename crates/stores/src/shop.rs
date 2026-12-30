@@ -42,6 +42,11 @@ pub(crate) trait Connector: Send + Sync {
 
     /// `Disconnected` only if the store says so. An unreadable page is an error.
     async fn session(&self, tab: &Tab) -> Result<SessionStatus, StoreError>;
+    /// Tries once to reopen a session the store still remembers. True if it must be read again.
+    /// Never called in front of the user, who logs in by themselves.
+    async fn renew(&self, _tab: &Tab) -> Result<bool, StoreError> {
+        Ok(false)
+    }
     async fn owns(&self, tab: &Tab, offer: &Offer) -> Result<Ownership, StoreError>;
     async fn inspect(&self, tab: &Tab, offer: &Offer) -> Result<Confirmation, StoreError>;
     async fn claim(
@@ -112,6 +117,19 @@ impl<C: Connector> Shop<C> {
         })
     }
 
+    /// Session of an account the store has just called disconnected. Only a captcha or a code is
+    /// worth reporting: any other trouble leaves it disconnected.
+    async fn renewed(&self, tab: &Tab) -> Result<SessionStatus, StoreError> {
+        match self.connector.renew(tab).await {
+            Ok(true) => {
+                tab.goto(self.connector.home_url()).await?;
+                self.connector.session(tab).await
+            }
+            Err(e @ StoreError::Action(ActionReason::Captcha | ActionReason::TwoFactor)) => Err(e),
+            _ => Ok(SessionStatus::Disconnected),
+        }
+    }
+
     async fn hidden(&self, account: &AccountId, url: Url) -> Result<Tab, StoreError> {
         self.open(account, url, View::Hidden, PATIENCE).await
     }
@@ -151,7 +169,10 @@ impl<C: Connector> Store for Shop<C> {
             return Ok(SessionStatus::Disconnected);
         }
         let tab = self.hidden(account, self.connector.home_url()).await?;
-        let out = self.connector.session(&tab).await;
+        let mut out = self.connector.session(&tab).await;
+        if out == Ok(SessionStatus::Disconnected) {
+            out = self.renewed(&tab).await;
+        }
         // One word: tells how long a login lasted, with no account and no session data.
         tracing::info!(
             store = self.id().as_str(),

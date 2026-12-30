@@ -37,7 +37,7 @@ static SITE: Site = Site {
     store: StoreId::Epic,
     name: "Local pages",
     host: "fixture.localhost",
-    allowed: &["fixture.localhost"],
+    allowed: &["fixture.localhost", "accounts.localhost"],
     blocked: &["cart", "checkout"],
     pages: &[
         ("fixture.localhost", "/purchase", Kind::Order),
@@ -47,8 +47,15 @@ static SITE: Site = Site {
             Kind::AccountChoice,
         ),
         ("fixture.localhost", "/id/login", Kind::Login),
+        ("fixture.localhost", "/back/*", Kind::Home),
         ("fixture.localhost", "/end/order", Kind::Order),
         ("fixture.localhost", "/end/choice", Kind::AccountChoice),
+        (
+            "accounts.localhost",
+            "/id/login/switch-account*",
+            Kind::AccountChoice,
+        ),
+        ("accounts.localhost", "/id/login/password", Kind::Login),
     ],
 };
 
@@ -79,6 +86,7 @@ fn app() -> AppHandle {
             let app = Builder::default()
                 .any_thread()
                 .register_uri_scheme_protocol("fixture", move |_, request| serve(request))
+                .register_uri_scheme_protocol("accounts", move |_, request| serve(request))
                 .build(mock_context(noop_assets()))
                 .unwrap();
             tx.send(app.handle().clone()).unwrap();
@@ -1460,6 +1468,10 @@ struct Path {
 
 /// Returns the outcome, then the clicks and acceptances counted by the page.
 async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
+    walk_as(path, super::epic::epic(&SITE)).await
+}
+
+async fn walk_as(path: Path, epic: epic::Epic) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
     let lab = Lab::new(path.name);
     // References made of letters and digits only, unique per test.
     let id = path.name.replace('-', "");
@@ -1527,7 +1539,7 @@ async fn walk(path: Path) -> (Result<ClaimOutcome, StoreError>, u64, u64) {
     };
     *guard.offer.lock().unwrap() = Some(game.clone());
     let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
-    let shop = Shop::new(browser, super::epic::epic(&SITE));
+    let shop = Shop::new(browser, epic);
     let out = shop.claim(&lab.account, &game, &guard).await;
 
     let tab = lab.tab(publish("/tally", "x")).await;
@@ -2302,8 +2314,250 @@ async fn an_order_sent_late_still_leaves() {
     assert_eq!(hits("/sent-late"), 1);
 }
 
+/// Invented page: the real one has not been observed.
+fn account_page(name: &str) -> &'static epic::AccountPage {
+    let path = format!("/id/login/switch-account-{name}");
+    Box::leak(Box::new(epic::AccountPage {
+        host: "accounts.localhost",
+        path: Box::leak(path.into_boxed_str()),
+        headings: &["Bon retour"],
+        row: "button.account",
+        others: "a.other",
+    }))
+}
+
+fn account_row(name: &str) -> String {
+    format!(
+        "<button class=account onclick=\"location.href='https://fixture.localhost/back/{name}'\">camille</button>"
+    )
+}
+
+/// An Epic whose account page is known, and the address of that page.
+fn with_accounts(name: &str, body: &str) -> (epic::Epic, Url) {
+    let known = account_page(name);
+    publish(known.path, body);
+    publish(
+        &format!("/back/{name}"),
+        "<script>localStorage.confirmed = 1</script>",
+    );
+    let address = format!("https://accounts.localhost{}", known.path);
+    let epic = epic::Epic {
+        accounts: Some(known),
+        login: Box::leak(address.clone().into_boxed_str()),
+        ..super::epic::epic(&SITE)
+    };
+    (epic, Url::parse(&address).unwrap())
+}
+
 fn hits(path: &str) -> usize {
     HITS.lock().unwrap().iter().filter(|p| *p == path).count()
+}
+
+const TITLE: &str = "<h1>Bon retour</h1><a class=other href=/>Autre compte</a>";
+
+/// Anything not recognised exactly: no click at all.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_account_is_only_clicked_alone_on_the_known_page() {
+    let owner = Lab::new("accounts");
+    let lab = &owner;
+    let row = |name: &str| account_row(name);
+    let cases = [
+        ("none", TITLE.to_owned(), false),
+        ("two", format!("{TITLE}{0}{0}", row("two")), false),
+        (
+            "offscreen",
+            format!(
+                "{TITLE}{}<div hidden>{}</div>",
+                row("offscreen"),
+                row("offscreen")
+            ),
+            false,
+        ),
+        (
+            "title",
+            format!("<h1>Autre page</h1>{}", row("title")),
+            false,
+        ),
+        (
+            "titles",
+            format!("{TITLE}<h2>Suite</h2>{}", row("titles")),
+            false,
+        ),
+        (
+            "password",
+            format!("{TITLE}{}<input type=password>", row("password")),
+            false,
+        ),
+        (
+            "field",
+            format!("{TITLE}{}<input type=checkbox>", row("field")),
+            false,
+        ),
+        (
+            "button",
+            format!("{TITLE}{}<button>Continuer</button>", row("button")),
+            false,
+        ),
+        (
+            "frame",
+            format!(
+                "{TITLE}{}<iframe width=99 height=99></iframe>",
+                row("frame")
+            ),
+            false,
+        ),
+        (
+            "shadow",
+            format!(
+                "{TITLE}{}<div id=h></div><script>h.attachShadow({{mode:'open'}})</script>",
+                row("shadow")
+            ),
+            false,
+        ),
+        (
+            "disabled",
+            format!(
+                "{TITLE}{}",
+                row("disabled").replace("<button", "<button disabled")
+            ),
+            false,
+        ),
+        (
+            "moving",
+            format!(
+                "{TITLE}{}<p id=n></p><script>setTimeout(() => n.innerHTML = '<a href=x>x</a>', 300)</script>",
+                row("moving")
+            ),
+            false,
+        ),
+        ("one", format!("{TITLE}{}", row("one")), true),
+    ];
+    let cases = &cases;
+    let turn = |from: usize| async move {
+        for (name, body, clicked) in cases.iter().skip(from).step_by(4) {
+            let (epic, page) = with_accounts(name, body);
+            let tab = lab.tab(page.clone()).await;
+            assert_eq!(epic.choose_account(&tab).await, Ok(*clicked), "{name}");
+            assert_eq!(
+                hits(&format!("/back/{name}")),
+                usize::from(*clicked),
+                "{name}"
+            );
+            if *clicked {
+                // The same page again: the only click has been used.
+                tab.goto(page).await.unwrap();
+                assert_eq!(epic.choose_account(&tab).await, Ok(false));
+                assert_eq!(hits("/back/one"), 1);
+            }
+            tab.close().await;
+        }
+    };
+    tokio::join!(turn(0), turn(1), turn(2), turn(3));
+    // Without a known page, not even the right one is clicked.
+    let (_, page) = with_accounts("off", &format!("{TITLE}{}", row("off")));
+    let tab = lab.tab(page).await;
+    let out = super::epic::epic(&SITE).choose_account(&tab).await;
+    assert_eq!((out, hits("/back/off")), (Ok(false), 0));
+    tab.close().await;
+    owner.done().await;
+}
+
+/// What follows the click: only the store lets the check go on.
+#[tokio::test(flavor = "multi_thread")]
+async fn after_the_account_click_anything_but_the_store_stops() {
+    use razzia_contracts::offer::ActionReason;
+    let lab = Lab::new("after-account");
+    publish("/id/login/password", "<input type=password>");
+    let inside = |html: &str| {
+        format!(
+            "{TITLE}<button class=account onclick='window.n = (window.n ?? 0) + 1; document.body.innerHTML = `{html}`'>camille</button>"
+        )
+    };
+    let code = Err(StoreError::Action(ActionReason::TwoFactor));
+    for (name, body, wanted) in [
+        ("to-password", inside("<input type=password>"), Ok(false)),
+        (
+            "to-code",
+            inside("<input autocomplete=one-time-code>"),
+            code,
+        ),
+        (
+            "to-login",
+            format!(
+                "{TITLE}<button class=account onclick=\"location.href='/id/login/password'\">camille</button>"
+            ),
+            Ok(false),
+        ),
+        (
+            "to-nothing",
+            format!(
+                "{TITLE}<button class=account onclick='window.n = (window.n ?? 0) + 1'>camille</button>"
+            ),
+            Ok(false),
+        ),
+    ] {
+        let (epic, page) = with_accounts(name, &body);
+        let tab = lab.tab(page).await;
+        assert_eq!(epic.choose_account(&tab).await, wanted, "{name}");
+        assert_eq!(epic.choose_account(&tab).await, wanted, "{name}, again");
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
+fn asked_before_order(name: &'static str, until: &str, dry_run: bool) -> (Path, epic::Epic) {
+    let (epic, page) = with_accounts(name, &format!("{TITLE}{}", account_row(name)));
+    let extra = format!("<script>if ({until}) location.replace('{page}')</script>");
+    let path = Path {
+        name,
+        speaks: Speaks::French,
+        extra: Box::leak(extra.into_boxed_str()),
+        waiver_after: Some(500),
+        freeze: 0,
+        dry_run,
+    };
+    (path, epic)
+}
+
+/// The account confirmed once, the whole claim is checked again from the product page.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_order_that_asks_for_the_account_starts_again_once() {
+    use razzia_contracts::offer::ActionReason;
+    let (path, epic) = asked_before_order("asked", "!localStorage.confirmed", false);
+    assert_eq!(walk_as(path, epic).await, (CLICKED, 1, 1));
+    assert_eq!(hits("/back/asked"), 1);
+    assert_eq!(hits("/fr/p/game-asked"), 2);
+
+    let (path, epic) = asked_before_order("asked-dry", "!localStorage.confirmed", true);
+    let dry = Ok(ClaimOutcome::Stopped(Refusal::DryRun));
+    assert_eq!(walk_as(path, epic).await, (dry, 0, 0));
+
+    // Epic asks again: no second click, and the order is never reached.
+    let (path, epic) = asked_before_order("asked-twice", "true", false);
+    let expired = Err(StoreError::Action(ActionReason::SessionExpired));
+    assert_eq!(walk_as(path, epic).await, (expired, 0, 0));
+    assert_eq!(hits("/back/asked-twice"), 1);
+}
+
+/// A session the store has forgotten is reopened by the same single click, then read again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forgotten_session_is_confirmed_then_read_again() {
+    use razzia_contracts::store::SessionStatus::{Connected, Disconnected};
+    let home = "<script>
+        const on = !!localStorage.confirmed;
+        document.write(`<egs-navigation isloggedin=${on}></egs-navigation>`);
+        window.__reactRouterDataRouter = { state: { loaderData: { root: { isAuthenticated: on } } } };</script>";
+    publish("/fr/", home);
+    for (name, rows, wanted) in [("renew", 1, Connected), ("renew-two", 2, Disconnected)] {
+        let lab = Lab::new(name);
+        std::fs::create_dir_all(lab.profile()).unwrap();
+        let (epic, _) = with_accounts(name, &format!("{TITLE}{}", account_row(name).repeat(rows)));
+        let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
+        let shop = Shop::new(browser, epic);
+        assert_eq!(shop.session(&lab.account).await, Ok(wanted), "{name}");
+        assert_eq!(hits(&format!("/back/{name}")), usize::from(rows == 1));
+        lab.done().await;
+    }
 }
 
 /// The end of a claim is told too, whatever the page has become.
@@ -2348,6 +2602,7 @@ async fn the_page_after_the_click_is_told_without_its_text() {
     }
     lab.done().await;
 }
+
 /// "Clicked" alone does not say whether the store went to the end.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_click_says_whether_its_end_was_seen() {
