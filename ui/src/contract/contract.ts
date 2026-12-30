@@ -202,7 +202,11 @@ include_dlc: boolean,
 /**
  * Look for a new version of razzia at startup, then every day.
  */
-search_updates: boolean, };
+search_updates: boolean, 
+/**
+ * Install by itself the version found at startup. No effect without `search_updates`.
+ */
+install_updates: boolean, };
 
 export type SourceId = "epic_feed" | "gog_sections" | "steam_search" | "gamer_power";
 

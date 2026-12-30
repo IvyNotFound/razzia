@@ -374,6 +374,8 @@ impl World {
 pub fn settings(edit: impl FnOnce(&mut Settings)) -> Settings {
     let mut settings = Settings {
         onboarding_done: true,
+        // Its own tests turn it on: the others would be interrupted by an installation.
+        install_updates: false,
         ..Settings::default()
     };
     edit(&mut settings);

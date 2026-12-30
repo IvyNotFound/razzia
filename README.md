@@ -50,7 +50,7 @@ Windows 11, no administrator rights needed. [Download the latest version](https:
 
 The app is not signed with a Windows certificate, so Windows may show a warning. Uninstalling offers to erase your sessions and data.
 
-**Updates.** Razzia looks for a new version on GitHub once a day and installs it only when you click. Each update carries the author's signature, and Razzia refuses any other. You can turn the search off in Settings.
+**Updates.** Razzia looks for a new version on GitHub at startup, then once a day. The one found at startup is installed by itself, once Razzia has nothing else to do; one found later waits for your click. Each update carries the author's signature, and Razzia refuses any other. Settings let you turn off the automatic installation, or the search itself.
 
 ## Languages
 

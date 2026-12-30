@@ -1,5 +1,5 @@
 # Real updates: from 0.1.9, which was called "razzia", to the current version with its installer; then to
-# the next one from the application, with a disposable key and a local server.
+# the next one from the application, on click then by itself, with a disposable key and a local server.
 # Installs and starts Razzia, and commits modified files: disposable machine (CI) only.
 param([int]$Port = 8765, [string]$OldCommit = '5648f4e')
 $ErrorActionPreference = 'Stop'
@@ -161,12 +161,13 @@ try {
   if ($LASTEXITCODE) { throw 'settings not written' }
   $null = New-Item "$data/sessions/epic" -ItemType Directory -Force
   Set-Content "$data/sessions/epic/marker" 'session'
-  $read = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1]); console.log(JSON.stringify(db.prepare("SELECT value FROM setting WHERE key = ?").get("settings")));'
+  $open = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1]); '
+  $read = $open + 'console.log(JSON.stringify(db.prepare("SELECT value FROM setting WHERE key = ?").get(process.argv[2])));'
   # The engine keeps its database locked while it runs: a copy is read, write-ahead log included.
-  function Read-Settings {
+  function Read-Settings([string]$Key = 'settings') {
     Remove-Item "$tmp/copy.db*"
     Get-ChildItem "$data/razzia.db", "$data/razzia.db-wal" -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_ "$tmp/$($_.Name -replace '^razzia', 'copy')" }
-    node --no-warnings -e $read "$tmp/copy.db"
+    node --no-warnings -e $read "$tmp/copy.db" $Key
   }
   $settings = Read-Settings
   Assert "settings read: $settings" ($settings -match 'onboarding_done')
@@ -188,7 +189,7 @@ try {
   Wait-For "version $next found at startup" 60 { Select-String $log -Pattern "update search version=.*$([regex]::Escape($next))" -Encoding utf8 -Quiet }
   Start-Sleep -Seconds 5
   $requests = @(Get-Content "$tmp/requests.txt")
-  Assert "nothing is downloaded without a click ($($requests -join ', '))" ($requests.Count -eq 1 -and $requests[0] -eq '/latest.json')
+  Assert "setting off, nothing is downloaded without a click ($($requests -join ', '))" ($requests.Count -eq 1 -and $requests[0] -eq '/latest.json')
 
   # --- The user opens the window, clicks the real button, then closes the window.
   Start-Process "$app/razzia.exe" -Wait
@@ -204,7 +205,59 @@ try {
   Test-Installation $next
   Assert 'settings kept' ((Read-Settings) -eq $settings)
   Assert 'session kept' ((Get-Content "$data/sessions/epic/marker") -eq 'session')
-  Write-Output 'Update successful, nothing lost.'
+  Write-Output 'Update on click successful, nothing lost.'
+
+  # --- The same version again, with the database changed while Razzia is stopped. `$Edit` is JavaScript.
+  function Restart-Current([string]$Edit, [hashtable]$Start = @{}) {
+    Get-Process razzia | Stop-Process
+    Start-Sleep -Seconds 1
+    Start-Process "$tmp/current.exe" '/S' -Wait
+    node --no-warnings -e ($open + $Edit) "$data/razzia.db"
+    if ($LASTEXITCODE) { throw 'database not changed' }
+    Start-Process "$app/razzia.exe" @Start
+  }
+  function Get-Lines([string]$Pattern) { @(Select-String $log -Pattern $Pattern -Encoding utf8).Count }
+  function Get-Downloads { @(@(Get-Content "$tmp/requests.txt") -match '\.exe$').Count }
+  $hidden = @{ ArgumentList = '--hidden' }
+  $tried = 'db.prepare("INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?)").run("update_tried", '
+
+  # --- By itself, hidden. The setting is missing, as for everyone who comes from 1.0.2: it is on.
+  $starts = Get-Starts $next
+  $clicks = Get-Lines 'update requested'
+  Restart-Current 'const s = JSON.parse(db.prepare("SELECT value FROM setting WHERE key = ?").get("settings").value); delete s.install_updates; db.prepare("UPDATE setting SET value = ? WHERE key = ?").run(JSON.stringify(s), "settings");' $hidden
+  $settings = Read-Settings
+  Assert 'the setting is missing' ($settings -match 'onboarding_done' -and $settings -notmatch 'install_updates')
+  $shown = [Collections.Generic.HashSet[string]]::new()
+  Wait-For "version $next installed by itself" 120 {
+    # Installer included: its file is named after the application.
+    Get-Process *razzia* | Where-Object MainWindowHandle -NE 0 | ForEach-Object { $null = $shown.Add($_.Name) }
+    (Get-Starts $next) -gt $starts
+  }
+  Start-Sleep -Seconds 5
+  Assert "no window at any time: $($shown -join ', ')" ($shown.Count -eq 0)
+  Assert 'nobody clicked' ((Get-Lines 'update requested') -eq $clicks -and (Get-Lines 'installing the update found at startup') -eq 1)
+  Assert 'a single instance' (@(Get-Process razzia).Count -eq 1)
+  Assert 'came back hidden' ((Get-Lines 'window ready') -eq $openings)
+  Test-Installation $next
+  Assert 'settings kept' ((Read-Settings) -eq $settings)
+  Assert 'session kept' ((Get-Content "$data/sessions/epic/marker") -eq 'session')
+  # Erased when the notification is sent.
+  Assert 'the finished update was told' ((Read-Settings 'update_tried') -eq '{"value":""}')
+
+  # --- By itself, with the window open: it comes back.
+  $starts = Get-Starts $next
+  Restart-Current ''
+  Wait-For "version $next installed by itself, window open" 120 { (Get-Starts $next) -gt $starts }
+  Wait-For 'the window came back' 30 { (Get-Lines 'window ready') -eq $openings + 2 }
+
+  # --- An installation that changed nothing: never tried again.
+  $starts = Get-Starts $next
+  $downloads = Get-Downloads
+  Restart-Current "$tried `"$next`");" $hidden
+  Wait-For 'a failed version is not tried again' 60 { Get-Lines 'already tried once' }
+  Start-Sleep -Seconds 5
+  Assert 'nothing downloaded, nothing installed' ((Get-Downloads) -eq $downloads -and (Get-Starts $next) -eq $starts)
+  Write-Output 'Automatic update successful, without a loop.'
 
   # The check that follows a publication, on the same server.
   & "$PSScriptRoot/verify-release.ps1" $next -Address "http://127.0.0.1:$Port"

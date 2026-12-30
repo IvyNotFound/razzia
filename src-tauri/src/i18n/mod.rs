@@ -44,6 +44,8 @@ pub struct Texts {
     pub marketing: [&'static str; 2],
     /// `{version}` is the new version of Razzia.
     pub update: [&'static str; 2],
+    /// The same, once installed.
+    pub updated: &'static str,
 }
 
 /// Title of a notification, depending on what it announces. `mixed`: games and DLC together.
@@ -316,12 +318,9 @@ mod tests {
             for one in [t.free.game, t.free.dlc] {
                 assert_eq!(one.matches("{store}").count(), 1, "{}", lang.tag());
             }
-            assert_eq!(
-                t.update[0].matches("{version}").count(),
-                1,
-                "{}",
-                lang.tag()
-            );
+            for title in [t.update[0], t.updated] {
+                assert_eq!(title.matches("{version}").count(), 1, "{}", lang.tag());
+            }
         }
     }
 
@@ -416,6 +415,7 @@ mod tests {
             t.claiming,
             t.paused,
             t.offline,
+            t.updated,
         ];
         for pair in [
             t.session_expired,

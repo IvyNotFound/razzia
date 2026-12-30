@@ -36,10 +36,11 @@
 | 2026-12-28 | Interface in 32 languages. In the background, Epic is still read in French and GOG in English |
 | 2026-12-28 | Trailers: only what the store itself provides, loaded only on click. Nothing usable at Epic |
 | 2026-12-28 | A check at every start and wake-up, on top of the chosen frequency |
-| 2026-12-28 | Updates are signed and installed only on click. The key and its password never leave the author's PC |
+| 2026-12-28 | Updates are signed. The key and its password never leave the author's PC |
 | 2026-12-28 | MIT licence. The displayed name is "Razzia"; identifiers, folders and the repository keep `razzia` |
 | 2026-12-28 | The whole repository is in English |
 | 2026-12-30 | Epic: Razzia may confirm the only account listed with one click, at most once an hour, so that the user does not have to log in again every day. Never with a password, a code or a captcha |
+| 2026-12-30 | The update found at startup installs by itself, once per version and never during a check, a claim or a user's action. On by default, with a setting. An update found later, or with an unreadable database, waits for a click |
 
 ## Next
 

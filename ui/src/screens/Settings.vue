@@ -129,6 +129,13 @@ const source = computed(() => t("settings.about.source", { link: "|" }).replace(
         </div>
         <input id="updates" v-model="draft.search_updates" type="checkbox" role="switch" aria-describedby="updates-note" @change="save" />
       </li>
+      <li :class="{ asleep: !draft.search_updates }">
+        <div>
+          <label for="install-updates">{{ t("settings.install_updates") }}</label>
+          <p id="install-updates-note" class="dim small">{{ t("settings.install_updates.note") }}</p>
+        </div>
+        <input id="install-updates" v-model="draft.install_updates" type="checkbox" role="switch" :disabled="!draft.search_updates" aria-describedby="install-updates-note" @change="save" />
+      </li>
     </ul>
   </section>
   <div class="end">
@@ -170,6 +177,8 @@ footer p + p { margin-top: 0.3rem; }
 .links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
 .bug { margin-top: 0.6rem; }
 .updates { margin-top: 0.8rem; }
+.asleep { opacity: 0.5; }
+.asleep label, .asleep input { cursor: default; }
 .grow { flex: 1; }
 .latest { display: flex; flex: 1; align-items: center; gap: 0.5rem; }
 .latest .icon { color: var(--accent); }
