@@ -56,6 +56,7 @@ static SITE: Site = Site {
             Kind::AccountChoice,
         ),
         ("accounts.localhost", "/id/login/password", Kind::Login),
+        ("accounts.localhost", "/id/login/start-*", Kind::Login),
     ],
 };
 
@@ -2561,21 +2562,43 @@ async fn an_order_that_asks_for_the_account_starts_again_once() {
     assert_eq!(hits("/back/asked-twice"), 1);
 }
 
-/// A session the store has forgotten is reopened by the same single click, then read again.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_forgotten_session_is_confirmed_then_read_again() {
-    use razzia_contracts::store::SessionStatus::{Connected, Disconnected};
-    let home = "<script>
+/// The real login page first shows itself, then leads to the account page.
+fn starting_at_login(name: &str, epic: epic::Epic) -> epic::Epic {
+    let path = format!("/id/login/start-{name}");
+    publish(
+        &path,
+        &format!(
+            "<script>setTimeout(() => location.replace('{}'), 1200)</script>",
+            epic.login
+        ),
+    );
+    epic::Epic {
+        login: Box::leak(format!("https://accounts.localhost{path}").into_boxed_str()),
+        ..epic
+    }
+}
+
+/// Store pages that are only logged in once the account was confirmed.
+const REMEMBERED: &str = "<script>
         const on = !!localStorage.confirmed;
         document.write(`<egs-navigation isloggedin=${on}></egs-navigation>`);
         window.__reactRouterDataRouter = { state: { loaderData: { root: { isAuthenticated: on } } } };</script>";
-    publish("/fr/", home);
+
+/// What a check does when the store says "logged out": one hidden click, then the same session is
+/// read again. Refused, it stays logged out and the engine tells the user.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forgotten_session_is_confirmed_then_read_again() {
+    use razzia_contracts::store::SessionStatus::{Connected, Disconnected};
+    publish("/fr/", REMEMBERED);
     for (name, rows, wanted) in [("renew", 1, Connected), ("renew-two", 2, Disconnected)] {
         let lab = Lab::new(name);
         std::fs::create_dir_all(lab.profile()).unwrap();
         let (epic, _) = with_accounts(name, &accounts(&account_row(&back(name)).repeat(rows), ""));
+        let epic = starting_at_login(name, epic);
         let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
         let shop = Shop::new(browser, epic);
+        assert_eq!(shop.session(&lab.account).await, Ok(wanted), "{name}");
+        // The next reading of the same check: nothing more is clicked.
         assert_eq!(shop.session(&lab.account).await, Ok(wanted), "{name}");
         assert_eq!(hits(&format!("/back/{name}")), usize::from(rows == 1));
         lab.done().await;

@@ -981,7 +981,7 @@ impl Epic {
                 Kind::AccountChoice => {}
                 // The visit alone was enough.
                 kind if self.site.is_store(kind) => return Ok(true),
-                Kind::Login => return Ok(false),
+                // The login page leads to the account page a moment later, or stays a login form.
                 _ => last = None,
             }
             let now = tab.glance_at(known.host, &args, ACCOUNTS_JS).await?;
@@ -1006,12 +1006,17 @@ impl Epic {
             return Ok(false);
         }
         let start = Instant::now();
+        let mut login: Option<Instant> = None;
         while start.elapsed() < ACCOUNT_WAIT {
             sleep(ACCOUNT_POLL).await;
             match tab.whereabouts().await? {
                 kind if self.site.is_store(kind) => return Ok(true),
-                Kind::Login => break,
-                _ => {}
+                Kind::Login => {
+                    if login.get_or_insert_with(Instant::now).elapsed() >= LASTING {
+                        break;
+                    }
+                }
+                _ => login = None,
             }
         }
         tracing::warn!("Epic did not come back to the store after the account click");
@@ -1328,6 +1333,7 @@ impl Connector for Epic {
         if self.accounts.is_none() {
             return Ok(false);
         }
+        tracing::info!("Epic session closed, looking for the account page");
         tab.goto(url(self.login)).await?;
         self.choose_account(tab).await
     }
@@ -1339,15 +1345,23 @@ impl Connector for Epic {
         guard: &dyn ClaimGuard,
     ) -> Result<ClaimOutcome, StoreError> {
         let mut prepared = self.prepare(tab, offer).await;
-        // Epic may ask for the account before the order. Nothing was submitted to the guard yet,
-        // and everything starts again from the product page.
-        if matches!(
+        // The session ended since the start of the check, or Epic asks for the account before the
+        // order. Nothing was submitted to the guard yet, and everything starts again from the
+        // product page.
+        let expired = matches!(
             prepared,
             Err(StoreError::Action(ActionReason::SessionExpired))
-        ) && self.choose_account(tab).await?
-        {
-            tab.goto(self.claim_url(offer)?).await?;
-            prepared = self.prepare(tab, offer).await;
+        );
+        if expired && self.accounts.is_some() {
+            let back = if self.site.is_store(tab.whereabouts().await?) {
+                self.renew(tab).await?
+            } else {
+                self.choose_account(tab).await?
+            };
+            if back {
+                tab.goto(self.claim_url(offer)?).await?;
+                prepared = self.prepare(tab, offer).await;
+            }
         }
         let ready = match prepared? {
             Prepared::Stopped(outcome) => return Ok(outcome),
