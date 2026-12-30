@@ -798,23 +798,24 @@ fn url(raw: &'static str) -> Url {
     Url::parse(raw).expect("constant address")
 }
 
-/// Epic's page that lists the known accounts and waits for a click on one of them.
-///
-/// Everything must match exactly, or nothing is clicked.
+/// Address of Epic's page that lists the known accounts and waits for a click on one of them. Its
+/// structure is in [`ACCOUNTS_JS`]: everything must match exactly, or nothing is clicked.
 #[derive(Debug)]
 pub(crate) struct AccountPage {
     pub host: &'static str,
     pub path: &'static str,
-    /// The only heading of the page, in the languages observed.
-    pub headings: &'static [&'static str],
-    /// CSS selector of an account row, itself the element to click.
-    pub row: &'static str,
-    /// CSS selector of the other controls allowed on the page, never clicked.
-    pub others: &'static str,
 }
 
-/// Not observed yet on the real page, so razzia never clicks there. To be filled only from a
-/// reading made with the user present (`examples/observe.rs`), never from a guess.
+/// Observed on 2026-12-30 with the user present, with a session that was still valid. Never clicked
+/// by razzia yet.
+#[cfg(any(feature = "observe", test))]
+pub(crate) const OBSERVED: AccountPage = AccountPage {
+    host: "www.epicgames.com",
+    path: "/id/login/switch-account",
+};
+
+/// `None` in the application: razzia never clicks there until a first real click has succeeded with
+/// the user present (`examples/confirm.rs`). To open it: `Some(&OBSERVED)`, without its `cfg`.
 const ACCOUNT_PAGE: Option<&AccountPage> = None;
 
 /// At most one account click in this time, whatever the outcome: more than a whole check, so never
@@ -825,23 +826,42 @@ const ACCOUNT_WAIT: Duration = Duration::from_secs(if cfg!(test) { 6 } else { 20
 const ACCOUNT_POLL: Duration = Duration::from_millis(1500);
 
 /// Reading of the account page. Only numbers and booleans leave it.
+///
+/// The heading is counted, never compared: its text was not recorded and follows the language,
+/// whereas the address and this structure do not. Accounts are counted in two independent ways, by
+/// row and by address shown, so that another kind of row is not missed.
 macro_rules! accounts {
     () => {
         r#"
 const visible = [...document.querySelectorAll('*')].filter(e => shown(e, 4));
-const rows = [...document.querySelectorAll(ARGS.row)];
-const headings = visible.filter(e => e.matches('h1, h2, h3, [role=heading]')).map(text);
-const controls = visible.filter(e => e.matches('a, button, [role=button], [role=link], [role=option], input, select, textarea'));
+const rows = [...document.querySelectorAll('[id^="account-"]')];
+const row = rows[0];
+const isRow = e => e.matches('ul > div[role=button]') && /^account-[0-9a-zA-Z]{32}$/.test(e.id)
+    && shown(e, 4) && e.getAttribute('aria-disabled') !== 'true'
+    && e.querySelectorAll('img, svg').length === 1 && /\S@\S/.test(text(e))
+    && !e.querySelector('a, button, input, select, textarea, [role=button], [role=link], [tabindex]');
+// Every text of the page, hidden or not, but not its scripts.
+const written = [];
+const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+while (walk.nextNode()) if (!walk.currentNode.parentElement?.closest('script, style, template, noscript')) written.push(walk.currentNode);
+const headings = visible.filter(e => e.matches('h1, h2, h3, h4, h5, h6, [role=heading]'));
+const controls = visible.filter(e => e.matches('a, button, input, select, textarea, [role=button], [role=link], [role=option], [role=menuitem], [role=checkbox], [contenteditable=true]') && e !== row);
+const count = test => controls.filter(e => e.matches(test)).length;
 const page = {
     here: window.top === window && location.pathname === ARGS.path,
-    titled: headings.length === 1 && ARGS.headings.includes(headings[0]),
+    headings: headings.length,
+    titled: headings.length === 1 && headings[0].localName === 'h1' && text(headings[0]) !== '',
     rows: rows.length,
-    ready: rows.length === 1 && shown(rows[0], 4) && !rows[0].disabled && rows[0].getAttribute('aria-disabled') !== 'true',
-    fields: document.querySelectorAll('input:not([type=hidden]), select, textarea').length,
-    foreign: controls.filter(e => !rows.some(r => r.contains(e)) && !e.matches(ARGS.others)).length,
-    nested: rows.some(r => r.querySelector('a, button, [role=button], input')),
+    addresses: written.reduce((n, t) => n + t.data.split('@').length - 1, 0),
+    ready: rows.length === 1 && isRow(row),
+    fields: document.querySelectorAll('input, select, textarea').length,
+    // The three other controls of the page. None is ever clicked.
+    different: count('button[type=button][id$="-different-account"]'),
+    manage: count('button[type=button][id$="-accounts"]'),
+    links: count('p > a'),
+    controls: controls.length,
     frames: visible.filter(e => e.matches('iframe, frame, object, embed')).length,
-    hidden: [...document.querySelectorAll('*')].some(e => e.shadowRoot),
+    components: [...document.querySelectorAll('*')].filter(e => e.shadowRoot).length,
 };
 "#
     };
@@ -853,35 +873,36 @@ pub(crate) const CHOOSE_JS: &str = concat!(
     accounts!(),
     r#"
 if (!same(page, ARGS.page) || !page.ready) return false;
-rows[0].click();
+row.click();
 return true;"#
 );
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Accounts {
     here: bool,
+    headings: u32,
     titled: bool,
     rows: u32,
+    addresses: u32,
     ready: bool,
     fields: u32,
-    foreign: u32,
-    nested: bool,
+    different: u32,
+    manage: u32,
+    links: u32,
+    controls: u32,
     frames: u32,
-    hidden: bool,
+    components: u32,
 }
 
 impl Accounts {
-    /// Exactly one account, and nothing on the page that is not known.
+    /// Exactly the page observed, with exactly one account.
     fn single(&self) -> bool {
         self.here
             && self.titled
-            && self.rows == 1
             && self.ready
-            && self.fields == 0
-            && self.foreign == 0
-            && !self.nested
-            && self.frames == 0
-            && !self.hidden
+            && (self.rows, self.addresses) == (1, 1)
+            && (self.different, self.manage, self.links, self.controls) == (1, 1, 1, 3)
+            && (self.fields, self.frames, self.components) == (0, 0, 0)
     }
 }
 
@@ -951,9 +972,7 @@ impl Epic {
         let Some(known) = self.accounts else {
             return Ok(false);
         };
-        let mut args = json!({
-            "path": known.path, "headings": known.headings, "row": known.row, "others": known.others,
-        });
+        let mut args = json!({ "path": known.path });
         let mut last: Option<Accounts> = None;
         let start = Instant::now();
         // The same page, read twice, before anything is clicked.

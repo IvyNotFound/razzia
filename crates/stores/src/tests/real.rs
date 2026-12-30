@@ -2314,21 +2314,44 @@ async fn an_order_sent_late_still_leaves() {
     assert_eq!(hits("/sent-late"), 1);
 }
 
-/// Invented page: the real one has not been observed.
+/// The page at an address of the test's own: its structure is the real one's.
 fn account_page(name: &str) -> &'static epic::AccountPage {
     let path = format!("/id/login/switch-account-{name}");
     Box::leak(Box::new(epic::AccountPage {
         host: "accounts.localhost",
         path: Box::leak(path.into_boxed_str()),
-        headings: &["Bon retour"],
-        row: "button.account",
-        others: "a.other",
     }))
 }
 
-fn account_row(name: &str) -> String {
+/// Where the click leads, by default: back to the store.
+fn back(name: &str) -> String {
+    format!("location.href='https://fixture.localhost/back/{name}'")
+}
+
+const ID: &str = "0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+const DIFFERENT: &str = "<button type=button id=use-different-account onclick='location.href=`/wrong`'>Utiliser un autre compte</button>";
+const MANAGE: &str = "<button type=button id=manage-accounts onclick='location.href=`/wrong`'><svg width=9 height=9></svg>Gérer les comptes</button>";
+
+fn account_row(on_click: &str) -> String {
     format!(
-        "<button class=account onclick=\"location.href='https://fixture.localhost/back/{name}'\">camille</button>"
+        "<div role=button tabindex=0 id=account-{ID} onclick=\"{on_click}\"><svg width=20 height=20></svg><div><p>Camille</p><p>camille@exemple.test</p></div></div>"
+    )
+}
+
+/// Structure observed on 2026-12-30, with an invented account. Same order, same nesting, one
+/// frame out of sight, and the page fills in after loading.
+fn accounts(rows: &str, others: &str) -> String {
+    let page = format!(
+        "<iframe width=0 height=0 style='display:none'></iframe>
+         <div role=presentation><div tabindex=0 data-testid=sentinelStart></div>
+         <div role=presentation tabindex=-1><div role=none><div role=main tabindex=-1 data-testid=modal-content>
+         <h1>Choisissez votre compte</h1><ul>{rows}</ul>
+         <div>{DIFFERENT}</div><p>Aide : <a id=need-help-link href=/wrong>nous contacter</a></p><div>{MANAGE}</div>{others}
+         </div></div></div><div tabindex=0 data-testid=sentinelEnd></div></div>"
+    );
+    let page = serde_json::to_string(&page).unwrap();
+    format!(
+        "<script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', {page}), 700)</script>"
     )
 }
 
@@ -2353,84 +2376,94 @@ fn hits(path: &str) -> usize {
     HITS.lock().unwrap().iter().filter(|p| *p == path).count()
 }
 
-const TITLE: &str = "<h1>Bon retour</h1><a class=other href=/>Autre compte</a>";
-
 /// Anything not recognised exactly: no click at all.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_account_is_only_clicked_alone_on_the_known_page() {
     let owner = Lab::new("accounts");
     let lab = &owner;
-    let row = |name: &str| account_row(name);
+    let row = |name: &str| account_row(&back(name));
+    let one = |name: &str, from: &str, to: &str| {
+        let row = row(name);
+        assert!(row.contains(from), "{from}");
+        accounts(&row.replacen(from, to, 1), "")
+    };
+    let with = |name: &str, others: &str| accounts(&row(name), others);
+    let without = |name: &str, part: &str| {
+        // The page is a JSON text inside its script.
+        let part = serde_json::to_string(part).unwrap();
+        let page = accounts(&row(name), "");
+        assert!(page.contains(part.trim_matches('"')), "{part}");
+        page.replacen(part.trim_matches('"'), "", 1)
+    };
+    let twin = |name: &str, id: &str| row(name) + &row(name).replace(ID, id);
     let cases = [
-        ("none", TITLE.to_owned(), false),
-        ("two", format!("{TITLE}{0}{0}", row("two")), false),
+        ("one", accounts(&row("one"), ""), true),
+        ("empty", accounts("", ""), false),
         (
-            "offscreen",
-            format!(
-                "{TITLE}{}<div hidden>{}</div>",
-                row("offscreen"),
-                row("offscreen")
-            ),
+            "two",
+            accounts(&twin("two", "ffffffffffffffffffffffffffffffff"), ""),
+            false,
+        ),
+        ("same", accounts(&row("same").repeat(2), ""), false),
+        (
+            "unlike",
+            accounts(&(row("unlike") + "<li>autre@exemple.test</li>"), ""),
+            false,
+        ),
+        (
+            "hiding",
+            with("hiding", "<p hidden>autre@exemple.test</p>"),
+            false,
+        ),
+        ("short", one("short", ID, "0a1b2c3d"), false),
+        (
+            "nameless",
+            one("nameless", "camille@exemple.test", "Camille"),
+            false,
+        ),
+        ("role", one("role", "role=button", "role=link"), false),
+        (
+            "disabled",
+            one("disabled", "role=button", "role=button aria-disabled=true"),
+            false,
+        ),
+        (
+            "nested",
+            one("nested", "<p>Camille</p>", "<button>Camille</button>"),
             false,
         ),
         (
             "title",
-            format!("<h1>Autre page</h1>{}", row("title")),
+            without("title", "<h1>Choisissez votre compte</h1>"),
             false,
         ),
-        (
-            "titles",
-            format!("{TITLE}<h2>Suite</h2>{}", row("titles")),
-            false,
-        ),
-        (
-            "password",
-            format!("{TITLE}{}<input type=password>", row("password")),
-            false,
-        ),
-        (
-            "field",
-            format!("{TITLE}{}<input type=checkbox>", row("field")),
-            false,
-        ),
+        ("titles", with("titles", "<h2>Suite</h2>"), false),
+        ("different", without("different", DIFFERENT), false),
+        ("manage", without("manage", MANAGE), false),
+        ("password", with("password", "<input type=password>"), false),
+        ("field", with("field", "<input type=hidden>"), false),
         (
             "button",
-            format!("{TITLE}{}<button>Continuer</button>", row("button")),
+            with("button", "<button>Continuer</button>"),
             false,
         ),
         (
             "frame",
-            format!(
-                "{TITLE}{}<iframe width=99 height=99></iframe>",
-                row("frame")
-            ),
+            with("frame", "<iframe width=99 height=99></iframe>"),
             false,
         ),
         (
             "shadow",
-            format!(
-                "{TITLE}{}<div id=h></div><script>h.attachShadow({{mode:'open'}})</script>",
-                row("shadow")
-            ),
-            false,
-        ),
-        (
-            "disabled",
-            format!(
-                "{TITLE}{}",
-                row("disabled").replace("<button", "<button disabled")
-            ),
+            with("shadow", "<div id=h></div>")
+                + "<script>setTimeout(() => h.attachShadow({mode:'open'}), 800)</script>",
             false,
         ),
         (
             "moving",
-            format!(
-                "{TITLE}{}<p id=n></p><script>setTimeout(() => n.innerHTML = '<a href=x>x</a>', 300)</script>",
-                row("moving")
-            ),
+            with("moving", "")
+                + "<script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<a href=x>x</a>'), 1000)</script>",
             false,
         ),
-        ("one", format!("{TITLE}{}", row("one")), true),
     ];
     let cases = &cases;
     let turn = |from: usize| async move {
@@ -2454,7 +2487,7 @@ async fn an_account_is_only_clicked_alone_on_the_known_page() {
     };
     tokio::join!(turn(0), turn(1), turn(2), turn(3));
     // Without a known page, not even the right one is clicked.
-    let (_, page) = with_accounts("off", &format!("{TITLE}{}", row("off")));
+    let (_, page) = with_accounts("off", &accounts(&row("off"), ""));
     let tab = lab.tab(page).await;
     let out = super::epic::epic(&SITE).choose_account(&tab).await;
     assert_eq!((out, hits("/back/off")), (Ok(false), 0));
@@ -2468,11 +2501,8 @@ async fn after_the_account_click_anything_but_the_store_stops() {
     use razzia_contracts::offer::ActionReason;
     let lab = Lab::new("after-account");
     publish("/id/login/password", "<input type=password>");
-    let inside = |html: &str| {
-        format!(
-            "{TITLE}<button class=account onclick='window.n = (window.n ?? 0) + 1; document.body.innerHTML = `{html}`'>camille</button>"
-        )
-    };
+    let on_click = |js: &str| accounts(&account_row(js), "");
+    let inside = |html: &str| on_click(&format!("document.body.innerHTML = '{html}'"));
     let code = Err(StoreError::Action(ActionReason::TwoFactor));
     for (name, body, wanted) in [
         ("to-password", inside("<input type=password>"), Ok(false)),
@@ -2483,18 +2513,10 @@ async fn after_the_account_click_anything_but_the_store_stops() {
         ),
         (
             "to-login",
-            format!(
-                "{TITLE}<button class=account onclick=\"location.href='/id/login/password'\">camille</button>"
-            ),
+            on_click("location.href='/id/login/password'"),
             Ok(false),
         ),
-        (
-            "to-nothing",
-            format!(
-                "{TITLE}<button class=account onclick='window.n = (window.n ?? 0) + 1'>camille</button>"
-            ),
-            Ok(false),
-        ),
+        ("to-nothing", on_click("void 0"), Ok(false)),
     ] {
         let (epic, page) = with_accounts(name, &body);
         let tab = lab.tab(page).await;
@@ -2506,7 +2528,7 @@ async fn after_the_account_click_anything_but_the_store_stops() {
 }
 
 fn asked_before_order(name: &'static str, until: &str, dry_run: bool) -> (Path, epic::Epic) {
-    let (epic, page) = with_accounts(name, &format!("{TITLE}{}", account_row(name)));
+    let (epic, page) = with_accounts(name, &accounts(&account_row(&back(name)), ""));
     let extra = format!("<script>if ({until}) location.replace('{page}')</script>");
     let path = Path {
         name,
@@ -2551,7 +2573,7 @@ async fn a_forgotten_session_is_confirmed_then_read_again() {
     for (name, rows, wanted) in [("renew", 1, Connected), ("renew-two", 2, Disconnected)] {
         let lab = Lab::new(name);
         std::fs::create_dir_all(lab.profile()).unwrap();
-        let (epic, _) = with_accounts(name, &format!("{TITLE}{}", account_row(name).repeat(rows)));
+        let (epic, _) = with_accounts(name, &accounts(&account_row(&back(name)).repeat(rows), ""));
         let browser = std::sync::Arc::new(Webviews::new(app(), lab.root.clone()));
         let shop = Shop::new(browser, epic);
         assert_eq!(shop.session(&lab.account).await, Ok(wanted), "{name}");

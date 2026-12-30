@@ -14,6 +14,10 @@ observe = []
 name = "observe"
 required-features = ["observe"]
 
+[[example]]
+name = "confirm"
+required-features = ["observe"]
+
 [dependencies]
 async-trait.workspace = true
 chrono.workspace = true
@@ -28,6 +32,7 @@ webview2-com.workspace = true
 windows = { workspace = true, features = ["Win32_Foundation"] }
 
 [dev-dependencies]
+tracing-subscriber = { workspace = true, features = ["fmt"] }
 # Minimal context for `examples/trial.rs`, without a build script.
 tauri = { workspace = true, features = ["test"] }
 tokio = { workspace = true, features = ["test-util", "rt-multi-thread"] }

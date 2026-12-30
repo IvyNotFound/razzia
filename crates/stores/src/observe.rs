@@ -1,18 +1,23 @@
-//! Read-only observation of Epic's account and order pages, with the user at the screen.
+//! Trials on Epic's account page, with the user at the screen. Only built with the `observe`
+//! feature, hence never in the application.
 //!
-//! Only built with the `observe` feature, hence never in the application. Opens one visible
-//! window, prints the structure of each new state until the user closes it, and clicks on nothing.
+//! [`confirm_epic_account`] makes the one click the application does not make yet. The rest is a
+//! read-only observation of the account and order pages: it opens one visible window, prints the structure of each new state until the user closes it, and clicks on nothing.
 //! No page text, address, identifier, email or cookie is printed: a name of the page is kept only
 //! word by word, when the word is in the closed list below.
 
 use crate::{
     epic,
+    shop::Shop,
     tab::{Browser, Tab, View},
     webview::Webviews,
 };
-use razzia_contracts::{offer::AccountId, store::StoreError};
+use razzia_contracts::{
+    offer::AccountId,
+    store::{SessionStatus, Store, StoreError},
+};
 use serde_json::{Value, json};
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 use tokio::time::sleep;
 
 const PAUSE: Duration = Duration::from_secs(1);
@@ -157,4 +162,44 @@ pub async fn observe_epic(
     }
     tab.close().await;
     Ok(())
+}
+
+/// What the first real account click gave.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Confirmed {
+    /// The session is not known to be closed: nothing was tried.
+    NotNeeded,
+    /// Session read without the click, before and after, and what the attempt itself returned.
+    Tried {
+        attempt: Result<SessionStatus, StoreError>,
+        after: Result<SessionStatus, StoreError>,
+    },
+}
+
+/// Session of the profile, read like the application does. Never clicks.
+pub async fn epic_session(
+    app: &tauri::AppHandle,
+    profiles: PathBuf,
+) -> Result<SessionStatus, StoreError> {
+    let browser = Arc::new(Webviews::new(app.clone(), profiles));
+    let shop = Shop::new(browser, epic::Epic::new());
+    shop.session(&AccountId::default()).await
+}
+
+/// If the session is closed, lets razzia confirm the only account with one click, in a hidden
+/// window as the application would, then reads the session again without the click.
+pub async fn confirm_epic_account(app: &tauri::AppHandle, profiles: PathBuf) -> Confirmed {
+    if epic_session(app, profiles.clone()).await != Ok(SessionStatus::Disconnected) {
+        return Confirmed::NotNeeded;
+    }
+    let epic = epic::Epic {
+        accounts: Some(&epic::OBSERVED),
+        ..epic::Epic::new()
+    };
+    let browser = Arc::new(Webviews::new(app.clone(), profiles.clone()));
+    let attempt = Shop::new(browser, epic)
+        .session(&AccountId::default())
+        .await;
+    let after = epic_session(app, profiles).await;
+    Confirmed::Tried { attempt, after }
 }
