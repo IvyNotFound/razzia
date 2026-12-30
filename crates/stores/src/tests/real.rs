@@ -2088,6 +2088,30 @@ async fn every_order_that_never_gets_ready_is_told_apart() {
     lab.done().await;
 }
 
+/// razzia never stores a password, in a window of its own or in one shown to the user.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_window_saves_passwords() {
+    let lab = Lab::new("passwords");
+    for (view, path) in [
+        (View::Hidden, "/passwords-a"),
+        (View::AsUser, "/passwords-b"),
+    ] {
+        let tab = lab.tab_in(view, publish(path, "x")).await;
+        value(&tab, "return 1;").await;
+        let mut windows = app().webview_windows().into_values();
+        let window = windows
+            .find(|w| w.url().is_ok_and(|u| u.path() == path))
+            .unwrap();
+        let (tx, rx) = mpsc::channel();
+        window
+            .with_webview(move |w| tx.send(crate::filter::saves_passwords(&w)).unwrap())
+            .unwrap();
+        assert_eq!(rx.recv().unwrap(), Ok(false));
+        tab.close().await;
+    }
+    lab.done().await;
+}
+
 /// WebView2 forgets a cookie without an expiry date as soon as the last window of the profile is
 /// gone, whereas a dated one survives. A login remembered by such a cookie cannot be renewed later.
 #[tokio::test(flavor = "multi_thread")]

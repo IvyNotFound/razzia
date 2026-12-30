@@ -260,8 +260,10 @@ fn guard_requests(window: &WebviewWindow, shared: &Arc<Shared>) -> bool {
         };
         let allows = move |url: &str| shared.allows_request(url);
         // A refusal that cannot be answered would let the request through: the window closes.
-        let done = filter::install(&webview, allows, refusal, move || {
-            let _ = doomed.destroy();
+        let done = filter::never_save_passwords(&webview).and_then(|()| {
+            filter::install(&webview, allows, refusal, move || {
+                let _ = doomed.destroy();
+            })
         });
         let _ = tx.send(done.is_ok());
     });
