@@ -1,6 +1,6 @@
 # Project status
 
-**1.0.1 is published.** Epic Games, GOG and Steam work, and the app updates itself from GitHub releases. Humble Bundle is next, on the `humble` branch.
+**1.0.2 is published.** Epic Games, GOG and Steam work, and the app updates itself from GitHub releases. Humble Bundle is next, on the `humble` branch.
 
 ## Proven for real
 
