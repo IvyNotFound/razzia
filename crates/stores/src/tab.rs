@@ -244,6 +244,13 @@ pub(crate) trait Page: Send + Sync {
     async fn close(&mut self);
 }
 
+/// Sign that a claim is over on the store's side. Never a proof of ownership.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    Message,
+    Store,
+}
+
 /// Proof that the final click happened. Only obtained from [`Tab::final_click`].
 #[derive(Debug)]
 pub(crate) struct Clicked(());
@@ -267,6 +274,8 @@ pub(crate) struct Tab {
     quiet: bool,
     /// When the final click was attempted.
     clicked: OnceLock<Instant>,
+    /// How the store showed that the claim was over.
+    ended: OnceLock<End>,
     /// What the log received.
     #[cfg(test)]
     told: std::sync::Mutex<Vec<String>>,
@@ -598,6 +607,7 @@ impl Tab {
             patience,
             quiet: false,
             clicked: OnceLock::new(),
+            ended: OnceLock::new(),
             #[cfg(test)]
             told: Default::default(),
         }
@@ -628,6 +638,20 @@ impl Tab {
         if let Some(at) = self.clicked.get() {
             let when = format!("{} s after the click", at.elapsed().as_secs());
             self.tell(&when).await;
+        }
+    }
+
+    pub fn set_end(&self, end: End) {
+        let _ = self.ended.set(end);
+    }
+
+    /// For the log, after a final click: a click whose end was seen, or not. Empty without a click.
+    pub fn end(&self) -> &'static str {
+        match (self.clicked.get(), self.ended.get()) {
+            (None, _) => "",
+            (_, Some(End::Message)) => ", end seen: message",
+            (_, Some(End::Store)) => ", end seen: back to the store",
+            (_, None) => ", end not seen",
         }
     }
 
@@ -929,6 +953,7 @@ impl Tab {
         while Instant::now() < until {
             sleep(POLL).await;
             if self.after::<bool>(clicked, done).await? == Some(true) {
+                self.set_end(End::Message);
                 break;
             }
         }

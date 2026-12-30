@@ -223,7 +223,11 @@ impl<C: Connector> Store for Shop<C> {
         let out = self.connector.claim(&tab, offer, guard).await;
         tab.tell_after_click().await;
         // Outcomes and errors are constants: no page content.
-        tracing::info!(store = self.id().as_str(), "claim attempt: {out:?}");
+        tracing::info!(
+            store = self.id().as_str(),
+            "claim attempt: {out:?}{}",
+            tab.end()
+        );
         tab.close().await;
         out
     }

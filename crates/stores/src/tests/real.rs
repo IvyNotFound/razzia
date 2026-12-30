@@ -2348,3 +2348,26 @@ async fn the_page_after_the_click_is_told_without_its_text() {
     }
     lab.done().await;
 }
+/// "Clicked" alone does not say whether the store went to the end.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_click_says_whether_its_end_was_seen() {
+    use crate::tab::End;
+    let lab = Lab::new("ends");
+    let click = "document.body.click(); return true;";
+    for (end, wanted) in [
+        (None, ", end not seen"),
+        (Some(End::Message), ", end seen: message"),
+        (Some(End::Store), ", end seen: back to the store"),
+    ] {
+        let tab = lab.tab(publish("/ends", "x")).await;
+        assert_eq!(tab.end(), "");
+        let permit = FinalClickPermit::after_commit();
+        tab.final_click(Value::Null, click, permit).await.unwrap();
+        if let Some(end) = end {
+            tab.set_end(end);
+        }
+        assert_eq!(tab.end(), wanted);
+        tab.close().await;
+    }
+    lab.done().await;
+}

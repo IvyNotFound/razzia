@@ -9,7 +9,7 @@
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Clicked, Gesture, Kind, Language, Site, Tab},
+    tab::{Clicked, End, Gesture, Kind, Language, Site, Tab},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -946,6 +946,7 @@ impl Epic {
             let Some(dialog) = reply.dialog else {
                 waiting = None;
                 if finished(tab, clicked, before).await? {
+                    tab.set_end(End::Message);
                     tracing::info!("Epic order finished without a waiver");
                     return Ok(());
                 }
@@ -992,13 +993,13 @@ impl Epic {
         while start.elapsed() < AFTER_ACCEPT {
             sleep(WAIVER_POLL).await;
             if finished(tab, clicked, before).await? {
-                tracing::info!("Epic order finished: known message");
+                tab.set_end(End::Message);
                 return Ok(());
             }
             let kind = tab.whereabouts().await?;
             let error = match kind {
                 Kind::Home | Kind::Product => {
-                    tracing::info!("Epic order finished: back to the store");
+                    tab.set_end(End::Store);
                     return Ok(());
                 }
                 Kind::Login | Kind::AccountChoice => {
