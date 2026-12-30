@@ -997,9 +997,16 @@ test("About: search for an update, or turn the search off", async () => {
   expect(notice().textContent!.trim()).toBe("");
   await press("Rechercher une mise à jour");
   expect(text()).toContain("Razzia est à jour");
+  const alone = all("#install-updates")[0] as HTMLInputElement;
+  expect([alone.checked, alone.disabled]).toEqual([true, false]);
+  alone.click();
+  await settle();
+  expect(api.snapshot().settings.install_updates).toBe(false);
   all("#updates")[0]!.click();
   await settle();
   expect(api.snapshot().settings.search_updates).toBe(false);
+  // Without a search, there is nothing to install.
+  expect(alone.disabled).toBe(true);
   stop();
   await open("active", {}, "settings");
   await press("Rechercher une mise à jour");

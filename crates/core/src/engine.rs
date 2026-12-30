@@ -214,6 +214,7 @@ impl Engine {
             return;
         };
         self.publish();
+        self.tell_installed();
         tokio::join!(self.run_checks(), self.watch_updates());
     }
 

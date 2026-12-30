@@ -50,7 +50,7 @@ Windows 11, sans droits administrateur. [Téléchargez la dernière version](htt
 
 L'application n'est pas signée par un certificat Windows, qui peut donc afficher un avertissement. La désinstallation propose d'effacer vos sessions et vos données.
 
-**Mises à jour.** Razzia cherche une nouvelle version sur GitHub une fois par jour et ne l'installe que si vous cliquez. Chaque mise à jour porte la signature de l'auteur, et Razzia refuse toute autre. La recherche se coupe dans les Réglages.
+**Mises à jour.** Razzia cherche une nouvelle version sur GitHub au démarrage, puis une fois par jour. Celle trouvée au démarrage s'installe toute seule, dès que Razzia n'a rien d'autre à faire ; celle trouvée plus tard attend votre clic. Chaque mise à jour porte la signature de l'auteur, et Razzia refuse toute autre. Les Réglages permettent de couper l'installation automatique, ou la recherche elle-même.
 
 ## Langues
 

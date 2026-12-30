@@ -61,6 +61,7 @@ impl Engine {
             if s.update.blocks() || !s.windows.insert(store) {
                 return Err(ApiError::Busy);
             }
+            s.update.leave_to_user();
             if login {
                 s.logins.insert(store);
             }
@@ -239,6 +240,7 @@ impl AppApi for Engine {
                 return Err(ApiError::Busy);
             }
             s.manual = true;
+            s.update.leave_to_user();
         }
         self.wake.notify_one();
         self.publish();
@@ -381,6 +383,10 @@ impl AppApi for Engine {
                 || s.settings.include_dlc != settings.include_dlc
                 || s.settings.onboarding_done != settings.onboarding_done;
             s.full |= changed;
+            if !s.settings.search_updates {
+                // The search this may start is not the one of the startup.
+                s.update.leave_to_user();
+            }
             s.settings = settings;
             changed
         };
@@ -400,7 +406,7 @@ impl AppApi for Engine {
     }
 
     async fn install_update(&self) -> Result<(), ApiError> {
-        self.install().await
+        self.install_by_user().await
     }
 
     async fn signal(&self, signal: SystemSignal) {

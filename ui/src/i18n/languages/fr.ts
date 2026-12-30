@@ -339,7 +339,9 @@ export default {
   "update.search": "Rechercher une mise à jour",
   "update.latest": "Razzia est à jour",
   "settings.search_updates": "Rechercher les mises à jour",
-  "settings.search_updates.note": "Au démarrage, puis chaque jour. Rien ne s’installe sans votre accord.",
+  "settings.search_updates.note": "Au démarrage, puis chaque jour.",
+  "settings.install_updates": "Installer les mises à jour automatiquement",
+  "settings.install_updates.note": "Au démarrage de Razzia, qui redémarre ensuite tout seul.",
   // `{link}`: link to GamerPower.com
   "settings.about.source": "Une partie des offres est signalée par {link}.",
   "settings.about.project": "Projet sur GitHub",

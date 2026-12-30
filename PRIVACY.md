@@ -8,7 +8,7 @@ Razzia has no account, no server, no ads and no telemetry. The author receives n
 |---|---|---|
 | Epic Games, GOG and Steam | At each check, and when you open a game or claim one | Find free games, show their details, claim them with your own session |
 | GamerPower.com | At each check | Cross-check current giveaways |
-| GitHub | At start, then once a day | Look for a new version of Razzia |
+| GitHub | At start, then once a day | Look for a new version of Razzia, and download it to install it |
 | YouTube | Only if you play the trailer of a GOG game | GOG hosts its trailers there |
 
 Like any website, these services see your IP address, and their own privacy policies apply. You can pause the checks, turn a store off, and turn the search for updates off in Settings.

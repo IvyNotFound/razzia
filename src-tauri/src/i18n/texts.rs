@@ -64,6 +64,7 @@ pub const FR: Texts = Texts {
         "Razzia {version} est disponible",
         "Ouvrez les réglages pour mettre à jour.",
     ],
+    updated: "Razzia {version} est installé",
 };
 
 pub const EN: Texts = Texts {
@@ -127,6 +128,7 @@ pub const EN: Texts = Texts {
         "Razzia {version} is available",
         "Open the settings to update.",
     ],
+    updated: "Razzia {version} is installed",
 };
 
 pub const ES: Texts = Texts {
@@ -190,6 +192,7 @@ pub const ES: Texts = Texts {
         "Razzia {version} está disponible",
         "Abre los ajustes para actualizar.",
     ],
+    updated: "Razzia {version} está instalado",
 };
 
 pub const DE: Texts = Texts {
@@ -256,6 +259,7 @@ pub const DE: Texts = Texts {
         "Razzia {version} ist verfügbar",
         "Öffnen Sie die Einstellungen, um zu aktualisieren.",
     ],
+    updated: "Razzia {version} ist installiert",
 };
 
 pub const IT: Texts = Texts {
@@ -319,6 +323,7 @@ pub const IT: Texts = Texts {
         "Razzia {version} è disponibile",
         "Apri le impostazioni per aggiornare.",
     ],
+    updated: "Razzia {version} è installato",
 };
 
 pub const PT_BR: Texts = Texts {
@@ -382,6 +387,7 @@ pub const PT_BR: Texts = Texts {
         "O Razzia {version} está disponível",
         "Abra as configurações para atualizar.",
     ],
+    updated: "O Razzia {version} está instalado",
 };
 
 pub const PT_PT: Texts = Texts {
@@ -445,6 +451,7 @@ pub const PT_PT: Texts = Texts {
         "O Razzia {version} está disponível",
         "Abra as definições para atualizar.",
     ],
+    updated: "O Razzia {version} está instalado",
 };
 
 pub const NL: Texts = Texts {
@@ -511,6 +518,7 @@ pub const NL: Texts = Texts {
         "Razzia {version} is beschikbaar",
         "Open de instellingen om bij te werken.",
     ],
+    updated: "Razzia {version} is geïnstalleerd",
 };
 
 pub const PL: Texts = Texts {
@@ -592,6 +600,7 @@ pub const PL: Texts = Texts {
         "Dostępna jest wersja Razzia {version}",
         "Otwórz ustawienia, aby zaktualizować.",
     ],
+    updated: "Zainstalowano wersję Razzia {version}",
 };
 
 pub const CS: Texts = Texts {
@@ -667,6 +676,7 @@ pub const CS: Texts = Texts {
         "Je k dispozici Razzia {version}",
         "Aktualizaci spustíte v nastavení.",
     ],
+    updated: "Byla nainstalována verze Razzia {version}",
 };
 
 pub const SK: Texts = Texts {
@@ -748,6 +758,7 @@ pub const SK: Texts = Texts {
         "K dispozícii je Razzia {version}",
         "Aktualizáciu spustíte v nastaveniach.",
     ],
+    updated: "Bola nainštalovaná verzia Razzia {version}",
 };
 
 pub const SV: Texts = Texts {
@@ -811,6 +822,7 @@ pub const SV: Texts = Texts {
         "Razzia {version} är tillgängligt",
         "Öppna inställningarna för att uppdatera.",
     ],
+    updated: "Razzia {version} är installerat",
 };
 
 pub const DA: Texts = Texts {
@@ -874,6 +886,7 @@ pub const DA: Texts = Texts {
         "Razzia {version} er tilgængelig",
         "Åbn indstillingerne for at opdatere.",
     ],
+    updated: "Razzia {version} er installeret",
 };
 
 pub const NB: Texts = Texts {
@@ -934,6 +947,7 @@ pub const NB: Texts = Texts {
         "Razzia {version} er tilgjengelig",
         "Åpne innstillingene for å oppdatere.",
     ],
+    updated: "Razzia {version} er installert",
 };
 
 pub const FI: Texts = Texts {
@@ -997,6 +1011,7 @@ pub const FI: Texts = Texts {
         "Razzia {version} on saatavilla",
         "Päivitä avaamalla asetukset.",
     ],
+    updated: "Razzia {version} on asennettu",
 };
 
 pub const HU: Texts = Texts {
@@ -1063,6 +1078,7 @@ pub const HU: Texts = Texts {
         "Elérhető a Razzia {version}",
         "A frissítéshez nyissa meg a beállításokat.",
     ],
+    updated: "A Razzia {version} telepítve",
 };
 
 pub const RO: Texts = Texts {
@@ -1144,6 +1160,7 @@ pub const RO: Texts = Texts {
         "Razzia {version} este disponibil",
         "Deschide setările pentru a actualiza.",
     ],
+    updated: "Razzia {version} este instalat",
 };
 
 pub const BG: Texts = Texts {
@@ -1207,6 +1224,7 @@ pub const BG: Texts = Texts {
         "Налична е Razzia {version}",
         "Отворете настройките, за да актуализирате.",
     ],
+    updated: "Инсталирана е Razzia {version}",
 };
 
 pub const EL: Texts = Texts {
@@ -1273,6 +1291,7 @@ pub const EL: Texts = Texts {
         "Το Razzia {version} είναι διαθέσιμο",
         "Ανοίξτε τις ρυθμίσεις για ενημέρωση.",
     ],
+    updated: "Το Razzia {version} εγκαταστάθηκε",
 };
 
 pub const TR: Texts = Texts {
@@ -1333,6 +1352,7 @@ pub const TR: Texts = Texts {
         "Razzia {version} kullanılabilir",
         "Güncellemek için ayarları açın.",
     ],
+    updated: "Razzia {version} yüklendi",
 };
 
 pub const UK: Texts = Texts {
@@ -1420,6 +1440,7 @@ pub const UK: Texts = Texts {
         "Доступна Razzia {version}",
         "Відкрийте налаштування, щоб оновити.",
     ],
+    updated: "Встановлено Razzia {version}",
 };
 
 pub const RU: Texts = Texts {
@@ -1511,6 +1532,7 @@ pub const RU: Texts = Texts {
         "Доступна Razzia {version}",
         "Откройте настройки, чтобы обновить.",
     ],
+    updated: "Установлена версия Razzia {version}",
 };
 
 pub const JA: Texts = Texts {
@@ -1574,6 +1596,7 @@ pub const JA: Texts = Texts {
         "Razzia {version} を利用できます",
         "更新するには設定を開いてください。",
     ],
+    updated: "Razzia {version} をインストールしました",
 };
 
 pub const KO: Texts = Texts {
@@ -1634,6 +1657,7 @@ pub const KO: Texts = Texts {
         "Razzia {version} 사용 가능",
         "업데이트하려면 설정을 여세요.",
     ],
+    updated: "Razzia {version} 설치 완료",
 };
 
 pub const ZH_HANS: Texts = Texts {
@@ -1676,6 +1700,7 @@ pub const ZH_HANS: Texts = Texts {
     store_refused: ["添加被拒绝", "商店拒绝了此次添加。"],
     marketing: ["有订阅待取消", "添加后，仍有一项广告订阅处于启用状态。"],
     update: ["Razzia {version} 现已推出", "打开设置即可更新。"],
+    updated: "Razzia {version} 已安装",
 };
 
 pub const ZH_HANT: Texts = Texts {
@@ -1718,6 +1743,7 @@ pub const ZH_HANT: Texts = Texts {
     store_refused: ["新增遭拒", "商店拒絕了此次新增。"],
     marketing: ["有訂閱待取消", "新增後，仍有一項廣告訂閱處於啟用狀態。"],
     update: ["Razzia {version} 現已推出", "開啟設定即可更新。"],
+    updated: "Razzia {version} 已安裝",
 };
 
 pub const ID: Texts = Texts {
@@ -1781,6 +1807,7 @@ pub const ID: Texts = Texts {
         "Razzia {version} tersedia",
         "Buka pengaturan untuk memperbarui.",
     ],
+    updated: "Razzia {version} sudah terpasang",
 };
 
 pub const VI: Texts = Texts {
@@ -1841,6 +1868,7 @@ pub const VI: Texts = Texts {
         "Một đăng ký nhận quảng cáo vẫn còn hiệu lực sau khi thêm.",
     ],
     update: ["Đã có Razzia {version}", "Hãy mở phần cài đặt để cập nhật."],
+    updated: "Đã cài đặt Razzia {version}",
 };
 
 pub const TH: Texts = Texts {
@@ -1892,6 +1920,7 @@ pub const TH: Texts = Texts {
         "การสมัครรับโฆษณายังเปิดใช้งานอยู่หลังจากการเพิ่ม",
     ],
     update: ["Razzia {version} พร้อมใช้งานแล้ว", "เปิดการตั้งค่าเพื่ออัปเดต"],
+    updated: "ติดตั้ง Razzia {version} แล้ว",
 };
 
 pub const HI: Texts = Texts {
@@ -1943,6 +1972,7 @@ pub const HI: Texts = Texts {
         "जोड़ने के बाद एक विज्ञापन सदस्यता चालू रह गई है।",
     ],
     update: ["Razzia {version} उपलब्ध है", "अपडेट करने के लिए सेटिंग खोलें।"],
+    updated: "Razzia {version} इंस्टॉल हो गया है",
 };
 
 pub const AR: Texts = Texts {
@@ -2031,6 +2061,7 @@ pub const AR: Texts = Texts {
     store_refused: ["رُفضت الإضافة", "رفض المتجر الإضافة."],
     marketing: ["اشتراك يجب إلغاؤه", "بقي اشتراك إعلاني مفعّلًا بعد الإضافة."],
     update: ["يتوفر Razzia {version}", "افتح الإعدادات للتحديث."],
+    updated: "تم تثبيت Razzia {version}",
 };
 
 pub const HE: Texts = Texts {
@@ -2085,4 +2116,5 @@ pub const HE: Texts = Texts {
     store_refused: ["ההוספה נדחתה", "החנות דחתה את ההוספה."],
     marketing: ["יש מינוי להסרה", "מינוי פרסומי נשאר פעיל לאחר ההוספה."],
     update: ["Razzia {version} זמין", "יש לפתוח את ההגדרות כדי לעדכן."],
+    updated: "Razzia {version} הותקן",
 };

@@ -269,6 +269,15 @@ impl Db {
         self.put_setting("update_told", version)
     }
 
+    /// Version of razzia that it already tried to install by itself. Emptied once installed.
+    pub(crate) fn update_tried(&self) -> Result<Option<String>> {
+        self.setting("update_tried")
+    }
+
+    pub(crate) fn set_update_tried(&self, version: &str) -> Result<()> {
+        self.put_setting("update_tried", version)
+    }
+
     /// Flushes the WAL into the database before the program is replaced.
     pub(crate) fn flush(&self) -> Result<()> {
         self.conn()

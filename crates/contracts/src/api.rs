@@ -74,6 +74,9 @@ pub struct Settings {
     /// Look for a new version of razzia at startup, then every day.
     #[serde(default = "enabled")]
     pub search_updates: bool,
+    /// Install by itself the version found at startup. No effect without `search_updates`.
+    #[serde(default = "enabled")]
+    pub install_updates: bool,
 }
 
 fn enabled() -> bool {
@@ -103,6 +106,7 @@ impl Default for Settings {
             open_in: OpenIn::Client,
             include_dlc: false,
             search_updates: true,
+            install_updates: true,
         }
     }
 }
@@ -352,7 +356,8 @@ pub trait AppApi: Send + Sync {
     async fn search_update(&self) -> Result<Option<String>, ApiError> {
         Err(ApiError::Internal)
     }
-    /// "Update": the only call that installs. The application closes before any answer, so an
+    /// "Update". Without it, only the version found at startup is installed, if
+    /// [`Settings::install_updates`] allows it. The application closes before any answer, so an
     /// answer is always an error, and nothing has changed then. `Busy` during a check, a claim or
     /// while a store window is open; `ClaimPending` after a final click whose attempt is not
     /// closed; `Offline` or `UpdateRefused` if the download fails.
@@ -387,6 +392,8 @@ pub enum Notice {
     },
     /// New version of razzia. Once per version, restarts included.
     Update { version: String },
+    /// First start of the version that razzia installed by itself.
+    Updated { version: String },
 }
 
 /// Implemented by `src-tauri`, called by `core`.

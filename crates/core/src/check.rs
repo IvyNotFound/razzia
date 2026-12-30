@@ -94,6 +94,7 @@ impl Engine {
             tracing::error!("notifications lost: {e}");
         }
         self.finish(job, targets, out.failing, complete);
+        self.update_wake.notify_one();
         if broken {
             self.note_full(None);
         }

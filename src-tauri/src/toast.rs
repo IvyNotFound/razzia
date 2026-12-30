@@ -72,6 +72,13 @@ fn describe(lang: Lang, notice: &Notice) -> Text {
             page: Page::Settings,
             silent: true,
         },
+        Notice::Updated { version } => Text {
+            title: lang.line(t.updated.replace("{version}", version)),
+            // Nothing to do: the title says it all.
+            body: String::new(),
+            page: Page::Settings,
+            silent: true,
+        },
         Notice::Action {
             store,
             item,
@@ -240,6 +247,15 @@ mod tests {
         };
         assert_eq!(free(1), "DLC gratuit sur Steam");
         assert_eq!(free(2), "2 DLC gratuits à récupérer");
+    }
+
+    #[test]
+    fn an_installed_update_says_so_without_a_sound() {
+        let version = "1.2.3".to_owned();
+        let text = describe(Lang::Fr, &Notice::Updated { version });
+        assert_eq!(text.title, "Razzia 1.2.3 est installé");
+        assert!(text.body.is_empty() && text.silent);
+        assert!(document(&text).is_ok());
     }
 
     /// A title that looks like a placeholder stays as it is.

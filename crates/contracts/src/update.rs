@@ -1,7 +1,8 @@
 //! Update of razzia itself, from its GitHub releases.
 //!
-//! `core` decides when: a search at startup, then once a day at most; never an installation without
-//! a request, nor while a check or a claim is running. `src-tauri` downloads, verifies the
+//! `core` decides when: a search at startup, then once a day at most. The version found at startup is
+//! installed without a request, once, if the settings allow it; the others wait for the user. Never
+//! while a check or a claim is running. `src-tauri` downloads, verifies the
 //! signature and installs.
 
 use async_trait::async_trait;

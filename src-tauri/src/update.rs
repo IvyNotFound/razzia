@@ -86,13 +86,14 @@ impl<R: Runtime> GithubUpdater<R> {
     }
 }
 
-/// `/R` starts Razzia again after the installation. Tauri would otherwise reuse the arguments of the
+/// Without a window, `/S` shows nothing at all: a progress bar would come out of nowhere. It wins over
+/// the `/P` of the configuration. `/R` starts Razzia again after the installation. Tauri would otherwise reuse the arguments of the
 /// current run, which say nothing about the window.
 fn restart_args(visible: bool) -> Vec<OsString> {
     let args: &[&str] = if visible {
         &["/R"]
     } else {
-        &["/R", "/ARGS", autostart::ARG]
+        &["/S", "/R", "/ARGS", autostart::ARG]
     };
     args.iter().map(OsString::from).collect()
 }
@@ -468,7 +469,7 @@ mod tests {
     #[test]
     fn the_window_comes_back_only_if_it_was_open() {
         assert_eq!(restart_args(true), ["/R"]);
-        assert_eq!(restart_args(false), ["/R", "/ARGS", "--hidden"]);
+        assert_eq!(restart_args(false), ["/S", "/R", "/ARGS", "--hidden"]);
     }
 
     /// What goes into the shipped program.

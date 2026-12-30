@@ -21,6 +21,9 @@ pub(crate) struct UpdateState {
     due: DateTime<Utc>,
     /// The last one did not reach the releases: the network coming back restarts it.
     missed: bool,
+    /// Razzia may still install by itself: the search made at startup is not settled, and the user
+    /// has started nothing.
+    unattended: bool,
 }
 
 impl UpdateState {
@@ -30,10 +33,16 @@ impl UpdateState {
             available: None,
             due,
             missed: false,
+            unattended: true,
         }
     }
 
-    /// Between the click and the installation, nothing starts: no check, no claim, no window.
+    /// The user is busy with Razzia: nothing installs by itself anymore until the next startup.
+    pub fn leave_to_user(&mut self) {
+        self.unattended = false;
+    }
+
+    /// From the start of the download to the installation, nothing starts: no check, no claim, no window.
     pub fn blocks(&self) -> bool {
         matches!(
             self.stage,
@@ -113,7 +122,13 @@ impl Engine {
             };
             match next {
                 Some(at) if at <= now => {
-                    match self.search(updater).await {
+                    let found = self.search(updater).await;
+                    if let Ok(Some(version)) = &found {
+                        self.install_at_startup(version).await;
+                    }
+                    // Later searches only announce.
+                    self.state().update.leave_to_user();
+                    match found {
                         Ok(Some(version)) => self.announce(&version),
                         Ok(None) => {}
                         // Search requested at the same time by the user: theirs is enough.
@@ -130,6 +145,47 @@ impl Engine {
                 }
                 None => self.update_wake.notified().await,
             }
+        }
+    }
+
+    /// Comes back when nothing was installed: the version is then announced as usual.
+    async fn install_at_startup(&self, version: &str) {
+        match self.db.update_tried() {
+            Ok(tried) if tried.as_deref() != Some(version) => {}
+            Ok(_) => return tracing::info!("update already tried once: left to the user"),
+            Err(e) => return tracing::error!("update left to the user: {e}"),
+        }
+        loop {
+            {
+                let s = self.state();
+                let allowed = s.update.unattended
+                    && s.settings.install_updates
+                    && s.settings.search_updates
+                    && s.settings.onboarding_done
+                    && s.online;
+                if !allowed || self.stopping() {
+                    return;
+                }
+            }
+            match self.install(Some(version)).await {
+                // The check that also runs at startup. Its end wakes us.
+                Err(ApiError::Busy) => self.update_wake.notified().await,
+                Err(e) => return tracing::warn!("automatic update not done: {e}"),
+                Ok(()) => return,
+            }
+        }
+    }
+
+    /// First start of a version that Razzia installed by itself. Erased before being told: better an
+    /// announcement lost than repeated.
+    pub(crate) fn tell_installed(&self) {
+        match self.db.update_tried() {
+            Ok(Some(version)) if version == self.version => match self.db.set_update_tried("") {
+                Ok(()) => self.shell.notify(Notice::Updated { version }),
+                Err(e) => tracing::error!("installed update not announced: {e}"),
+            },
+            Ok(_) => {}
+            Err(e) => tracing::error!("installed update not announced: {e}"),
         }
     }
 
@@ -184,6 +240,7 @@ impl Engine {
     pub(crate) async fn search_by_user(&self) -> Result<Option<String>, ApiError> {
         let updater = self.updater.as_ref().ok_or(ApiError::Internal)?;
         self.require_network()?;
+        self.state().update.leave_to_user();
         let found = self.search(updater).await?;
         // The user sees it on screen: no need to announce it afterwards.
         if let Some(version) = &found
@@ -194,7 +251,14 @@ impl Engine {
         Ok(found)
     }
 
-    pub(crate) async fn install(&self) -> Result<(), ApiError> {
+    pub(crate) async fn install_by_user(&self) -> Result<(), ApiError> {
+        self.state().update.leave_to_user();
+        self.install(None).await
+    }
+
+    /// `automatic`: the version to record as tried before anything is downloaded, so that a failure,
+    /// even a crash, is never repeated at each start.
+    async fn install(&self, automatic: Option<&str>) -> Result<(), ApiError> {
         let updater = self.updater.as_ref().ok_or(ApiError::Internal)?;
         self.require_network()?;
         {
@@ -219,6 +283,10 @@ impl Engine {
             Ok(Some(_)) => return Err(ApiError::ClaimPending),
             // Became unreadable along the way: the new version may be the cure.
             Err(e) => tracing::error!("attempts unreadable before the update: {e}"),
+        }
+        if let Some(version) = automatic {
+            self.db.set_update_tried(version)?;
+            tracing::info!(version, "installing the update found at startup");
         }
         // Interrupts details being loaded.
         self.wake.notify_one();
