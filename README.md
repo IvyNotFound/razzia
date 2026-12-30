@@ -60,6 +60,7 @@ The app is not signed with a Windows certificate, so Windows may show a warning.
 
 - **Terms of service.** Stores may restrict automation, and using Razzia is at your own risk. **Steam explicitly forbids it**: automatic adding is off by default, and your account could be restricted if you turn it on.
 - **What Razzia confirms for you.** On Epic, in automatic mode: that you are over 18, the licence agreement and the waiver of the right of withdrawal, only at 0. On GOG, claiming a giveaway signs you up for marketing; Razzia turns it off right after.
+- **Staying signed in to Epic.** Epic closes its session often. If it only asks to confirm the single account it remembers, Razzia clicks it for you in the background. It never types a password.
 - **Region.** Offers and prices are read for France, in euros. Other countries are untested.
 - **DLC.** Steam sometimes refuses a free DLC without saying why. Razzia tries once and tells you.
 - **Unsure? Choose "Notify only"** for any store in Settings.

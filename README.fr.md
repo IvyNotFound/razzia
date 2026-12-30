@@ -60,6 +60,7 @@ L'application n'est pas signée par un certificat Windows, qui peut donc affiche
 
 - **Conditions des boutiques.** Elles peuvent restreindre l'automatisation, et vous utilisez Razzia à vos risques. **Steam l'interdit explicitement** : l'ajout automatique y est désactivé au départ, et votre compte pourrait être restreint si vous l'activez.
 - **Ce que Razzia confirme pour vous.** Sur Epic, en mode automatique : que vous avez plus de 18 ans, le contrat de licence et la renonciation au droit de rétractation, seulement à 0 €. Sur GOG, réclamer un cadeau vous abonne au marketing ; Razzia vous en désabonne aussitôt.
+- **Rester connecté à Epic.** Epic ferme souvent la session. S'il demande seulement de confirmer le seul compte qu'il a gardé en mémoire, Razzia clique dessus pour vous, en arrière-plan. Il ne tape jamais de mot de passe.
 - **Pays.** Les offres et les prix sont lus pour la France, en euros. Les autres pays n'ont pas été testés.
 - **DLC.** Steam refuse parfois un DLC gratuit sans dire pourquoi. Razzia essaie une fois et vous le dit.
 - **Un doute ? Choisissez « Notification seule »** pour chaque boutique dans les Réglages.

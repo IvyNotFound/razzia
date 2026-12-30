@@ -11,12 +11,14 @@
 | Steam: automatic claims of two DLC, and one refusal by Steam reported as such | 2026-12-28 |
 | Update from 1.0.0 to 1.0.1 through GitHub: 2 seconds from click to restart, nothing lost | 2026-12-28 |
 | Hidden start with Windows after a real reboot | 2026-12-28 |
+| GOG: claim by the app itself, read again in the library | 2026-12-30 |
+| Epic: *Another Crab's Treasure* added with the 60-second wait, after a failure with the 8-second one | 2026-12-30 |
 
 ## Not proven yet
 
-- A GOG claim by the app itself, at the next giveaway.
 - A full game on Steam: only DLC were tried.
-- Sessions still valid after a reboot.
+- The background click on the only Epic account: the page was observed and the user clicked it, but Razzia itself never has. The page of an expired session was only described.
+- Why the Epic order button was not found three times for *The Survivalists* on 2026-12-29 and 30. The log now tells.
 - What GOG Galaxy shows for a game the user does not own.
 - Countries other than France, currencies other than the euro.
 - Most translations, which no native speaker has reviewed.
@@ -37,6 +39,7 @@
 | 2026-12-28 | Updates are signed and installed only on click. The key and its password never leave the author's PC |
 | 2026-12-28 | MIT licence. The displayed name is "Razzia"; identifiers, folders and the repository keep `razzia` |
 | 2026-12-28 | The whole repository is in English |
+| 2026-12-30 | Epic: Razzia may confirm the only account listed with one click, at most once an hour, so that the user does not have to log in again every day. Never with a password, a code or a captcha |
 
 ## Next
 
