@@ -229,8 +229,9 @@ try {
   Assert 'the setting is missing' ($settings -match 'onboarding_done' -and $settings -notmatch 'install_updates')
   $shown = [Collections.Generic.HashSet[string]]::new()
   Wait-For "version $next installed by itself" 120 {
-    # Installer included: its file is named after the application.
-    Get-Process *razzia* | Where-Object MainWindowHandle -NE 0 | ForEach-Object { $null = $shown.Add($_.Name) }
+    # Installer included: its file is named after the application. Razzia itself always owns a technical
+    # window without a title, which nobody sees.
+    Get-Process *razzia* | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.Name -ne 'razzia' -or $_.MainWindowTitle) } | ForEach-Object { $null = $shown.Add($_.Name) }
     (Get-Starts $next) -gt $starts
   }
   Start-Sleep -Seconds 5
