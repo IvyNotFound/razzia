@@ -103,7 +103,13 @@ impl<C: Connector> Shop<C> {
             return Err(StoreError::Internal("address outside the store"));
         }
         let page = self.browser.open(site, account, url, view).await?;
-        Ok(Tab::new(page, site, patience))
+        let tab = Tab::new(page, site, patience);
+        // In front of the user, a page that is not ready yet is the normal state.
+        Ok(if view == View::Visible {
+            tab.quiet()
+        } else {
+            tab
+        })
     }
 
     async fn hidden(&self, account: &AccountId, url: Url) -> Result<Tab, StoreError> {

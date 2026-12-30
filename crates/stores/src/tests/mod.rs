@@ -9,7 +9,7 @@ mod steam;
 
 use crate::{
     shop::{Connector, Shop},
-    tab::{Browser, MARK_JS, MARKED_JS, POLL_JS, Page, Site, View},
+    tab::{Browser, MARK_JS, MARKED_JS, POLL_JS, Page, SURVEY_JS, Site, View},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -39,6 +39,8 @@ pub(crate) struct World {
     /// Replaces every answer.
     everywhere: Option<Reply>,
     pending: Value,
+    /// Answer to the survey made after a failure.
+    pub survey: Value,
     evals: Vec<String>,
     pub visited: Vec<String>,
     pub open: usize,
@@ -153,6 +155,10 @@ impl Page for FakePage {
         let started = js.contains("window.__rz = {};");
         if js.contains(POLL_JS) {
             return envelope(self.host, world.pending.clone());
+        }
+        // The survey of a failed page: only the log would use it.
+        if js.contains(SURVEY_JS) {
+            return world.survey.clone();
         }
         world.evals.push(js.clone());
         let reply = match &world.everywhere {

@@ -9,7 +9,7 @@ use super::TestGuard;
 use crate::{
     epic, gog,
     shop::{PATIENCE, Shop},
-    tab::{Browser, Site, Tab, View},
+    tab::{Browser, Kind, Site, Tab, View},
     webview::{ALIVE, FAULTS, Fault, Webviews},
 };
 use razzia_contracts::{
@@ -39,6 +39,15 @@ static SITE: Site = Site {
     host: "fixture.localhost",
     allowed: &["fixture.localhost"],
     blocked: &["cart", "checkout"],
+    pages: &[
+        ("fixture.localhost", "/purchase", Kind::Order),
+        (
+            "fixture.localhost",
+            "/id/login/switch-account",
+            Kind::AccountChoice,
+        ),
+        ("fixture.localhost", "/id/login", Kind::Login),
+    ],
 };
 
 static PAGES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
@@ -2012,7 +2021,7 @@ async fn every_order_that_never_gets_ready_is_told_apart() {
         (
             "agreement",
             format!("{free}<h2>Contrat de licence</h2><label><input type=checkbox> J'ai lu</label>{LOCKED}"),
-            ["button disabled", "licence", "1 unticked"],
+            ["button disabled", "\"licence\"", "1 unticked"],
         ),
         // An agreement shown instead of the order.
         (
@@ -2038,7 +2047,7 @@ async fn every_order_that_never_gets_ready_is_told_apart() {
         (
             "twice",
             format!("{free}{BUTTON}{BUTTON}"),
-            ["several buttons", "2 buttons", "2 controls"],
+            ["several buttons", "2 final buttons", " 2 buttons"],
         ),
         (
             "waiting",
@@ -2048,7 +2057,7 @@ async fn every_order_that_never_gets_ready_is_told_apart() {
         (
             "word",
             format!("<p>Jeu</p><p>Gratuit</p>{BUTTON}"),
-            ["no amount alone", "\"free\"", "0 amounts"],
+            ["amount missing", "\"free\"", "0 amounts"],
         ),
         (
             "error",
@@ -2058,12 +2067,12 @@ async fn every_order_that_never_gets_ready_is_told_apart() {
         (
             "blank",
             String::new(),
-            ["button missing", "0 controls", "0 short lines"],
+            ["button missing", " 0 buttons", "0 short lines"],
         ),
         (
             "restless",
             format!("{free}{BUTTON}<div id=n></div><script>setInterval(() => n.append(document.createElement('hr'), Object.assign(document.createElement('p'), {{textContent: 'n°' + n.children.length}})), 300)</script>"),
-            ["page never settled", "1 buttons", "1 amounts"],
+            ["never settled", "still changing yes", "1 amounts"],
         ),
     ];
     let lab = Lab::new("stalled");
@@ -2072,11 +2081,10 @@ async fn every_order_that_never_gets_ready_is_told_apart() {
         let page = publish(&format!("/stalled-{name}/purchase"), &body);
         let page = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
         let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(3));
-        epic::STALLS.lock().unwrap().clear();
         let out = epic.order(&tab, &order_args("Jeu")).await;
         let what = "order button";
         assert_eq!(out, Err(StoreError::StoreChanged { what }), "{name}");
-        let told = epic::STALLS.lock().unwrap().pop().expect(name);
+        let [told] = tab.told().try_into().expect(name);
         for part in wanted {
             assert!(told.contains(part), "{name}: {part} not in {told}");
         }
@@ -2143,6 +2151,84 @@ async fn a_cookie_without_a_date_dies_with_the_last_window() {
         value(&tab, "return document.cookie;").await,
         json!("dated=1")
     );
+    tab.close().await;
+    lab.done().await;
+}
+
+/// The log is attached to public reports: a page full of personal data leaves none of it there,
+/// whatever the store.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_personal_reaches_the_log() {
+    const SECRETS: [&str; 9] = [
+        "dupont",
+        "camille",
+        "203.0.113",
+        "4242",
+        "jeton",
+        "mabanque",
+        "8,99",
+        "secrete",
+        "paris",
+    ];
+    let lab = Lab::new("personal");
+    let body = "<title>Camille Dupont</title><main id=dupont class=camille data-user=dupont>
+        <h1>Bonjour Camille Dupont</h1><p>camille.dupont@mabanque.test</p><p>203.0.113.7</p>
+        <p>Carte 4242 4242</p><p>8,99 €</p><p>erreur pour dupont à Paris</p>
+        <button id=dupont title=Camille aria-label=Dupont>Continuer en tant que Camille Dupont</button>
+        <button>c***@mabanque.test</button><a href='/dupont'>dupont@mabanque.test</a>
+        <input value='camille' name=dupont placeholder='Paris'><input type=password value=secrete>
+        <iframe width=99 height=99 src='/camille/dupont?jeton=secrete'></iframe>
+        <iframe width=99 height=99 src='https://fixture.localhost/id/login/switch-account?user=camille'></iframe>
+        <camille-dupont style='display:block'>12</camille-dupont></main>
+        <script>document.cookie = 'jeton=secrete'; localStorage.jeton = 'secrete'</script>";
+    let epic = super::epic::epic(&SITE);
+    publish("/purchase", body);
+    for path in ["/purchase", "/compte/camille.dupont"] {
+        let page = url(publish(path, body).path());
+        let page = Url::parse_with_params(page.as_str(), [("jeton", "secrete")]).unwrap();
+        let page = lab.browser.open(&SITE, &lab.account, page, View::Hidden);
+        let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(1));
+        assert!(epic.order(&tab, &order_args("Camille")).await.is_err());
+        let gone = tab.read(
+            "landmark",
+            Value::Null,
+            "return document.body.innerText;",
+            |_: &u32| true,
+        );
+        assert!(gone.await.is_err());
+        let told = tab.told();
+        assert_eq!(told.len(), 2);
+        for line in &told {
+            let low = line.to_lowercase();
+            assert!(!SECRETS.iter().any(|s| low.contains(s)), "{line}");
+            assert!(
+                !line.contains('@') && !line.contains('?') && !line.contains('€'),
+                "{line}"
+            );
+            assert!(
+                line.contains("3 account rows") || line.contains("2 account rows"),
+                "{line}"
+            );
+            assert!(
+                line.contains("2 iframes [\"unknown\", \"account choice\"]"),
+                "{line}"
+            );
+        }
+        let place = if path == "/purchase" {
+            "page order, path /purchase,"
+        } else {
+            "page unknown, path other,"
+        };
+        assert!(told[0].contains(place), "{}", told[0]);
+        tab.close().await;
+    }
+    // In front of the user, nothing is explained.
+    let page = lab
+        .browser
+        .open(&SITE, &lab.account, url("/purchase"), View::Hidden);
+    let tab = Tab::new(page.await.unwrap(), &SITE, Duration::from_secs(1)).quiet();
+    assert!(epic.order(&tab, &order_args("Camille")).await.is_err());
+    assert_eq!(tab.told(), Vec::<String>::new());
     tab.close().await;
     lab.done().await;
 }

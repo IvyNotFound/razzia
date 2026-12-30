@@ -6,7 +6,7 @@
 
 use crate::{
     shop::{Connector, require_session},
-    tab::{Gesture, Language, Site, Tab, check_status},
+    tab::{Gesture, Kind, Language, Site, Tab, check_status},
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -33,6 +33,19 @@ pub(crate) static SITE: Site = Site {
         "appleid.apple.com",
     ],
     blocked: &["checkout", "cart", "payment", "payments"],
+    pages: &[
+        ("www.gog.com", "/en/", Kind::Home),
+        ("www.gog.com", "/en", Kind::Home),
+        ("www.gog.com", "/", Kind::Home),
+        ("www.gog.com", "/en/game/*", Kind::Product),
+        ("www.gog.com", "/game/*", Kind::Product),
+        (
+            "www.gog.com",
+            "/en/account/settings/subscriptions",
+            Kind::Settings,
+        ),
+        ("login.gog.com", "/*", Kind::Login),
+    ],
 };
 
 /// In English: the labels read below depend on it.

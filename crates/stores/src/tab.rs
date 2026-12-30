@@ -9,7 +9,7 @@ use razzia_contracts::{
     store::{FinalClickPermit, StoreError},
 };
 use serde::{Deserialize, de::DeserializeOwned};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::time::{Instant, sleep};
 use url::Url;
@@ -51,6 +51,45 @@ impl Language {
     }
 }
 
+/// Kind of page, for the log and to tell the user what to do. A closed list: nothing read on the
+/// page is ever logged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Home,
+    Product,
+    Order,
+    /// Answer to a claim.
+    Answer,
+    Settings,
+    Age,
+    /// The store knows the account but wants it confirmed by a click.
+    AccountChoice,
+    Login,
+    Captcha,
+    Code,
+    Error,
+    Unknown,
+}
+
+impl Kind {
+    fn word(self) -> &'static str {
+        match self {
+            Kind::Home => "home",
+            Kind::Product => "product",
+            Kind::Order => "order",
+            Kind::Answer => "claim answer",
+            Kind::Settings => "settings",
+            Kind::Age => "age check",
+            Kind::AccountChoice => "account choice",
+            Kind::Login => "login",
+            Kind::Captcha => "captcha",
+            Kind::Code => "code",
+            Kind::Error => "error",
+            Kind::Unknown => "unknown",
+        }
+    }
+}
+
 /// What a store is allowed to open.
 pub(crate) struct Site {
     pub store: StoreId,
@@ -61,6 +100,9 @@ pub(crate) struct Site {
     pub allowed: &'static [&'static str],
     /// Forbidden path or subdomain segments: cart and payment.
     pub blocked: &'static [&'static str],
+    /// Known pages: host, path (`*` at the end for any continuation) and kind. The first match
+    /// wins. The only paths that may be written in the log.
+    pub pages: &'static [(&'static str, &'static str, Kind)],
 }
 
 /// Decodes `%63` into `c` until nothing changes any more: a server may decode twice.
@@ -103,6 +145,18 @@ pub(crate) fn without_fragment(url: &Url) -> String {
 }
 
 impl Site {
+    /// Kind of a known page, and its path as written in the list above.
+    fn page(&self, at: &str, path: &str) -> (Kind, &'static str) {
+        let known = self.pages.iter().find(|(host, known, _)| {
+            *host == at
+                && match known.strip_suffix('*') {
+                    Some(start) => path.starts_with(start),
+                    None => path == *known,
+                }
+        });
+        known.map_or((Kind::Unknown, "other"), |(_, path, kind)| (*kind, *path))
+    }
+
     fn owns(&self, url: &Url) -> bool {
         let host = host(url);
         self.allowed.iter().any(|domain| {
@@ -209,6 +263,11 @@ pub(crate) struct Tab {
     page: Box<dyn Page>,
     site: &'static Site,
     patience: Duration,
+    /// Failures are not explained in the log.
+    quiet: bool,
+    /// What the log received.
+    #[cfg(test)]
+    told: std::sync::Mutex<Vec<String>>,
 }
 
 /// Reading common to all pages.
@@ -284,6 +343,176 @@ return true;"#
     )
 }
 
+/// Look at a page that did not become ready. Counts, and names from the closed lists below. The
+/// addresses returned are only compared with [`Site::pages`]: neither they nor any text is logged.
+/// On a host that is not listed there, nothing is read at all.
+pub(crate) const SURVEY_JS: &str = r#"
+const out = {
+    protocol: location.protocol, host: location.host, path: location.pathname,
+    status: performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0,
+    loaded: document.readyState === 'complete',
+};
+if (!ARGS.hosts.includes(location.host)) return out;
+const roots = [document];
+for (const root of roots) for (const e of root.querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
+const every = roots.flatMap(r => [...r.querySelectorAll('*')]);
+const isCookie = e => !!e.closest('[id^="onetrust-"], [id*="cookie" i], [class*="cookie" i]');
+const seen = every.filter(e => shown(e, 4));
+const all = seen.filter(e => e.matches('button, [role=button], input[type=submit]'));
+const controls = all.filter(e => !isCookie(e));
+const frames = every.filter(e => e.localName === 'iframe' && shown(e, 60));
+const LABELS = {
+    'add to library': /ajouter à la bibliothèque|add to library/, 'add to account': /ajouter au compte|add to account/,
+    order: /commande|acheter|payer|place order|buy/, get: /obtenir|^get$/,
+    accept: /accept/, continue: /continue|suivant|^next$/, retry: /réessayer|try again/,
+    'log in': /connecter|connexion|sign in|log in/,
+};
+// Long lines are legal texts: the usual Epic notice names the age and the EULA on every order.
+const lines = (document.body?.innerText ?? '').split('\n').map(l => l.trim().toLowerCase()).filter(l => l && l.length < 120);
+const TOPICS = {
+    age: /date de naissance|vérif\S* (?:de |votre |l['’])+âge|réservé aux adultes|contenu (?:pour adultes|sensible)|date of birth/,
+    licence: /contrat de licence|cluf|license agreement/, 'parental control': /contrôle parental|code (?:pin|parental)|parental control/,
+    'two factors': /deux facteurs|double authentification|two-factor/,
+    region: /(?:région|pays|region|country)(?!\p{L}).*(?:disponible|available)|(?:disponible|available).*(?:région|pays|region|country)(?!\p{L})/u,
+    owned: /déjà|dans la bibliothèque|already/, free: /^(?:gratuit|free)/,
+    error: /erreur|problème|échec|indisponible|error|went wrong/,
+};
+const label = e => (text(e) || e.value || '').toLowerCase();
+const named = (list, texts) => Object.keys(list).filter(k => texts.some(t => list[k].test(t)));
+// Controls showing an address, masked or not. A guess, to compare with the real page: an account
+// shown by its name alone is not counted.
+const rows = seen.filter(e => e.matches('button, [role=button], a') && /\S@\S/.test(text(e))).length;
+out.seen = {
+    controls: controls.length,
+    disabled: controls.filter(e => e.disabled || e.getAttribute('aria-disabled') === 'true').length,
+    labels: named(LABELS, controls.map(label)),
+    topics: named(TOPICS, lines),
+    unticked: every.filter(e => e.matches('input[type=checkbox], [role=checkbox]') && !e.checked && e.getAttribute('aria-checked') !== 'true').length,
+    fields: seen.filter(e => e.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]), select, [role=combobox]')).length,
+    passwords: seen.filter(e => e.matches('input[type=password]')).length,
+    dialogs: seen.filter(e => e.matches('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]') && !isCookie(e)).length,
+    banner: all.some(isCookie),
+    captcha: frames.some(f => /^https:\/\/[^\/]*(?:hcaptcha\.com|recaptcha\.net|challenges\.cloudflare\.com|arkoselabs\.com)\//.test(f.src) || /\/recaptcha\//.test(f.src)) || typeof window._cf_chl_opt !== 'undefined',
+    code: seen.some(e => e.matches('input[autocomplete="one-time-code"]')),
+    frames: frames.map(f => { try { const u = new URL(f.src, location.href); return [u.host, u.pathname]; } catch { return ['', '']; } }),
+    rows, lines: lines.length,
+};
+return out;"#;
+
+/// Answer of [`SURVEY_JS`].
+#[derive(Debug, Deserialize)]
+struct Survey {
+    protocol: String,
+    host: String,
+    path: String,
+    status: u16,
+    loaded: bool,
+    seen: Option<Shape>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Shape {
+    controls: u32,
+    disabled: u32,
+    labels: Vec<String>,
+    topics: Vec<String>,
+    unticked: u32,
+    fields: u32,
+    passwords: u32,
+    dialogs: u32,
+    banner: bool,
+    captcha: bool,
+    code: bool,
+    frames: Vec<(String, String)>,
+    rows: u32,
+    lines: u32,
+}
+
+impl Survey {
+    fn kind(&self, site: &Site) -> Kind {
+        let shape = self.seen.as_ref();
+        if self.protocol == "chrome-error:" || self.status >= 400 {
+            Kind::Error
+        } else if shape.is_some_and(|s| s.captcha) {
+            Kind::Captcha
+        } else if shape.is_some_and(|s| s.code) {
+            Kind::Code
+        } else {
+            site.page(&self.host, &self.path).0
+        }
+    }
+
+    /// Kinds of the frames on screen.
+    fn frames(&self, site: &Site) -> Vec<Kind> {
+        let shape = self.seen.iter();
+        shape
+            .flat_map(|s| &s.frames)
+            .map(|(host, path)| site.page(host, path).0)
+            .collect()
+    }
+
+    /// For the log: only numbers and words chosen here.
+    fn told(&self, site: &Site) -> String {
+        let yes = |b| if b { "yes" } else { "no" };
+        let mut told = format!(
+            "page {}, path {}, loaded {}",
+            self.kind(site).word(),
+            site.page(&self.host, &self.path).1,
+            yes(self.loaded)
+        );
+        let Some(s) = &self.seen else {
+            return format!("{told}, not a page of the store");
+        };
+        let frames: Vec<&str> = self.frames(site).into_iter().map(Kind::word).collect();
+        told += &format!(
+            ", {} buttons, {} disabled, {} dialogs, {} iframes {frames:?}, {} account rows, {} fields, \
+             {} passwords, {} unticked, cookie banner {}, {} short lines, labels {:?}, topics {:?}",
+            s.controls,
+            s.disabled,
+            s.dialogs,
+            frames.len(),
+            s.rows,
+            s.fields,
+            s.passwords,
+            s.unticked,
+            yes(s.banner),
+            s.lines,
+            s.labels,
+            s.topics,
+        );
+        told
+    }
+}
+
+/// What the successive reads of a page showed.
+struct Watch {
+    start: Instant,
+    last: Option<Value>,
+    reads: u32,
+    changes: u32,
+    /// The last read differed from the one before.
+    moving: bool,
+}
+
+impl Watch {
+    fn new() -> Self {
+        Self {
+            start: Instant::now(),
+            last: None,
+            reads: 0,
+            changes: 0,
+            moving: false,
+        }
+    }
+
+    fn note(&mut self, v: &Value) {
+        self.reads += 1;
+        self.moving = self.last.as_ref().is_some_and(|last| last != v);
+        self.changes += u32::from(self.moving);
+        self.last = Some(v.clone());
+    }
+}
+
 pub(crate) const MARK_JS: &str = "window.__rzOld = true";
 pub(crate) const MARKED_JS: &str = "window.__rzOld === true";
 pub(crate) const POLL_JS: &str = "return window.__rz ?? null;";
@@ -349,7 +578,56 @@ impl Tab {
             page,
             site,
             patience,
+            quiet: false,
+            #[cfg(test)]
+            told: Default::default(),
         }
+    }
+
+    pub fn quiet(self) -> Self {
+        Self {
+            quiet: true,
+            ..self
+        }
+    }
+
+    #[cfg(test)]
+    pub fn told(&self) -> Vec<String> {
+        self.told.lock().unwrap().clone()
+    }
+
+    async fn survey(&self) -> Option<Survey> {
+        let hosts: Vec<&str> = self.site.pages.iter().map(|(host, ..)| *host).collect();
+        let args = json!({ "hosts": hosts });
+        let js = format!("(() => {{\nconst ARGS = {args};\n{TOOLS}{SURVEY_JS}\n}})()");
+        serde_json::from_value(self.page.eval(js).await).ok()
+    }
+
+    /// Writes in the log why a page did not become ready. Looks at it once, changes nothing.
+    async fn explain(&self, what: &str, watch: &Watch, facts: &str, error: &StoreError) {
+        if self.quiet {
+            return;
+        }
+        let page = self.survey().await;
+        let page = page.map_or("page not answering".into(), |s| s.told(self.site));
+        let error = match error {
+            StoreError::StoreChanged { .. } => "not found",
+            StoreError::Network => "network",
+            StoreError::Action(ActionReason::SessionExpired) => "outside the store",
+            StoreError::Action(_) => "user needed",
+            _ => "other",
+        };
+        let told = format!(
+            "{what} not ready: {error} after {} s, {} reads, {} changes, still changing {}; \
+             {facts}{page}",
+            watch.start.elapsed().as_secs(),
+            watch.reads,
+            watch.changes,
+            if watch.moving { "yes" } else { "no" },
+        );
+        tracing::warn!(store = self.site.store.as_str(), "{told}");
+        #[cfg(test)]
+        self.told.lock().unwrap().push(told);
     }
 
     /// Loads another page. The old one must never be read in its place: it is marked before, and
@@ -393,9 +671,29 @@ impl Tab {
         body: &str,
         ready: impl Fn(&T) -> bool + Send + Sync,
     ) -> Result<T, StoreError> {
+        let mut watch = Watch::new();
+        let out = self.wait(what, args, body, &ready, &mut watch).await;
+        if let Err(e) = &out {
+            self.explain(what, &watch, "", e).await;
+        }
+        out
+    }
+
+    async fn wait<T: DeserializeOwned>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+        ready: &(impl Fn(&T) -> bool + Send + Sync),
+        watch: &mut Watch,
+    ) -> Result<T, StoreError> {
         let until = Instant::now() + self.patience;
         loop {
-            let late = match self.look(&args, body).await? {
+            let seen = self.look(&args, body).await?;
+            if let Seen::Value(v) = &seen {
+                watch.note(v);
+            }
+            let late = match seen {
                 Seen::Value(v) => match serde_json::from_value::<T>(v) {
                     Ok(v) if ready(&v) => return Ok(v),
                     _ => StoreError::StoreChanged { what },
@@ -418,11 +716,48 @@ impl Tab {
         body: &str,
         ready: impl Fn(&T) -> bool + Send + Sync,
     ) -> Result<T, StoreError> {
+        self.settle(what, args, body, ready, |_| String::new())
+            .await
+    }
+
+    /// Like [`Tab::read_steady`]. On failure, `facts` describes the last reading for the log:
+    /// numbers and constant words, never any page text.
+    pub async fn settle<T: DeserializeOwned + PartialEq + Send + Sync>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+        ready: impl Fn(&T) -> bool + Send + Sync,
+        facts: fn(&T) -> String,
+    ) -> Result<T, StoreError> {
+        let mut watch = Watch::new();
+        let out = self.steady(what, args, body, &ready, &mut watch).await;
+        if let Err(e) = &out {
+            let last = watch.last.clone();
+            let mut told = last
+                .and_then(|v| serde_json::from_value(v).ok())
+                .map_or(String::new(), |last| facts(&last));
+            if !told.is_empty() {
+                told += "; ";
+            }
+            self.explain(what, &watch, &told, e).await;
+        }
+        out
+    }
+
+    async fn steady<T: DeserializeOwned + PartialEq + Send + Sync>(
+        &self,
+        what: &'static str,
+        args: Value,
+        body: &str,
+        ready: &(impl Fn(&T) -> bool + Send + Sync),
+        watch: &mut Watch,
+    ) -> Result<T, StoreError> {
         let until = Instant::now() + self.patience;
-        let mut last = self.read(what, args.clone(), body, &ready).await?;
+        let mut last = self.wait(what, args.clone(), body, ready, watch).await?;
         loop {
             sleep(STEADY).await;
-            let next = self.read(what, args.clone(), body, &ready).await?;
+            let next = self.wait(what, args.clone(), body, ready, watch).await?;
             if next == last {
                 return Ok(next);
             }
@@ -430,14 +765,6 @@ impl Tab {
                 return Err(StoreError::StoreChanged { what });
             }
             last = next;
-        }
-    }
-
-    /// Reads the page once, for the log. `None` if it has nothing usable to say.
-    pub async fn glance<T: DeserializeOwned>(&self, body: &str) -> Option<T> {
-        match self.look(&Value::Null, body).await {
-            Ok(Seen::Value(v)) => serde_json::from_value(v).ok(),
-            _ => None,
         }
     }
 
