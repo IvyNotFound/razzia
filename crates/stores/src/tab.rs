@@ -397,7 +397,7 @@ out.seen = {
     passwords: seen.filter(e => e.matches('input[type=password]')).length,
     dialogs: seen.filter(e => e.matches('dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]') && !isCookie(e)).length,
     banner: all.some(isCookie),
-    captcha: frames.some(f => /^https:\/\/[^\/]*(?:hcaptcha\.com|recaptcha\.net|challenges\.cloudflare\.com|arkoselabs\.com)\//.test(f.src) || /\/recaptcha\//.test(f.src)) || typeof window._cf_chl_opt !== 'undefined',
+    captcha: frames.some(f => /^https:\/\/[^\/]*(?:hcaptcha\.com|recaptcha\.net|challenges\.cloudflare\.com|arkoselabs\.com)\//.test(f.src) || /\/recaptcha\//.test(f.src)) || (typeof window._cf_chl_opt !== 'undefined' && !document.querySelector('main')),
     code: seen.some(e => e.matches('input[autocomplete="one-time-code"]')),
     frames: frames.map(f => { try { const u = new URL(f.src, location.href); return [u.host, u.pathname]; } catch { return ['', '']; } }),
     busy: seen.filter(e => e.matches('[role=progressbar], [aria-busy=true], progress')).length,
@@ -709,6 +709,19 @@ impl Tab {
 
     pub async fn close(mut self) {
         self.page.close().await;
+    }
+
+    /// Kind of the page on screen. Error if it is up to the user: captcha, code or password.
+    pub async fn whereabouts(&self) -> Result<Kind, StoreError> {
+        let Some(page) = self.survey().await else {
+            return Ok(Kind::Unknown);
+        };
+        match page.kind(self.site) {
+            Kind::Captcha => Err(StoreError::Action(ActionReason::Captcha)),
+            Kind::Code => Err(StoreError::Action(ActionReason::TwoFactor)),
+            _ if page.seen.is_some_and(|s| s.passwords > 0) => Ok(Kind::Login),
+            kind => Ok(kind),
+        }
     }
 
     async fn look(&self, args: &Value, body: &str) -> Result<Seen, StoreError> {

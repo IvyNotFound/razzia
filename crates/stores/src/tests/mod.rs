@@ -39,8 +39,8 @@ pub(crate) struct World {
     /// Replaces every answer.
     everywhere: Option<Reply>,
     pending: Value,
-    /// Answer to the survey made after a failure.
-    pub survey: Value,
+    /// Successive answers to the surveys; the last one repeats, none means no answer.
+    pub survey: VecDeque<Value>,
     pub surveys: usize,
     evals: Vec<String>,
     pub visited: Vec<String>,
@@ -160,7 +160,11 @@ impl Page for FakePage {
         // The survey of a failed page: only the log would use it.
         if js.contains(SURVEY_JS) {
             world.surveys += 1;
-            return world.survey.clone();
+            return if world.survey.len() > 1 {
+                world.survey.pop_front().unwrap()
+            } else {
+                world.survey.front().cloned().unwrap_or_default()
+            };
         }
         world.evals.push(js.clone());
         let reply = match &world.everywhere {

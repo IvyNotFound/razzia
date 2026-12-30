@@ -2281,31 +2281,25 @@ async fn an_account_to_confirm_is_not_a_changed_store() {
     lab.done().await;
 }
 
-/// Known limit: once the waiver is accepted, the window closes after eight seconds without a known
-/// message. What the page had not sent by then is never sent, and the claim still says "clicked".
+/// A slow page sends its order well after the acceptance: the window is still there, and closes
+/// as soon as the order is over.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_order_sent_after_our_wait_is_cut_short() {
-    let late = |name: &'static str, delay: u32| async move {
-        let extra = format!(
-            "<script>addEventListener('click', e => {{ if (e.target.id !== 'ok') return;
-             e.stopImmediatePropagation(); document.body.textContent = '';
-             setTimeout(() => fetch('/sent-{name}'), {delay}); }}, true)</script>"
-        );
-        let path = Path {
-            name,
-            speaks: Speaks::French,
-            extra: Box::leak(extra.into_boxed_str()),
-            waiver_after: Some(500),
-            freeze: 0,
-            dry_run: false,
-        };
-        assert_eq!(walk(path).await, (CLICKED, 1, 0));
-        // Past the time at which the page would have sent it.
-        wait(u64::from(delay)).await;
-        hits(&format!("/sent-{name}"))
+async fn an_order_sent_late_still_leaves() {
+    let name = "late";
+    let extra = "<script>addEventListener('click', e => { if (e.target.id !== 'ok') return;
+        e.stopImmediatePropagation(); localStorage.accepts = Number(localStorage.accepts ?? 0) + 1;
+        document.body.textContent = '';
+        setTimeout(async () => { await fetch('/sent-late'); document.body.textContent = 'Merci'; }, 12000); }, true)</script>";
+    let path = Path {
+        name,
+        speaks: Speaks::French,
+        extra,
+        waiver_after: Some(500),
+        freeze: 0,
+        dry_run: false,
     };
-    let sent = tokio::join!(late("late-early", 2000), late("late-cut", 20_000));
-    assert_eq!(sent, (1, 0));
+    assert_eq!(walk(path).await, (CLICKED, 1, 1));
+    assert_eq!(hits("/sent-late"), 1);
 }
 
 fn hits(path: &str) -> usize {

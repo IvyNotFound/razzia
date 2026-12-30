@@ -250,6 +250,28 @@ async fn a_shutdown_after_the_click_leaves_the_attempt_to_the_next_start() {
     assert_eq!(open.offer_id, offer.id);
 }
 
+/// A claim still waiting for the store when its time runs out: the click is on record, ownership
+/// concludes, and nothing is clicked again.
+#[tokio::test(start_paused = true)]
+async fn a_claim_out_of_time_after_the_click_is_only_read_again() {
+    for grants in [true, false] {
+        let (world, offer) = one_epic_offer();
+        world.epic.fake.edit(|s| s.click_grants = grants);
+        world.epic.hang_at(Some(Point::Clicked));
+        let b = world.start();
+        b.epic.reached().await;
+        minutes(20).await;
+        let wanted = if grants {
+            state(OfferState::Acquired)
+        } else {
+            action(ActionReason::CheckPossession)
+        };
+        assert_eq!(b.state(&offer), wanted);
+        b.next_check().await;
+        assert_eq!((b.clicks(), b.epic.count(Call::Claim)), (1, 1));
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn settings_are_validated_saved_and_applied() {
     let b = World::new().start();

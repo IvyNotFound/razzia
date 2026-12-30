@@ -511,6 +511,94 @@ fn the_window_shape_quotes_nothing() {
     );
 }
 
+/// Bench of an order whose waiver has just been recognised.
+fn accepted() -> Bench<Epic> {
+    let b = bench();
+    b.value(DIALOG_JS, dialog(BODY));
+    b
+}
+
+fn place(host: &str, path: &str, status: u16) -> Value {
+    json!({ "protocol": "https:", "host": host, "path": path, "status": status, "loaded": true })
+}
+
+const ORDER: (&str, &str, u16) = ("store.epicgames.com", "/purchase", 200);
+const LOGIN_PAGE: (&str, &str, u16) = ("www.epicgames.com", "/id/login", 200);
+
+/// Claims, then checks that nothing was clicked twice. Returns the time spent too.
+async fn end_of(
+    b: &Bench<Epic>,
+    pages: &[(&str, &str, u16)],
+) -> (Result<ClaimOutcome, StoreError>, f32) {
+    let pages = pages
+        .iter()
+        .map(|(host, path, status)| place(host, path, *status));
+    b.world.lock().unwrap().survey = pages.collect();
+    let start = tokio::time::Instant::now();
+    let out = b.claim(&game()).await;
+    assert_eq!((b.count(CLICK_JS), b.count(ACCEPT_JS)), (1, 1));
+    assert_eq!(b.guard.proofs.lock().unwrap().len(), 1);
+    (out, start.elapsed().as_secs_f32())
+}
+
+/// The order ends on a known message or on the store: razzia leaves at once.
+#[tokio::test(start_paused = true)]
+async fn a_finished_order_is_left_at_once() {
+    let b = accepted();
+    b.set(DONE_JS, [0, 0, 1].map(|n| Reply::Value(json!(n))));
+    let (out, message) = end_of(&b, &[ORDER]).await;
+    assert_eq!(out, Ok(ClaimOutcome::Clicked));
+
+    let (out, store) = end_of(&accepted(), &[ORDER, ("store.epicgames.com", "/fr/", 200)]).await;
+    assert_eq!(out, Ok(ClaimOutcome::Clicked));
+
+    let (out, never) = end_of(&accepted(), &[ORDER]).await;
+    assert_eq!(out, Ok(ClaimOutcome::Clicked));
+    // Same claim up to the acceptance: only the wait differs.
+    assert!(
+        (59.0..61.0).contains(&(never - message)),
+        "{never} {message}"
+    );
+    assert!((message - store).abs() < 1.0, "{store} {message}");
+}
+
+/// Each page that needs the user stops the wait with its own reason, once it lasts.
+#[tokio::test(start_paused = true)]
+async fn the_wait_after_the_waiver_stops_on_what_needs_the_user() {
+    let expired = Err(StoreError::Action(ActionReason::SessionExpired));
+    let what = "error page after the order";
+    let choice = ("www.epicgames.com", "/id/login/switch-account", 200);
+    for (page, wanted) in [
+        (LOGIN_PAGE, expired.clone()),
+        (choice, expired),
+        (
+            ("store.epicgames.com", "/purchase", 500),
+            Err(StoreError::StoreChanged { what }),
+        ),
+    ] {
+        let (out, time) = end_of(&accepted(), &[ORDER, page]).await;
+        assert_eq!(out, wanted, "{page:?}");
+        assert!(time < 20.0, "{page:?}: {time}");
+    }
+
+    let b = accepted();
+    let captcha = page("store.epicgames.com", json!({ "captcha": true }));
+    b.set(DONE_JS, [Reply::Value(json!(0)), captcha]);
+    let (out, _) = end_of(&b, &[ORDER]).await;
+    assert_eq!(out, Err(StoreError::Action(ActionReason::Captcha)));
+
+    // A detour through the login that comes back by itself is not the end.
+    let detour = [
+        ORDER,
+        LOGIN_PAGE,
+        LOGIN_PAGE,
+        ORDER,
+        ("store.epicgames.com", "/fr/", 200),
+    ];
+    let (out, _) = end_of(&accepted(), &detour).await;
+    assert_eq!(out, Ok(ClaimOutcome::Clicked));
+}
+
 /// The page is looked at once more after a click, and only then.
 #[tokio::test(start_paused = true)]
 async fn the_page_is_told_after_a_click_only() {

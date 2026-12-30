@@ -72,8 +72,12 @@ const WAIVER_WAIT: Duration = Duration::from_secs(12);
 /// How long to wait once the waiver is on screen and recognised. On a busy machine each read takes
 /// several seconds: stopping at [`WAIVER_WAIT`] would fail the claim one gesture short.
 const WAIVER_LIMIT: Duration = Duration::from_secs(60);
-/// Time left for the acceptance to be sent.
-const AFTER_ACCEPT: Duration = Duration::from_secs(8);
+/// Longest wait for the end of an accepted order. Closing the window earlier would cancel what a
+/// slow page has not sent yet.
+const AFTER_ACCEPT: Duration = Duration::from_secs(60);
+/// How long a login or an error must stay on screen to count: a detour may renew the session by
+/// itself.
+const LASTING: Duration = Duration::from_secs(3);
 const WAIVER_POLL: Duration = Duration::from_millis(400);
 
 /// Declared languages: the document, the product page data and the order data. The order does not
@@ -965,24 +969,62 @@ impl Epic {
                     );
                 }
             }
-            let until = Instant::now() + AFTER_ACCEPT;
-            while Instant::now() < until && !finished(tab, clicked, before).await? {
-                sleep(WAIVER_POLL).await;
-            }
-            // Without a known message, only ownership tells whether the order went through.
-            if Instant::now() >= until {
-                tracing::warn!(
-                    "no known Epic message {} s after the acceptance",
-                    AFTER_ACCEPT.as_secs()
-                );
-            }
-            return Ok(());
+            return self.wait_for_end(tab, clicked, before).await;
         }
         if let Some(dialog) = waiting {
             tracing::warn!("Epic dialog not accepted: {}", dialog.shape());
             return Err(StoreError::Action(ActionReason::AcceptTerms));
         }
         tracing::warn!("no Epic waiver after the click, {windows} other dialogs");
+        Ok(())
+    }
+
+    /// After the acceptance: leaves as soon as the order is known to be over, or needs the user.
+    /// Only reads. Without a sign, ownership concludes.
+    async fn wait_for_end(
+        &self,
+        tab: &Tab,
+        clicked: &Clicked,
+        before: u32,
+    ) -> Result<(), StoreError> {
+        let start = Instant::now();
+        let mut odd: Option<(Kind, Instant)> = None;
+        while start.elapsed() < AFTER_ACCEPT {
+            sleep(WAIVER_POLL).await;
+            if finished(tab, clicked, before).await? {
+                tracing::info!("Epic order finished: known message");
+                return Ok(());
+            }
+            let kind = tab.whereabouts().await?;
+            let error = match kind {
+                Kind::Home | Kind::Product => {
+                    tracing::info!("Epic order finished: back to the store");
+                    return Ok(());
+                }
+                Kind::Login | Kind::AccountChoice => {
+                    StoreError::Action(ActionReason::SessionExpired)
+                }
+                Kind::Error => StoreError::StoreChanged {
+                    what: "error page after the order",
+                },
+                _ => {
+                    odd = None;
+                    continue;
+                }
+            };
+            match odd {
+                Some((seen, since)) if seen == kind => {
+                    if since.elapsed() >= LASTING {
+                        return Err(error);
+                    }
+                }
+                _ => odd = Some((kind, Instant::now())),
+            }
+        }
+        tracing::warn!(
+            "no sign of the end of the Epic order after {} s, ownership will tell",
+            AFTER_ACCEPT.as_secs()
+        );
         Ok(())
     }
 }
