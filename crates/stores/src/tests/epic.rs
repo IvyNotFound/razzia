@@ -616,15 +616,31 @@ async fn the_page_is_told_after_a_click_only() {
     assert_eq!(b.world.lock().unwrap().surveys, 0);
 }
 
-/// The real page has not been observed: razzia must not click on any account yet.
+/// The real store: a closed session leads to the login page once, and to no click on a page that
+/// is not recognised.
 #[tokio::test(start_paused = true)]
-async fn no_account_is_clicked_in_the_real_store() {
-    assert!(Epic::new().accounts.is_none());
+async fn a_closed_session_only_visits_the_login_page() {
+    let known = Epic::new().accounts.unwrap();
+    assert_eq!(known.host, "www.epicgames.com");
+    assert_eq!(known.path, "/id/login/switch-account");
     let b = Bench::new(Epic::new());
     b.value(SESSION_JS, json!({ "nav": "false", "root": false }));
+    b.value(ACCOUNTS_JS, json!(null));
     let out = b.shop.session(&AccountId::default()).await;
     assert_eq!(out, Ok(SessionStatus::Disconnected));
-    assert_eq!(b.visited(), ["https://store.epicgames.com/fr/"]);
+    let visited = b.visited();
+    assert_eq!(visited.len(), 2);
+    assert_eq!(visited[0], "https://store.epicgames.com/fr/");
+    assert!(visited[1].starts_with("https://www.epicgames.com/id/login?"));
+    assert_eq!(b.count(CHOOSE_JS), 0);
+    b.assert_closed();
+
+    // An open session never goes there.
+    let b = Bench::new(Epic::new());
+    b.value(SESSION_JS, json!({ "nav": "true", "root": true }));
+    let out = b.shop.session(&AccountId::default()).await;
+    assert_eq!(out, Ok(SessionStatus::Connected));
+    assert_eq!(b.visited().len(), 1);
 }
 
 /// Title required on the order page, as it was passed to the script.

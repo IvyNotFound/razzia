@@ -1,14 +1,14 @@
 //! Trials on Epic's account page, with the user at the screen. Only built with the `observe`
 //! feature, hence never in the application.
 //!
-//! [`confirm_epic_account`] makes the one click the application does not make yet. The rest is a
+//! [`try_account_click`] makes the account click of the application, alone. The rest is a
 //! read-only observation of the account and order pages: it opens one visible window, prints the structure of each new state until the user closes it, and clicks on nothing.
 //! No page text, address, identifier, email or cookie is printed: a name of the page is kept only
 //! word by word, when the word is in the closed list below.
 
 use crate::{
     epic,
-    shop::Shop,
+    shop::{Connector, PATIENCE, Shop},
     tab::{Browser, Tab, View},
     webview::Webviews,
 };
@@ -164,42 +164,58 @@ pub async fn observe_epic(
     Ok(())
 }
 
-/// What the first real account click gave.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Confirmed {
-    /// The session is not known to be closed: nothing was tried.
-    NotNeeded,
-    /// Session read without the click, before and after, and what the attempt itself returned.
-    Tried {
-        attempt: Result<SessionStatus, StoreError>,
-        after: Result<SessionStatus, StoreError>,
-    },
-}
-
-/// Session of the profile, read like the application does. Never clicks.
+/// Session of the profile. Never clicks.
 pub async fn epic_session(
     app: &tauri::AppHandle,
     profiles: PathBuf,
 ) -> Result<SessionStatus, StoreError> {
     let browser = Arc::new(Webviews::new(app.clone(), profiles));
-    let shop = Shop::new(browser, epic::Epic::new());
+    let epic = epic::Epic {
+        accounts: None,
+        ..epic::Epic::new()
+    };
+    let shop = Shop::new(browser, epic);
     shop.session(&AccountId::default()).await
 }
 
-/// If the session is closed, lets razzia confirm the only account with one click, in a hidden
-/// window as the application would, then reads the session again without the click.
-pub async fn confirm_epic_account(app: &tauri::AppHandle, profiles: PathBuf) -> Confirmed {
-    if epic_session(app, profiles.clone()).await != Ok(SessionStatus::Disconnected) {
-        return Confirmed::NotNeeded;
+/// What an account click gave.
+#[derive(Debug)]
+pub struct AccountClick {
+    pub before: Result<SessionStatus, StoreError>,
+    pub clicked: bool,
+    /// The window came back to the store.
+    pub back: Result<bool, StoreError>,
+    pub after: Result<SessionStatus, StoreError>,
+}
+
+impl AccountClick {
+    pub fn worked(&self) -> bool {
+        self.clicked && self.back == Ok(true) && self.after == Ok(SessionStatus::Connected)
     }
-    let epic = epic::Epic {
-        accounts: Some(&epic::OBSERVED),
-        ..epic::Epic::new()
-    };
-    let browser = Arc::new(Webviews::new(app.clone(), profiles.clone()));
-    let attempt = Shop::new(browser, epic)
-        .session(&AccountId::default())
-        .await;
+}
+
+/// Lets razzia confirm the only account with ONE REAL CLICK, in a hidden window and with the code
+/// of the application, whatever the state of the session. With a session still open, it proves the
+/// recognition and the click, not that an expired session is reopened.
+pub async fn try_account_click(app: &tauri::AppHandle, profiles: PathBuf) -> AccountClick {
+    let before = epic_session(app, profiles.clone()).await;
+    let epic = epic::Epic::new();
+    let back = async {
+        let account = AccountId::default();
+        let browser = Webviews::new(app.clone(), profiles.clone());
+        let page = browser.open(epic.site, &account, epic.home_url(), View::Hidden);
+        let tab = Tab::new(page.await?, epic.site, PATIENCE);
+        let back = epic.renew(&tab).await;
+        tab.close().await;
+        back
+    }
+    .await;
+    let clicked = epic.has_chosen();
     let after = epic_session(app, profiles).await;
-    Confirmed::Tried { attempt, after }
+    AccountClick {
+        before,
+        clicked,
+        back,
+        after,
+    }
 }

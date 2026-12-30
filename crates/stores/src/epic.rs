@@ -806,17 +806,13 @@ pub(crate) struct AccountPage {
     pub path: &'static str,
 }
 
-/// Observed on 2026-12-30 with the user present, with a session that was still valid. Never clicked
-/// by razzia yet.
-#[cfg(any(feature = "observe", test))]
-pub(crate) const OBSERVED: AccountPage = AccountPage {
+/// Observed on 2026-12-30 with the user present, with a session that was still valid. The user
+/// allowed razzia to click there. The page of an expired session was only described by the user: if
+/// it differs, it is not recognised, nothing is clicked and the user is asked to log in.
+const ACCOUNT_PAGE: AccountPage = AccountPage {
     host: "www.epicgames.com",
     path: "/id/login/switch-account",
 };
-
-/// `None` in the application: razzia never clicks there until a first real click has succeeded with
-/// the user present (`examples/confirm.rs`). To open it: `Some(&OBSERVED)`, without its `cfg`.
-const ACCOUNT_PAGE: Option<&AccountPage> = None;
 
 /// At most one account click in this time, whatever the outcome: more than a whole check, so never
 /// two in the same one.
@@ -923,7 +919,7 @@ pub(crate) struct Epic {
     pub site: &'static Site,
     /// The only legal notice under which clicking is allowed.
     pub is_notice: fn(&str) -> bool,
-    /// `None`: razzia never clicks on an account.
+    /// `None`: razzia never clicks on an account. For the tests and the trials.
     pub accounts: Option<&'static AccountPage>,
     pub login: &'static str,
     /// Last account click, successful or not.
@@ -935,7 +931,7 @@ impl Epic {
         Self {
             site: &SITE,
             is_notice: is_epic_order_notice,
-            accounts: ACCOUNT_PAGE,
+            accounts: Some(&ACCOUNT_PAGE),
             login: LOGIN,
             chosen: Mutex::default(),
         }
@@ -951,6 +947,13 @@ impl Epic {
             Some((sandbox, id)) if is_id(sandbox) && is_id(id) => Ok(self.order_url(claim_ref)),
             _ => Err(StoreError::Internal("invalid Epic reference")),
         }
+    }
+
+    /// The click has been used.
+    #[cfg(any(feature = "observe", test))]
+    pub fn has_chosen(&self) -> bool {
+        let chosen = self.chosen.lock().unwrap_or_else(|e| e.into_inner());
+        chosen.is_some()
     }
 
     /// Uses up the only click allowed for a while.

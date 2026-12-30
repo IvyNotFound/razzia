@@ -21,7 +21,7 @@ mod webview;
 mod tests;
 
 #[cfg(any(feature = "observe", test))]
-pub use observe::{Confirmed, confirm_epic_account, epic_session, observe_epic};
+pub use observe::{AccountClick, epic_session, observe_epic, try_account_click};
 
 use razzia_contracts::store::Store;
 use std::{path::PathBuf, sync::Arc};

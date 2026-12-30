@@ -2472,6 +2472,7 @@ async fn an_account_is_only_clicked_alone_on_the_known_page() {
             let (epic, page) = with_accounts(name, body);
             let tab = lab.tab(page.clone()).await;
             assert_eq!(epic.choose_account(&tab).await, Ok(*clicked), "{name}");
+            assert_eq!(epic.has_chosen(), *clicked, "{name}");
             assert_eq!(
                 hits(&format!("/back/{name}")),
                 usize::from(*clicked),

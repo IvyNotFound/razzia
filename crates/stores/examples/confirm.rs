@@ -1,18 +1,20 @@
-//! First real click on the only account of Epic's account page, with the user at the screen.
+//! Epic's account click, alone, with the user at the screen.
 //!
 //! cargo run -p razzia-stores --features observe --example confirm -- <profiles folder> <check|click>
 //!
-//! `check` reads the session and clicks on nothing. `click` MAKES ONE REAL CLICK if the session is
-//! closed: only with the user's explicit consent, just before. No window is shown. Prints words
-//! and numbers only. Exit code: 0 connected, 3 nothing tried, 1 anything else.
+//! `check` reads the session and clicks on nothing. `click` MAKES ONE REAL CLICK: only with the
+//! user's explicit consent, just before. No window is shown, and it ends within a minute. Prints
+//! words and numbers only. Exit code: 0 if it worked, 1 otherwise.
 
 use razzia_contracts::store::SessionStatus;
-use razzia_stores::{Confirmed, confirm_epic_account, epic_session};
-use std::path::PathBuf;
+use razzia_stores::{epic_session, try_account_click};
+use std::{path::PathBuf, time::Duration};
 use tauri::{
     RunEvent,
     test::{mock_context, noop_assets},
 };
+
+const LIMIT: Duration = Duration::from_secs(60);
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -29,20 +31,24 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                let code = if click {
-                    let out = confirm_epic_account(&handle, root).await;
-                    println!("account click: {out:?}");
-                    match out {
-                        Confirmed::NotNeeded => 3,
-                        Confirmed::Tried { after, .. } => {
-                            i32::from(after != Ok(SessionStatus::Connected))
-                        }
+                let work = async {
+                    if click {
+                        let out = try_account_click(&handle, root).await;
+                        let word = if out.worked() { "SUCCESS" } else { "FAILURE" };
+                        println!("{word}: {out:?}");
+                        out.worked()
+                    } else {
+                        let out = epic_session(&handle, root).await;
+                        println!("session: {out:?}");
+                        out == Ok(SessionStatus::Connected)
                     }
-                } else {
-                    let out = epic_session(&handle, root).await;
-                    println!("session: {out:?}");
-                    i32::from(out != Ok(SessionStatus::Connected))
                 };
+                // Out of time, the window is destroyed with the work in progress.
+                let done = tokio::time::timeout(LIMIT, work).await.unwrap_or_else(|_| {
+                    println!("FAILURE: not finished after {} s", LIMIT.as_secs());
+                    false
+                });
+                let code = i32::from(!done);
                 handle.exit(code);
             });
             Ok(())
